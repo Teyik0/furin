@@ -228,6 +228,8 @@ describe.serial("dev shared module identity across HMR edits", () => {
   }, 20_000);
 
   test("touching the shared context module keeps one context identity", async () => {
+    writeAppFile(app.path, "src/components/theme.tsx", themeSource("light"));
+    await htmlAfterEdit("theme-light");
     const theme = join(app.path, "src/components/theme.tsx");
     const later = new Date(Date.now() + 5000);
     utimesSync(theme, later, later);
