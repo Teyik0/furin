@@ -58,7 +58,7 @@ import { splitDevPage } from "../plugin/transform-dev-page.ts";
 import { transformIsomorphicFunctions } from "../plugin/transform-isomorphic.ts";
 import { invalidateDevLoaderCacheBySource } from "./cache/dev-loader.ts";
 import { publishDevError } from "./dev/error.ts";
-import { developmentGraphs, resolveDevSourceImports } from "./dev/graph.ts";
+import { developmentGraphs, moduleVersionGraph, resolveDevSourceImports } from "./dev/graph.ts";
 import { DevTransformFailure } from "./dev/transform-failure.ts";
 import {
   pinJsxRuntime,
@@ -124,7 +124,7 @@ function recordDevImports(source: string, filePath: string): void {
     }
     pluginSourceStamps.set(path, stamp);
   }
-  for (const graph of developmentGraphs()) {
+  for (const graph of [moduleVersionGraph(), ...developmentGraphs()]) {
     graph.recordImports(toImportSpecifier(filePath), imports);
   }
 }

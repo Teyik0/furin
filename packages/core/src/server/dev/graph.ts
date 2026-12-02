@@ -478,6 +478,23 @@ function developmentGraphMap(): WeakRegistry<DevGraph<DevelopmentRouteSnapshot |
   return graphs;
 }
 
+const MODULE_VERSION_GRAPH = Symbol.for("@teyik0/furin/module-version-graph");
+
+/**
+ * Bun's ESM registry is process-wide and outlives runtimes and hot reloads, so
+ * a module's `?t=` version must come from one process-wide sequence: every
+ * importer then resolves an edited module to the same instance.
+ */
+export function moduleVersionGraph(): DevGraph<null> {
+  const existing = Reflect.get(globalThis, MODULE_VERSION_GRAPH);
+  if (existing) {
+    return existing as DevGraph<null>;
+  }
+  const graph = new DevGraph<null>(null);
+  Reflect.set(globalThis, MODULE_VERSION_GRAPH, graph);
+  return graph;
+}
+
 export function developmentGraphs(): DevGraph<DevelopmentRouteSnapshot | null>[] {
   return [...developmentGraphMap().values()];
 }

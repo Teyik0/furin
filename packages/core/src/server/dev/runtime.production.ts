@@ -23,6 +23,10 @@ export function devGraph(): never {
   throw new Error("[furin] Development route state is unavailable in production.");
 }
 
+export function moduleVersionGraph(): never {
+  throw new Error("[furin] Development module versions are unavailable in production.");
+}
+
 export function developmentGraphs(): readonly never[] {
   return [];
 }
