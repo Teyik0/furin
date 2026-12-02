@@ -4,11 +4,9 @@ import {
   syncAuthenticationResponse,
 } from "../browser-events/sync-events.ts";
 import { IS_DEV } from "../runtime-env.ts";
-import type { FurinSyncOptions } from "./config.ts";
+import { type FurinSyncOptions, SYNC_DEFAULT_PATH } from "./config.ts";
 import { prepareSyncRuntime } from "./runtime.ts";
 import { createRuntimeSyncChangesPlugin } from "./stream.ts";
-
-const DEFAULT_SYNC_PATH = "/_furin/sync";
 
 export interface FurinSyncStreamOptions {
   /**
@@ -26,7 +24,7 @@ export interface FurinSyncStreamOptions {
  * pages the journal, both for the principal resolved by `sync.principal`.
  */
 export function furinSyncStream(sync: FurinSyncOptions, options?: FurinSyncStreamOptions) {
-  const path = sync.path ?? DEFAULT_SYNC_PATH;
+  const path = sync.path ?? SYNC_DEFAULT_PATH;
   const development = IS_DEV;
   const origins = new Set(options?.origins);
   prepareSyncRuntime(sync, development);

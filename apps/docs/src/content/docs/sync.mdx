@@ -863,7 +863,7 @@ new Elysia()
 | `GET <path>/events` | Server-Sent Events: the principal's journal cursor on connect and after each commit |
 | `GET <path>/changes?after=&limit=` | The journal page after a cursor, as served by `furin({ sync })` |
 
-Every endpoint resolves the principal with `sync.principal` and answers `401` without one. Each stream is bounded per principal, sends a heartbeat, honors the [connection-validity hook](#connection-validity) and closes after 60 seconds; the browser then reconnects and catches up from its cursor. Any write committed by `furinSync` on the API reaches the tab: a route called by the tab, an AI tool replaying a route in the API process, an MCP client, a webhook, another administrator, or [`invalidateSync`](#invalidate-outside-a-request).
+For a well-formed request, every endpoint resolves the principal with `sync.principal` and answers `401` without one. Each stream is bounded per principal, sends a heartbeat, honors the [connection-validity hook](#connection-validity) and closes after 60 seconds; the browser then reconnects and catches up from its cursor. Any write committed by `furinSync` on the API reaches the tab: a route called by the tab, an AI tool replaying a route in the API process, an MCP client, a webhook, another administrator, or [`invalidateSync`](#invalidate-outside-a-request).
 
 `sync.remote` is the API's sync base URL:
 

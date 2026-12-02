@@ -37,7 +37,7 @@ export function useSyncStream(options: {
     options;
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
-    if (!(syncPath || syncUrl) || typeof window === "undefined") {
+    if (!(syncPath || syncUrl !== undefined) || typeof window === "undefined") {
       return;
     }
 

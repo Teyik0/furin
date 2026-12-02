@@ -44,6 +44,7 @@ export class FetchEventSource extends EventTarget {
       signal: this.#controller.signal,
     });
     if (!(response.ok && response.body) || this.readyState === FetchEventSource.CLOSED) {
+      this.#controller.abort();
       this.#fail();
       return;
     }
@@ -52,7 +53,7 @@ export class FetchEventSource extends EventTarget {
     const decoder = new TextDecoder();
     let buffer = "";
     for await (const chunk of response.body) {
-      buffer += decoder.decode(chunk);
+      buffer += decoder.decode(chunk, { stream: true });
       let end = buffer.indexOf("\n\n");
       while (end !== -1) {
         const data = buffer

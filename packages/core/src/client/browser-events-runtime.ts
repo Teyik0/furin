@@ -319,7 +319,7 @@ export function installBrowserEventsRuntime(
       suspended = true;
       authenticating?.abort();
       authenticating = undefined;
-      authorized = !sync;
+      authorized = !sync || transport === "poll";
       if (reconnectTimer !== undefined) {
         browser.clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
@@ -359,7 +359,12 @@ export function installBrowserEventsRuntime(
     return { resume, setSyncAuthentication, suspend, sync };
   };
 
-  const connections = endpoints.map((endpoint, index) => open(endpoint, index === 0));
+  // The Sync endpoint reports status (DevTools shows it as the Sync connection).
+  const statusOwner = Math.max(
+    endpoints.findIndex((endpoint) => endpoint.sync),
+    0
+  );
+  const connections = endpoints.map((endpoint, index) => open(endpoint, index === statusOwner));
   browser.addEventListener("pagehide", () => {
     for (const connection of connections) {
       connection.suspend();

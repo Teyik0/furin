@@ -41,6 +41,9 @@ afterEach(async () => {
     // biome-ignore lint/performance/noAwaitInLoops: the browser closes before its servers.
     await close();
   }
+  // Each test mounts its own app: on Windows furin() resolves the virtual
+  // pagesDir to a drive path, so only a sole registered context matches it.
+  __resetCompileContext();
 });
 
 /** The API: it alone owns the database, the journal and the session cookie. */

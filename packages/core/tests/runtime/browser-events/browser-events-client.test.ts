@@ -325,6 +325,8 @@ test.serial("a remote Sync keeps development diagnostics on this app's own socke
       { sync: true, transport: "sse", url: "https://api.example.com/_furin/sync/events" },
     ]);
     const runtime = (window as typeof window & { [RUNTIME_KEY]: BrowserEventRuntime })[RUNTIME_KEY];
+    const statuses: string[] = [];
+    runtime.subscribeStatus((status) => statuses.push(status));
     await Bun.sleep(10);
     const [socket] = TestWebSocket.instances;
     const [source] = TestEventSource.instances;
@@ -348,12 +350,42 @@ test.serial("a remote Sync keeps development diagnostics on this app's own socke
     runtime.setSyncAuthentication(false);
     expect(source?.readyState).toBe(TestEventSource.CLOSED);
     expect(socket?.readyState).toBe(TestWebSocket.OPEN);
+    // The status DevTools shows is the Sync connection's, not the diagnostics socket's.
+    expect(statuses.at(-1)).toBe("unauthorized");
   } finally {
     window.dispatchEvent(new window.Event("pagehide"));
     Reflect.deleteProperty(window, RUNTIME_KEY);
     window.fetch = originalFetch;
     window.WebSocket = originalSocket;
     window.EventSource = originalSource;
+    await uninstallDom();
+  }
+});
+
+test.serial("a polled remote Sync resumes after a cached page without a stream check", async () => {
+  installDom();
+  const originalFetch = window.fetch;
+  const checks: string[] = [];
+  window.fetch = ((input) => {
+    checks.push(String(input));
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }) as typeof fetch;
+  try {
+    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+      { interval: 60_000, sync: true, transport: "poll", url: "/api/_furin/sync" },
+    ]);
+    const runtime = (window as typeof window & { [RUNTIME_KEY]: BrowserEventRuntime })[RUNTIME_KEY];
+    const ticks: BrowserEventEnvelope[] = [];
+    runtime.subscribe("sync", (event) => ticks.push(event));
+    window.dispatchEvent(new window.Event("pagehide"));
+    window.dispatchEvent(new window.Event("pageshow"));
+    await Bun.sleep(10);
+    expect(checks).toEqual([]);
+    expect(ticks).toHaveLength(2);
+  } finally {
+    window.dispatchEvent(new window.Event("pagehide"));
+    Reflect.deleteProperty(window, RUNTIME_KEY);
+    window.fetch = originalFetch;
     await uninstallDom();
   }
 });

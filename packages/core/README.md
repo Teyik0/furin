@@ -87,7 +87,9 @@ new Elysia().use(furinSync(sync)).use(furinSyncStream(sync)).use(routes);
 
 ```ts
 // Furin app — knows only API_URL and proxies /api/* to it
-await furin({ style: "nextjs", sync: { remote: "/api/_furin/sync" } });
+new Elysia()
+  .use(await furin({ style: "nextjs", sync: { remote: "/api/_furin/sync" } }))
+  .listen(3000);
 ```
 
 `furinSyncStream(sync)` serves `HEAD|GET <sync.path>/events` (Server-Sent
@@ -96,7 +98,9 @@ Events) and `GET <sync.path>/changes`, authenticated by `sync.principal`, with
 from `<remote>/changes`, so writes made outside the tab (AI tools, MCP clients,
 webhooks, other users) refresh `.live` queries. `remote` may be a path from the
 app origin (through a same-origin proxy) or an absolute URL; for the latter, list
-the app with `furinSyncStream(sync, { origins: ["https://app.example.com"] })`.
+the app with `furinSyncStream(sync, { origins: ["https://app.example.com"] })`
+and make sure the session cookie reaches the API (`SameSite=None; Secure` when
+the app and the API are on different sites).
 Use `{ remote, transport: "poll", interval: 5000 }` where long-lived requests are
 costly (serverless functions). See the
 [sync guide](https://teyik0.github.io/furin/docs/sync#separate-api).

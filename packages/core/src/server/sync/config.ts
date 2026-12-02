@@ -2,7 +2,7 @@ import type { Context } from "elysia";
 import { currentInstance } from "../instance.ts";
 import type { SyncRuntimeOptions } from "./adapter.ts";
 
-const SYNC_DEFAULT_PATH = "/_furin/sync";
+export const SYNC_DEFAULT_PATH = "/_furin/sync";
 
 export interface FurinSyncOptions extends SyncRuntimeOptions {
   /** Optional application-owned validity of an authenticated event connection. */
@@ -36,6 +36,7 @@ export type RemoteSyncEndpoint =
 
 const MIN_POLL_INTERVAL_MS = 1000;
 const TRAILING_SLASHES = /\/+$/;
+const QUERY_OR_FRAGMENT = /[?#]/;
 
 export function isRemoteSync(
   sync: FurinSyncOptions | FurinRemoteSyncOptions
@@ -46,9 +47,11 @@ export function isRemoteSync(
 export function resolveRemoteSync(sync: FurinRemoteSyncOptions): RemoteSyncEndpoint {
   const { remote } = sync;
   const absolute = URL.canParse(remote) && ["http:", "https:"].includes(new URL(remote).protocol);
-  if (!(absolute || (remote.startsWith("/") && !remote.startsWith("//")))) {
+  const relative = remote.startsWith("/") && !remote.startsWith("//");
+  // Endpoints are appended to the path: a query or fragment would swallow them.
+  if (!(absolute || relative) || QUERY_OR_FRAGMENT.test(remote)) {
     throw new Error(
-      `[furin] sync.remote must be an http(s) URL or a path from the app origin, received ${JSON.stringify(remote)}.`
+      `[furin] sync.remote must be an http(s) URL or a path from the app origin, without query or fragment, received ${JSON.stringify(remote)}.`
     );
   }
   const url = remote.replace(TRAILING_SLASHES, "");
