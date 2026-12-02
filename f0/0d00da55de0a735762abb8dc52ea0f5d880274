@@ -1,0 +1,32 @@
+packages/core/src/server/dev-page-plugin.ts
+  s_863f52881eeaf5::t_5fc8a491d0a0a0 61,127
+packages/core/tests/dev/hmr/dev-graph.test.ts
+  s_863f52881eeaf5::t_e0301dc1a15ad8 214-272
+packages/core/src/server/dev/graph.ts
+  s_863f52881eeaf5::t_5fc8a491d0a0a0 481-497
+packages/core/src/server/dev/runtime.production.ts
+  s_863f52881eeaf5::t_5fc8a491d0a0a0 26-29
+packages/core/tests/routing/cache/dev-route-module-cache.test.ts
+  s_863f52881eeaf5::t_3025d64e3325e8 5,46
+packages/core/tests/dev/hmr/dev-shared-context-identity.integration.test.ts
+  s_863f52881eeaf5::t_eecc0e0ce68de3 219
+  s_863f52881eeaf5::t_598f08e5524b85 3,56-75,81,220-241
+packages/core/src/server/router/source-version.ts
+  s_863f52881eeaf5::t_5fc8a491d0a0a0 1,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f00d00da55de0a735762abb8dc52ea0f5d880274",
+  "prompts": {},
+  "sessions": {
+    "s_863f52881eeaf5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "073030b5-2f03-4cf8-90e4-fd87b6f3063e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
