@@ -1,0 +1,38 @@
+packages/core/src/server/sync/config.ts
+  s_5723da6f88a479::t_a88488660f8ed0 5,39,50-52,54
+packages/core/tests/support/event-source.ts
+  s_5723da6f88a479::t_229d9fb97f0977 47,56
+packages/core/src/client/browser-events-runtime.ts
+  s_5723da6f88a479::t_229d9fb97f0977 322,362-367
+packages/core/tests/client/sync/remote-sync-browser.test.tsx
+  s_5723da6f88a479::t_229d9fb97f0977 44-46
+packages/core/README.md
+  s_5723da6f88a479::t_742c4b786c059a 90-92,101-103
+packages/core/src/client/router/use-sync-stream.ts
+  s_5723da6f88a479::t_229d9fb97f0977 40
+packages/core/src/server/sync/sync-stream.ts
+  s_5723da6f88a479::t_a88488660f8ed0 7,27
+packages/core/tests/runtime/browser-events/browser-events-client.test.ts
+  s_5723da6f88a479::t_d6f8647045d6c3 328-329,353-354,365-388
+  s_5723da6f88a479::t_c8756621abf3b4 389-392
+packages/core/tests/runtime/sync/remote-sync-config.test.ts
+  s_5723da6f88a479::t_d6f8647045d6c3 1-30
+apps/docs/src/content/docs/sync.mdx
+  s_5723da6f88a479::t_742c4b786c059a 866
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d39336399f1fdac45f652eaccbf6fdc382e00de5",
+  "prompts": {},
+  "sessions": {
+    "s_5723da6f88a479": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "376cffc0-cce3-4fc1-92bb-b8fd5d3875df",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
