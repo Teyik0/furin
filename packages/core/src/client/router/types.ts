@@ -489,6 +489,8 @@ export interface RouterProviderProps {
   routes: ClientRoute[];
   /** Internal durable changes base path emitted by `furin({ sync })`. */
   syncPath?: string | undefined;
+  /** Internal remote Sync API base URL emitted by `furin({ sync: { remote } })`; wins over `syncPath`. */
+  syncUrl?: string | undefined;
 }
 
 /** @internal Router state held inside RouterProvider. Exported so CacheEntry can reference it. */

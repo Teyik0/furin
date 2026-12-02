@@ -30,17 +30,20 @@ export function useSyncStream(options: {
   invalidationRefresh: InvalidationRefresh;
   queries: QueryStore;
   syncPath: string | undefined;
+  /** A remote Sync API's base URL, used as is and read with its cookies. */
+  syncUrl: string | undefined;
 }): void {
-  const { autoRefresh, basePath, controller, invalidationRefresh, queries, syncPath } = options;
+  const { autoRefresh, basePath, controller, invalidationRefresh, queries, syncPath, syncUrl } =
+    options;
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
-    if (!syncPath || typeof window === "undefined") {
+    if (!(syncPath || syncUrl !== undefined) || typeof window === "undefined") {
       return;
     }
 
-    const changesUrl = syncPath.startsWith("/")
-      ? `${basePath}${syncPath}`
-      : `${basePath}/${syncPath}`;
+    const changesUrl =
+      syncUrl ?? (syncPath?.startsWith("/") ? `${basePath}${syncPath}` : `${basePath}/${syncPath}`);
+    const credentials: RequestCredentials = syncUrl === undefined ? "same-origin" : "include";
     let unsubscribe: (() => void) | undefined;
     let disposed = false;
     let requestController = new AbortController();
@@ -88,7 +91,7 @@ export function useSyncStream(options: {
             url.searchParams.set("after", after);
           }
           const { signal } = requestController;
-          const response = await window.fetch(url, { signal });
+          const response = await window.fetch(url, { credentials, signal });
           signal.throwIfAborted();
           if (response.status === 401 || response.status === 403) {
             clearContext();
@@ -177,5 +180,5 @@ export function useSyncStream(options: {
       catchUp.close();
       unsubscribe?.();
     };
-  }, [syncPath, basePath, invalidationRefresh, autoRefresh, queries, controller]);
+  }, [syncPath, syncUrl, basePath, invalidationRefresh, autoRefresh, queries, controller]);
 }

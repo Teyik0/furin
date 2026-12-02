@@ -1,7 +1,7 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: readable streams must be consumed sequentially
 import type { toCrossJSON } from "seroval";
 import { applyLinkParams } from "../../client/router/link-utils.ts";
-import { getSyncPath } from "../sync/config.ts";
+import { getSyncClientConfig } from "../sync/config.ts";
 import { safeJson } from "./shell";
 
 /**
@@ -159,12 +159,12 @@ export function buildRouteFrameCloseScript(nonce?: string): string {
 }
 
 function buildSyncRuntimeScript(): string {
-  const syncPath = getSyncPath();
-  if (!syncPath) {
+  const syncConfig = getSyncClientConfig();
+  if (!syncConfig) {
     return "";
   }
 
-  return `<script id="__FURIN_SYNC__" type="application/json">${safeJson({ path: syncPath })}</script>`;
+  return `<script id="__FURIN_SYNC__" type="application/json">${safeJson(syncConfig)}</script>`;
 }
 
 export function injectSyncRuntimeScript(html: string): string {

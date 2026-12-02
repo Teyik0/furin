@@ -23,11 +23,19 @@ interface SyncEventCandidate {
   cursor?: unknown;
 }
 
+/**
+ * One connection of the runtime: this app's own `/_furin/events` (`url: null`),
+ * or the events of a remote Sync API, streamed or polled through its journal.
+ */
+export type BrowserEventEndpoint =
+  | { sync: boolean; transport: "sse" | "ws"; url: null }
+  | { sync: true; transport: "sse"; url: string }
+  | { interval: number; sync: true; transport: "poll"; url: string };
+
 export function installBrowserEventsRuntime(
   browser: Window,
   moduleUrlValue: string,
-  transport?: "sse",
-  sync?: boolean
+  endpoints: readonly BrowserEventEndpoint[]
 ): void {
   const runtimeKey = Symbol.for("furin.browser-events.runtime");
   const runtimeWindow = browser as Window &
@@ -62,7 +70,7 @@ export function installBrowserEventsRuntime(
     return candidate.channel === "diagnostic" || candidate.channel === "devtools";
   };
 
-  const eventsUrl = (): URL => {
+  const localEventsUrl = (): URL => {
     const moduleUrl = new URL(moduleUrlValue);
     const prefix =
       moduleUrl.pathname.endsWith(clientSuffix) &&
@@ -71,12 +79,6 @@ export function installBrowserEventsRuntime(
         : "";
     const url = new URL(`${prefix}/_furin/events`, browser.location.href);
     return url;
-  };
-
-  const socketUrl = (): string => {
-    const url = eventsUrl();
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    return url.href;
   };
 
   const listeners = {
@@ -90,15 +92,7 @@ export function installBrowserEventsRuntime(
     diagnostic: [],
     sync: [],
   };
-  let reconnectAttempt = 0;
-  let reconnectTimer: number | undefined;
-  let socket: WebSocket | undefined;
-  let eventSource: EventSource | undefined;
   let status: BrowserEventConnectionStatus = "connecting";
-  let suspended = false;
-  let authPaused = false;
-  let authorized = !sync;
-  let authenticating: AbortController | undefined;
 
   const updateStatus = (next: BrowserEventConnectionStatus): void => {
     if (status === next) {
@@ -143,39 +137,63 @@ export function installBrowserEventsRuntime(
     }
   };
 
-  const retry = (): void => {
-    if (suspended || authPaused || reconnectTimer !== undefined) {
-      return;
-    }
-    updateStatus("reconnecting");
-    const baseDelay = Math.min(250 * 2 ** reconnectAttempt, maxReconnectDelayMs);
-    const delay =
-      transport === "sse"
-        ? baseDelay
-        : Math.min(Math.round(baseDelay * (0.8 + Math.random() * 0.4)), maxReconnectDelayMs);
-    reconnectAttempt += 1;
-    reconnectTimer = browser.setTimeout(() => {
-      reconnectTimer = undefined;
-      connect();
-    }, delay);
-  };
+  const open = (endpoint: BrowserEventEndpoint, reportsStatus: boolean) => {
+    const { sync, transport } = endpoint;
+    const remote = endpoint.url !== null;
+    // A remote API may sit on another origin: its cookies need explicit credentials.
+    const credentials: RequestCredentials = remote ? "include" : "same-origin";
+    const eventsUrl = (): URL =>
+      endpoint.url === null ? localEventsUrl() : new URL(endpoint.url, browser.location.href);
+    const socketUrl = (): string => {
+      const url = eventsUrl();
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      return url.href;
+    };
+    const report = (next: BrowserEventConnectionStatus): void => {
+      if (reportsStatus) {
+        updateStatus(next);
+      }
+    };
+    let reconnectAttempt = 0;
+    let reconnectTimer: number | undefined;
+    let pollTimer: number | undefined;
+    let socket: WebSocket | undefined;
+    let eventSource: EventSource | undefined;
+    let suspended = false;
+    let authPaused = false;
+    // Polling authenticates on each journal read; streams check access before connecting.
+    let authorized = !sync || transport === "poll";
+    let authenticating: AbortController | undefined;
 
-  const authenticate = async (): Promise<void> => {
-    if (authenticating) {
-      return;
-    }
-    const current = new AbortController();
-    authenticating = current;
-    try {
-      const response = await browser.fetch(eventsUrl(), {
-        method: "HEAD",
-        credentials: "same-origin",
-        cache: "no-store",
-        signal: current.signal,
-      });
-      if (current.signal.aborted) {
+    // Each tick wakes the journal catch-up, which reads `<url>/changes` itself.
+    const poll = (): void => {
+      if (endpoint.transport !== "poll") {
         return;
       }
+      pollTimer = browser.setTimeout(poll, endpoint.interval);
+      if (browser.document.visibilityState !== "hidden") {
+        dispatch({ channel: "sync", data: { cursor: "" }, version: protocolVersion });
+      }
+    };
+
+    const retry = (): void => {
+      if (suspended || authPaused || reconnectTimer !== undefined) {
+        return;
+      }
+      report("reconnecting");
+      const baseDelay = Math.min(250 * 2 ** reconnectAttempt, maxReconnectDelayMs);
+      const delay =
+        transport === "sse"
+          ? baseDelay
+          : Math.min(Math.round(baseDelay * (0.8 + Math.random() * 0.4)), maxReconnectDelayMs);
+      reconnectAttempt += 1;
+      reconnectTimer = browser.setTimeout(() => {
+        reconnectTimer = undefined;
+        connect();
+      }, delay);
+    };
+
+    const authenticated = (response: Response): void => {
       if (response.status === 401 || response.status === 403) {
         dispatch({ channel: "sync", data: { context: "changed" }, version: protocolVersion });
         setSyncAuthentication(false);
@@ -186,46 +204,59 @@ export function installBrowserEventsRuntime(
       }
       authorized = true;
       connect();
-    } catch {
-      if (!current.signal.aborted) {
-        retry();
-      }
-    } finally {
-      if (authenticating === current) {
-        authenticating = undefined;
-      }
-    }
-  };
+    };
 
-  const connect = (): void => {
-    if (suspended || authPaused) {
-      return;
-    }
-    if (!authorized) {
-      authenticate();
-      return;
-    }
-    if (transport === "sse") {
+    const authenticate = async (): Promise<void> => {
+      if (authenticating) {
+        return;
+      }
+      const current = new AbortController();
+      authenticating = current;
+      try {
+        const response = await browser.fetch(eventsUrl(), {
+          method: "HEAD",
+          credentials,
+          cache: "no-store",
+          signal: current.signal,
+        });
+        if (!current.signal.aborted) {
+          authenticated(response);
+        }
+      } catch {
+        if (!current.signal.aborted) {
+          retry();
+        }
+      } finally {
+        if (authenticating === current) {
+          authenticating = undefined;
+        }
+      }
+    };
+
+    const connectEventSource = (): void => {
       if (
-        suspended ||
-        (eventSource !== undefined && eventSource.readyState !== runtimeWindow.EventSource.CLOSED)
+        eventSource !== undefined &&
+        eventSource.readyState !== runtimeWindow.EventSource.CLOSED
       ) {
         return;
       }
-      const connection = new runtimeWindow.EventSource(eventsUrl().href);
+      const connection = new runtimeWindow.EventSource(
+        eventsUrl().href,
+        remote ? { withCredentials: true } : undefined
+      );
       eventSource = connection;
       connection.addEventListener("open", () => {
         reconnectAttempt = 0;
-        updateStatus("connected");
+        report("connected");
       });
-      // This listener belongs to our same-origin EventSource, not window.postMessage.
+      // This listener belongs to our own EventSource, not window.postMessage.
       // react-doctor-disable-next-line react-doctor/postmessage-origin-risk
       connection.addEventListener("message", (message) => onMessageData(message.data));
       connection.addEventListener("error", () => {
         if (eventSource !== connection || suspended) {
           return;
         }
-        updateStatus("reconnecting");
+        report("reconnecting");
         if (
           connection.readyState !== runtimeWindow.EventSource.CLOSED ||
           reconnectTimer !== undefined
@@ -236,77 +267,121 @@ export function installBrowserEventsRuntime(
         authorized = !sync;
         retry();
       });
-      return;
-    }
-    if (
-      suspended ||
-      socket?.readyState === runtimeWindow.WebSocket.CONNECTING ||
-      socket?.readyState === runtimeWindow.WebSocket.OPEN
-    ) {
-      return;
-    }
-    const connection = new runtimeWindow.WebSocket(socketUrl());
-    socket = connection;
-    connection.addEventListener("open", () => {
-      reconnectAttempt = 0;
-      updateStatus("connected");
-    });
-    // This listener belongs to our same-host WebSocket, not window.postMessage.
-    // react-doctor-disable-next-line react-doctor/postmessage-origin-risk
-    connection.addEventListener("message", (message) => onMessageData(message.data));
-    connection.addEventListener("close", () => {
-      if (socket !== connection) {
+    };
+
+    const connectSocket = (): void => {
+      if (
+        socket?.readyState === runtimeWindow.WebSocket.CONNECTING ||
+        socket?.readyState === runtimeWindow.WebSocket.OPEN
+      ) {
         return;
       }
+      const connection = new runtimeWindow.WebSocket(socketUrl());
+      socket = connection;
+      connection.addEventListener("open", () => {
+        reconnectAttempt = 0;
+        report("connected");
+      });
+      // This listener belongs to our same-host WebSocket, not window.postMessage.
+      // react-doctor-disable-next-line react-doctor/postmessage-origin-risk
+      connection.addEventListener("message", (message) => onMessageData(message.data));
+      connection.addEventListener("close", () => {
+        if (socket !== connection) {
+          return;
+        }
+        socket = undefined;
+        if (suspended || reconnectTimer !== undefined) {
+          return;
+        }
+        authorized = !sync;
+        retry();
+      });
+      connection.addEventListener("error", () => connection.close());
+    };
+
+    const connect = (): void => {
+      if (suspended || authPaused) {
+        return;
+      }
+      if (!authorized) {
+        authenticate();
+      } else if (transport === "sse") {
+        connectEventSource();
+      } else if (transport === "ws") {
+        connectSocket();
+      } else if (pollTimer === undefined) {
+        report("connected");
+        poll();
+      }
+    };
+
+    const suspend = (): void => {
+      suspended = true;
+      authenticating?.abort();
+      authenticating = undefined;
+      authorized = !sync || transport === "poll";
+      if (reconnectTimer !== undefined) {
+        browser.clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
+      socket?.close();
       socket = undefined;
-      if (suspended || reconnectTimer !== undefined) {
+      eventSource?.close();
+      eventSource = undefined;
+      if (pollTimer !== undefined) {
+        browser.clearTimeout(pollTimer);
+        pollTimer = undefined;
+      }
+    };
+    const resume = (): void => {
+      if (authPaused) {
         return;
       }
-      authorized = !sync;
-      retry();
-    });
-    connection.addEventListener("error", () => connection.close());
+      suspended = false;
+      if (socket === undefined && eventSource === undefined && pollTimer === undefined) {
+        report("connecting");
+      }
+      connect();
+    };
+    const setSyncAuthentication = (valid: boolean): void => {
+      if (valid) {
+        if (authPaused) {
+          authPaused = false;
+          resume();
+        }
+      } else if (!authPaused) {
+        authPaused = true;
+        suspend();
+        report("unauthorized");
+      }
+    };
+    connect();
+    return { resume, setSyncAuthentication, suspend, sync };
   };
 
-  const suspend = (): void => {
-    suspended = true;
-    authenticating?.abort();
-    authenticating = undefined;
-    authorized = !sync;
-    if (reconnectTimer !== undefined) {
-      browser.clearTimeout(reconnectTimer);
-      reconnectTimer = undefined;
+  // The Sync endpoint reports status (DevTools shows it as the Sync connection).
+  const statusOwner = Math.max(
+    endpoints.findIndex((endpoint) => endpoint.sync),
+    0
+  );
+  const connections = endpoints.map((endpoint, index) => open(endpoint, index === statusOwner));
+  browser.addEventListener("pagehide", () => {
+    for (const connection of connections) {
+      connection.suspend();
     }
-    socket?.close();
-    socket = undefined;
-    eventSource?.close();
-    eventSource = undefined;
-  };
-  const resume = (): void => {
-    if (authPaused) {
-      return;
+  });
+  browser.addEventListener("pageshow", () => {
+    for (const connection of connections) {
+      connection.resume();
     }
-    suspended = false;
-    if (socket === undefined && eventSource === undefined) {
-      updateStatus("connecting");
-    }
-    connect();
-  };
+  });
   const setSyncAuthentication = (valid: boolean): void => {
-    if (valid) {
-      if (authPaused) {
-        authPaused = false;
-        resume();
+    for (const connection of connections) {
+      if (connection.sync) {
+        connection.setSyncAuthentication(valid);
       }
-    } else if (!authPaused) {
-      authPaused = true;
-      suspend();
-      updateStatus("unauthorized");
     }
   };
-  browser.addEventListener("pagehide", suspend);
-  browser.addEventListener("pageshow", resume);
-  connect();
 
   runtimeWindow[runtimeKey] = {
     setSyncAuthentication,
@@ -326,10 +401,6 @@ export function installBrowserEventsRuntime(
   };
 }
 
-export function browserEventsClientSource(sync?: boolean): string {
-  return `(${installBrowserEventsRuntime.toString()})(window, import.meta.url, undefined, ${sync === true});\n`;
-}
-
-export function browserEventsSseClientSource(): string {
-  return `(${installBrowserEventsRuntime.toString()})(window, import.meta.url, "sse", true);\n`;
+export function browserEventsClientSource(endpoints: readonly BrowserEventEndpoint[]): string {
+  return `(${installBrowserEventsRuntime.toString()})(window, import.meta.url, ${JSON.stringify(endpoints)});\n`;
 }

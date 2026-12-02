@@ -12,6 +12,7 @@ import {
   type CompiledModule,
 } from "../../src/server/internal.ts";
 import { scanPages } from "../../src/server/router/discovery.ts";
+import type { FurinSyncOption } from "../../src/server/sync/config.ts";
 import type { ErrorComponent } from "../../src/shared/error.ts";
 import type { NotFoundComponent } from "../../src/shared/not-found.ts";
 
@@ -60,6 +61,7 @@ export interface ProductionAppOptions {
   rootError?: ErrorComponent;
   rootNotFound?: NotFoundComponent;
   ssgCache?: CompileContext["ssgCache"];
+  sync?: FurinSyncOption;
 }
 
 interface MountedApp {
@@ -74,11 +76,12 @@ function pageMode(route: RouteTerminal): "isr" | "ssg" | "ssr" {
 async function mount(
   context: CompileContext,
   pagesDir: string,
-  pageCache: PageCacheAdapter | undefined
+  pageCache: PageCacheAdapter | undefined,
+  sync: FurinSyncOption | undefined
 ): Promise<MountedApp> {
   __setCompileContext(context);
   const app = new Elysia().use(
-    await furin({ pageCache, pagesDir, prefix: context.prefix, style: "tanstack" })
+    await furin({ pageCache, pagesDir, prefix: context.prefix, style: "tanstack", sync })
   );
   // Furin stores pagesDir with POSIX separators on every platform.
   const instance = allInstances().find(
@@ -153,7 +156,8 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
       templateHtml: TEMPLATE,
     },
     pagesDir,
-    options.pageCache
+    options.pageCache,
+    options.sync
   );
 }
 
@@ -219,6 +223,7 @@ export async function mountProductionPages(
       templateHtml: TEMPLATE,
     },
     root.path.slice(0, root.path.lastIndexOf("/")),
+    undefined,
     undefined
   );
 }

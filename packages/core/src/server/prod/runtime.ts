@@ -19,7 +19,7 @@ import { bindRuntimeRoutes, createRouteRenderer, type PagePorts } from "../route
 import { buildRouteMatcher } from "../router/patterns.ts";
 import { createSearchRouteMetadata } from "../router/schemas.ts";
 import type { ResolvedRoute } from "../router/types.ts";
-import type { FurinSyncOption } from "../sync/config.ts";
+import { type FurinSyncOption, isRemoteSync, resolveRemoteSync } from "../sync/config.ts";
 
 /**
  * Production's page ports: the built route manifest, whose native routes
@@ -50,6 +50,12 @@ async function createProductionBrowserEventsPlugin(
     return new Elysia();
   }
   const browserEvents = await import("../browser-events/plugin.ts");
+  if (isRemoteSync(sync)) {
+    return browserEvents.createRemoteSyncClientPlugin({
+      development,
+      remote: resolveRemoteSync(sync),
+    });
+  }
   return websocket
     ? browserEvents.createBrowserEventsPlugin({ development, sync })
     : browserEvents.createSseBrowserEventsPlugin({ development, sync });
