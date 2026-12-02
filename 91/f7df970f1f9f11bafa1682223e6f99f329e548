@@ -1,0 +1,97 @@
+packages/core/src/client/browser-events-runtime.ts
+  s_5723da6f88a479::t_dc1d45681f1c72 26-34,38,73,140-166,168-170,173-195,209-211,213-221,224-232,234,274-276,279-299,316-321,323-359,362-365,367-370,372,374-376,399-400
+  s_5723da6f88a479::t_9d58a6fa008def 196,207-208,222-223,236,238-239,243-246,250,252,259,270-272,300-303,306-315
+  s_5723da6f88a479::t_d546dfbb070e0b 273
+packages/core/src/server/dev/runtime.ts
+  s_5723da6f88a479::t_2dc8dd2b26c14b 16
+  s_5723da6f88a479::t_3db5d93fca6e6e 322,324
+packages/core/tests/client/sync/remote-sync-browser.test.tsx
+  s_5723da6f88a479::t_f77f461af07047 197-254
+  s_5723da6f88a479::t_480489ace2cbd0 1-9,11-25,27-28,31-95,104-109,114-164,166-173,175-196
+  s_5723da6f88a479::t_86d399f10901fa 96-103
+  s_5723da6f88a479::t_9d58a6fa008def 26,165
+  s_5723da6f88a479::t_003a584fc912e7 10,174
+  s_5723da6f88a479::t_64fe79278aa382 29-30,110-113
+packages/core/src/server/sync/index.ts
+  s_5723da6f88a479::t_747165cdca535d 7,13
+  s_5723da6f88a479::t_2b1e25fd1fa121 16
+  s_5723da6f88a479::t_0274a9f2352ec0 42
+packages/core/src/client/router/use-sync-stream.ts
+  s_5723da6f88a479::t_dc3ea77d1e15be 45
+  s_5723da6f88a479::t_8cc8736a2d0aa1 33-34,36-37,40,46,94,183
+  s_5723da6f88a479::t_7d76dbcf7392ac 44
+packages/core/tests/runtime/browser-events/browser-events-client.test.ts
+  s_5723da6f88a479::t_86d399f10901fa 327,366-368
+  s_5723da6f88a479::t_6d9d16d15f165b 127,130,133,308-326,328-356
+  s_5723da6f88a479::t_5b398f41cbfc00 47-49,167-169,195-197,236-238,285-287,362
+  s_5723da6f88a479::t_8d28b7c2d69901 357-360
+packages/core/src/server/render/document.tsx
+  s_5723da6f88a479::t_f1f5aea99ea00e 14,25,28,44
+CHANGELOG.md
+  s_5723da6f88a479::t_fb7b571ec3719b 9-11
+packages/core/src/server/render/assemble.ts
+  s_5723da6f88a479::t_f1f5aea99ea00e 4,162-163,167
+packages/core/README.md
+  s_5723da6f88a479::t_e546e05f497337 74-102
+packages/core/src/build/hydrate.ts
+  s_5723da6f88a479::t_8cc8736a2d0aa1 203,278
+packages/core/tests/support/production-app.ts
+  s_5723da6f88a479::t_86d399f10901fa 15
+  s_5723da6f88a479::t_d82d55c196db82 64,79-80,84,159-160
+  s_5723da6f88a479::t_7a66df6730ae14 226
+packages/core/src/server/sync/config.ts
+  s_5723da6f88a479::t_6cc076caf7f359 20-64,67,74-76,78-83
+packages/core/tests/runtime/sync/sync-stream.test.ts
+  s_5723da6f88a479::t_8d41afdcfe7b22 98-107,112-125,129-138,142
+  s_5723da6f88a479::t_86d399f10901fa 108-111,126-128,139-141
+  s_5723da6f88a479::t_7e9bf688d3c45c 1-21,24-97
+  s_5723da6f88a479::t_9d58a6fa008def 22-23
+packages/core/src/server/browser-events/sync-events.ts
+  s_5723da6f88a479::t_747165cdca535d 1-178
+packages/core/src/furin.ts
+  s_5723da6f88a479::t_0274a9f2352ec0 32-37,162-164,259,261,322,324,332,409,412,414
+packages/core/tests/support/router.ts
+  s_5723da6f88a479::t_003a584fc912e7 70-71,94
+packages/core/tests/client/sync/remote-sync.test.tsx
+  s_5723da6f88a479::t_86d399f10901fa 31-33,48-50
+  s_5723da6f88a479::t_d6c7ed50caa61e 1-30,34-47,51-59
+packages/core/tests/support/event-source.ts
+  s_5723da6f88a479::t_f77f461af07047 34-39
+  s_5723da6f88a479::t_8f8f9c4a6faadc 5-33,40-50,52-65,67-78,80-81
+  s_5723da6f88a479::t_516371608c7cf2 1-4,51,66,79
+packages/core/src/server/instance.ts
+  s_5723da6f88a479::t_6cc076caf7f359 32-33,72
+  s_5723da6f88a479::t_f1f5aea99ea00e 91
+packages/core/src/client/router/provider.tsx
+  s_5723da6f88a479::t_8cc8736a2d0aa1 84,371-379
+packages/core/src/client/router/types.ts
+  s_5723da6f88a479::t_8cc8736a2d0aa1 492-493
+apps/docs/src/content/docs/sync.mdx
+  s_5723da6f88a479::t_46026c34f46b47 52,811-896
+packages/core/src/server/browser-events/plugin.ts
+  s_5723da6f88a479::t_3db5d93fca6e6e 150,289
+  s_5723da6f88a479::t_747165cdca535d 17-23
+  s_5723da6f88a479::t_ac3ba3d36a029e 4,12,28,33-34,85-115,122,126-129
+  s_5723da6f88a479::t_d56b3779240a58 278,280,282,291-293
+packages/core/src/server/sync/sync-stream.ts
+  s_5723da6f88a479::t_747165cdca535d 1-12,23-27,29-30,32-34,49-52
+  s_5723da6f88a479::t_3bcd468e9521f0 13-22,28,31,35-48
+packages/core/src/server/prod/runtime.ts
+  s_5723da6f88a479::t_3db5d93fca6e6e 22,53-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "91f7df970f1f9f11bafa1682223e6f99f329e548",
+  "prompts": {},
+  "sessions": {
+    "s_5723da6f88a479": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "376cffc0-cce3-4fc1-92bb-b8fd5d3875df",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
