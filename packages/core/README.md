@@ -88,6 +88,10 @@ new Elysia().use(furinSync(sync)).use(furinSyncStream(sync)).use(routes);
 ```ts
 // Furin app — knows only API_URL and proxies /api/* to it
 new Elysia()
+  .all("/api/*", ({ request }) => {
+    const url = new URL(request.url);
+    return fetch(`${process.env.API_URL}${url.pathname.slice(4)}${url.search}`, request);
+  })
   .use(await furin({ style: "nextjs", sync: { remote: "/api/_furin/sync" } }))
   .listen(3000);
 ```
