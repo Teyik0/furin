@@ -29,7 +29,12 @@ import {
   dispatchNativeRoute,
   renderNotFound,
 } from "./server/router/dispatch.ts";
-import { type FurinSyncOption, resolveSyncPath } from "./server/sync/config.ts";
+import {
+  type FurinSyncOption,
+  isRemoteSync,
+  resolveRemoteSync,
+  resolveSyncPath,
+} from "./server/sync/config.ts";
 import { bindSyncValidation } from "./server/sync/validation.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
@@ -154,8 +159,9 @@ export interface FurinOptions {
   style: RouteStyle;
   /**
    * Configures Furin's sync event stream with the required adapter. The
-   * optional `path` defaults to `/_furin/sync`. Omit this option or pass
-   * `false` to disable sync.
+   * optional `path` defaults to `/_furin/sync`. Pass `{ remote }` instead
+   * when a separate API serves Sync with `furinSyncStream(sync)`: this app then
+   * holds no adapter. Omit this option or pass `false` to disable sync.
    */
   sync?: FurinSyncOption;
 }
@@ -250,7 +256,9 @@ async function createFurinApp(options: FurinOptions): Promise<{
   // All per-app runtime state (build ID, caches, template, sync path) hangs
   // off this object; the plugin's closures bind requests to it.
   const instance = createInstance(prefix, normalizedPagesDir);
+  const localSync = sync && !isRemoteSync(sync) ? sync : undefined;
   instance.syncPath = resolveSyncPath(sync);
+  instance.syncUrl = sync && isRemoteSync(sync) ? resolveRemoteSync(sync).url : undefined;
   const loggerPlugin = createLoggerPlugin(
     instance,
     logger,
@@ -311,9 +319,9 @@ async function createFurinApp(options: FurinOptions): Promise<{
     })
     .use(mode.plugins)
     .use(
-      sync
+      localSync
         ? (await import("./server/sync/stream.ts")).createRuntimeSyncChangesPlugin(
-            sync,
+            localSync,
             development
           )
         : new Elysia()
@@ -321,7 +329,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
     .decorate(FURIN_RENDER_DECORATOR, dispatchNativeRoute)
     .use(mode.nativeRoutes)
     .use(createNotFoundHandling(instance));
-  return { app, hasSync: Boolean(sync), instance };
+  return { app, hasSync: Boolean(localSync), instance };
 }
 
 /** Parent applications and the prefixes their Furin plugins claim. */
@@ -398,9 +406,12 @@ export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
 export {
   createLocalSyncClient,
+  type FurinRemoteSyncOptions,
   type FurinSyncOption,
   type FurinSyncOptions,
+  type FurinSyncStreamOptions,
   furinSync,
+  furinSyncStream,
   invalidateSync,
   type LocalSyncClientOptions,
   type SyncAdapter,

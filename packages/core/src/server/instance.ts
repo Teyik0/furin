@@ -29,6 +29,8 @@ export interface FurinInstance {
   readonly state: Map<symbol, unknown>;
   /** Logical durable sync path (unprefixed) injected into HTML, or undefined. */
   syncPath: string | undefined;
+  /** Base URL of a remote Sync API (`furin({ sync: { remote } })`), or undefined. */
+  syncUrl: string | undefined;
 }
 
 interface RuntimeScope {
@@ -67,6 +69,7 @@ export function createInstance(prefix: string, pagesDir: string): FurinInstance 
     prefix,
     state: new Map(),
     syncPath: undefined,
+    syncUrl: undefined,
   };
 }
 
@@ -85,6 +88,7 @@ export function defaultInstanceBucket(): FurinInstance {
       prefix: "",
       state: new Map(),
       syncPath: undefined,
+      syncUrl: undefined,
     };
   }
   return _defaultInstance;

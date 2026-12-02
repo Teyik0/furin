@@ -1,7 +1,6 @@
 import { expect, jest, test } from "bun:test";
 import {
   browserEventsClientSource,
-  browserEventsSseClientSource,
   installBrowserEventsRuntime,
 } from "../../../src/client/browser-events-runtime.ts";
 import { installDom, uninstallDom } from "../../support/dom.ts";
@@ -45,12 +44,9 @@ test.each(["ws", "sse"] as const)(
       return Promise.resolve(new Response(null, { status: valid ? 200 : 401 }));
     }) as typeof fetch;
     try {
-      installBrowserEventsRuntime(
-        window,
-        "http://localhost:3000/_furin/events/client.js",
-        transport === "sse" ? "sse" : undefined,
-        true
-      );
+      installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+        { sync: true, transport, url: null },
+      ]);
       const runtime = (window as typeof window & { [RUNTIME_KEY]: BrowserEventRuntime })[
         RUNTIME_KEY
       ];
@@ -128,11 +124,13 @@ class TestEventSource extends EventTarget {
   static readonly instances: TestEventSource[] = [];
 
   readonly url: string;
+  readonly withCredentials: boolean;
   readyState = TestEventSource.CONNECTING;
 
-  constructor(url: string | URL) {
+  constructor(url: string | URL, init?: EventSourceInit) {
     super();
     this.url = String(url);
+    this.withCredentials = init?.withCredentials === true;
     TestEventSource.instances.push(this);
   }
 
@@ -166,7 +164,9 @@ test.serial("SSE reconnects after the stream closes permanently", async () => {
   const originalEventSource = window.EventSource;
   window.EventSource = TestEventSource as unknown as typeof EventSource;
   try {
-    installBrowserEventsRuntime(window, "https://example.com/_furin/events/client.js", "sse");
+    installBrowserEventsRuntime(window, "https://example.com/_furin/events/client.js", [
+      { sync: false, transport: "sse", url: null },
+    ]);
     const [first] = TestEventSource.instances;
     first?.open();
     first?.fail();
@@ -192,7 +192,9 @@ test.serial("SSE browser events reconnect and keep the sync subscription", async
   window.EventSource = TestEventSource as unknown as typeof EventSource;
 
   try {
-    installBrowserEventsRuntime(window, "https://example.com/admin/_furin/events/client.js", "sse");
+    installBrowserEventsRuntime(window, "https://example.com/admin/_furin/events/client.js", [
+      { sync: false, transport: "sse", url: null },
+    ]);
     const runtime = (window as typeof window & { [RUNTIME_KEY]?: BrowserEventRuntime })[
       RUNTIME_KEY
     ];
@@ -231,7 +233,9 @@ test.serial("browser event consumers share one multiplexed connection", async ()
   window.WebSocket = TestWebSocket as unknown as typeof WebSocket;
 
   try {
-    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js");
+    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+      { sync: false, transport: "ws", url: null },
+    ]);
     const runtime = (window as typeof window & { [RUNTIME_KEY]?: BrowserEventRuntime })[
       RUNTIME_KEY
     ];
@@ -278,7 +282,9 @@ test.serial("browser event status returns to connecting when a cached page resum
   window.WebSocket = TestWebSocket as unknown as typeof WebSocket;
 
   try {
-    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js");
+    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+      { sync: false, transport: "ws", url: null },
+    ]);
     const runtime = (window as typeof window & { [RUNTIME_KEY]?: BrowserEventRuntime })[
       RUNTIME_KEY
     ];
@@ -299,14 +305,66 @@ test.serial("browser event status returns to connecting when a cached page resum
   }
 });
 
+test.serial("a remote Sync keeps development diagnostics on this app's own socket", async () => {
+  installDom();
+  TestWebSocket.instances.length = 0;
+  TestEventSource.instances.length = 0;
+  const originalSocket = window.WebSocket;
+  const originalSource = window.EventSource;
+  const originalFetch = window.fetch;
+  window.WebSocket = TestWebSocket as unknown as typeof WebSocket;
+  window.EventSource = TestEventSource as unknown as typeof EventSource;
+  const checks: { init: RequestInit | undefined; url: string }[] = [];
+  window.fetch = ((input, init) => {
+    checks.push({ init, url: String(input) });
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }) as typeof fetch;
+  try {
+    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+      { sync: false, transport: "ws", url: null },
+      { sync: true, transport: "sse", url: "https://api.example.com/_furin/sync/events" },
+    ]);
+    const runtime = (window as typeof window & { [RUNTIME_KEY]: BrowserEventRuntime })[RUNTIME_KEY];
+    await Bun.sleep(10);
+    const [socket] = TestWebSocket.instances;
+    const [source] = TestEventSource.instances;
+    expect(socket?.url).toBe("ws://localhost:3000/_furin/events");
+    expect(source?.url).toBe("https://api.example.com/_furin/sync/events");
+    expect(source?.withCredentials).toBe(true);
+    expect(checks.map(({ init, url }) => [url, init?.method, init?.credentials])).toEqual([
+      ["https://api.example.com/_furin/sync/events", "HEAD", "include"],
+    ]);
+
+    socket?.open();
+    source?.open();
+    const received: BrowserEventEnvelope[] = [];
+    runtime.subscribe("diagnostic", (event) => received.push(event));
+    runtime.subscribe("sync", (event) => received.push(event));
+    socket?.receive({ channel: "diagnostic", data: { kind: "clear" }, version: 1 });
+    source?.receive({ channel: "sync", data: { cursor: "3" }, version: 1 });
+    expect(received.map((event) => event.channel)).toEqual(["diagnostic", "sync"]);
+
+    // Signing out pauses the remote Sync only; diagnostics stay connected.
+    runtime.setSyncAuthentication(false);
+    expect(source?.readyState).toBe(TestEventSource.CLOSED);
+    expect(socket?.readyState).toBe(TestWebSocket.OPEN);
+  } finally {
+    window.dispatchEvent(new window.Event("pagehide"));
+    Reflect.deleteProperty(window, RUNTIME_KEY);
+    window.fetch = originalFetch;
+    window.WebSocket = originalSocket;
+    window.EventSource = originalSource;
+    await uninstallDom();
+  }
+});
+
 test("browser event client source is a self-contained module", () => {
-  const source = browserEventsClientSource();
-  const sseSource = browserEventsSseClientSource();
+  const source = browserEventsClientSource([{ sync: false, transport: "ws", url: null }]);
   const transpiler = new Bun.Transpiler({ loader: "js" });
 
   expect(() => transpiler.transformSync(source)).not.toThrow();
-  expect(() => transpiler.transformSync(sseSource)).not.toThrow();
-  expect(source).toContain("(window, import.meta.url, undefined, false)");
-  expect(sseSource).toContain('(window, import.meta.url, "sse", true)');
+  expect(source).toContain(
+    '(window, import.meta.url, [{"sync":false,"transport":"ws","url":null}])'
+  );
   expect(source).not.toContain("browser-events-client");
 });

@@ -81,6 +81,7 @@ export function RouterProvider({
   defaultPreloadStaleTime,
   prefetchCacheSize,
   syncPath,
+  syncUrl,
 }: RouterProviderProps): React.ReactElement {
   const initialDocumentState = useDocumentState();
   const [queries] = useState(() => {
@@ -367,7 +368,15 @@ export function RouterProvider({
     invalidatePath: invalidatePrefetch,
     invalidationRefresh,
   });
-  useSyncStream({ autoRefresh, basePath, controller, invalidationRefresh, queries, syncPath });
+  useSyncStream({
+    autoRefresh,
+    basePath,
+    controller,
+    invalidationRefresh,
+    queries,
+    syncPath,
+    syncUrl,
+  });
 
   // The query store and resolved deferred promises are mutable sources outside
   // React; queryRevision and deferredRevision are the keys that invalidate them.

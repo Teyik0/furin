@@ -49,6 +49,7 @@ new Elysia()
 - `principal` must authenticate the request and return a stable, non-empty identity, for example by verifying a signed session as `requireUser` does above. It scopes idempotency keys, so two users can safely use the same client-generated key, and the same callback authorizes journal recovery. Never return an unverified header or a client-supplied user ID: hashing a principal separates journal entries but does not authenticate a request.
 - Passing `sync` to `furin()` mounts the change endpoints and injects the browser event transport.
 - The optional `path` property moves the durable endpoints from `/_furin/sync`; with `path: "/_internal/sync"`, catch-up is served at `/_internal/sync/changes`. Browser notifications always use `/_furin/events` under the Furin instance prefix.
+- When the database and every write belong to a separate API and the Furin app must not hold the adapter, see [Separate API](#separate-api).
 
 `mutation()` validates and normalizes its response with the guards and models of the final application. The application that mounts `furin({ sync })` is bound automatically. Without Furin (standalone Elysia), or when you remount a complete application under another root and call `handle()` on it, install `furinSync(sync)` on that final root as well. A mutation reached through an unbound root is rejected before the business callback runs; Furin never commits using only a child's response schema.
 
@@ -807,6 +808,92 @@ Bursts of commits are coalesced: each server process wakes its browsers at most 
 The wake-up transport is best-effort. Correctness comes from the durable adapter journal and cursor catch-up, so a missed browser event or notifier outage delays discovery but does not lose committed changes.
 
 On Bun servers, sync, development diagnostics, and DevTools share one versioned `/_furin/events` WebSocket per page. The Vercel adapter streams sync notifications over Server-Sent Events through its HTTP handler. The browser reconnects when the event stream closes and catches up through the journal. Use the `furinSync` Eden plugin and the router rather than either internal endpoint.
+With [`sync: { remote }`](#separate-api), the browser reads notifications and changes from the API instead; development diagnostics and DevTools keep this app's own `/_furin/events` connection.
+
+## Separate API
+
+Use this topology when an Elysia API owns the database, the authentication session and every write, and the Furin app that renders pages must not receive the database URL or the sync secret. The API runs the whole Sync runtime; the app only tells browsers where to read it.
+
+```text
+browser ── pages, /_furin/events/client.js ──▶ Furin app (no adapter, no database)
+   │                                              │ /api/* proxy (optional)
+   └── /api/_furin/sync/events, /changes ─────────┴──▶ API: furinSync + furinSyncStream ──▶ database
+```
+
+On the API, compose `furinSyncStream(sync)` with the same `sync` object as `furinSync(sync)`:
+
+```ts
+// api/src/server.ts — owns DATABASE_URL and FURIN_SYNC_SECRET
+import { Elysia } from "elysia";
+import { furinSync, furinSyncStream } from "@teyik0/furin/sync";
+import { sync } from "./sync"; // adapter, notifier, principal, secret
+import { routes } from "./routes";
+
+new Elysia()
+  .use(furinSync(sync))
+  .use(furinSyncStream(sync))
+  .use(routes)
+  .listen(3001);
+```
+
+On the Furin app, replace the runtime with its location:
+
+```ts
+// dashboard/src/server.ts — knows only API_URL
+import { Elysia } from "elysia";
+import { furin } from "@teyik0/furin";
+
+const apiUrl = process.env.API_URL;
+
+new Elysia()
+  // Same-origin proxy: browser cookies stay first-party.
+  .all("/api/*", ({ request }) => {
+    const url = new URL(request.url);
+    return fetch(`${apiUrl}${url.pathname.slice(4)}${url.search}`, request);
+  })
+  .use(await furin({ style: "nextjs", sync: { remote: "/api/_furin/sync" } }))
+  .listen(3000);
+```
+
+`furinSyncStream(sync)` serves, under `sync.path` (default `/_furin/sync`):
+
+| Endpoint | Purpose |
+|---|---|
+| `HEAD <path>/events` | `200` for an authenticated principal, `401` otherwise |
+| `GET <path>/events` | Server-Sent Events: the principal's journal cursor on connect and after each commit |
+| `GET <path>/changes?after=&limit=` | The journal page after a cursor, as served by `furin({ sync })` |
+
+Every endpoint resolves the principal with `sync.principal` and answers `401` without one. Each stream is bounded per principal, sends a heartbeat, honors the [connection-validity hook](#connection-validity) and closes after 60 seconds; the browser then reconnects and catches up from its cursor. Any write committed by `furinSync` on the API reaches the tab: a route called by the tab, an AI tool replaying a route in the API process, an MCP client, a webhook, another administrator, or [`invalidateSync`](#invalidate-outside-a-request).
+
+`sync.remote` is the API's sync base URL:
+
+- **A path from the app origin** (`"/api/_furin/sync"`): the recommended setup. Requests go through your proxy, so session cookies stay first-party and no CORS is involved. The path is used as is, without the app's `prefix`.
+- **An absolute URL** (`"https://api.example.com/_furin/sync"`): the browser sends credentials (`credentials: "include"`, `withCredentials`). List the app's origin on the API, which then answers the sync endpoints with `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials` and `Access-Control-Expose-Headers: x-furin-sync-session`, refusals included. Other cross-origin requests get `403`. The session cookie must reach the API: same site, or `SameSite=None; Secure`.
+
+```ts
+.use(furinSyncStream(sync, { origins: ["https://dashboard.example.com"] }))
+```
+
+The proxy must relay the request's cookies and abort signal, return the API response with its headers (`x-furin-query`, `x-furin-queries`, `x-furin-sync-session`) and stream its body without buffering. Returning `fetch(...)`, as above, does all four. A live query's identity is the API route's pattern, reported by that header, so the proxy's `/api` prefix does not affect invalidation.
+
+### Transports
+
+The default transport is Server-Sent Events through `<remote>/events`. Behind a proxy on a serverless platform, each open tab keeps one function invocation streaming, renewed every 60 seconds. Where that duration is billed, poll the journal instead:
+
+```ts
+furin({
+  style: "nextjs",
+  sync: { remote: "/api/_furin/sync", transport: "poll", interval: 5000 },
+});
+```
+
+- Each visible tab reads `<remote>/changes` every `interval` milliseconds (at least `1000`): one short request, no open connection. Hidden tabs skip their reads until visible again; a change appears after at most one interval.
+- The API still mounts `furinSyncStream(sync)`; polling only uses `/changes`, and the connection-validity hook does not apply.
+- WebSocket is not offered for a remote Sync: a fetch proxy cannot relay an upgrade, and serverless functions do not hold sockets.
+
+### Authentication
+
+A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/changes` when polling). The runtime then clears Sync's cached queries, stops, and does not retry; after the application refreshes its session, `router.refresh()` or a full navigation resumes. Network failures retry with bounded exponential backoff and catch up from the last journal cursor.
 
 ## Adapter Choice
 

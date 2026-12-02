@@ -67,6 +67,8 @@ export interface RenderRouterOptions {
   initialMatch: LoadedClientRoute | null;
   routes: ClientRoute[];
   syncPath: string | undefined;
+  /** Base URL of a remote Sync API, as `furin({ sync: { remote } })` emits it. */
+  syncUrl?: string;
   /** Wraps the RouterProvider element, e.g. in a context provider. */
   wrap: ((router: ReactElement) => ReactElement) | undefined;
 }
@@ -89,6 +91,7 @@ export async function renderRouter(options: RenderRouterOptions): Promise<Render
     root: null,
     routes: options.routes,
     syncPath: options.syncPath,
+    syncUrl: options.syncUrl,
   });
   await act(async () => {
     root.render(options.wrap ? options.wrap(router) : router);

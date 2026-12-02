@@ -13,6 +13,7 @@ import { developmentPagePorts } from "../router/hmr.ts";
 import { buildRouteMatcher } from "../router/patterns.ts";
 import { createSearchRouteMetadata } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { isRemoteSync, resolveRemoteSync } from "../sync/config.ts";
 import type { DevelopmentRouteSnapshot, DevGraph } from "./graph.ts";
 
 /** Routes never import their layouts, so the import graph can't tell what wraps a page. */
@@ -318,8 +319,9 @@ export async function createDevRuntime(
     : new Elysia();
   const browserEvents = (await import("../browser-events/plugin.ts")).createBrowserEventsPlugin({
     development: instance.development,
+    remote: sync && isRemoteSync(sync) ? resolveRemoteSync(sync) : undefined,
     sources: createDevelopmentBrowserEventSources(instance, devDiagnosticStore(instance)),
-    sync: sync || undefined,
+    sync: sync && !isRemoteSync(sync) ? sync : undefined,
   });
 
   return {

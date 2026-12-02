@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Remote sync** — `furin({ sync: { remote: "/api/_furin/sync" } })` lets a Furin app follow a Sync runtime that lives in a separate Elysia API: the app holds no adapter, database URL or sync secret. On the API, `furinSyncStream(sync)` from `@teyik0/furin/sync` serves `HEAD|GET <sync.path>/events` (Server-Sent Events) and `GET <sync.path>/changes`, authenticated by `sync.principal` (`401` when signed out). Browsers open the stream and catch up from the API's journal, so a write made outside the tab (AI tool, MCP client, webhook, another user) refreshes `.live` queries. `remote` is a path from the app origin (through a same-origin proxy) or an absolute URL read with credentials, for origins listed in `furinSyncStream(sync, { origins })`. `{ transport: "poll", interval }` reads `/changes` periodically instead of holding a stream. Development diagnostics and DevTools keep the app's own `/_furin/events` connection.
+
 ## [0.9.0-alpha.6] — 2026-11-28
 
 ### Fixed

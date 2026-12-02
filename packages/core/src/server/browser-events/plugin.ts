@@ -1,33 +1,37 @@
 import { type AnyElysia, type Context, Elysia } from "elysia";
 import { websocket } from "elysia/websocket";
 import {
+  type BrowserEventEndpoint,
   browserEventsClientSource,
-  browserEventsSseClientSource,
 } from "../../client/browser-events-runtime.ts";
 import {
   BROWSER_EVENT_PROTOCOL_VERSION,
   type BrowserEventEnvelope,
 } from "../../shared/browser-events.ts";
 import { forbiddenDevelopmentRequest } from "../dev/request-security.ts";
-import type { FurinSyncOptions } from "../sync/config.ts";
+import type { FurinSyncOptions, RemoteSyncEndpoint } from "../sync/config.ts";
 import { createSyncConnectionLifetime, verifiedSyncPrincipal } from "../sync/connection.ts";
 import { prepareSyncRuntime } from "../sync/runtime.ts";
 import { subscribeSyncCursor } from "../sync/stream.ts";
 import { registerBrowserEventConnection, unregisterBrowserEventConnection } from "./shutdown.ts";
+import {
+  createConnectionCapacity,
+  createSyncEventStreamHandler,
+  HEARTBEAT_INTERVAL_MS,
+  serialized,
+  syncAuthenticationResponse,
+} from "./sync-events.ts";
 import type { BrowserEventSource, BrowserEventSubscription } from "./types.ts";
 
 const CLIENT_PATH = "/_furin/events/client.js";
 const SOCKET_PATH = "/_furin/events";
-const HEARTBEAT_INTERVAL_MS = 30_000;
-const SSE_CONNECTION_LIFETIME_MS = 60_000;
-const MAX_BROWSER_EVENT_CONNECTIONS = 100;
-const MAX_BROWSER_EVENT_CONNECTIONS_PER_PEER = 10;
-const SSE_CLIENT_SOURCE = browserEventsSseClientSource();
-const SSE_ENCODER = new TextEncoder();
+const SSE_CLIENT_SOURCE = browserEventsClientSource([{ sync: true, transport: "sse", url: null }]);
 
 interface BrowserEventsPluginOptions {
   /** Mode of the runtime serving these events. */
   development: boolean;
+  /** Sync served by a separate API; exclusive with `sync`. */
+  remote?: RemoteSyncEndpoint;
   sources?: readonly BrowserEventSource[];
   sync?: FurinSyncOptions;
 }
@@ -45,35 +49,6 @@ interface ConnectionState {
 type BrowserEventPeer =
   | { key: string; sync: false }
   | { key: string; sync: true; context: Context };
-
-/** Bounds connections globally and per peer so one client cannot take the whole capacity. */
-function createConnectionCapacity() {
-  const peers = new Map<string, number>();
-  let total = 0;
-  return {
-    full: (key: string): boolean =>
-      total >= MAX_BROWSER_EVENT_CONNECTIONS ||
-      (peers.get(key) ?? 0) >= MAX_BROWSER_EVENT_CONNECTIONS_PER_PEER,
-    acquire(key: string): () => void {
-      total += 1;
-      peers.set(key, (peers.get(key) ?? 0) + 1);
-      let held = true;
-      return () => {
-        if (!held) {
-          return;
-        }
-        held = false;
-        total -= 1;
-        const remaining = (peers.get(key) ?? 1) - 1;
-        if (remaining === 0) {
-          peers.delete(key);
-        } else {
-          peers.set(key, remaining);
-        }
-      };
-    },
-  };
-}
 
 function peerAddressKey(request: Request, server: Bun.Server<unknown> | null | undefined): string {
   return `address:${server?.requestIP(request)?.address ?? "unknown"}`;
@@ -107,19 +82,51 @@ function forbiddenBrowserRequest(
   }
 }
 
-function serialized(event: BrowserEventEnvelope): string {
-  return JSON.stringify(event);
+function remoteBrowserEventEndpoint(remote: RemoteSyncEndpoint): BrowserEventEndpoint {
+  const url = `${remote.url}/events`;
+  return remote.transport === "poll"
+    ? { interval: remote.interval, sync: true, transport: "poll", url }
+    : { sync: true, transport: "sse", url };
+}
+
+function clientModuleResponse(source: string): Response {
+  return new Response(source, {
+    headers: {
+      "cache-control": "no-store",
+      "content-type": "text/javascript; charset=utf-8",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+/** Production app whose Sync is served by a separate API: it only ships the browser runtime. */
+export function createRemoteSyncClientPlugin({
+  development,
+  remote,
+}: {
+  development: boolean;
+  remote: RemoteSyncEndpoint;
+}): AnyElysia {
+  const source = browserEventsClientSource([remoteBrowserEventEndpoint(remote)]);
+  return new Elysia({ name: "furin-browser-events-remote-sync" }).get(
+    CLIENT_PATH,
+    ({ request, server }) =>
+      forbiddenBrowserRequest(request, server, development) ?? clientModuleResponse(source)
+  );
 }
 
 export function createBrowserEventsPlugin(options: BrowserEventsPluginOptions): AnyElysia {
   const connections = new Map<string, ConnectionState>();
   const capacity = createConnectionCapacity();
   const peers = new WeakMap<Request, BrowserEventPeer>();
-  const { development, sources = [], sync } = options;
+  const { development, remote, sources = [], sync } = options;
   if (sync) {
     prepareSyncRuntime(sync, development);
   }
-  const clientSource = browserEventsClientSource(sync !== undefined);
+  const clientSource = browserEventsClientSource([
+    { sync: sync !== undefined, transport: "ws", url: null },
+    ...(remote ? [remoteBrowserEventEndpoint(remote)] : []),
+  ]);
   const authenticate = async (context: Context): Promise<Response> => {
     const forbidden = forbiddenBrowserRequest(context.request, context.server, development);
     if (forbidden) {
@@ -140,13 +147,7 @@ export function createBrowserEventsPlugin(options: BrowserEventsPluginOptions): 
       if (forbidden) {
         return forbidden;
       }
-      return new Response(clientSource, {
-        headers: {
-          "cache-control": "no-store",
-          "content-type": "text/javascript; charset=utf-8",
-          "x-content-type-options": "nosniff",
-        },
-      });
+      return clientModuleResponse(clientSource);
     })
     .head(SOCKET_PATH, (context) => authenticate(context as Context))
     .ws(SOCKET_PATH, {
@@ -274,146 +275,22 @@ export function createSseBrowserEventsPlugin({
   sync: FurinSyncOptions;
 }): AnyElysia {
   prepareSyncRuntime(sync, development);
-  const capacity = createConnectionCapacity();
+  const stream = createSyncEventStreamHandler(sync, development);
   return new Elysia({ name: "furin-browser-events-sse" })
-    .head(SOCKET_PATH, async (context) => {
+    .head(SOCKET_PATH, (context) => {
       const forbidden = forbiddenBrowserRequest(context.request, context.server, development);
-      if (forbidden) {
-        return forbidden;
-      }
-      return new Response(null, {
-        status: (await verifiedSyncPrincipal(sync, context as Context)) === undefined ? 401 : 200,
-        headers: { "cache-control": "no-store" },
-      });
+      return forbidden ?? syncAuthenticationResponse(sync, context as Context);
     })
     .get(CLIENT_PATH, ({ request, server }) => {
       const forbidden = forbiddenBrowserRequest(request, server, development);
       if (forbidden) {
         return forbidden;
       }
-      return new Response(SSE_CLIENT_SOURCE, {
-        headers: {
-          "cache-control": "no-store",
-          "content-type": "text/javascript; charset=utf-8",
-          "x-content-type-options": "nosniff",
-        },
-      });
+      return clientModuleResponse(SSE_CLIENT_SOURCE);
     })
-    .get(SOCKET_PATH, async (context) => {
-      const { request, server } = context;
-      const forbidden = forbiddenBrowserRequest(request, server, development);
-      if (forbidden) {
-        return forbidden;
-      }
-      const principal = await verifiedSyncPrincipal(sync, context as Context);
-      if (principal === undefined) {
-        return new Response("Unauthorized", { status: 401 });
-      }
-      const key = `principal:${principal}`;
-      if (capacity.full(key)) {
-        return new Response("retry: 5000\n\n", {
-          headers: {
-            "cache-control": "no-cache, no-transform",
-            "content-type": "text/event-stream; charset=utf-8",
-          },
-        });
-      }
-
-      let release = (): void => undefined;
-      const stream = new ReadableStream<Uint8Array>({
-        cancel() {
-          release();
-        },
-        start(controller) {
-          let closed = false;
-          let subscription: BrowserEventSubscription | undefined;
-          let lifetime: ReturnType<typeof setTimeout> | undefined;
-          let access: ReturnType<typeof createSyncConnectionLifetime> | undefined;
-          const send = (event: BrowserEventEnvelope): void => {
-            if (!closed) {
-              controller.enqueue(SSE_ENCODER.encode(`data: ${serialized(event)}\n\n`));
-            }
-          };
-          const heartbeat = setInterval(() => {
-            if (!closed) {
-              controller.enqueue(SSE_ENCODER.encode(": ping\n\n"));
-            }
-          }, HEARTBEAT_INTERVAL_MS);
-          heartbeat.unref?.();
-          const finish = (): void => {
-            if (closed) {
-              return;
-            }
-            release();
-            controller.close();
-          };
-          const onAbort = finish;
-          const releaseCapacity = capacity.acquire(key);
-          release = () => {
-            if (closed) {
-              return;
-            }
-            closed = true;
-            clearInterval(heartbeat);
-            if (lifetime) {
-              clearTimeout(lifetime);
-            }
-            request.signal.removeEventListener("abort", onAbort);
-            access?.close();
-            subscription?.unsubscribe();
-            releaseCapacity();
-          };
-          request.signal.addEventListener("abort", onAbort, { once: true });
-          if (request.signal.aborted) {
-            finish();
-            return;
-          }
-          // Platforms invoking app.handle() may not expose request cancellation; bound the subscription.
-          lifetime = setTimeout(finish, SSE_CONNECTION_LIFETIME_MS);
-          lifetime.unref?.();
-          controller.enqueue(SSE_ENCODER.encode(": connected\n\n"));
-          access = createSyncConnectionLifetime(sync, context as Context, () => {
-            send({
-              channel: "sync",
-              data: { context: "changed" },
-              version: BROWSER_EVENT_PROTOCOL_VERSION,
-            });
-            finish();
-          });
-          access
-            .acquire()
-            .then(() =>
-              closed
-                ? undefined
-                : subscribeSyncCursor(sync, development, (cursor) =>
-                    send({
-                      channel: "sync",
-                      data: { cursor },
-                      version: BROWSER_EVENT_PROTOCOL_VERSION,
-                    })
-                  )
-            )
-            .then((next) => {
-              if (!next) {
-                return;
-              }
-              if (closed) {
-                next.unsubscribe();
-              } else {
-                subscription = next;
-              }
-            })
-            .catch(() => {
-              finish();
-            });
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          "cache-control": "no-cache, no-transform",
-          "content-type": "text/event-stream; charset=utf-8",
-        },
-      });
+    .get(SOCKET_PATH, (context) => {
+      const forbidden = forbiddenBrowserRequest(context.request, context.server, development);
+      return forbidden ?? stream(context as Context);
     });
 }
 

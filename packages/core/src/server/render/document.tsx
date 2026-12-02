@@ -11,7 +11,7 @@ import { isJsonObject } from "../../shared/compact-json.ts";
 import { serializeRouteFrames } from "../../shared/route-frame.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import { currentInstance } from "../instance.ts";
-import { getSyncPath } from "../sync/config.ts";
+import { getSyncClientConfig } from "../sync/config.ts";
 import { safeJson } from "./shell.ts";
 
 export function withDocumentState(
@@ -22,10 +22,10 @@ export function withDocumentState(
   nonce?: string,
   jsonCompatible?: boolean
 ): ReactNode {
-  const syncPath = getSyncPath();
+  const syncConfig = getSyncClientConfig();
   const browserEventsClientPath = `${currentInstance().prefix}/_furin/events/client.js`;
   const resolvedAssets =
-    syncPath === undefined || assets.frameworkModules.includes(browserEventsClientPath)
+    syncConfig === undefined || assets.frameworkModules.includes(browserEventsClientPath)
       ? assets
       : {
           ...assets,
@@ -41,7 +41,7 @@ export function withDocumentState(
     head,
     nonce,
     routeFrames,
-    syncJson: syncPath === undefined ? undefined : safeJson({ path: syncPath }),
+    syncJson: syncConfig === undefined ? undefined : safeJson(syncConfig),
   };
   const queries = new QueryStore(undefined);
   queries.hydrate((data as { __furinQueries?: QuerySeed[] } | undefined)?.__furinQueries ?? []);

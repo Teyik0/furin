@@ -71,3 +71,32 @@ listening `server.js` output remains unchanged. Explicit output is Bun-only;
 ## Replayable mutations
 
 Install `furinSync(sync)` on an Elysia API plugin to make mutations idempotent and replayable by default, and pass the same explicit runtime to `furin({ sync })`. Send an `Idempotency-Key` on every mutation handled by `furinSync()`; routes using `idempotent: false` or `furinInvalidate()` without `furinSync()` do not require one. Use `idempotent: false` for payments, uploads, streams, and other non-replayable effects: their invalidations still apply and broadcast. SQLite `:memory:` is available for development and tests but rejected in production. Use file-backed SQLite for one host, or PostgreSQL/Redis for multi-host replicas. Adapters ship as isolated `@teyik0/furin/sync/*` subpaths.
+
+## Remote sync: Furin app + separate API
+
+When an Elysia API owns the database, the session and every write, keep the
+whole Sync runtime there and give the Furin app only its location. The app then
+holds no adapter, database URL or sync secret.
+
+```ts
+// API — owns DATABASE_URL and the sync secret
+import { furinSync, furinSyncStream } from "@teyik0/furin/sync";
+
+new Elysia().use(furinSync(sync)).use(furinSyncStream(sync)).use(routes);
+```
+
+```ts
+// Furin app — knows only API_URL and proxies /api/* to it
+await furin({ style: "nextjs", sync: { remote: "/api/_furin/sync" } });
+```
+
+`furinSyncStream(sync)` serves `HEAD|GET <sync.path>/events` (Server-Sent
+Events) and `GET <sync.path>/changes`, authenticated by `sync.principal`, with
+`401` for a signed-out principal. Browsers open `<remote>/events` and catch up
+from `<remote>/changes`, so writes made outside the tab (AI tools, MCP clients,
+webhooks, other users) refresh `.live` queries. `remote` may be a path from the
+app origin (through a same-origin proxy) or an absolute URL; for the latter, list
+the app with `furinSyncStream(sync, { origins: ["https://app.example.com"] })`.
+Use `{ remote, transport: "poll", interval: 5000 }` where long-lived requests are
+costly (serverless functions). See the
+[sync guide](https://teyik0.github.io/furin/docs/sync#separate-api).
