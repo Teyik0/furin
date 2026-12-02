@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { devGraph } from "../../../src/server/dev/graph.ts";
+import { moduleVersionGraph } from "../../../src/server/dev/graph.ts";
 import type { CompiledModule } from "../../../src/server/internal.ts";
 import { importStampedRouteModule } from "../../../src/server/router/hmr.ts";
 
@@ -43,7 +43,7 @@ test("a route is re-imported when a recorded dependency changes", async () => {
   const dependencyPath = join(directory, "theme.tsx");
   writeFileSync(routePath, "unchanged route source\n");
   writeFileSync(dependencyPath, "theme v1\n");
-  devGraph(undefined).recordImports(routePath, [dependencyPath]);
+  moduleVersionGraph().recordImports(routePath, [dependencyPath]);
   let imports = 0;
   const resolveImport = (): Promise<CompiledModule> => {
     imports += 1;

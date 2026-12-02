@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: integration test polling must wait between retries
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { utimesSync } from "node:fs";
 import { join } from "node:path";
 import { createTmpApp, writeAppFile } from "../../support/app-fixtures.ts";
 import { getFreePort } from "../../support/hmr.ts";
@@ -52,32 +53,32 @@ function tableSource(version: string): string {
   ].join("\n");
 }
 
+function themeSource(theme: string): string {
+  return [
+    'import { createContext, type ReactNode, useContext } from "react";',
+    "",
+    "const ThemeContext = createContext<string | null>(null);",
+    "",
+    "export function ThemeProvider({ children }: { children: ReactNode }) {",
+    `  return <ThemeContext.Provider value="${theme}">{children}</ThemeContext.Provider>;`,
+    "}",
+    "",
+    "export function useTheme(): string {",
+    "  const theme = useContext(ThemeContext);",
+    "  if (theme === null) {",
+    '    throw new Error("useTheme must be used inside ThemeProvider");',
+    "  }",
+    "  return theme;",
+    "}",
+  ].join("\n");
+}
+
 describe.serial("dev shared module identity across HMR edits", () => {
   const app = createTmpApp("cli-app");
   let port: number;
   let server: ReturnType<typeof startProcess>;
 
-  writeAppFile(
-    app.path,
-    "src/components/theme.tsx",
-    [
-      'import { createContext, type ReactNode, useContext } from "react";',
-      "",
-      "const ThemeContext = createContext<string | null>(null);",
-      "",
-      "export function ThemeProvider({ children }: { children: ReactNode }) {",
-      '  return <ThemeContext.Provider value="dark">{children}</ThemeContext.Provider>;',
-      "}",
-      "",
-      "export function useTheme(): string {",
-      "  const theme = useContext(ThemeContext);",
-      "  if (theme === null) {",
-      '    throw new Error("useTheme must be used inside ThemeProvider");',
-      "  }",
-      "  return theme;",
-      "}",
-    ].join("\n")
-  );
+  writeAppFile(app.path, "src/components/theme.tsx", themeSource("dark"));
   writeAppFile(app.path, "src/components/sidebar.tsx", sidebarSource("v1"));
   writeAppFile(
     app.path,
@@ -214,5 +215,30 @@ describe.serial("dev shared module identity across HMR edits", () => {
 
     expect(html, server.getStderr()).toContain("sidebar-v2");
     expect(html).toContain("theme-dark");
+  }, 20_000);
+
+  test("editing the shared context module gives every importer one new identity", async () => {
+    writeAppFile(app.path, "src/components/theme.tsx", themeSource("light"));
+
+    const html = await htmlAfterEdit("theme-light");
+
+    expect(html, server.getStderr()).toContain("theme-light");
+    expect(html).toContain('data-theme="light"');
+    expect(html).not.toContain("useTheme must be used inside ThemeProvider");
+  }, 20_000);
+
+  test("touching the shared context module keeps one context identity", async () => {
+    writeAppFile(app.path, "src/components/theme.tsx", themeSource("light"));
+    await htmlAfterEdit("theme-light");
+    const theme = join(app.path, "src/components/theme.tsx");
+    const later = new Date(Date.now() + 5000);
+    utimesSync(theme, later, later);
+    writeAppFile(app.path, "src/pages/dashboard/index.tsx", pageSource("v5"));
+
+    const html = await htmlAfterEdit("page-v5");
+
+    expect(html, server.getStderr()).toContain("page-v5");
+    expect(html).toContain("theme-light");
+    expect(html).toContain('data-theme="light"');
   }, 20_000);
 });

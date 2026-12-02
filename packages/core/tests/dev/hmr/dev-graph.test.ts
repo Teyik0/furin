@@ -211,3 +211,62 @@ test("DevGraph listeners cannot interrupt a snapshot commit", () => {
   expect(graph.snapshot).toEqual({ value: "ready" });
   expect(received).toBe(true);
 });
+
+test("an edited module re-versions every importer, whichever runtime scope requests it", async () => {
+  const proc = await runProcess(
+    [
+      "bun",
+      "-e",
+      `
+import { expect } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInstance, enterRequestScope, registerInstance } from "./src/server/instance.ts";
+import { devGraph } from "./src/server/dev/graph.ts";
+import { transformDevSource } from "./src/server/dev-page-plugin.ts";
+import { routeModuleSourceVersion } from "./src/server/router/source-version.ts";
+
+const directory = mkdtempSync(join(tmpdir(), "furin-module-version-"));
+const chatPath = join(directory, "chat.tsx");
+const layoutPath = join(directory, "layout.tsx");
+const pagePath = join(directory, "page.tsx");
+writeFileSync(chatPath, "export const ChatContext = 1;\\n");
+writeFileSync(layoutPath, 'import { ChatContext } from "./chat";\\nexport const layout = ChatContext;\\n');
+writeFileSync(pagePath, 'import { ChatContext } from "./chat";\\nexport const page = ChatContext;\\n');
+
+// The app's graph exists before any module loads, as with furin() at startup.
+const instance = registerInstance(createInstance("", directory));
+devGraph(instance).commit({ render: () => new Response(), root: { path: join(directory, "root.tsx") }, routes: [{ path: pagePath }] });
+const options = { rewriteBareImports: false, rewriteRelativeImports: false };
+transformDevSource(await Bun.file(layoutPath).text(), layoutPath, options);
+transformDevSource(await Bun.file(pagePath).text(), pagePath, options);
+const inScope = (path) =>
+  enterRequestScope(instance, new Request("http://localhost/"), () => routeModuleSourceVersion(path));
+
+try {
+  const before = { chat: inScope(chatPath), layout: routeModuleSourceVersion(layoutPath), page: inScope(pagePath) };
+  writeFileSync(chatPath, "export const ChatContext = 22;\\n");
+  const after = {
+    chat: routeModuleSourceVersion(chatPath),
+    chatInScope: inScope(chatPath),
+    layout: routeModuleSourceVersion(layoutPath),
+    layoutInScope: inScope(layoutPath),
+    page: inScope(pagePath),
+  };
+
+  expect(after.chat).not.toBe(before.chat);
+  expect(after.chatInScope).toBe(after.chat);
+  expect(after.layout).not.toBe(before.layout);
+  expect(after.layoutInScope).toBe(after.layout);
+  expect(after.page).not.toBe(before.page);
+} finally {
+  rmSync(directory, { force: true, recursive: true });
+}
+`,
+    ],
+    { cwd: resolve(import.meta.dir, "../../.."), timeoutMs: 14_000 }
+  );
+  expect(proc.stderr).not.toContain("error:");
+  expect(proc.exitCode).toBe(0);
+});
