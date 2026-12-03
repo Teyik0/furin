@@ -11,7 +11,7 @@ import {
 describe("shell.tsx", () => {
   test("generated framework templates do not impose an application theme", () => {
     expect(generateIndexHtml()).not.toContain("furin-theme");
-    expect(generateProdIndexHtml("/app.js", [], undefined, undefined, false)).not.toContain(
+    expect(generateProdIndexHtml("/app.js", [], undefined, undefined, false, {})).not.toContain(
       "furin-theme"
     );
   });

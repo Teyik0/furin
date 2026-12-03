@@ -1,6 +1,7 @@
 import { createContext, createElement, type ReactNode, useContext } from "react";
 import { preloadModule } from "react-dom";
 import type { HeadOptions, MetaDescriptor } from "../client.ts";
+import { ROUTE_STYLES_ID } from "./router/route-styles.ts";
 
 export interface DocumentAssets {
   buildId: string | undefined;
@@ -10,6 +11,8 @@ export interface DocumentAssets {
   frameworkModules: readonly string[];
   /** Route chunks to `<link rel="modulepreload">` (production server renders only). */
   modulePreloads?: readonly string[];
+  /** Route pattern → its own stylesheets, for client navigations (production only). */
+  routeStyles?: Record<string, string[]>;
   staticMode: boolean;
   stylesheets: readonly string[];
 }
@@ -169,6 +172,14 @@ export function Scripts(): ReactNode {
         id="__FURIN_HEAD__"
         type="application/json"
       />
+      {state.assets.routeStyles === undefined ? null : (
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: value is escaped framework JSON.
+          dangerouslySetInnerHTML={{ __html: serializeJson(state.assets.routeStyles) }}
+          id={ROUTE_STYLES_ID}
+          type="application/json"
+        />
+      )}
       {state.assets.frameworkModules.map((src) => (
         <script
           crossOrigin=""

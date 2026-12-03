@@ -295,7 +295,7 @@ test.serial(
     mkdirSync(clientDir, { recursive: true });
     writeFileSync(
       join(clientDir, "index.html"),
-      generateProdIndexHtml(`${prefix}/_client/entry.js`, [], "build", undefined, false)
+      generateProdIndexHtml(`${prefix}/_client/entry.js`, [], "build", undefined, false, {})
     );
     // The build already ran with the declared prefix as basePath.
     const prebuilt = `<html><head><link rel="stylesheet" href="${prefix}/_client/style.css"></head><body>prebuilt<script type="module" src="${prefix}/_client/entry.js"></script></body></html>`;
@@ -337,7 +337,7 @@ test.serial("furin() production preloads route chunks from the compiled manifest
   mkdirSync(clientDir, { recursive: true });
   writeFileSync(
     join(clientDir, "index.html"),
-    generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false)
+    generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false, {})
   );
   process.env.FURIN_CLIENT_DIR = "client";
 

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { ClientPreloadManifest } from "../../build/preload-manifest.ts";
 import { setClientModuleHrefResolver } from "../../client/client-module.ts";
 import type { DocumentAssets } from "../../client/document.tsx";
+import { ROUTE_STYLES_ID } from "../../client/router/route-styles.ts";
 import { injectBrowserEventsClient } from "../browser-events/plugin.ts";
 import { injectInstrumentationClient } from "../devtools/instrumentation.ts";
 import {
@@ -37,6 +38,9 @@ const instanceTemplateState = instanceSlot(
 const DEV_TEMPLATE_TTL_MS = 1000;
 const TAG_ATTRIBUTE_PATTERN = /([A-Za-z][\w:-]*)="([^"]*)"/g;
 const BUILD_ID_META_PATTERN = /<meta\s+name="furin-build-id"\s+content="([^"]+)"\s*>/;
+const ROUTE_STYLES_PATTERN = new RegExp(
+  `<script type="application/json" id="${ROUTE_STYLES_ID}">([^<]*)</script>`
+);
 
 function attributesOf(tag: string): Map<string, string> {
   const attributes = new Map<string, string>();
@@ -100,12 +104,14 @@ export function documentAssetsFromTemplate(template: string): DocumentAssets {
   }
 
   const { entryModule, frameworkModules } = moduleAssetsFromTemplate(template);
+  const routeStylesJson = template.match(ROUTE_STYLES_PATTERN)?.[1];
 
   return {
     buildId: template.match(BUILD_ID_META_PATTERN)?.[1],
     entryModule,
     faviconHref,
     frameworkModules,
+    routeStyles: routeStylesJson === undefined ? undefined : JSON.parse(routeStylesJson),
     staticMode: template.includes('<meta name="furin-mode" content="static">'),
     stylesheets,
   };

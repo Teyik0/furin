@@ -161,6 +161,78 @@ describe.serial("client preload manifest", () => {
     expect(new Set(preloads).size).toBe(preloads.length);
   });
 
+  test("a layout's CSS is linked only on its routes and never module-preloaded", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(app.path, "src/pages/global.css", ".global-marker{color:blue}\n");
+    writeAppFile(
+      app.path,
+      "src/pages/__root.tsx",
+      [
+        'import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";',
+        'import "./global.css";',
+        'export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ children }) => (',
+        '  <html lang="en"><head><HeadContent /></head><body>{children}<Scripts /></body></html>',
+        "));",
+      ].join("\n")
+    );
+    writeAppFile(app.path, "src/pages/_auth.css", ".auth-marker{color:red}\n");
+    writeAppFile(
+      app.path,
+      "src/pages/_auth.tsx",
+      [
+        'import { defineRoute } from "@teyik0/furin";',
+        'import "./_auth.css";',
+        'export const route = defineRoute("/_auth")',
+        '  .config({ mode: "ssg" })',
+        "  .layout(({ children }) => <section>AUTH_LAYOUT_MARKER{children}</section>);",
+      ].join("\n")
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/_auth/login.tsx",
+      [
+        'import { defineRoute } from "@teyik0/furin";',
+        'export const route = defineRoute("/_auth/login")',
+        '  .config({ mode: "ssg" })',
+        "  .page(() => <main>LOGIN_MARKER</main>);",
+      ].join("\n")
+    );
+    writeAppFile(app.path, "furin.config.ts", 'export default { static: { outDir: "dist" } };\n');
+
+    const result = await runCli(["build", "--target", "static"], { cwd: app.path });
+    expect(result.exitCode, result.stderr).toBe(0);
+
+    const outDir = join(app.path, "dist");
+    const clientDir = join(outDir, "_client");
+    const headLinks = (page: string, rel: string) => {
+      const html = readFileSync(join(outDir, page), "utf8");
+      const head = html.slice(0, html.indexOf("</head>"));
+      return [...head.matchAll(/<link [^>]+>/g)]
+        .map(([tag]) => tag)
+        .filter((tag) => tag.includes(`rel="${rel}"`))
+        .map((tag) => tag.match(/href="\/_client\/([^"]+)"/)?.[1] as string);
+    };
+    const linkedCss = (page: string) =>
+      headLinks(page, "stylesheet")
+        .map((file) => readFileSync(join(clientDir, file), "utf8"))
+        .join("\n");
+    const layoutChunk = readdirSync(clientDir).find(
+      (file) =>
+        file.endsWith(".js") &&
+        readFileSync(join(clientDir, file), "utf8").includes("AUTH_LAYOUT_MARKER")
+    );
+
+    expect(linkedCss("index.html")).toContain("global-marker");
+    expect(linkedCss("index.html")).not.toContain("auth-marker");
+    expect(linkedCss("login/index.html")).toContain("global-marker");
+    expect(linkedCss("login/index.html")).toContain("auth-marker");
+    for (const page of ["index.html", "login/index.html"]) {
+      expect(headLinks(page, "modulepreload").filter((file) => file.endsWith(".css"))).toEqual([]);
+    }
+    expect(headLinks("login/index.html", "modulepreload")).toContain(layoutChunk as string);
+  });
+
   test("opting out of route chunk preloads keeps client module preloads", async () => {
     const { app, result } = await buildPreloadApp("/_client/", false);
     const key = clientModuleKey(join(app.path, "src/lib/scene.ts"));

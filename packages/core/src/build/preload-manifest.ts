@@ -13,7 +13,10 @@ export interface ClientPreloadManifest {
   routes: Record<string, string[]>;
 }
 
-/** Client modules a route's hydration loads (mirrors the generated hydrate entry). */
+/**
+ * Client modules a route's hydration loads (mirrors the generated hydrate entry),
+ * outer layouts first so their stylesheets cascade before the page's.
+ */
 function routeModulePaths(route: BuildRouteInput): string[] {
   const layouts = (route.routeChain ?? [])
     .slice(1)
@@ -24,11 +27,67 @@ function routeModulePaths(route: BuildRouteInput): string[] {
       (path) => path !== undefined
     )
   );
-  return [route.path, ...layouts, ...boundaries];
+  return [...layouts, route.path, ...boundaries];
 }
 
 function realPath(path: string): string | null {
   return existsSync(path) ? realpathSync(path) : null;
+}
+
+type MetafileOutputs = Map<string, Bun.BuildMetafile["outputs"][string]>;
+
+function outputsByFile(metafile: Bun.BuildMetafile): MetafileOutputs {
+  return new Map(
+    Object.entries(metafile.outputs).map(([path, output]) => [basename(path), output])
+  );
+}
+
+/**
+ * Module path → its JS chunk. A module's CSS bundle reports the same
+ * `entryPoint`, so only `.js` outputs count: a stylesheet is never a module.
+ */
+function jsChunkByModule(outputs: MetafileOutputs): Map<string, string> {
+  const chunkByModule = new Map<string, string>();
+  for (const [file, output] of outputs) {
+    const modulePath =
+      file.endsWith(".js") && output.entryPoint ? realPath(resolve(output.entryPoint)) : null;
+    if (modulePath !== null) {
+      chunkByModule.set(modulePath, file);
+    }
+  }
+  return chunkByModule;
+}
+
+function routeChunks(route: BuildRouteInput, chunkByModule: Map<string, string>): string[] {
+  return routeModulePaths(route)
+    .map((path) => chunkByModule.get(realPath(path) ?? path))
+    .filter((file) => file !== undefined);
+}
+
+/**
+ * Route pattern → stylesheets its page, layout and boundary chunks import,
+ * except the entry's own. Routes without any are omitted.
+ */
+export function routeStylesheets(
+  metafile: Bun.BuildMetafile,
+  routes: BuildRouteInput[],
+  entryStyles: string[],
+  publicPrefix: string
+): Record<string, string[]> {
+  const outputs = outputsByFile(metafile);
+  const chunkByModule = jsChunkByModule(outputs);
+  const styles: Record<string, string[]> = {};
+  for (const route of routes) {
+    const hrefs = routeChunks(route, chunkByModule)
+      .map((file) => outputs.get(file)?.cssBundle)
+      .filter((cssBundle) => cssBundle !== undefined)
+      .map((cssBundle) => `${publicPrefix}${basename(cssBundle)}`)
+      .filter((href) => !entryStyles.includes(href));
+    if (hrefs.length > 0) {
+      styles[route.pattern] = [...new Set(hrefs)];
+    }
+  }
+  return styles;
 }
 
 /**
@@ -46,9 +105,7 @@ export function writeClientPreloadManifest(
   routes: BuildRouteInput[],
   publicPrefix: string
 ): ClientPreloadManifest {
-  const outputs = new Map(
-    Object.entries(metafile.outputs).map(([path, output]) => [basename(path), output])
-  );
+  const outputs = outputsByFile(metafile);
   const closure = (file: string, seen: Set<string>): Set<string> => {
     if (!seen.has(file)) {
       seen.add(file);
@@ -66,20 +123,11 @@ export function writeClientPreloadManifest(
       .filter((chunk) => !entryFiles.has(chunk))
       .map((chunk) => `${publicPrefix}${chunk}`);
 
-  const chunkByModule = new Map<string, string>();
-  for (const [file, output] of outputs) {
-    const modulePath = output.entryPoint ? realPath(resolve(output.entryPoint)) : null;
-    if (modulePath !== null) {
-      chunkByModule.set(modulePath, file);
-    }
-  }
+  const chunkByModule = jsChunkByModule(outputs);
 
   const routeManifest: ClientPreloadManifest["routes"] = {};
   for (const route of routes) {
-    const files = routeModulePaths(route)
-      .map((path) => chunkByModule.get(realPath(path) ?? path))
-      .filter((file) => file !== undefined);
-    routeManifest[route.pattern] = [...new Set(files.flatMap(hrefsOf))];
+    routeManifest[route.pattern] = [...new Set(routeChunks(route, chunkByModule).flatMap(hrefsOf))];
   }
 
   const moduleHrefs = new Map(

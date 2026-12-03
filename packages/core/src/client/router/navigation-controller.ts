@@ -16,6 +16,7 @@ import {
 import type { OptimisticRuntime } from "./optimistic.ts";
 import type { PageResult } from "./page-fetch.ts";
 import type { PendingScreen } from "./pending.ts";
+import { loadRouteStyles } from "./route-styles.ts";
 import type { LoadedClientRoute, RouterState } from "./types.ts";
 
 /** What React renders: the committed page plus navigation status. */
@@ -549,6 +550,11 @@ export class NavigationController {
       return false;
     }
     await this.#holdPending();
+    // Linked at commit, not on prefetch: a stylesheet applies to the page on screen.
+    const { match } = resolved.result.state;
+    if (match) {
+      await loadRouteStyles(match.pattern);
+    }
     if (!this.#accepts(kind, version)) {
       return false;
     }

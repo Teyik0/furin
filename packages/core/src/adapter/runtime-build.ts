@@ -408,23 +408,26 @@ export async function buildRuntimeApp(
   const clientDirName = clientDirNameForPrefix(prefix);
   const label = prefix === "" ? "root app" : `app "${prefix}"`;
 
-  const { entryChunk, cssChunks, preloadManifest } = await buildClient(routes, {
-    basePath: prefix,
-    clientDirName,
-    clientLogging: options.clientLogging ?? false,
-    metafilePath: options.analyze
-      ? join(dirname(targetDir), "analysis", `${targetName}-${clientDirName}.json`)
-      : undefined,
-    optimizeImports: options.optimizeImports,
-    outDir: targetDir,
-    pages: { pagesDir: app.pagesDir, style: app.style },
-    routeRegistry: app.routeRegistry,
-    plugins: options.plugins,
-    preloadRouteChunks: options.preload?.routeChunks,
-    publicPath: `${prefix}/_client/`,
-    reactCompiler: options.reactCompiler,
-    rootLayout: root.path,
-  });
+  const { entryChunk, cssChunks, entryStyles, preloadManifest, routeStyles } = await buildClient(
+    routes,
+    {
+      basePath: prefix,
+      clientDirName,
+      clientLogging: options.clientLogging ?? false,
+      metafilePath: options.analyze
+        ? join(dirname(targetDir), "analysis", `${targetName}-${clientDirName}.json`)
+        : undefined,
+      optimizeImports: options.optimizeImports,
+      outDir: targetDir,
+      pages: { pagesDir: app.pagesDir, style: app.style },
+      routeRegistry: app.routeRegistry,
+      plugins: options.plugins,
+      preloadRouteChunks: options.preload?.routeChunks,
+      publicPath: `${prefix}/_client/`,
+      reactCompiler: options.reactCompiler,
+      rootLayout: root.path,
+    }
+  );
 
   const buildFingerprint = await createBuildFingerprint(
     `${prefix}\n${entryChunk}`,
@@ -438,7 +441,14 @@ export async function buildRuntimeApp(
   const buildId = Bun.hash(buildFingerprint).toString(16).slice(0, 12);
 
   const clientDir = join(targetDir, clientDirName);
-  const indexHtml = generateProdIndexHtml(entryChunk, cssChunks, buildId, undefined, false);
+  const indexHtml = generateProdIndexHtml(
+    entryChunk,
+    entryStyles,
+    buildId,
+    undefined,
+    false,
+    routeStyles
+  );
   writeFileSync(join(clientDir, "index.html"), indexHtml);
 
   const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);

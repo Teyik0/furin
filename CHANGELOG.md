@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.7] — 2026-12-03
+
 ### Added
 - **Remote sync** — `furin({ sync: { remote: "/api/_furin/sync" } })` lets a Furin app follow a Sync runtime that lives in a separate Elysia API: the app holds no adapter, database URL or sync secret. On the API, `furinSyncStream(sync)` from `@teyik0/furin/sync` serves `HEAD|GET <sync.path>/events` (Server-Sent Events) and `GET <sync.path>/changes`, authenticated by `sync.principal` (`401` when signed out). Browsers open the stream and catch up from the API's journal, so a write made outside the tab (AI tool, MCP client, webhook, another user) refreshes `.live` queries. `remote` is a path from the app origin (through a same-origin proxy) or an absolute URL read with credentials, for origins listed in `furinSyncStream(sync, { origins })`. `{ transport: "poll", interval }` reads `/changes` periodically instead of holding a stream. Development diagnostics and DevTools keep the app's own `/_furin/events` connection.
+
+### Fixed
+- **Per-route CSS in production builds** — CSS imported by a layout, page or boundary was linked on every page: Bun's entry CSS bundle holds every stylesheet reachable through the routes' `import()`, and the template linked all CSS outputs. It also leaked into `<link rel="modulepreload">`, because a module's CSS bundle reports the same `entryPoint` as its JS chunk and replaced it, so that layout's JS was never preloaded. Every page now links the CSS the root layout imports, plus the stylesheets of the layouts, page and boundaries it renders; module preloads only list JS chunks; and a client navigation links the target route's stylesheets and waits for them to load before committing. Applies to the Bun, package and static targets; development is unchanged.
 
 ## [0.9.0-alpha.6] — 2026-11-28
 
