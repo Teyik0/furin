@@ -4,6 +4,28 @@ export const ROUTE_STYLES_ID = "__FURIN_STYLES__";
 /** A `media` no device matches: the stylesheet loads but does not apply. */
 const INACTIVE_MEDIA = "not all";
 
+/** Stylesheets linked by a navigation that have not loaded or failed yet. */
+const loading = new Map<string, Promise<void>>();
+
+/** Links `href` without applying it; a failed link is dropped so a later visit retries. */
+function linkStylesheet(href: string): Promise<void> {
+  const load = new Promise<void>((resolve) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.crossOrigin = "";
+    link.media = INACTIVE_MEDIA;
+    link.href = href;
+    link.onload = () => resolve();
+    link.onerror = () => {
+      link.remove();
+      resolve();
+    };
+    document.head.append(link);
+  }).finally(() => loading.delete(href));
+  loading.set(href, load);
+  return load;
+}
+
 /**
  * Loads the stylesheets of the route `pattern` (none for `undefined`) without
  * applying them to the page on screen, and resolves (once they load or fail)
@@ -22,21 +44,7 @@ export async function prepareRouteStyles(pattern: string | undefined): Promise<(
     );
   const linked = new Set(routeLinks().map((link) => link.getAttribute("href")));
   await Promise.all(
-    [...targetHrefs]
-      .filter((href) => !linked.has(href))
-      .map(
-        (href) =>
-          new Promise<void>((resolve) => {
-            const link = document.createElement("link");
-            link.rel = "stylesheet";
-            link.crossOrigin = "";
-            link.media = INACTIVE_MEDIA;
-            link.href = href;
-            link.onload = () => resolve();
-            link.onerror = () => resolve();
-            document.head.append(link);
-          })
-      )
+    [...targetHrefs].map((href) => (linked.has(href) ? loading.get(href) : linkStylesheet(href)))
   );
   return () => {
     for (const link of routeLinks()) {

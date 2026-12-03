@@ -231,6 +231,52 @@ describe.serial("client preload manifest", () => {
       expect(headLinks(page, "modulepreload").filter((file) => file.endsWith(".css"))).toEqual([]);
     }
     expect(headLinks("login/index.html", "modulepreload")).toContain(layoutChunk as string);
+    const linked = new Set([
+      ...headLinks("index.html", "stylesheet"),
+      ...headLinks("login/index.html", "stylesheet"),
+    ]);
+    expect(readdirSync(clientDir).filter((file) => file.endsWith(".css")).toSorted()).toEqual(
+      [...linked].toSorted()
+    );
+  });
+
+  test("a client boundary only a server component renders keeps its CSS on every page", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(app.path, "src/badge.css", ".badge-marker{color:green}\n");
+    writeAppFile(
+      app.path,
+      "src/badge.tsx",
+      ['"use client";', 'import "./badge.css";', "export const Badge = () => <b>BADGE</b>;"].join(
+        "\n"
+      )
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/__root.tsx",
+      [
+        'import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";',
+        'import { CompositeComponent, createCompositeComponent } from "@teyik0/furin/rsc";',
+        'import { Badge } from "../badge";',
+        "export const route = defineRootRoute()",
+        '  .config({ mode: "ssg" })',
+        "  .loader(async () => ({ badge: await createCompositeComponent(() => <Badge />) }))",
+        "  .layout(({ children, badge }) => (",
+        '    <html lang="en"><head><HeadContent /></head>',
+        "    <body><CompositeComponent src={badge} />{children}<Scripts /></body></html>",
+        "  ));",
+      ].join("\n")
+    );
+    writeAppFile(app.path, "furin.config.ts", 'export default { static: { outDir: "dist" } };\n');
+
+    const result = await runCli(["build", "--target", "static"], { cwd: app.path });
+    expect(result.exitCode, result.stderr).toBe(0);
+
+    const html = readFileSync(join(app.path, "dist/index.html"), "utf8");
+    const css = [...html.slice(0, html.indexOf("</head>")).matchAll(/href="\/_client\/([^"]+\.css)"/g)]
+      .map(([, file]) => readFileSync(join(app.path, "dist/_client", file as string), "utf8"))
+      .join("\n");
+    expect(css).toContain("badge-marker");
   });
 
   test("opting out of route chunk preloads keeps client module preloads", async () => {

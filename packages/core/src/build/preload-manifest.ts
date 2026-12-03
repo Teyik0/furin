@@ -34,6 +34,11 @@ function realPath(path: string): string | null {
   return existsSync(path) ? realpathSync(path) : null;
 }
 
+/** Real paths of every route's page, layout and boundary modules. */
+export function routeModules(routes: BuildRouteInput[]): Set<string> {
+  return new Set(routes.flatMap(routeModulePaths).map((path) => realPath(path) ?? path));
+}
+
 type MetafileOutputs = Map<string, Bun.BuildMetafile["outputs"][string]>;
 
 function outputsByFile(metafile: Bun.BuildMetafile): MetafileOutputs {

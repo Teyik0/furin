@@ -549,9 +549,9 @@ export class NavigationController {
       this.#hardNavigate(kind, href);
       return false;
     }
-    await this.#holdPending();
     // Loaded here, not on prefetch, and applied only as the route commits.
     const applyStyles = await prepareRouteStyles(resolved.result.state.match?.pattern);
+    await this.#holdPending();
     if (!this.#accepts(kind, version)) {
       return false;
     }
