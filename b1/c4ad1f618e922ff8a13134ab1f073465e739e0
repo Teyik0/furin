@@ -1,0 +1,73 @@
+packages/core/src/server/render/prepare-render.ts
+  s_16e7274712583e::t_7c229925066ff8 121,123-128,165
+packages/core/src/client/document.tsx
+  s_16e7274712583e::t_7c229925066ff8 4,14-15,175-182
+packages/core/src/server/render/shell.ts
+  s_16e7274712583e::t_cf1eeb56f01dfd 54,68-70,77-78,91-94,105
+  s_16e7274712583e::t_5522fec569c224 1
+packages/core/tests/rendering/ssr/shell.test.ts
+  s_16e7274712583e::t_0d99361a646b64 14
+packages/core/tests/build/preload-manifest.test.ts
+  s_16e7274712583e::t_290faefd310e6c 164-235
+apps/docs/src/content/docs/head-seo.mdx
+  s_16e7274712583e::t_2343810c22ab8e 66-67
+packages/core/tests/rendering/ssr/module-preload.test.tsx
+  s_16e7274712583e::t_0d99361a646b64 84,123
+packages/core/src/build/preload-manifest.ts
+  s_16e7274712583e::t_d01b3e52864185 16-19,30,37-92,108,126,130
+packages/core/tests/runtime/plugin/furinjs-runtime.test.ts
+  s_16e7274712583e::t_0d99361a646b64 298,340
+packages/core/src/build/hydrate.ts
+  s_16e7274712583e::t_7c229925066ff8 280,295
+packages/core/src/server/render/template.ts
+  s_16e7274712583e::t_7c229925066ff8 7,107,114
+  s_16e7274712583e::t_25346621ecf74d 41-43
+CHANGELOG.md
+  s_16e7274712583e::t_8c5e89d2bd7699 9-10,14-15
+  s_16e7274712583e::t_33c6e624759fc6 16
+packages/core/src/client/router/route-styles.ts
+  s_16e7274712583e::t_5522fec569c224 1-32
+packages/core/package.json
+  s_16e7274712583e::t_8c5e89d2bd7699 3
+packages/core/src/adapter/runtime-build.ts
+  s_16e7274712583e::t_25346621ecf74d 411-430
+  s_16e7274712583e::t_56dfca0c4c8f20 444-451
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_16e7274712583e::t_df731798a6fac8 190
+  s_16e7274712583e::t_25346621ecf74d 213-214
+  s_16e7274712583e::t_4640af86cb0506 179-189,198,207-211,217-218,221-222,225,228-230
+  s_16e7274712583e::t_1270b3ddf132ac 191-194
+  s_16e7274712583e::t_a277098f4ef8c8 9-10,177-178,195-197,199-206,212,215-216,219-220,223-224,226-227
+  s_16e7274712583e::t_a10c6d3373e3b1 231
+packages/core/src/build/client.ts
+  s_16e7274712583e::t_a17681c0b37481 67
+  s_16e7274712583e::t_4a2d66b84a1d28 35-42,44,50-56,58,62,84-86,88
+  s_16e7274712583e::t_0cb38da5f9ed43 1-2,10-14,27-28,31-33,43,45-49,57,59-61,63-66,68-83,87,89-114,276-285,294-295,297
+  s_16e7274712583e::t_77fa8239d4e0b4 34
+packages/core/src/client/router/navigation-controller.ts
+  s_16e7274712583e::t_b595401b29695f 553-557
+  s_16e7274712583e::t_627259fa9060c5 19
+packages/core/src/adapter/package.ts
+  s_16e7274712583e::t_56dfca0c4c8f20 102-109
+  s_16e7274712583e::t_25346621ecf74d 57-75
+packages/core/src/adapter/static.ts
+  s_16e7274712583e::t_56dfca0c4c8f20 495,515-522
+bun.lock
+  s_16e7274712583e::t_6bb7e25d681c3b 138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b1c4ad1f618e922ff8a13134ab1f073465e739e0",
+  "prompts": {},
+  "sessions": {
+    "s_16e7274712583e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0c988f6a-7ffa-43c3-9f13-3754c2c3e3b1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
