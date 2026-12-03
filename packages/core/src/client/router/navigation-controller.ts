@@ -550,7 +550,11 @@ export class NavigationController {
       return false;
     }
     // Loaded here, not on prefetch, and applied only as the route commits.
-    const applyStyles = await prepareRouteStyles(resolved.result.state.match?.pattern);
+    // An unknown URL keeps the committed match but renders the root not-found.
+    const { state } = resolved.result;
+    const applyStyles = await prepareRouteStyles(
+      state.notFoundBoundaries === undefined ? state.match?.pattern : undefined
+    );
     await this.#holdPending();
     if (!this.#accepts(kind, version)) {
       return false;

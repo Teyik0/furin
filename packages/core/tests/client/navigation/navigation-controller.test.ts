@@ -203,12 +203,21 @@ test("a navigation applies only the target route's stylesheets, once they load",
     defaultStaleTime: 30_000,
     maxCacheSize: 50,
     resolvePending: () => Promise.resolve(undefined),
-    fetchPage: ({ href: page }) =>
-      Promise.resolve({
-        kind: "page",
-        reusable: () => true,
-        state: { data: {}, match: { pattern: page } as LoadedClientRoute },
-      }),
+    fetchPage: ({ href: page, currentMatch }) =>
+      Promise.resolve(
+        page === "/missing"
+          ? {
+              kind: "notFound",
+              reusable: () => true,
+              // An unknown URL keeps the committed match and renders the root not-found.
+              state: { data: {}, match: currentMatch(), notFound: {}, notFoundBoundaries: [] },
+            }
+          : {
+              kind: "page",
+              reusable: () => true,
+              state: { data: {}, match: { pattern: page } as LoadedClientRoute },
+            }
+      ),
   });
   const authStylesheets = () =>
     document.head.querySelectorAll(`link[rel="stylesheet"][href="${href}"]`);
@@ -234,4 +243,7 @@ test("a navigation applies only the target route's stylesheets, once they load",
   await controller.navigate("/login");
   expect(authStylesheets()).toHaveLength(1);
   expect(authApplied()).toBe(true);
+
+  await controller.navigate("/missing");
+  expect(authApplied()).toBe(false);
 });
