@@ -18,7 +18,6 @@ import { composableRouteModuleSpecifier } from "../plugin/route-registry.ts";
 import { routeSourcePaths } from "../plugin/route-tree.ts";
 import { generateProdIndexHtml } from "../server/render/shell.ts";
 import type { RootLayout } from "../server/router/types.ts";
-import { clientDirNameForPrefix } from "../shared/prefix.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
@@ -373,11 +372,11 @@ export async function buildRuntimeApp(
   targetDir: string,
   serverEntry: string | null,
   options: BuildAppOptions,
-  targetName: string
+  targetName: string,
+  clientDirName: string
 ): Promise<RuntimeAppBuild> {
   const { prefix, root, routes } = app;
   const modulePaths = routeSourcePaths(app);
-  const clientDirName = clientDirNameForPrefix(prefix);
   const label = prefix === "" ? "root app" : `app "${prefix}"`;
 
   const { entryChunk, cssChunks, entryStyles, preloadManifest, routeStyles } = await buildClient(
@@ -401,6 +400,8 @@ export async function buildRuntimeApp(
     }
   );
 
+  // Hashing only the client chunks would keep the old build ID across
+  // SSR-only changes (page/loader code that never reaches the client bundle).
   const buildFingerprint = await createBuildFingerprint(
     `${prefix}\n${entryChunk}`,
     cssChunks,

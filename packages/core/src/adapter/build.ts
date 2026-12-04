@@ -194,7 +194,17 @@ export async function buildAdapterTarget(
   ensureDir(targetDir);
 
   const builds = await Promise.all(
-    apps.map((app) => buildRuntimeApp(app, rootDir, targetDir, serverEntry, options, adapter.name))
+    apps.map((app) =>
+      buildRuntimeApp(
+        app,
+        rootDir,
+        targetDir,
+        serverEntry,
+        options,
+        adapter.name,
+        clientDirNameForPrefix(app.prefix)
+      )
+    )
   );
   const rootIndex = apps.findIndex((app) => app.prefix === "");
   const { buildId } = builds[rootIndex === -1 ? 0 : rootIndex] as RuntimeAppBuild;

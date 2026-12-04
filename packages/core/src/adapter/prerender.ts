@@ -36,21 +36,28 @@ process.exit(0);
 `;
 }
 
+/** A prerender that runs longer than this is a hung loader, not a big site. */
+export const BUNDLE_SCRIPT_TIMEOUT_MS = 10 * 60_000;
+
 /**
- * Runs a script in a production child process and returns the JSON it wrote
- * to the result path it was given.
+ * Runs a script in a child process of the build and returns the JSON it wrote
+ * to the result path it was given. The child is killed after `timeoutMs`.
  */
-async function runBundleScript<T>(
+export async function runBundleScript<T>(
   script: (resultPath: string) => string,
   cwd: string,
-  failure: string
+  failure: string,
+  env: { [name: string]: string },
+  timeoutMs: number
 ): Promise<T> {
-  const resultPath = join(cwd, ".furin", "build", `prerender-${crypto.randomUUID()}.json`);
+  const resultPath = join(cwd, ".furin", "build", `bundle-script-${crypto.randomUUID()}.json`);
   const child = Bun.spawn([process.execPath, "-e", script(resultPath)], {
     cwd,
-    env: { ...process.env, NODE_ENV: "production" },
+    env: { ...process.env, ...env },
+    killSignal: "SIGKILL",
     stderr: "pipe",
     stdout: "pipe",
+    timeout: timeoutMs,
   });
   try {
     const [exitCode, stdout, stderr] = await Promise.all([
@@ -58,6 +65,9 @@ async function runBundleScript<T>(
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
+    if (child.signalCode === "SIGKILL") {
+      throw new Error(`${failure}: timed out after ${timeoutMs / 1000}s\n${stderr}\n${stdout}`);
+    }
     if (exitCode !== 0) {
       throw new Error(`${failure}:\n${stderr}\n${stdout}`);
     }
@@ -79,7 +89,9 @@ export function prerenderFromBundle(
   return runBundleScript(
     (resultPath) => prerenderScript(module, render, resultPath),
     cwd,
-    "[furin] Production prerender failed"
+    "[furin] Production prerender failed",
+    { NODE_ENV: "production" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
   );
 }
 
@@ -92,6 +104,8 @@ export function exportStaticFromBundle(
   return runBundleScript(
     (resultPath) => staticExportScript(path, options, resultPath),
     cwd,
-    "[furin] static: export failed"
+    "[furin] static: export failed",
+    { NODE_ENV: "production" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
   );
 }
