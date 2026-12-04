@@ -21,7 +21,7 @@ export function discoveryModule(
       replaceRange(module, argument.start, argument.end, "() => undefined");
     }
   }
-  pruneOrphanedCode(module, new Set(), new Set());
+  pruneOrphanedCode(module, new Set());
   return module.source.toString();
 }
 

@@ -42,11 +42,11 @@ export function transformForClient(code: string, filename: string): TransformRes
   const routeBindings = collectDefineRouteBindings(program);
   assertCompleteRouteChains(program, routeBindings, filename);
   const chains = analyzeRouteChains(program, routeBindings);
-  const stripped: StrippedCode = { configBindings: new Set(), retained: new Set() };
+  const stripped: StrippedCode = { retained: new Set() };
   const removedRouteCode = removeChainedServerCalls(module, routeBindings, chains, stripped);
   const removedServerCode = clientModules || isomorphic || removedRouteCode;
   if (removedServerCode) {
-    pruneOrphanedCode(module, stripped.configBindings, stripped.retained);
+    pruneOrphanedCode(module, stripped.retained);
   }
   let hookSignature =
     routeBindings.size > 0 ? collectClientHookSignature(code, program, chains.component) : null;

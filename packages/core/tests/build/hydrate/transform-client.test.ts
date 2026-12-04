@@ -465,16 +465,19 @@ export const route = defineRoute("/").loader(loadData).page(() => null);`,
     expect(result.code).not.toContain("PRIVATE_VALUE");
   });
 
-  test("keeps a stripped loader binding whose initializer may have side effects", () => {
+  test("removes a binding only a stripped stage used, even when its initializer has side effects", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";
-import { createLoader } from "./loaders";
-const loadData = createLoader("KEEP_EFFECTFUL_INIT");
-export const route = defineRoute("/").loader(loadData).page(() => null);`,
+import { makeStripe } from "../mk.server";
+const stripe = makeStripe("PRIVATE_INIT");
+export const route = defineRoute("/c")
+  .config({ mode: "ssr" })
+  .loader(() => ({ v: stripe.key.length }))
+  .page(() => <div />);`,
       "route.tsx"
     );
-    expect(result.code).toContain('createLoader("KEEP_EFFECTFUL_INIT")');
-    expect(result.code).toContain('from "./loaders"');
+    expect(result.code).not.toContain("PRIVATE_INIT");
+    expect(result.code).not.toContain("mk.server");
   });
 
   test("annotates route components with their client hook signature", () => {

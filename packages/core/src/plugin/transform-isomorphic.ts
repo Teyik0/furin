@@ -657,7 +657,7 @@ export function transformIsomorphicFunctions(
   const clientModules = rewriteClientModules(module, environment);
   const isomorphic = selectIsomorphicFunctions(module, environment);
   if (isomorphic) {
-    pruneOrphanedCode(module, new Set(), new Set());
+    pruneOrphanedCode(module, new Set());
   }
   return { code: module.source.toString(), transformed: clientModules || isomorphic };
 }

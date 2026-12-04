@@ -59,6 +59,23 @@ describe("transformIsomorphicFunctions", () => {
     expect(result.code).toContain("./browser");
   });
 
+  test("removes a binding only the discarded implementation used, even with an effectful initializer", () => {
+    const result = transformIsomorphicFunctions(
+      `
+        import { createIsomorphicFn } from "@teyik0/furin";
+        import { makeDb } from "./db.server";
+
+        const db = makeDb("PRIVATE_INIT");
+        export const getUser = createIsomorphicFn().server(() => db.user());
+      `,
+      "shared.ts",
+      "client"
+    );
+
+    expect(result.code).not.toContain("PRIVATE_INIT");
+    expect(result.code).not.toContain("./db.server");
+  });
+
   test("supports a namespace import", () => {
     const result = transformIsomorphicFunctions(
       `

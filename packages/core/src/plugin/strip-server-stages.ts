@@ -59,8 +59,6 @@ function memberAccessStart(source: string, object: Node, property: Node): number
 }
 
 export interface StrippedCode {
-  /** Config bindings the stripped `.config()` calls referenced. */
-  configBindings: Set<string>;
   /** Names the retained client policies reference. */
   retained: Set<string>;
 }
@@ -106,8 +104,7 @@ export function removeChainedServerCalls(
     if (property.name === "config" && Array.isArray(call.arguments)) {
       const config = unwrapped(call.arguments[0]);
       if (config?.type === "ObjectExpression" && Array.isArray(config.properties)) {
-        collectConfigBindings(config, declarations, stripped.configBindings);
-        policies = clientPolicies(config, declarations, stripped.configBindings, filename);
+        policies = clientPolicies(config, declarations, filename);
       }
     }
     const accessStart = memberAccessStart(source.original, object, property);
@@ -121,11 +118,9 @@ export function removeChainedServerCalls(
 function clientPolicies(
   config: Node,
   declarations: Map<string, LocalDeclaration>,
-  configBindings: Set<string>,
   filename: string
 ): Node[] {
-  const resolve = (name: string) =>
-    resolveConfigProperty(config, name, declarations, configBindings, new Set());
+  const resolve = (name: string) => resolveConfigProperty(config, name, declarations, new Set());
   // Loader deps behind an unresolvable spread only cost the in-place optimisation.
   const loaderDeps = resolve("loaderDeps");
   const remount = resolve("remountDeps");
@@ -148,25 +143,6 @@ function declaredInitializer(declaration: LocalDeclaration | undefined): Express
   return declaration?.type === "VariableDeclarator" ? unwrapped(declaration.init) : null;
 }
 
-function collectConfigBindings(
-  config: Node | null,
-  declarations: Map<string, LocalDeclaration>,
-  names: Set<string>
-): void {
-  if (config?.type === "Identifier" && !names.has(config.name)) {
-    names.add(config.name);
-    const declaration = declarations.get(config.name);
-    collectConfigBindings(declaredInitializer(declaration), declarations, names);
-  } else if (config?.type === "ObjectExpression" && Array.isArray(config.properties)) {
-    for (const property of config.properties) {
-      const entry = unwrapped(property);
-      if (entry?.type === "SpreadElement") {
-        collectConfigBindings(unwrapped(entry.argument), declarations, names);
-      }
-    }
-  }
-}
-
 /** A spread the plugin cannot read may hide the property. */
 const UNRESOLVED: unique symbol = Symbol("unresolved");
 
@@ -175,18 +151,15 @@ function resolveConfigProperty(
   config: Node | null,
   name: string,
   declarations: Map<string, LocalDeclaration>,
-  configBindings: Set<string>,
   visiting: Set<string>
 ): Node | null | typeof UNRESOLVED {
   if (config?.type === "Identifier" && !visiting.has(config.name)) {
     visiting.add(config.name);
-    configBindings.add(config.name);
     const declaration = declarations.get(config.name);
     const result = resolveConfigProperty(
       declaredInitializer(declaration),
       name,
       declarations,
-      configBindings,
       visiting
     );
     visiting.delete(config.name);
@@ -202,7 +175,6 @@ function resolveConfigProperty(
         unwrapped(entry.argument),
         name,
         declarations,
-        configBindings,
         visiting
       );
       if (property) {
