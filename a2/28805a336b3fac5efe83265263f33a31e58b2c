@@ -1,0 +1,26 @@
+apps/docs/src/content/docs/dev-hmr.mdx
+  s_1b423f95f8edfd::t_e8c22c23522cf5 205-207
+packages/core/src/plugin/transform-client.ts
+  s_1b423f95f8edfd::t_edfa64a188a2e9 4-8,70-73,76-78,82-93
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_1b423f95f8edfd::t_bf89043d226164 528-567
+packages/core/src/plugin/hmr-hook-signature.ts
+  s_1b423f95f8edfd::t_edfa64a188a2e9 7-8,67-85,248-249
+  s_1b423f95f8edfd::t_34f42738d840e5 250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a228805a336b3fac5efe83265263f33a31e58b2c",
+  "prompts": {},
+  "sessions": {
+    "s_1b423f95f8edfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d424f51-a1fa-4f62-a41f-0dfc8ddf26f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
