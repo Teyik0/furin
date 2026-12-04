@@ -1,12 +1,11 @@
-import { createContext, createElement, useContext } from "react";
+import { createElement, useState } from "react";
 import { FurinRscRenderError, renderServerComponent } from "../../../src/rsc.tsx";
 
 process.env.FURIN_RSC_CODEC_PATH = "";
 
-const Context = createContext("value");
-
 function HookComponent() {
-  return createElement("span", null, useContext(Context));
+  const [value] = useState("value");
+  return createElement("span", null, value);
 }
 
 try {

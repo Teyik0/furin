@@ -1,7 +1,7 @@
 // biome-ignore-all lint/performance/noBarrelFile: furin/rsc is the public RSC entrypoint
 
 import { createElement, type ReactNode } from "react";
-import { encodeFlight } from "./rsc/codec.ts";
+import { encodeFlight, getActiveServerCodec } from "./rsc/codec.ts";
 import { installClientCodec } from "./rsc/server-client-codec.ts";
 import {
   type CompositeComponentSource,
@@ -17,6 +17,19 @@ installClientCodec();
 export { FurinRscRenderError, isFurinRscRenderError } from "./rsc/render-error.ts";
 // react-doctor-disable-next-line react-doctor/only-export-components
 export * from "./rsc/shared.tsx";
+
+/**
+ * React's `cache()` for server trees: the app's `react` only ships the client
+ * `cache()`, which never dedupes. Outside a Flight render it calls `fn` directly.
+ */
+export function cache<TArgs extends unknown[], TResult>(
+  fn: (...args: TArgs) => TResult
+): (...args: TArgs) => TResult {
+  return (...args) => {
+    const codec = getActiveServerCodec();
+    return codec === undefined ? fn(...args) : codec.cache(fn)(...args);
+  };
+}
 
 export async function renderServerComponent<TNode extends ReactNode>(
   node: TNode

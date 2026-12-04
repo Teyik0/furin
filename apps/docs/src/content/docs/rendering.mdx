@@ -199,6 +199,19 @@ export const route = defineRootRoute()
 
 Furin's `Link` already declares this client boundary. It keeps its router context and SPA navigation when rendered through Flight. Props passed from a server tree to a client component must be serializable by React; event handlers belong inside the client component.
 
+Server trees may be `async` and may call the hooks React allows in Server Components (`use`, `useId`, `useMemo`, `useCallback`) from `react`. Import `cache` from `@teyik0/furin/rsc` instead of `react`: the server runs the app's ordinary React build, whose `cache()` never dedupes. Furin's `cache()` shares results within one server render and calls the function directly anywhere else.
+
+```tsx
+import { cache, createCompositeComponent } from "@teyik0/furin/rsc";
+
+const getUser = cache((id: string) => db.user.find(id));
+
+async function Avatar({ id }: { id: string }) {
+  const user = await getUser(id); // one query per render, however many avatars
+  return <img alt={user.name} src={user.avatar} />;
+}
+```
+
 ## Content Security Policy
 
 Install `furinCsp()` before Furin routes. Its `policy` callback receives a fresh nonce for live SSR and `undefined` for cached SSG/ISR HTML. Furin adds the SSR nonce to its own scripts, React's streaming scripts, and scripts and styles declared through `head()`. The callback lets the application choose the rest of the policy.

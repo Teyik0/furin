@@ -20,6 +20,9 @@ const INTERNAL_STACK_FRAMES = new Set([
 ]);
 const DISPATCHER_HOOK_RE = /\b(?:dispatcher|resolveDispatcher\(\))\.(use[A-Z][A-Za-z0-9]*)\b/;
 const NULLISH_HOOK_RE = /\b(?:null|undefined).+?['"](use[A-Z][A-Za-z0-9]*)['"]/;
+const CLIENT_ONLY_HOOK_RE = /^(use[A-Z][A-Za-z0-9]*)\(\) is a client-only React hook\./;
+// Server Components may call these; they only fail here when two copies of React load.
+const SERVER_HOOKS = new Set(["use", "useCallback", "useDebugValue", "useId", "useMemo"]);
 const STACK_FRAME_RE = /^\s*at\s+(?:async\s+)?([^\s(]+)/;
 
 function errorMessage(error: unknown): string {
@@ -32,7 +35,11 @@ function errorStack(error: unknown): string | undefined {
 
 function detectHook(error: unknown): string | undefined {
   const message = errorMessage(error);
-  return message.match(DISPATCHER_HOOK_RE)?.[1] ?? message.match(NULLISH_HOOK_RE)?.[1];
+  const hook =
+    message.match(CLIENT_ONLY_HOOK_RE)?.[1] ??
+    message.match(DISPATCHER_HOOK_RE)?.[1] ??
+    message.match(NULLISH_HOOK_RE)?.[1];
+  return hook === undefined || SERVER_HOOKS.has(hook) ? undefined : hook;
 }
 
 function detectComponent(error: unknown, hook: string | undefined): string | undefined {
