@@ -1,0 +1,20 @@
+packages/core/tests/rendering/rsc/rsc-slots-depth.test.tsx
+  s_a7dde01a0193af::t_444301d0849747 16,27
+  s_a7dde01a0193af::t_b93c656c5adced 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "13d774bf0fdd8c6f5edc935a240abcc3a9625392",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
