@@ -1,0 +1,32 @@
+packages/core/src/rsc.tsx
+  s_a7dde01a0193af::t_01f7e5f74a5967 9,38,53
+packages/core/tests/rendering/rsc/rsc-lazy-decode.test.tsx
+  s_a7dde01a0193af::t_1983194da119c6 1-23
+  s_086d07477ff93d::t_2db81934c4697f 24-27
+packages/core/src/rsc/shared.tsx
+  s_a7dde01a0193af::t_01f7e5f74a5967 80-92,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c853f825bd97be80f20432583d2e1e6c132ac07",
+  "prompts": {},
+  "sessions": {
+    "s_086d07477ff93d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab72fca6-24b8-4ef5-ad0e-01474c199250",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
