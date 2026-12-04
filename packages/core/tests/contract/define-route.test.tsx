@@ -106,8 +106,15 @@ const route = defineRoute("/")
     return `${boardTitle}:${id}:${tab ?? "none"}`;
   });
 
-const echoRenderer = (context: { params: unknown; query: unknown }) =>
-  Response.json({ params: context.params, query: context.query });
+// Furin renders invalid params as a 404 and an invalid query as a 400.
+const echoRenderer = (
+  context: { params: unknown; query: unknown },
+  _route: unknown,
+  invalidInput: "params" | "query" | undefined
+) =>
+  invalidInput === undefined
+    ? Response.json({ params: context.params, query: context.query })
+    : Response.json({ invalidInput }, { status: invalidInput === "params" ? 404 : 400 });
 
 const app = new Elysia()
   .decorate("$furinRender", echoRenderer)
@@ -208,7 +215,8 @@ describe("defineRoute", () => {
   test("keeps Elysia validation active after composition", async () => {
     const response = await app.handle(new Request("http://localhost/boards/not-a-number"));
 
-    expect(response.status).toBe(422);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ invalidInput: "params" });
   });
 
   test("supports a query schema without a params schema", async () => {
@@ -217,7 +225,8 @@ describe("defineRoute", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ query: { page: 2 } });
-    expect(invalid.status).toBe(422);
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toEqual({ invalidInput: "query" });
   });
 
   test("keeps static params on an SSG page terminal", async () => {
@@ -475,7 +484,7 @@ describe("defineRoute", () => {
       params: { boardId: 42, organizationId: 12 },
       query: {},
     });
-    expect(invalid.status).toBe(422);
+    expect(invalid.status).toBe(404);
   });
 
   test("passes normalized layout params and query to the renderer", async () => {

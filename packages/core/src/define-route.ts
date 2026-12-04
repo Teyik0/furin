@@ -28,9 +28,13 @@ export interface FurinNativeRouteContext {
  */
 export type FurinRouteKey = object | string;
 
+/** Page input that failed validation, rendered through the route's boundaries. */
+export type InvalidPageInput = "params" | "query";
+
 export type FurinRouteDispatcher = (
   context: FurinNativeRouteContext,
-  route: FurinRouteKey
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
 ) => unknown;
 
 interface LoaderData {
@@ -347,14 +351,33 @@ export function getFurinRenderer(context: object): FurinRouteDispatcher | undefi
 const OUTSIDE_FURIN_ERROR =
   "[furin] route.elysia must be mounted through furin(); it has no renderer outside the Furin plugin.";
 
+function renderPage(
+  context: object,
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
+): unknown {
+  const renderer = getFurinRenderer(context);
+  if (!renderer) {
+    throw new Error(OUTSIDE_FURIN_ERROR);
+  }
+  return renderer(context as unknown as FurinNativeRouteContext, route, invalidInput);
+}
+
 /** A page's native handler, bound to the page it renders. */
 function routeHandler(route: FurinRouteKey) {
-  return (context: object): unknown => {
-    const renderer = getFurinRenderer(context);
-    if (!renderer) {
-      throw new Error(OUTSIDE_FURIN_ERROR);
+  return (context: object): unknown => renderPage(context, route, undefined);
+}
+
+/**
+ * A page's params or query that fail validation (its own schemas or a
+ * layout's) render through its boundaries instead of problem JSON.
+ */
+function invalidInputHandler(route: FurinRouteKey) {
+  return (context: { error: unknown }): unknown => {
+    const { error } = context;
+    if (error instanceof ValidationError && (error.type === "params" || error.type === "query")) {
+      return renderPage(context, route, error.type);
     }
-    return renderer(context as unknown as FurinNativeRouteContext, route);
   };
 }
 
@@ -383,7 +406,7 @@ function withHead<App extends AnyElysia>(app: App, route: FurinRouteKey, hooks: 
 }
 
 function registerPlain(route: FurinRouteKey) {
-  const hooks = { transform: renameSplatParam };
+  const hooks = { error: invalidInputHandler(route), transform: renameSplatParam };
   return withHead(new Elysia().get("", hooks, routeHandler(route)), route, hooks);
 }
 
@@ -399,11 +422,21 @@ function registerSchema<
   return withHead(
     new Elysia().get(
       "",
-      { params: paramsSchema, query: querySchema, transform: renameSplatParam },
+      {
+        error: invalidInputHandler(route),
+        params: paramsSchema,
+        query: querySchema,
+        transform: renameSplatParam,
+      },
       routeHandler(route)
     ),
     route,
-    { params: paramsSchema, query: querySchema, transform: renameSplatParam }
+    {
+      error: invalidInputHandler(route),
+      params: paramsSchema,
+      query: querySchema,
+      transform: renameSplatParam,
+    }
   );
 }
 
@@ -412,9 +445,13 @@ function registerQuery<QuerySchema extends FurinSchema>(
   querySchema: QuerySchema
 ) {
   return withHead(
-    new Elysia().get("", { query: querySchema, transform: renameSplatParam }, routeHandler(route)),
+    new Elysia().get(
+      "",
+      { error: invalidInputHandler(route), query: querySchema, transform: renameSplatParam },
+      routeHandler(route)
+    ),
     route,
-    { query: querySchema, transform: renameSplatParam }
+    { error: invalidInputHandler(route), query: querySchema, transform: renameSplatParam }
   );
 }
 

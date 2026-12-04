@@ -1,12 +1,15 @@
-import { type AnyElysia, type Context, problem } from "elysia";
+import type { AnyElysia, Context } from "elysia";
 import { toLogical } from "../../client/router/link-utils.ts";
 import type {
   FurinNativeRouteContext,
   FurinRouteDispatcher,
   FurinRouteKey,
+  InvalidPageInput,
 } from "../../define-route.ts";
 import { stripNavigationDataSearch } from "../../shared/navigation-data.ts";
+import { FurinNotFoundError } from "../../shared/not-found.ts";
 import { isWithinPrefix } from "../../shared/prefix.ts";
+import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
 import {
   adoptScopedRequest,
@@ -20,8 +23,14 @@ import {
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
+import { renderSSR } from "../render/ssr.ts";
 import { buildRouteMatcher } from "./patterns.ts";
-import { renderResolvedRoute, renderRouteData, serializeNavigationRedirect } from "./plugin.ts";
+import {
+  renderFailedRouteData,
+  renderResolvedRoute,
+  renderRouteData,
+  serializeNavigationRedirect,
+} from "./plugin.ts";
 import { mergeRouteSchemas } from "./schema-merge.ts";
 import { type createSearchRouteMetadata, parseRouteParams, parseRouteQuery } from "./schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
@@ -230,6 +239,50 @@ export function createRouteRenderer(
   const { prefix } = instance;
   const matchRoute = buildRouteMatcher(routes);
 
+  /**
+   * Invalid params mean the URL names no resource: the not-found boundary,
+   * 404. An invalid query is the caller's error: the error boundary, 400.
+   * No loader runs, so the failure belongs to the first segment that needs
+   * loader data: the layouts above it stay rendered.
+   */
+  const renderInvalidInput = (
+    context: FurinNativeRouteContext,
+    route: ResolvedRoute,
+    input: InvalidPageInput
+  ): Promise<unknown> => {
+    const requestUrl = new URL(context.request.url);
+    const logicalHref = toLogical(requestUrl.pathname, prefix) + requestUrl.search;
+    context.params ??= {};
+    context.query ??= {};
+    const ctx = context as unknown as Context;
+    const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
+    const syncData = {
+      [ROUTE_MATCHES_KEY]: Array.from(
+        { length: loaded === -1 ? route.routeChain.length : loaded },
+        () => ({ fields: {}, status: "success" })
+      ),
+    };
+    const result: LoaderResult =
+      input === "params"
+        ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
+        : {
+            error: new Error("Invalid query"),
+            headers: {},
+            message: "Invalid query",
+            status: 400,
+            syncData,
+            type: "error",
+          };
+    if (isNavigationDataRequest()) {
+      return ports.modules.data(route, root, (current) =>
+        renderFailedRouteData(current, ctx, result, logicalHref)
+      );
+    }
+    return ports.modules.document(route, root, (current) =>
+      renderSSR(current.route, ctx, current.root, result, searchRoutes)
+    );
+  };
+
   const render = async (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
@@ -242,14 +295,14 @@ export function createRouteRenderer(
       ? { ok: true as const, params }
       : await parseRouteParams(params, mergeRouteSchemas(route.routeChain, "params"));
     if (!parsedParams.ok) {
-      return problem(422, { detail: "Invalid params", errors: parsedParams.errors });
+      return renderInvalidInput(context, route, "params");
     }
     const parsedQuery = await parseRouteQuery(
       requestUrl,
       mergeRouteSchemas(route.routeChain, "query")
     );
     if (!parsedQuery.ok) {
-      return problem(422, { detail: "Invalid query", errors: parsedQuery.errors });
+      return renderInvalidInput(context, route, "query");
     }
     context.params = parsedParams.params;
     context.query = parsedQuery.query;
@@ -285,11 +338,14 @@ export function createRouteRenderer(
   };
 
   return {
-    native: (context, routeKey) => {
+    native: (context, routeKey, invalidInput) => {
       const route = resolve(routeKey);
       // Development: the mounted Elysia route can outlive its source file.
       if (!(route && ports.routes.has(route))) {
         return notFound(context);
+      }
+      if (invalidInput !== undefined) {
+        return renderInvalidInput(context, route, invalidInput);
       }
       // Production's native route has already validated and decoded params;
       // the development shell is schema-free so it follows edited schemas.
@@ -320,9 +376,10 @@ function ownerRenderer(fallback: FurinInstance | undefined): RouteRenderer {
  */
 export function dispatchNativeRoute(
   context: FurinNativeRouteContext,
-  route: FurinRouteKey
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
 ): unknown {
-  return ownerRenderer(undefined).native(context, route);
+  return ownerRenderer(undefined).native(context, route, invalidInput);
 }
 
 /**

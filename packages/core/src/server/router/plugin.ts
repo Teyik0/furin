@@ -359,6 +359,20 @@ export async function renderRouteData(
   return createLoaderDataResponse(result, route, requestUrl, logicalContext, ports.cache.pages);
 }
 
+/** Navigation data for a failure found before any loader ran. */
+export function renderFailedRouteData(
+  current: CurrentRoute,
+  ctx: Context,
+  result: LoaderResult,
+  logicalHref: string
+): Promise<Response> {
+  const logicalContext = Object.create(ctx, {
+    path: { enumerable: true, value: new URL(logicalHref, ctx.request.url).pathname },
+  }) as Context;
+  const requestUrl = new URL(logicalHref, ctx.request.url).href;
+  return createLoaderDataResponse(result, current.route, requestUrl, logicalContext, false);
+}
+
 export async function createRouteDataErrorResponse(
   error: unknown,
   message: string,
