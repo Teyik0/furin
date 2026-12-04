@@ -1,0 +1,23 @@
+packages/core/tests/rendering/rsc/rsc-abort.test.tsx
+  s_a7dde01a0193af::t_ed5518a82c1c17 1-24
+apps/docs/src/content/docs/rendering.mdx
+  s_a7dde01a0193af::t_0ad4692c54bc13 219-220
+packages/core/src/rsc.tsx
+  s_a7dde01a0193af::t_361c2c27a93ba8 34-38,40-41,43,48-49,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8d5bc27ff2cc9a232bbb36cec338fedde1498739",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
