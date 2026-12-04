@@ -1,0 +1,25 @@
+packages/core/tests/runtime/browser-events/browser-events-plugin.test.ts
+  s_d81d931b44c21c::t_a45247d45dc052 1009-1048
+packages/core/src/server/sync/sync-stream.ts
+  s_d81d931b44c21c::t_d42a7372f77825 7,36
+packages/core/src/server/security/request-origin.ts
+  s_d81d931b44c21c::t_678d63f4d062bb 1-14
+packages/core/src/server/browser-events/plugin.ts
+  s_d81d931b44c21c::t_d42a7372f77825 12,81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cbfc12c3db93325f1e30ec7cc899e50271deb5f8",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
