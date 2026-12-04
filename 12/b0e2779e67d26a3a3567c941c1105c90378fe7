@@ -1,0 +1,23 @@
+packages/core/src/client/router/provider.tsx
+  s_3a6bc28ace37da::t_8150fc58455e82 236-239,244
+  s_3a6bc28ace37da::t_f662e424a24b36 80-101,283-288
+  s_3a6bc28ace37da::t_16a5d1895bd03a 56-64,282,289,418,424,429
+packages/core/tests/client/navigation/router-renders.test.tsx
+  s_3a6bc28ace37da::t_3b4cbd7e13ad79 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "12b0e2779e67d26a3a3567c941c1105c90378fe7",
+  "prompts": {},
+  "sessions": {
+    "s_3a6bc28ace37da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62d36b02-2548-4104-a877-c12ad1c824ec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
