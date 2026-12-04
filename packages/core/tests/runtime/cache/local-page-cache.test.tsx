@@ -164,6 +164,18 @@ test("concurrent cold SSG requests share one render", async () => {
   }
 });
 
+test("SSG responses tag the path and the route tags", async () => {
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "ssg", tags: ["catalog"] })
+    .page(() => <main>catalog</main>);
+  const app = await mountCatalog({ route: terminal });
+  const response = await app.handle(new Request("http://localhost/catalog"));
+
+  expect(response.headers.get("cache-tag")).toBe("/catalog,catalog");
+  const data = await app.handle(new Request("http://localhost/catalog?_furin=data"));
+  expect(data.headers.get("cache-tag")).toBe("/catalog,catalog");
+});
+
 test("PPR invalidation during the first render prevents caching the old shell", async () => {
   const started = Promise.withResolvers<void>();
   const gate = Promise.withResolvers<void>();

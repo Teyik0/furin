@@ -33,7 +33,7 @@ Browsers revalidate cached HTML, while a shared cache may use `s-maxage`. When `
 > [!WARNING]
 > In a multi-replica deployment, every replica must use `redisPageCache()` against the same Redis endpoint with one stable namespace. A replica with a local-only cache can repopulate the CDN with stale HTML after your purger cleared it.
 
-SSG and ISR responses also expose `Cache-Tag` with the concrete resolved path. This is metadata for an upstream cache; it does not make an arbitrary CDN purge itself.
+SSG and ISR documents and their navigation payloads also expose `Cache-Tag`: the physical request path (mount prefix included), then the route's `tags` and the query tags the render read through `.get.live()` or Sync, comma-separated, with commas inside a tag encoded as `%2C`. A CDN that indexes this header can be purged by path from `cachePurger` or by tag from `cacheTagPurger`. This is metadata for an upstream cache; it does not make an arbitrary CDN purge itself.
 
 ## ISR Lifecycle
 

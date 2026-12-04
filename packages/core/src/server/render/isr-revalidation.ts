@@ -212,6 +212,7 @@ async function performBackgroundRevalidation(input: BackgroundRevalidationInput)
       html: result.html,
       ndjson: result.ndjson,
       revalidate: input.revalidate,
+      tags: [...new Set([...(input.route.tags ?? []), ...(result.queryTags ?? [])])],
     };
     if (input.sharedCache !== undefined && lease !== null) {
       await input.sharedCache.adapter.commit({

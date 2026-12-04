@@ -1,4 +1,5 @@
 import type { Context } from "elysia";
+import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
 import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
@@ -17,6 +18,7 @@ import {
   withRenderedTags,
 } from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
+import { cacheTagHeader } from "../cache/purger.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
@@ -59,6 +61,15 @@ function isrEtag(buildId: string | undefined, generatedAt: number): string | nul
   return buildId ? `"${buildId}:${generatedAt}"` : null;
 }
 
+/** `Cache-Tag` of an ISR document or navigation payload: its path and the tags its render read. */
+function isrCacheTag(request: ISRRequest, entry: ISRCacheEntry): string {
+  const { ctx, route } = request;
+  return cacheTagHeader(
+    physicalPath(currentInstance().prefix, resolvePath(route.pattern, ctx.params ?? {})),
+    entry.tags ?? route.tags ?? []
+  );
+}
+
 /**
  * Serves a document from an existing ISR cache entry, honouring ETag
  * conditional requests.
@@ -70,6 +81,7 @@ function serveISRDocumentHit(
 ): string | undefined {
   const { buildId, ctx, revalidate, route } = request;
   const etag = isrEtag(buildId, cached.generatedAt);
+  ctx.set.headers["cache-tag"] = isrCacheTag(request, cached);
   if (etag && ctx.request.headers.get("if-none-match") === etag) {
     ctx.set.status = 304;
     ctx.set.headers.etag = etag;
@@ -280,13 +292,14 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
         route: input.route.pattern,
       },
     });
+    const discoveredTags = queryTagsFromData(syncData);
     const entry: ISRCacheEntry = {
       generatedAt,
       html,
       ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
       revalidate: input.revalidate,
+      tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
     };
-    const discoveredTags = queryTagsFromData(syncData);
     const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
     if (cacheStored && input.pageCache === undefined) {
       autoInvalidateRegistry.registerLoaderTags(
@@ -355,6 +368,7 @@ function serveISRDocumentMiss(
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
   ctx.set.headers["cache-control"] =
     externalPrerender || outcome.cacheStored ? isrCacheControl(true, revalidate) : "no-store";
+  ctx.set.headers["cache-tag"] = isrCacheTag(request, outcome.entry);
   const etag = isrEtag(buildId, outcome.entry.generatedAt);
   if (etag) {
     ctx.set.headers.etag = etag;
@@ -405,7 +419,7 @@ export function handleISRData(
       });
       return {
         cacheControl: isrCacheControl(isFresh, request.revalidate),
-        headers: {},
+        headers: { "cache-tag": isrCacheTag(request, cached) },
         ndjson: cached.ndjson,
         type: "payload",
       };
@@ -417,7 +431,7 @@ export function handleISRData(
               request.externalPrerender || outcome.cacheStored
                 ? isrCacheControl(true, request.revalidate)
                 : undefined,
-            headers: outcome.headers,
+            headers: { ...outcome.headers, "cache-tag": isrCacheTag(request, outcome.entry) },
             ndjson: outcome.entry.ndjson,
             type: "payload",
           }

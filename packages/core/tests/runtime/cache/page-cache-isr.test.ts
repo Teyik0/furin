@@ -28,11 +28,12 @@ import {
   withInstance,
 } from "../../../src/server/instance.ts";
 import { handleISR } from "../../../src/server/render/index.ts";
+import { handleISRData } from "../../../src/server/render/isr.ts";
 import { scanPages } from "../../../src/server/router/discovery.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { notFound } from "../../../src/shared/not-found.ts";
-import { queryTag } from "../../../src/shared/sync-query.ts";
+import { queryTag, queryTags } from "../../../src/shared/sync-query.ts";
 import { waitFor } from "../../support/wait.ts";
 
 const originalDevMode = IS_DEV;
@@ -505,6 +506,53 @@ test("revalidateTag reaches the shared cache through its tag index only", async 
     expect(invalidations).toEqual(["tags"]);
   } finally {
     resetPageCacheAdapter(instance);
+    __resetCacheState();
+  }
+});
+
+test("ISR responses tag the physical path and every tag the render read", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (!matched) {
+    throw new Error("Route /isr-page not found");
+  }
+  const identity = { id: "board.cards", scope: { boardId: "alpha" }, session: "public" };
+  const api = treaty(
+    new Elysia().get("/cards", ({ set }) => {
+      set.headers["x-furin-query"] = JSON.stringify(identity);
+      return { timestamp: 1 };
+    })
+  ).use(furinSync);
+  const route: ResolvedRoute = {
+    ...matched,
+    mode: "isr",
+    page: { ...matched.page, loader: async () => (await api.cards.get.live()).data ?? {} },
+    tags: ["cards"],
+  };
+  const instance = registerInstance(createInstance("/shop", "/cache-tag/pages"));
+  instance.buildId = "build-a";
+  const expected = ["/shop/isr-page", "cards", ...queryTags(identity)]
+    .map((value) => value.replaceAll(",", "%2C"))
+    .join(",");
+  try {
+    const miss = createContext("/shop/isr-page");
+    await withInstance(instance, () => handleISR(route, miss, result.root, instance.buildId));
+    expect(miss.set.headers["cache-tag"]).toBe(expected);
+    const hit = createContext("/shop/isr-page");
+    await withInstance(instance, () => handleISR(route, hit, result.root, instance.buildId));
+    expect(hit.set.headers["cache-tag"]).toBe(expected);
+    const data = await withInstance(instance, () =>
+      handleISRData(
+        route,
+        createContext("/shop/isr-page"),
+        result.root,
+        instance.buildId,
+        undefined
+      )
+    );
+    expect(data.type === "payload" && data.headers["cache-tag"]).toBe(expected);
+  } finally {
     __resetCacheState();
   }
 });
