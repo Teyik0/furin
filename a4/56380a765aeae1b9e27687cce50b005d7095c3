@@ -1,0 +1,68 @@
+apps/docs/src/content/desktop/bridge.mdx
+  s_687ba5f6860ad4::t_e236da1db5ee09 59
+packages/electrobun/tests/bootstrap.test.ts
+  s_687ba5f6860ad4::t_25dd8a04627919 33,57
+  s_687ba5f6860ad4::t_d4c6e56a84da23 2,6-14,17-19,24-32,34-43,47-56,60-67,70-73,76-77,83-98,100-107,112-138
+packages/electrobun/tests/desktop-dev.test.ts
+  s_687ba5f6860ad4::t_16308f2c0f241f 155
+  s_687ba5f6860ad4::t_25dd8a04627919 188
+  s_687ba5f6860ad4::t_70acad8182d0a8 104-105,183-187,189-192
+apps/docs/src/content/desktop/integration.mdx
+  s_687ba5f6860ad4::t_e236da1db5ee09 64
+apps/docs/src/content/desktop/first-window.mdx
+  s_687ba5f6860ad4::t_e236da1db5ee09 38
+apps/docs/src/content/desktop/architecture.mdx
+  s_687ba5f6860ad4::t_e236da1db5ee09 78-80
+packages/electrobun/src/server.ts
+  s_687ba5f6860ad4::t_b74ac377aba782 12,176
+packages/electrobun/src/development.ts
+  s_687ba5f6860ad4::t_25dd8a04627919 1,54-59
+  s_687ba5f6860ad4::t_81c1cb143a6fd5 47,53
+packages/electrobun/src/desktop-dev.ts
+  s_687ba5f6860ad4::t_25dd8a04627919 5
+  s_687ba5f6860ad4::t_16308f2c0f241f 251,274
+  s_687ba5f6860ad4::t_81c1cb143a6fd5 31,244-250,252-253,255,257,261,275-276,299-300,314,333
+packages/electrobun/src/web-dev.ts
+  s_687ba5f6860ad4::t_58ee47fc14519d 2,5-13,15-22,26-27,33,38,50-51,56,58,62,91
+packages/electrobun/native-host.md
+  s_687ba5f6860ad4::t_e236da1db5ee09 33
+packages/electrobun/tests/runtime.test.ts
+  s_687ba5f6860ad4::t_090460bb6d666c 2
+packages/electrobun/src/runtime.ts
+  s_687ba5f6860ad4::t_09c0a8fe8bfc3d 3,56,59-60,114,118,122,126,128-130,133-136,141,146-149,187,205-206,209-210,219,222-223,265,279,284
+packages/electrobun/tests/auth.test.ts
+  s_687ba5f6860ad4::t_ef65122c7e9b0e 34-35,39,42,49,133,151,155,158
+packages/electrobun/src/standard-host.ts
+  s_687ba5f6860ad4::t_3f4c49479d63e2 6,83,85,308
+  s_687ba5f6860ad4::t_81c1cb143a6fd5 404-405
+packages/electrobun/src/registry.ts
+  s_687ba5f6860ad4::t_09c0a8fe8bfc3d 79,89
+packages/electrobun/tests/listener-origin.test.ts
+  s_687ba5f6860ad4::t_21e2fd79d68e1a 56,67
+packages/electrobun/src/bootstrap.ts
+  s_687ba5f6860ad4::t_3f4c49479d63e2 6-10
+  s_687ba5f6860ad4::t_224db617260b71 84,138,192
+  s_687ba5f6860ad4::t_024251839e848c 1-5,11-83,85-137,139-147,149-191,193-198
+  s_687ba5f6860ad4::t_4610587a50b362 148
+packages/electrobun/src/prepare.ts
+  s_687ba5f6860ad4::t_b74ac377aba782 78-80
+  s_687ba5f6860ad4::t_436630c4c7d5fc 77
+packages/electrobun/tests/standard-host.test.ts
+  s_687ba5f6860ad4::t_3f4c49479d63e2 261-263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a456380a765aeae1b9e27687cce50b005d7095c3",
+  "prompts": {},
+  "sessions": {
+    "s_687ba5f6860ad4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "89b38514-1a04-41c8-b703-077ace591e8e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
