@@ -1,0 +1,19 @@
+packages/core/src/client/router/use-route-announcer.ts
+  s_ed3a285c471eb5::t_00d42ed93edfe2 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "67b7e813e1d2efa1688c8015237fdfdb4122af50",
+  "prompts": {},
+  "sessions": {
+    "s_ed3a285c471eb5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8738a848-2c97-4cef-879a-e6f09c20a6c8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
