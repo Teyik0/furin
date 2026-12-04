@@ -1,0 +1,22 @@
+packages/core/src/server/render/prepare-render.ts
+  s_d81d931b44c21c::t_141c8e6416c175 169-173
+  s_d81d931b44c21c::t_82963e1113a666 24
+apps/docs/src/content/docs/sync.mdx
+  s_d81d931b44c21c::t_2ed455175b5be9 804
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "afa600dc7817a2d199b6206ccab4b4774c98b730",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
