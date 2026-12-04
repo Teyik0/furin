@@ -34,18 +34,19 @@ interface RedisLeaseDocument {
   values: number[];
 }
 
+/** The commit script appends the fenced `fields` and their `values`. */
 interface RedisEntryDocument {
   entry: PageCacheEntry;
-  fields: string[];
   indexMember: string;
+  pathKeys: string[];
   pathsKey: string;
   tagKeys: string[];
-  values: number[];
 }
 
 interface RedisIndexMember {
   entryKey: string;
   path: string;
+  pathKeys: string[];
   pathsKey: string;
   tagKeys: string[];
 }
@@ -169,7 +170,7 @@ class RedisPageCache implements PageCacheAdapter {
       this.leasesKey(identity.scope),
       ...[...new Set(identity.tags)].map((tag) => this.tagLeasesKey(identity.scope, tag)),
     ];
-    const raw = await this.client.send("EVAL", [
+    const raw = await this.eval([
       ACQUIRE_PAGE_CACHE_LEASE_SCRIPT,
       String(keys.length),
       ...keys,
@@ -204,20 +205,21 @@ class RedisPageCache implements PageCacheAdapter {
     const tagKeys = [...new Set(identity.tags)].map((tag) => this.tagPathsKey(identity.scope, tag));
     const entryKey = this.entryKey(identity);
     const pathsKey = this.pathsKey(identity.scope);
+    const path = normalizePageCacheInvalidationPath(identity.path);
+    const pathKeys = [
+      this.pagePathKey(identity.scope, path),
+      ...pageCacheLayoutPaths(path)
+        .filter((layout) => layout !== "/")
+        .map((layout) => this.layoutPathKey(identity.scope, layout)),
+    ];
     const indexMember = JSON.stringify({
       entryKey,
       path: identity.path,
+      pathKeys,
       pathsKey,
       tagKeys,
     } satisfies RedisIndexMember);
-    const document: RedisEntryDocument = {
-      entry,
-      fields: selectorFields(identity),
-      indexMember,
-      pathsKey,
-      tagKeys,
-      values: JSON.parse(lease.revision) as number[],
-    };
+    const document: RedisEntryDocument = { entry, indexMember, pathKeys, pathsKey, tagKeys };
     const keys = [
       this.leaseKey(identity),
       entryKey,
@@ -225,8 +227,9 @@ class RedisPageCache implements PageCacheAdapter {
       pathsKey,
       this.leasesKey(identity.scope),
       ...tagKeys,
+      ...pathKeys,
     ];
-    const result = await this.client.send("EVAL", [
+    const result = await this.eval([
       COMMIT_PAGE_CACHE_ENTRY_SCRIPT,
       String(keys.length),
       ...keys,
@@ -236,6 +239,7 @@ class RedisPageCache implements PageCacheAdapter {
       indexMember,
       String(this.retentionMs),
       String(this.metadataRetentionMs),
+      JSON.stringify(selectorFields(identity)),
     ]);
     if (result === "stored" || result === "superseded") {
       return result;
@@ -246,22 +250,23 @@ class RedisPageCache implements PageCacheAdapter {
   async invalidate(input: Parameters<PageCacheAdapter["invalidate"]>[0]) {
     if (input.kind === "path") {
       const path = normalizePageCacheInvalidationPath(input.path);
-      const encoded = `"path":${JSON.stringify(path)}`;
-      const memberPath = input.type === "page" ? encoded : encoded.slice(0, -1);
+      let reachedKey = this.pagePathKey(input.scope, path);
+      if (input.type === "layout") {
+        reachedKey =
+          path === "/" ? this.pathsKey(input.scope) : this.layoutPathKey(input.scope, path);
+      }
       const result = stringArrayResult(
-        await this.client.send("EVAL", [
+        await this.eval([
           INVALIDATE_PAGE_CACHE_PATH_SCRIPT,
-          "3",
+          "4",
           this.versionsKey(input.scope),
           this.pathsKey(input.scope),
           this.leasesKey(input.scope),
+          reachedKey,
           `${input.type}:${path}`,
           path,
           input.type,
           String(this.metadataRetentionMs),
-          memberPath,
-          // Lease members use Lua cjson, which escapes slashes.
-          memberPath.replaceAll("/", "\\/"),
         ]),
         "path invalidation"
       );
@@ -277,7 +282,7 @@ class RedisPageCache implements PageCacheAdapter {
       ...tags.map((tag) => this.tagLeasesKey(input.scope, tag)),
     ];
     const result = stringArrayResult(
-      await this.client.send("EVAL", [
+      await this.eval([
         INVALIDATE_PAGE_CACHE_TAGS_SCRIPT,
         String(keys.length),
         ...keys,
@@ -290,7 +295,7 @@ class RedisPageCache implements PageCacheAdapter {
   }
 
   async read(identity: PageCacheIdentity): Promise<PageCacheEntry | null> {
-    const raw = await this.client.send("EVAL", [
+    const raw = await this.eval([
       READ_PAGE_CACHE_ENTRY_SCRIPT,
       "2",
       this.entryKey(identity),
@@ -309,7 +314,7 @@ class RedisPageCache implements PageCacheAdapter {
     identity: PageCacheIdentity;
     lease: PageCacheLease;
   }): Promise<void> {
-    await this.client.send("EVAL", [
+    await this.eval([
       RELEASE_PAGE_CACHE_LEASE_SCRIPT,
       "2",
       this.leaseKey(identity),
@@ -317,6 +322,21 @@ class RedisPageCache implements PageCacheAdapter {
       lease.id,
       String(lease.fence),
     ]);
+  }
+
+  /**
+   * Bun's client fails every command once it exhausts its reconnection attempts,
+   * until `connect()` is called: start one so the cache recovers with Redis.
+   */
+  private async eval(args: string[]): Promise<unknown> {
+    try {
+      return await this.client.send("EVAL", args);
+    } catch (error) {
+      if (!this.client.connected) {
+        this.client.connect().catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private entryKey(identity: PageCacheIdentity): string {
@@ -329,6 +349,14 @@ class RedisPageCache implements PageCacheAdapter {
 
   private leaseKey(identity: PageCacheIdentity): string {
     return `${this.prefix}:lease:${identityDigest(identity)}`;
+  }
+
+  private pagePathKey(scope: string, path: string): string {
+    return `${this.prefix}:page-paths:${digest(scope)}:${digest(path)}`;
+  }
+
+  private layoutPathKey(scope: string, path: string): string {
+    return `${this.prefix}:layout-paths:${digest(scope)}:${digest(path)}`;
   }
 
   private pathsKey(scope: string): string {

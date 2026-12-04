@@ -2,6 +2,17 @@ import { type FurinInstance, instanceSlot } from "../instance.ts";
 
 export type CachePurger = (keys: string[]) => Promise<void>;
 
+/**
+ * `Cache-Tag` value of a cached page response: its physical path, then every
+ * tag its render read, so a CDN can purge it by either. Commas inside a value
+ * are encoded as `%2C`, as the Vercel tag purger encodes them.
+ */
+export function cacheTagHeader(physicalPath: string, tags: readonly string[]): string {
+  return [...new Set([physicalPath, ...tags])]
+    .map((value) => value.replaceAll(",", "%2C"))
+    .join(",");
+}
+
 /** Process-wide fallback kept for `setCachePurger()`; `furin({ cachePurger })` wins. */
 let pathPurger: CachePurger | undefined;
 let tagPurger: CachePurger | undefined;

@@ -5,9 +5,16 @@ import { queryFromTag } from "../../shared/sync-query.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
 import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
 import type { SsgCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
-import { waitForPageCacheEntry } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  pageCacheIdentityKey,
+  waitForPageCacheEntry,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
+import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getSSGCache, setSSGCache, ssgRouteCache } from "../cache/ssg.ts";
 import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
@@ -150,16 +157,12 @@ async function renderAndStoreSharedSsg(
     if (entry instanceof Response || entry.status !== 200 || lease === null) {
       return { cacheStored: false, entry };
     }
-    const identityTags = new Set(input.identity.tags);
-    if ((entry.tags ?? []).some((tag) => !identityTags.has(tag))) {
-      return { cacheStored: false, entry };
-    }
     let cacheStored = false;
     try {
       cacheStored =
         (await input.pageCache.commit({
           entry: { cachedAt: entry.cachedAt, payload: JSON.stringify(entry), revalidate: null },
-          identity: input.identity,
+          identity: withRenderedTags(input.identity, entry.tags ?? []),
           lease,
         })) === "stored";
     } catch {
@@ -223,10 +226,6 @@ export async function prerenderRuntimeSSG(
   searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<RuntimeSsgResult> {
   const pageCache = getPageCacheAdapter();
-  if (pageCache === undefined) {
-    return prerenderLocalSSG(route, params, root, origin, undefined, searchRoutes);
-  }
-
   const resolvedPath = resolvePath(route.pattern, params);
   const identity: PageCacheIdentity = {
     buildId,
@@ -240,7 +239,18 @@ export async function prerenderRuntimeSSG(
   };
   const renderFresh = () =>
     prerenderRoute(route, params, root, origin, "ssg", undefined, searchRoutes);
-  return await resolveSharedSsg({ identity, pageCache, renderFresh });
+  const resolve = () =>
+    pageCache === undefined
+      ? prerenderLocalSSG(route, params, root, origin, undefined, searchRoutes)
+      : resolveSharedSsg({ identity, pageCache, renderFresh });
+  const renderKey = pageCacheIdentityKey(identity);
+  const leader = runningRender(renderKey);
+  if (leader === undefined) {
+    return await trackRender(renderKey, resolve());
+  }
+  // Another request of this process is rendering this page: resolve from what it stored.
+  await leader.catch(() => undefined);
+  return await resolve();
 }
 
 /**

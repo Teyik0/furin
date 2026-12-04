@@ -97,7 +97,13 @@ async function exposeVercelCacheTag(response: Response, request: Request): Promi
   }
   const physicalCacheTag = new URL(request.url).pathname;
   const semanticTags = cacheTagRules.find(([pattern]) => pattern.test(physicalCacheTag))?.[1] ?? [];
-  const tags = [physicalCacheTag, ...semanticTags].map(encodeCacheTag);
+  // Furin's header lists, already encoded, the tags the render read (query tags included).
+  const tags = [
+    ...new Set([
+      ...[physicalCacheTag, ...semanticTags].map(encodeCacheTag),
+      ...cacheTag.split(","),
+    ]),
+  ];
   await addCacheTag(tags);
   const headers = new Headers(response.headers);
   headers.delete("cache-tag");

@@ -550,7 +550,7 @@ optimistic(cache) {
 }
 ```
 
-Furin does not normalize entities or execute relational live queries. Tags remain the lower-level mechanism for non-Eden reads and writes outside the mutation plugin. Shared public page caches only store a render after its discovered query dependencies were covered by its cache lease; the first dependency-discovery render may be served with `no-store`.
+Furin does not normalize entities or execute relational live queries. Tags remain the lower-level mechanism for non-Eden reads and writes outside the mutation plugin. Shared public page caches store a render on its first pass, indexed under the query dependencies it discovered; the store is rejected if one of those dependencies was invalidated while the render ran.
 
 ### Route Snapshot Targets
 

@@ -11,7 +11,7 @@ import {
   setISRCacheIfGenerationUnchanged,
 } from "../cache/isr.ts";
 import type { ISRCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheLease } from "../cache/page-cache.ts";
+import { type PageCacheLease, withRenderedTags } from "../cache/page-cache.ts";
 import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance, withInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
@@ -212,20 +212,16 @@ async function performBackgroundRevalidation(input: BackgroundRevalidationInput)
       html: result.html,
       ndjson: result.ndjson,
       revalidate: input.revalidate,
+      tags: [...new Set([...(input.route.tags ?? []), ...(result.queryTags ?? [])])],
     };
     if (input.sharedCache !== undefined && lease !== null) {
-      const { identity } = input.sharedCache;
-      const identityTags = new Set(identity.tags);
-      if ((result.queryTags ?? []).some((tag) => !identityTags.has(tag))) {
-        return;
-      }
       await input.sharedCache.adapter.commit({
         entry: {
           cachedAt: entry.generatedAt,
           payload: serializeISRPayload(entry),
           revalidate: input.revalidate,
         },
-        identity: input.sharedCache.identity,
+        identity: withRenderedTags(input.sharedCache.identity, result.queryTags ?? []),
         lease,
       });
     } else if (input.cacheGeneration !== undefined) {
