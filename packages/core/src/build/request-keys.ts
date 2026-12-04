@@ -1,5 +1,17 @@
-import { API, SignatureKind, SymbolFlags, TypeFlags, type Type } from "typescript/unstable/async";
+import type { Type } from "typescript/unstable/async";
 import type { ResolvedRoute } from "../server/router/types.ts";
+
+/** TypeScript is an optional peer: only a route declaring `requestLoader` loads it. */
+async function loadTypeScript(): Promise<typeof import("typescript/unstable/async")> {
+  try {
+    return await import("typescript/unstable/async");
+  } catch (error) {
+    throw new Error(
+      "[furin] requestLoader needs TypeScript to infer its field names. Install it with `bun add -d typescript@~7.0.2`.",
+      { cause: error }
+    );
+  }
+}
 
 /** Resolve finite requestLoader fields before PPR renders its public shell. */
 export async function extractRequestLoaderKeys(paths: readonly string[]): Promise<Map<string, string[]>> {
@@ -7,6 +19,7 @@ export async function extractRequestLoaderKeys(paths: readonly string[]): Promis
   if (paths.length === 0) {
     return keys;
   }
+  const { API, SignatureKind, SymbolFlags, TypeFlags } = await loadTypeScript();
   const api = new API({ cwd: process.cwd() });
   try {
     const snapshot = await api.updateSnapshot({ openFiles: [...paths] });
