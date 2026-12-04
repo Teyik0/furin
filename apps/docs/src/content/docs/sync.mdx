@@ -169,7 +169,7 @@ Set `idempotent: false` for routes whose request or response cannot be replayed 
 .post("/uploads", { idempotent: false }, uploadFile)
 ```
 
-Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so other browsers refresh all their live reads rather than only the affected ones. Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects.
+Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so other browsers refresh all their live reads rather than only the affected ones. Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects. A public mutation under the plugin, such as `/login`, also needs `idempotent: false`: an idempotent mutation resolves `sync.principal` before its handler and fails for a signed-out caller. A signed-out GET is served normally but is not a live query.
 
 ## Identify Reads By URL
 

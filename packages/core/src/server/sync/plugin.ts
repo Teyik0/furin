@@ -26,6 +26,7 @@ import {
   normalizedInvalidations,
   pendingPathInvalidations,
 } from "./atomic.ts";
+import { verifiedSyncPrincipal } from "./connection.ts";
 import { MutationLeaseLost } from "./execution-error.ts";
 import { createMutationFingerprint } from "./fingerprint.ts";
 import { installMutationHandlers, prepareMutationHandler } from "./mutation-handler.ts";
@@ -416,9 +417,10 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       ) {
         return;
       }
-      const principal = await options.principal(ctx as Context);
-      if (principal.length === 0) {
-        throw new Error("[furin] Sync principal must not be empty.");
+      // A signed-out read is simply not live.
+      const principal = await verifiedSyncPrincipal(options, ctx as Context);
+      if (principal === undefined) {
+        return;
       }
       const identity: QueryReadIdentity = {
         ...urlIdentity(ctx),
