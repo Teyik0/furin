@@ -19,6 +19,7 @@ if (previous) {
   process.off("SIGINT", previous.cancel);
   process.off("SIGTERM", previous.cancel);
   process.off("message", previous.cancel);
+  process.off("disconnect", previous.cancel);
   await previous.dispose();
 }
 const [, , entry, port, integration] = process.argv;
@@ -56,6 +57,8 @@ global[key] = { dispose, cancel };
 process.on("SIGINT", cancel);
 process.on("SIGTERM", cancel);
 process.on("message", cancel);
+// SIGKILL on the CLI sends no signal; the closed IPC channel is the only notice.
+process.on("disconnect", cancel);
 const timer = setTimeout(() => {
   console.error("Web development startup exceeded 30 seconds.");
   stop(1).catch(console.error);

@@ -326,3 +326,56 @@ test("source startup failure drains the app and returns a failure status", async
     await rm(root, { recursive: true, force: true });
   }
 }, 10_000);
+
+test("the development worker exits when the furin dev process is killed", async () => {
+  const root = await mkdtemp(join(tmpdir(), "furin-web-orphan-"));
+  let worker: number | undefined;
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    await writeFile(join(root, "furin.config.ts"), "export default {serverEntry:'server.ts'};");
+    await writeFile(
+      join(root, "server.ts"),
+      `
+      import {Elysia} from ${JSON.stringify(Bun.resolveSync("elysia", import.meta.dir))};
+      await Bun.write(${JSON.stringify(join(root, "pid"))}, String(process.pid));
+      export default new Elysia().get("/", () => "ok").listen({hostname:"127.0.0.1",port:0});
+    `
+    );
+    const child = Bun.spawn(
+      [process.execPath, resolve(import.meta.dir, "../../src/cli/index.ts"), "dev", "--web"],
+      { cwd: root, stdout: "pipe", stderr: "pipe", timeout: 10_000, killSignal: "SIGKILL" }
+    );
+    const reader = child.stdout.getReader();
+    let text = "";
+    while (!ORIGIN.test(text)) {
+      // biome-ignore lint/performance/noAwaitInLoops: Wait for the readiness line.
+      const chunk = await reader.read();
+      if (chunk.done) {
+        throw new Error(await new Response(child.stderr).text());
+      }
+      text += new TextDecoder().decode(chunk.value);
+    }
+    reader.releaseLock();
+    worker = Number(await Bun.file(join(root, "pid")).text());
+    child.kill("SIGKILL");
+    await child.exited;
+    const deadline = Date.now() + 5000;
+    while (alive(worker) && Date.now() < deadline) {
+      // biome-ignore lint/performance/noAwaitInLoops: Poll the orphaned worker until it exits.
+      await Bun.sleep(50);
+    }
+    expect(alive(worker)).toBe(false);
+  } finally {
+    if (worker && alive(worker)) {
+      process.kill(worker, "SIGKILL");
+    }
+    await rm(root, { recursive: true, force: true });
+  }
+}, 15_000);
