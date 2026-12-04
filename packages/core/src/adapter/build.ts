@@ -13,7 +13,13 @@ import {
   routeBuildInfo,
 } from "../build/route-metadata.ts";
 import { materializeServerAppEntry } from "../build/server-app-entry.ts";
-import { copyDirRecursive, ensureDir, toPosixPath, writeBuildMetafile } from "../build/shared.ts";
+import {
+  copyDirRecursive,
+  ensureDir,
+  pluginsForPhase,
+  toPosixPath,
+  writeBuildMetafile,
+} from "../build/shared.ts";
 import type { BuildAppOptions } from "../build/types.ts";
 import { buildRscGraph, type ClientReference } from "../rsc/build/index.ts";
 import type { AppPrerender } from "../server/prerender.ts";
@@ -212,7 +218,7 @@ export async function buildAdapterTarget(
     apps,
     targetDir,
     buildId,
-    options.plugins,
+    pluginsForPhase(options.plugins, "rsc"),
     options.serverExternalPackages
   );
 

@@ -10,7 +10,7 @@ import {
   rootHasRequestLoader,
   routeBuildInfo,
 } from "../build/route-metadata.ts";
-import { toPosixPath } from "../build/shared.ts";
+import { pluginsForPhase, toPosixPath } from "../build/shared.ts";
 import type { BuildAppOptions } from "../build/types.ts";
 import type { RouteInstanceSpec } from "../plugin/route-manifest.ts";
 import type { RouteRegistrySnapshot } from "../plugin/route-registry.ts";
@@ -392,7 +392,7 @@ export async function buildRuntimeApp(
       outDir: targetDir,
       pages: { pagesDir: app.pagesDir, style: app.style },
       routeRegistry: app.routeRegistry,
-      plugins: options.plugins,
+      plugins: pluginsForPhase(options.plugins, "client"),
       preloadRouteChunks: options.preload?.routeChunks,
       publicPath: `${prefix}/_client/`,
       reactCompiler: options.reactCompiler,

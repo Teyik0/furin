@@ -1,6 +1,8 @@
 import { dirname, relative } from "node:path";
 import { elysiaAot } from "../build/elysia-aot.ts";
 import { productionInstrumentationPlugin } from "../build/production-instrumentation.ts";
+import { pluginsForPhase } from "../build/shared.ts";
+import type { FurinPlugin } from "../config.ts";
 import { createRoutesPlugin } from "../plugin/route-registry.ts";
 import { isomorphicTransformPlugin } from "../plugin/transform-isomorphic.ts";
 import { clientReferencesPlugin } from "../rsc/build/client-references.ts";
@@ -83,7 +85,7 @@ export interface ServerBundlePluginsOptions {
   platformAssets: string | undefined;
   /** Project root; relative furin() pagesDirs resolve against it. */
   rootDir: string;
-  userPlugins: Bun.BunPlugin[] | undefined;
+  userPlugins: FurinPlugin[] | undefined;
 }
 
 /**
@@ -100,7 +102,7 @@ export function serverBundlePlugins(options: ServerBundlePluginsOptions): Bun.Bu
     productionInstrumentationPlugin(),
     pprRuntimePlugin(apps),
     mixedRuntimePlugin(apps),
-    ...(userPlugins ?? []),
+    ...pluginsForPhase(userPlugins, "server"),
     createRoutesPlugin({ instances: apps, target: "server" }),
     clientReferencesPlugin(clientReferences),
     isomorphicTransformPlugin("server"),

@@ -72,6 +72,26 @@ Set `buildOnly: true` when a plugin uses hooks unavailable to runtime `Bun.plugi
 
 Do not mark a loader for `.mdx`, custom source files, or other page dependencies as build-only if route discovery must import those files.
 
+## `phases`
+
+`phases` names the only places a plugin runs, so it never has to probe its builder to find out where it is:
+
+| Phase | Where |
+|---|---|
+| `runtime` | `Bun.plugin()` for server route imports: development and route discovery |
+| `client` | Browser bundles |
+| `server` | Server bundles (Bun, Vercel, package and the static export's temporary bundle) |
+| `rsc` | The React Server Components graph |
+
+```ts
+// furin.config.ts: copy a native addon next to the server bundle only
+export default defineConfig({
+  plugins: [{ ...copyAddon, phases: ["server"] }],
+});
+```
+
+Without `phases`, a plugin runs everywhere, except `runtime` when it is `buildOnly` (`buildOnly: true` is `phases: ["client", "server", "rsc"]`). When both are set, `phases` wins.
+
 ## Recommendation
 
 Prefer standard JavaScript/TypeScript and a small plugin surface. When a transform is necessary, export one plugin object and reference it from both configurations instead of maintaining separate implementations. This minimizes dev/production drift while keeping each registration explicit.

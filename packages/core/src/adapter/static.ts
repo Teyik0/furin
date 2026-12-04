@@ -12,7 +12,7 @@ import {
   rootHasRequestLoader,
   routeBuildInfo,
 } from "../build/route-metadata.ts";
-import { ensureDir, toPosixPath } from "../build/shared.ts";
+import { ensureDir, pluginsForPhase, toPosixPath } from "../build/shared.ts";
 import type { BuildAppOptions, StaticTargetBuildManifest } from "../build/types.ts";
 import { createVirtualBuildEntry } from "../build/virtual-entry.ts";
 import { toLogical } from "../client/router/link-utils.ts";
@@ -397,7 +397,7 @@ async function bundleStaticExport(
     throw new AggregateError(result.logs, "[furin] static export bundle failed");
   }
   // The bundled Flight codec loads `server-codec.js` from the bundle's directory.
-  await buildFlightCodec(serverDir, options.plugins);
+  await buildFlightCodec(serverDir, pluginsForPhase(options.plugins, "rsc"));
   return join(serverDir, `${STATIC_ENTRY}.js`);
 }
 
@@ -502,7 +502,7 @@ export async function buildStaticTarget(
       outDir: targetDir,
       pages: { pagesDir: app.pagesDir, style: app.style },
       routeRegistry: app.routeRegistry,
-      plugins: options.plugins,
+      plugins: pluginsForPhase(options.plugins, "client"),
       preloadRouteChunks: options.preload?.routeChunks,
       publicPath,
       reactCompiler: options.reactCompiler,

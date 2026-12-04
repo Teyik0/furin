@@ -119,12 +119,11 @@ async function registerConfigPlugins(cwd: string): Promise<void> {
   }
   owner[CONFIG_PLUGINS_REGISTERED] = true;
   const { loadCliConfig } = await import("../../cli/config.ts");
+  const { pluginsForPhase } = await import("../../build/shared.ts");
   const { plugins } = await loadCliConfig(cwd);
-  for (const plugin of plugins ?? []) {
-    if (!plugin.buildOnly) {
-      // biome-ignore lint/performance/noAwaitInLoops: registration order decides which plugin loads a file.
-      await Bun.plugin(plugin);
-    }
+  for (const plugin of pluginsForPhase(plugins, "runtime")) {
+    // biome-ignore lint/performance/noAwaitInLoops: registration order decides which plugin loads a file.
+    await Bun.plugin(plugin);
   }
 }
 
