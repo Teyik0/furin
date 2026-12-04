@@ -335,13 +335,7 @@ export function RouterProvider({
       if (anchor.closest("a[data-furin-link]")) {
         return;
       }
-      const logicalHref = shouldInterceptClick(
-        anchor,
-        e,
-        basePath,
-        window.location.origin,
-        window.location.pathname
-      );
+      const logicalHref = shouldInterceptClick(anchor, e, basePath, window.location.origin);
       if (logicalHref === null) {
         return;
       }

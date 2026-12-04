@@ -253,6 +253,7 @@ The server never renders pending screens. `router.refresh()` and HMR refreshes k
 - New navigations use `history.pushState`; `replace` uses `replaceState`.
 - Back and forward restore saved positions.
 - A destination hash wins over top-of-page scrolling.
+- A link to a hash of the page on screen (`<Link hash>`, or a plain `<a href="#install">`) loads nothing: Furin pushes a keyed history entry and scrolls to the anchor. Back and forward between such entries restore their positions without a request, and a fragment entry the browser created itself (an edited address bar) is adopted the same way.
 - `resetScroll={false}` suppresses automatic scrolling.
 - [In-place commits](#search-changes-without-reloading) keep the scroll position unless `resetScroll` or a hash asks for a scroll.
 - Redirects preserve the server's canonical destination.

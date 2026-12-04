@@ -268,8 +268,7 @@ export function shouldInterceptClick(
   anchor: { href: string; target: string; hasAttribute: (name: string) => boolean },
   event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean },
   basePath: string,
-  currentOrigin: string,
-  currentPathname: string
+  currentOrigin: string
 ): string | null {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return null;
@@ -296,11 +295,6 @@ export function shouldInterceptClick(
   }
 
   if (url.origin !== currentOrigin) {
-    return null;
-  }
-
-  // Hash-only navigation on the same page — let the browser handle scrolling.
-  if (normalizePath(url.pathname) === normalizePath(currentPathname) && url.hash) {
     return null;
   }
 

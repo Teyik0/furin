@@ -21,6 +21,7 @@ import {
   normalizeHref,
   resolveTargetSearch,
   shouldInterceptClick,
+  stripHashFromHref,
 } from "./router/link-utils.ts";
 import type {
   LinkBaseProps,
@@ -175,13 +176,13 @@ function LinkInteractive<To extends RouteTo>({
       anchor,
       { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false },
       router.basePath,
-      window.location.origin,
-      window.location.pathname
+      window.location.origin
     );
-    if (target !== null) {
+    // A fragment of the page on screen has nothing to load.
+    if (target !== null && stripHashFromHref(target) !== store.getCurrentHref()) {
       prefetch(target, { search: targetSearch, staleTime: effectiveStaleTime });
     }
-  }, [prefetch, effectiveStaleTime, router.basePath, targetSearch]);
+  }, [prefetch, effectiveStaleTime, router.basePath, store, targetSearch]);
 
   // "render": preload immediately on mount, and again when the target changes.
   useEffect(() => {
@@ -242,8 +243,7 @@ function LinkInteractive<To extends RouteTo>({
       e.currentTarget,
       e,
       router.basePath,
-      window.location.origin,
-      window.location.pathname
+      window.location.origin
     );
     if (target === null) {
       return;

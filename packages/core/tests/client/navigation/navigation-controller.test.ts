@@ -247,3 +247,12 @@ test("a navigation applies only the target route's stylesheets, once they load",
   await controller.navigate("/missing");
   expect(authApplied()).toBe(false);
 });
+
+test("a hash link to the committed page is not fetched", async () => {
+  const { controller, fetched } = createController(50);
+  await controller.navigate("/docs");
+  await controller.navigate("/docs#install");
+  expect(fetched).toEqual(["/docs"]);
+  expect(window.location.hash).toBe("#install");
+  expect(controller.getSnapshot().href).toBe("/docs");
+});
