@@ -287,6 +287,44 @@ describeWithRedis("Redis page cache", () => {
     expect(await cache.read(identity)).toBeNull();
   });
 
+  test("path invalidation cost does not grow with unrelated entries", async () => {
+    const post = (index: number): PageCacheIdentity => ({
+      ...identity,
+      key: `/posts/${index}`,
+      path: `/posts/${index}`,
+      tags: [],
+    });
+    for (let batch = 0; batch < 10_000; batch += 1000) {
+      // biome-ignore lint/performance/noAwaitInLoops: bounded batches keep the client queue small.
+      await Promise.all(
+        Array.from({ length: 1000 }, async (_, offset) => {
+          const lease = await cache.acquire({ identity: post(batch + offset), leaseMs: 30_000 });
+          if (lease === null) {
+            throw new Error("Expected the render lease");
+          }
+          await cache.commit({
+            entry: { cachedAt: 1, payload: "post", revalidate: 60 },
+            identity: post(batch + offset),
+            lease,
+          });
+        })
+      );
+    }
+    await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "page" });
+    const started = performance.now();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each invalidation is timed on its own.
+      await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "page" });
+      await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "layout" });
+    }
+
+    expect((performance.now() - started) / 20).toBeLessThan(20);
+    expect(
+      await cache.invalidate({ kind: "path", path: "/posts", scope: "shop", type: "layout" })
+    ).toMatchObject({ invalidated: true });
+    expect(await cache.read(post(42))).toBeNull();
+  }, 30_000);
+
   test("allows only one replica to regenerate an entry", async () => {
     const first = await cache.acquire({ identity, leaseMs: 30_000 });
     const second = await cache.acquire({ identity, leaseMs: 30_000 });

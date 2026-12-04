@@ -474,6 +474,41 @@ test("ISR stores a page on its first render with the query tags it discovered", 
   }
 });
 
+test("revalidateTag reaches the shared cache through its tag index only", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (!matched) {
+    throw new Error("Route /isr-page not found");
+  }
+  const route: ResolvedRoute = { ...matched, mode: "isr", tags: ["posts"] };
+  const instance = registerInstance(createInstance("", "/tag-index/pages"));
+  instance.buildId = "build-a";
+  const memory = createMemoryPageCache();
+  const invalidations: string[] = [];
+  setPageCacheAdapter(instance, {
+    ...memory,
+    invalidate: (input) => {
+      invalidations.push(input.kind);
+      return memory.invalidate(input);
+    },
+  });
+  try {
+    await withInstance(instance, () =>
+      handleISR(route, createContext("/isr-page"), result.root, instance.buildId)
+    );
+    withInstance(instance, () =>
+      autoInvalidateRegistry.registerLoaderTags("/isr-page", ["posts"], "eden-queries")
+    );
+
+    expect(await revalidateTag("posts")).toBe(true);
+    expect(invalidations).toEqual(["tags"]);
+  } finally {
+    resetPageCacheAdapter(instance);
+    __resetCacheState();
+  }
+});
+
 test("ISR renders fresh with no-store when the shared cache is unavailable", async () => {
   __setDevMode(false);
   const result = await scanFixture();
