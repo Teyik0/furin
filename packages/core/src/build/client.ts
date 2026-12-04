@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { basename, dirname, join, sep } from "node:path";
+import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClientStripPlugin } from "../plugin/client-plugin.ts";
 import { createRoutesPlugin } from "../plugin/route-registry.ts";
@@ -7,7 +7,12 @@ import { discoverClientBoundaries } from "../rsc/build/discover.ts";
 import type { BuildRouteInput } from "./route-metadata.ts";
 import { PRODUCTION_DEFINE, runBunBuild } from "./bun-build.ts";
 import { generateClientReferenceEntry, generateProductionHydrateEntry } from "./hydrate";
-import { type ClientPreloadManifest, writeClientPreloadManifest } from "./preload-manifest.ts";
+import {
+  type ClientPreloadManifest,
+  routeModules,
+  routeStylesheets,
+  writeClientPreloadManifest,
+} from "./preload-manifest.ts";
 import { writeBuildMetafile } from "./shared";
 import type { BuildClientOptions, BunBuildAliasConfig } from "./types";
 import { createVirtualBuildEntry } from "./virtual-entry.ts";
@@ -16,12 +21,110 @@ import { createVirtualBuildEntry } from "./virtual-entry.ts";
 const CLIENT_DIST_DIR = `${join(dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin")))), "dist")}${sep}`;
 
 export interface BuildClientResult {
-  /** Public paths of all CSS chunks, e.g. `["/_client/chunk-abc.css"]` */
+  /** Public paths of every CSS chunk a page links, e.g. `["/_client/chunk-abc.css"]` */
   cssChunks: string[];
   /** Public path of the JS entry chunk, e.g. `/_client/chunk-abc.js` */
   entryChunk: string;
+  /** Stylesheets every page links: the CSS the root layout statically imports. */
+  entryStyles: string[];
   /** Chunk URLs to modulepreload per route and per `clientModule()`. */
   preloadManifest: ClientPreloadManifest;
+  /** Route pattern → stylesheets of its page, layouts and boundaries (see `routeStylesheets`). */
+  routeStyles: Record<string, string[]>;
+}
+
+function realPathOf(input: string): string {
+  const path = resolve(input);
+  return existsSync(path) ? realpathSync(path) : path;
+}
+
+/**
+ * Inputs the entry reaches without loading a route module, and among them the
+ * stylesheets a JS module imports (the ones `@import` pulls in come along).
+ */
+function entryInputs(
+  metafile: Bun.BuildMetafile,
+  entryInput: string,
+  routeModulePaths: Set<string>
+): { reached: Set<string>; stylesheets: Set<string> } {
+  const reached = new Set<string>();
+  const stylesheets = new Set<string>();
+  const visit = (input: string) => {
+    if (reached.has(input)) {
+      return;
+    }
+    reached.add(input);
+    const isCss = metafile.inputs[input]?.format === "css";
+    for (const imported of metafile.inputs[input]?.imports ?? []) {
+      if (imported.kind !== "dynamic-import") {
+        if (!isCss && metafile.inputs[imported.path]?.format === "css") {
+          stylesheets.add(imported.path);
+        }
+        visit(imported.path);
+      } else if (
+        imported.entryPoint !== undefined &&
+        !routeModulePaths.has(realPathOf(imported.entryPoint))
+      ) {
+        // Client boundary loaders: which pages render them is only known at runtime.
+        visit(imported.entryPoint);
+      }
+    }
+  };
+  visit(entryInput);
+  return { reached, stylesheets };
+}
+
+/**
+ * The entry's stylesheet. Bun's entry CSS bundle also holds every stylesheet
+ * reachable through `import()`, i.e. all routes' CSS. When it does, rebuild it
+ * from the CSS reached without loading a route; route CSS is linked per route.
+ */
+async function buildEntryStyles(
+  metafile: Bun.BuildMetafile,
+  entryOutputPath: string,
+  clientDir: string,
+  publicPrefix: string,
+  plugins: Bun.BunPlugin[],
+  routeModulePaths: Set<string>
+): Promise<string[]> {
+  const entry = Object.entries(metafile.outputs).find(
+    ([path]) => basename(path) === basename(entryOutputPath)
+  )?.[1];
+  if (entry?.entryPoint === undefined || entry.cssBundle === undefined) {
+    return [];
+  }
+  const bundleInputs = Object.keys(metafile.outputs[entry.cssBundle]?.inputs ?? {});
+  const { reached, stylesheets } = entryInputs(metafile, entry.entryPoint, routeModulePaths);
+  // Bun's order; a plugin-provided stylesheet cannot be re-imported by path.
+  const staticCss = bundleInputs.filter((input) => stylesheets.has(input));
+  if (
+    bundleInputs.every((input) => reached.has(input)) ||
+    !staticCss.every((input) => existsSync(resolve(input)))
+  ) {
+    return [`${publicPrefix}${basename(entry.cssBundle)}`];
+  }
+  if (staticCss.length === 0) {
+    return [];
+  }
+  const stylesEntry = createVirtualBuildEntry(
+    join(dirname(resolve(entry.entryPoint)), `${basename(entry.entryPoint, ".tsx")}-styles.ts`),
+    staticCss.map((input) => `import ${JSON.stringify(resolve(input))};`).join("\n"),
+    "ts"
+  );
+  const result = await runBunBuild({
+    entrypoints: [stylesEntry.entrypoint],
+    files: stylesEntry.files,
+    minify: true,
+    naming: { asset: "[name]-[hash].[ext]", entry: "[name]-[hash].[ext]" },
+    plugins: [stylesEntry.plugin, ...plugins],
+    publicPath: publicPrefix,
+    target: "browser",
+  });
+  const cssOutputs = result.outputs.filter((output) => output.path.endsWith(".css"));
+  for (const output of cssOutputs) {
+    writeFileSync(join(clientDir, basename(output.path)), await output.text());
+  }
+  return cssOutputs.map((output) => `${publicPrefix}${basename(output.path)}`);
 }
 
 /**
@@ -183,7 +286,14 @@ export async function buildClient(
     publicPrefix = publicPath.endsWith("/") ? publicPath : `${publicPath}/`;
   }
   const entryChunk = `${publicPrefix}${basename(entryOutput.path)}`;
-  const cssChunks = cssOutputs.map((o) => `${publicPrefix}${basename(o.path)}`);
+  const entryStyles = await buildEntryStyles(
+    result.metafile,
+    entryOutput.path,
+    clientDir,
+    publicPrefix,
+    plugins ?? [],
+    routeModules(routes)
+  );
   const preloadManifest = writeClientPreloadManifest(
     result.metafile,
     result.outputs.map((output) => output.path),
@@ -192,6 +302,15 @@ export async function buildClient(
     publicPrefix
   );
 
+  const routeStyles = routeStylesheets(result.metafile, routes, entryStyles, publicPrefix);
+  const cssChunks = [...new Set([...entryStyles, ...Object.values(routeStyles).flat()])];
+  // A CSS bundle no page links, such as Bun's entry bundle once rebuilt, is not shipped.
+  for (const output of cssOutputs) {
+    if (!cssChunks.includes(`${publicPrefix}${basename(output.path)}`)) {
+      unlinkSync(output.path);
+    }
+  }
+
   console.log("[furin] Production client build complete");
-  return { entryChunk, cssChunks, preloadManifest };
+  return { entryChunk, cssChunks, entryStyles, preloadManifest, routeStyles };
 }

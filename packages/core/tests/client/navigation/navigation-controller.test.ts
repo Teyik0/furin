@@ -6,6 +6,8 @@ import {
 } from "../../../src/client/router/navigation-controller.ts";
 import { createOptimisticRuntime } from "../../../src/client/router/optimistic.ts";
 import type { PageResult } from "../../../src/client/router/page-fetch.ts";
+import { ROUTE_STYLES_ID } from "../../../src/client/router/route-styles.ts";
+import type { LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 beforeEach(() => {
@@ -171,4 +173,77 @@ test("context refresh follows the current navigation instead of an obsolete requ
     secondResponse.resolve({ kind: "aborted" });
     await Promise.all([first, second, refresh]);
   }
+});
+
+test("a navigation applies only the target route's stylesheets, once they load", async () => {
+  const release = Promise.withResolvers<void>();
+  using server = Bun.serve({
+    fetch: async () => {
+      await release.promise;
+      return new Response(".auth{}", {
+        headers: { "access-control-allow-origin": "*", "content-type": "text/css" },
+      });
+    },
+    port: 0,
+  });
+  const href = `${server.url.origin}/auth.css`;
+  // The shared DOM fails stylesheets at once; this test needs a real load.
+  const { happyDOM } = window as unknown as {
+    happyDOM: { settings: { disableCSSFileLoading: boolean } };
+  };
+  happyDOM.settings.disableCSSFileLoading = false;
+  const styles = document.createElement("script");
+  styles.type = "application/json";
+  styles.id = ROUTE_STYLES_ID;
+  styles.textContent = JSON.stringify({ "/login": [href] });
+  document.body.append(styles);
+  const { controller } = createController(50);
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    maxCacheSize: 50,
+    resolvePending: () => Promise.resolve(undefined),
+    fetchPage: ({ href: page, currentMatch }) =>
+      Promise.resolve(
+        page === "/missing"
+          ? {
+              kind: "notFound",
+              reusable: () => true,
+              // An unknown URL keeps the committed match and renders the root not-found.
+              state: { data: {}, match: currentMatch(), notFound: {}, notFoundBoundaries: [] },
+            }
+          : {
+              kind: "page",
+              reusable: () => true,
+              state: { data: {}, match: { pattern: page } as LoadedClientRoute },
+            }
+      ),
+  });
+  const authStylesheets = () =>
+    document.head.querySelectorAll(`link[rel="stylesheet"][href="${href}"]`);
+  const authApplied = () => authStylesheets()[0]?.getAttribute("media") === null;
+
+  controller.prefetch("/login", undefined);
+  await Bun.sleep(10);
+  expect(authStylesheets()).toHaveLength(0);
+
+  const navigation = controller.navigate("/login");
+  await Bun.sleep(10);
+  expect(authStylesheets()).toHaveLength(1);
+  expect(authApplied()).toBe(false);
+  expect(controller.getSnapshot().href).toBe("/");
+
+  release.resolve();
+  await navigation;
+  expect(controller.getSnapshot().href).toBe("/login");
+  expect(authApplied()).toBe(true);
+
+  await controller.navigate("/");
+  expect(authApplied()).toBe(false);
+  await controller.navigate("/login");
+  expect(authStylesheets()).toHaveLength(1);
+  expect(authApplied()).toBe(true);
+
+  await controller.navigate("/missing");
+  expect(authApplied()).toBe(false);
 });

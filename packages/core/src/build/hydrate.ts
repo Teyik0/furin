@@ -277,6 +277,7 @@ const syncConfig = syncEl ? JSON.parse(syncEl.textContent || "{}") : {};
 const syncPath = typeof syncConfig.path === "string" ? syncConfig.path : undefined;
 const syncUrl = typeof syncConfig.url === "string" ? syncConfig.url : undefined;
 const headEl = document.getElementById("__FURIN_HEAD__");
+const routeStylesEl = document.getElementById("__FURIN_STYLES__");
 const head = headEl ? JSON.parse(headEl.textContent || "{}") : {};
 const entryEl = document.querySelector("script[data-furin-entry][src]") as HTMLScriptElement | null;
 const frameworkModules = Array.from(
@@ -291,6 +292,7 @@ const documentState: DocumentState = {
     extensionErrorFilterScript: document.querySelector("[data-furin-extension-error-filter]")?.textContent ?? undefined,
     faviconHref,
     frameworkModules,
+    routeStyles: routeStylesEl ? JSON.parse(routeStylesEl.textContent || "{}") : undefined,
     staticMode: document.querySelector('meta[name="furin-mode"][content="static"]') !== null,
     stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
       .map((link) => link.getAttribute("href") ?? "")

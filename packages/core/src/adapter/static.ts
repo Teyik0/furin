@@ -492,7 +492,7 @@ export async function buildStaticTarget(
   ensureDir(targetDir);
   try {
     // ── 2. Build client bundle ──────────────────────────────────────────────
-    const { entryChunk, cssChunks, preloadManifest } = await buildClient(ssgRoutes, {
+    const { entryChunk, entryStyles, preloadManifest, routeStyles } = await buildClient(ssgRoutes, {
       basePath,
       clientLogging: Boolean(options.clientLogging),
       metafilePath: options.analyze ? join(buildRoot, "analysis", "static-client.json") : undefined,
@@ -512,7 +512,14 @@ export async function buildStaticTarget(
     // This ensures the browser finds it even when the site is served from a sub-path.
     const publicFavicon = join(rootDir, "public", "favicon.ico");
     const faviconHref = existsSync(publicFavicon) ? `${basePath}/favicon.ico` : undefined;
-    const shellHtml = generateProdIndexHtml(entryChunk, cssChunks, undefined, faviconHref, true);
+    const shellHtml = generateProdIndexHtml(
+      entryChunk,
+      entryStyles,
+      undefined,
+      faviconHref,
+      true,
+      routeStyles
+    );
 
     // ── 4. Render every page inside a temporary production bundle ───────────
     const bundle = await bundleStaticExport(

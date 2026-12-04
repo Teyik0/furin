@@ -54,20 +54,25 @@ export async function buildPackageTarget(
   rmSync(targetDir, { force: true, recursive: true });
   ensureDir(targetDir);
 
-  const { entryChunk, cssChunks, preloadManifest } = await buildClient(routes, {
-    basePath: prefix,
-    clientLogging: options.clientLogging ?? false,
-    metafilePath: options.analyze ? join(buildRoot, "analysis", "package-client.json") : undefined,
-    optimizeImports: options.optimizeImports,
-    outDir: targetDir,
-    pages: { pagesDir, style: app.style },
-    routeRegistry: app.routeRegistry,
-    plugins: options.plugins,
-    preloadRouteChunks: options.preload?.routeChunks,
-    publicPath: `${prefix}/_client/`,
-    reactCompiler: options.reactCompiler,
-    rootLayout: root.path,
-  });
+  const { entryChunk, cssChunks, entryStyles, preloadManifest, routeStyles } = await buildClient(
+    routes,
+    {
+      basePath: prefix,
+      clientLogging: options.clientLogging ?? false,
+      metafilePath: options.analyze
+        ? join(buildRoot, "analysis", "package-client.json")
+        : undefined,
+      optimizeImports: options.optimizeImports,
+      outDir: targetDir,
+      pages: { pagesDir, style: app.style },
+      routeRegistry: app.routeRegistry,
+      plugins: options.plugins,
+      preloadRouteChunks: options.preload?.routeChunks,
+      publicPath: `${prefix}/_client/`,
+      reactCompiler: options.reactCompiler,
+      rootLayout: root.path,
+    }
+  );
 
   // Same fingerprint as the Bun target: hashing only the client chunks would
   // keep the old build ID across SSR-only changes (page/loader code that never
@@ -94,7 +99,14 @@ export async function buildPackageTarget(
     copyDirRecursive(publicDir, join(targetDir, "public"));
   }
 
-  const indexHtml = generateProdIndexHtml(entryChunk, cssChunks, buildId, undefined, false);
+  const indexHtml = generateProdIndexHtml(
+    entryChunk,
+    entryStyles,
+    buildId,
+    undefined,
+    false,
+    routeStyles
+  );
   writeFileSync(join(clientDir, "index.html"), indexHtml);
 
   const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);

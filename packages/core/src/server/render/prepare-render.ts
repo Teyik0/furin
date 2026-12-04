@@ -118,9 +118,14 @@ function resolveDocumentAssets(ctx: Context): DocumentAssets | Promise<DocumentA
   return documentAssetsFromTemplate(generateIndexHtml());
 }
 
-function withRouteModulePreloads(assets: DocumentAssets, pattern: string): DocumentAssets {
+function withRouteAssets(assets: DocumentAssets, pattern: string): DocumentAssets {
   const modulePreloads = getProductionPreloadManifest()?.routes[pattern];
-  return modulePreloads ? { ...assets, modulePreloads } : assets;
+  const styles = assets.routeStyles?.[pattern] ?? [];
+  return {
+    ...assets,
+    ...(modulePreloads ? { modulePreloads } : {}),
+    stylesheets: [...assets.stylesheets, ...styles],
+  };
 }
 
 /**
@@ -157,7 +162,7 @@ export async function prepareRender(
   const { deferredPromises, headers } = loaderResult;
   assertDeferredModeAllowed(route, deferredPromises);
 
-  const assets = withRouteModulePreloads(await resolveDocumentAssets(ctx), route.pattern);
+  const assets = withRouteAssets(await resolveDocumentAssets(ctx), route.pattern);
 
   let { syncData } = loaderResult;
   let headData: HeadOptions | undefined;

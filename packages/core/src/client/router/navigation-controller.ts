@@ -16,6 +16,7 @@ import {
 import type { OptimisticRuntime } from "./optimistic.ts";
 import type { PageResult } from "./page-fetch.ts";
 import type { PendingScreen } from "./pending.ts";
+import { prepareRouteStyles } from "./route-styles.ts";
 import type { LoadedClientRoute, RouterState } from "./types.ts";
 
 /** What React renders: the committed page plus navigation status. */
@@ -548,11 +549,17 @@ export class NavigationController {
       this.#hardNavigate(kind, href);
       return false;
     }
+    // Loaded here, not on prefetch, and applied only as the route commits.
+    // An unknown URL keeps the committed match but renders the root not-found.
+    const { state } = resolved.result;
+    const applyStyles = await prepareRouteStyles(
+      state.notFoundBoundaries === undefined ? state.match?.pattern : undefined
+    );
     await this.#holdPending();
     if (!this.#accepts(kind, version)) {
       return false;
     }
-    return this.#commit(resolved, kind, href);
+    return this.#commit(resolved, kind, href, applyStyles);
   }
 
   #hardNavigate(kind: NavigationKind, href: string): void {
@@ -712,7 +719,8 @@ export class NavigationController {
   #commit(
     resolved: { href: string; page: FetchedPage; result: Renderable },
     kind: NavigationKind,
-    requestedHref: string
+    requestedHref: string,
+    applyStyles: () => void
   ): boolean {
     const { state } = resolved.result;
     const effective = state.finalHref ?? resolved.href;
@@ -734,6 +742,7 @@ export class NavigationController {
       kind.type === "push"
         ? this.#commitPush(kind.request, effective, state.data.query)
         : this.#commitPop(kind.key, effective, requestedHref, state.data.query);
+    applyStyles();
     this.#publish({
       href,
       isNavigating: false,

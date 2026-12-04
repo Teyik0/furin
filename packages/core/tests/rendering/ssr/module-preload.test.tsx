@@ -81,7 +81,7 @@ afterEach(() => {
 describe("module preloading", () => {
   function installBuild(): void {
     setProductionTemplateContent(
-      generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false)
+      generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false, {})
     );
     setProductionPreloadManifest({
       modules: { [SCENE_KEY]: ["/_client/scene.js", "/_client/shared.js"] },
@@ -120,7 +120,7 @@ describe("module preloading", () => {
 
   test("an empty manifest without explicit client preloads emits no module preloads", async () => {
     setProductionTemplateContent(
-      generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false)
+      generateProdIndexHtml("/_client/entry.js", [], "build", undefined, false, {})
     );
     setProductionPreloadManifest({ modules: {}, routes: {} });
     const { root, route } = createCanvasRoute(false);

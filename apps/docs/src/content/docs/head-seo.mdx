@@ -63,6 +63,8 @@ head: () => ({
 
 Application CSS should normally be imported from route or component code so Bun can include it in the asset graph. Use `links` for external stylesheets or resource hints.
 
+In production builds, CSS the root layout imports is linked on every page, while CSS a layout, page or boundary imports is linked only on the routes that render it. A client-side navigation loads the target route's stylesheets before showing the page, then turns off the stylesheets of the routes it left.
+
 ### JSON-LD
 
 ```ts
