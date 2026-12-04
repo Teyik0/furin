@@ -90,7 +90,7 @@ const assetPlugin: FurinPlugin = {
 };
 ```
 
-Production registers non-`buildOnly` plugins while importing routes, then forwards every plugin to the relevant Bun builds. Development client plugins live in `bunfig.toml`; server-side route imports may also require `Bun.plugin()`. See [Plugins](/docs/plugins).
+Production registers non-`buildOnly` plugins while importing routes, then forwards every plugin to the relevant Bun builds. Development registers the same non-`buildOnly` plugins for server-side route imports; development client plugins live in `bunfig.toml`. See [Plugins](/docs/plugins).
 
 ## Bun Executables
 

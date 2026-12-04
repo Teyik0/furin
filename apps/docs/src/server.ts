@@ -2,7 +2,6 @@ import { furin } from "@teyik0/furin";
 import { type AnyElysia, Elysia } from "elysia";
 import { initLogger } from "evlog";
 import { DOCS_LLMS } from "./generated/docs-llms";
-import mdxPlugin from "./lib/bun-mdx-plugin.ts";
 import { DOCS_CARDS, getDocByPath } from "./lib/docs";
 import { getSearchIndexEntries, searchDocs } from "./lib/docs-search";
 import { getDocSourceText } from "./lib/docs-server";
@@ -14,15 +13,6 @@ function markdownFile(path: keyof typeof DOCS_LLMS): Response {
   return new Response(DOCS_LLMS[path], {
     headers: { "Content-Type": "text/markdown; charset=utf-8" },
   });
-}
-
-const globalDocsRuntime = globalThis as typeof globalThis & {
-  __furinDocsMdxPluginRegistered?: boolean;
-};
-
-if (!globalDocsRuntime.__furinDocsMdxPluginRegistered) {
-  Bun.plugin(mdxPlugin);
-  globalDocsRuntime.__furinDocsMdxPluginRegistered = true;
 }
 
 function markdownResponse(path: string): Response {

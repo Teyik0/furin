@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { t, Validator } from "elysia";
 import type { TSchema } from "typebox";
-import { BUILD_TARGETS, configSchema, type FurinConfig, type FurinTarget } from "../config.ts";
+import {
+  BUILD_TARGETS,
+  configSchema,
+  type FurinConfig,
+  type FurinPlugin,
+  type FurinTarget,
+} from "../config.ts";
 
 const compiledConfigSchema = Validator.create(configSchema);
 
@@ -128,7 +134,7 @@ interface ResolvedCliConfig extends FurinConfig {
    * evaluating the server entry (multi-instance detection).
    */
   pagesDir?: string;
-  plugins?: Bun.BunPlugin[];
+  plugins?: FurinPlugin[];
   rootDir: string;
 }
 

@@ -1,12 +1,13 @@
 # Plugins
 
-Furin uses Bun plugins in three different execution contexts. Configure only the contexts where the transform is needed.
+Furin uses Bun plugins in two places. Configure only the ones where the transform is needed.
 
 | Context | Configuration | Why it exists |
 |---|---|---|
 | Development browser graph | `[serve.static].plugins` in `bunfig.toml` | Bun's full-stack dev server transforms client imports |
-| Development server imports | `Bun.plugin()` before `furin()` | Bun can import transformed page dependencies during SSR |
-| Production route scan and bundles | `plugins` in `furin.config.ts` | Furin imports routes, then builds client/server artifacts |
+| Development server imports, production route scan and bundles | `plugins` in `furin.config.ts` | Furin imports routes during SSR and discovery, then builds client/server artifacts |
+
+In development, `furin()` registers every `furin.config.ts` plugin that is not `buildOnly` with `Bun.plugin()` before it imports your routes, once per process: `bun --hot` reloads keep the first registration. A change to the `plugins` list therefore needs a dev server restart.
 
 ## Tailwind
 
@@ -33,7 +34,7 @@ export default defineConfig({
 
 ## A Plugin Needed By Route Imports
 
-MDX is imported while Furin discovers routes and while Bun bundles the browser. Register the same plugin in all relevant contexts:
+MDX is imported while Furin discovers routes and while Bun bundles the browser. Register the same plugin in both places:
 
 ```ts
 // src/lib/mdx-plugin.ts
@@ -58,19 +59,6 @@ plugins = ["@teyik0/furin/strip-plugin", "./src/lib/mdx-plugin.ts"]
 ```
 
 ```ts
-// src/server.ts
-import { Elysia } from "elysia";
-import { furin } from "@teyik0/furin";
-import mdxPlugin from "./lib/mdx-plugin";
-
-Bun.plugin(mdxPlugin);
-
-new Elysia()
-  .use(await furin({ style: "tanstack" }))
-  .listen(3000);
-```
-
-```ts
 // furin.config.ts
 import { defineConfig } from "@teyik0/furin/config";
 import mdxPlugin from "./src/lib/mdx-plugin";
@@ -86,4 +74,4 @@ Do not mark a loader for `.mdx`, custom source files, or other page dependencies
 
 ## Recommendation
 
-Prefer standard JavaScript/TypeScript and a small plugin surface. When a transform is necessary, export one plugin object and reference it from the three configurations instead of maintaining separate implementations. This minimizes dev/production drift while keeping each registration explicit.
+Prefer standard JavaScript/TypeScript and a small plugin surface. When a transform is necessary, export one plugin object and reference it from both configurations instead of maintaining separate implementations. This minimizes dev/production drift while keeping each registration explicit.

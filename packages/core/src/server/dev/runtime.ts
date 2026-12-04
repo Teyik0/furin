@@ -106,6 +106,28 @@ function createDevelopmentRouteSnapshot(
   };
 }
 
+const CONFIG_PLUGINS_REGISTERED: unique symbol = Symbol.for("@teyik0/furin/dev-config-plugins");
+
+/**
+ * Registers the `furin.config.ts` plugins route imports need, once per
+ * process: `bun --hot` re-evaluates the app, but Bun keeps its plugins.
+ */
+async function registerConfigPlugins(cwd: string): Promise<void> {
+  const owner = globalThis as typeof globalThis & { [CONFIG_PLUGINS_REGISTERED]?: true };
+  if (owner[CONFIG_PLUGINS_REGISTERED]) {
+    return;
+  }
+  owner[CONFIG_PLUGINS_REGISTERED] = true;
+  const { loadCliConfig } = await import("../../cli/config.ts");
+  const { plugins } = await loadCliConfig(cwd);
+  for (const plugin of plugins ?? []) {
+    if (!plugin.buildOnly) {
+      // biome-ignore lint/performance/noAwaitInLoops: registration order decides which plugin loads a file.
+      await Bun.plugin(plugin);
+    }
+  }
+}
+
 /** Serves a runtime from its page sources with Bun native HMR. */
 export async function createDevRuntime(
   instance: FurinInstance,
@@ -122,6 +144,7 @@ export async function createDevRuntime(
   const furinDir = resolve(cwd, ".furin", instanceSlug);
   const { warnIfStripPluginMissing } = await import("../../plugin/preflight.ts");
   warnIfStripPluginMissing(cwd);
+  await registerConfigPlugins(cwd);
   // Lazy import — build pipeline has native deps not available in compiled binaries
   const { devDiagnosticStore, publishDevDiagnostic } = await import("./diagnostics.ts");
   const { devGraph, releaseDevGraph } = await import("./graph.ts");
