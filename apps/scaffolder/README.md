@@ -200,6 +200,6 @@ Edit `src/generated/package-catalog.json` — templates automatically pick up ne
 
 ### Adding a template
 
-1. Create the `templates/<id>/` folder with the desired files
+1. Create the `templates/<id>/` folder with the files specific to it; files every template copies unchanged live in `templates/shared/`
 2. Add the entry to `templates/manifest.json` (schema v2)
 3. Use `kind: "package-json"` for generated `package.json`, `kind: "ejs"` for rendered templates, and `kind: "static"` for byte-for-byte copies

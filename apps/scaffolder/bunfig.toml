@@ -1,0 +1,3 @@
+[test]
+# templates/ ships test files for generated projects; they are not this package's tests.
+root = "tests"
