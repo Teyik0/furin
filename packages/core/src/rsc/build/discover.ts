@@ -13,6 +13,7 @@ import { detectLangFromPath, detectLoaderFromPath } from "../../server/lang-dete
 import { parseSource } from "../../shared/parser.ts";
 import { registerClientModule } from "../client-references.ts";
 import { clientModuleId, isClientModule } from "./client-references.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 
 export interface ClientBoundary {
   id: string;
@@ -157,7 +158,7 @@ export async function discoverClientBoundaries(
 ): Promise<ClientBoundary[]> {
   const paths = new Set<string>();
   const reexports = new Map<string, Set<string>>();
-  const routePaths = new Set(entrypoints.map((path) => path.replaceAll("\\", "/")));
+  const routePaths = new Set(entrypoints.map((path) => toPosixPath(path)));
   const result = await Bun.build({
     entrypoints,
     target: "bun",
@@ -193,7 +194,7 @@ export async function discoverClientBoundaries(
               paths.add(path);
               reexports.set(path, reexportedDependencies(source, path));
             }
-            if (routePaths.has(path.replaceAll("\\", "/"))) {
+            if (routePaths.has(toPosixPath(path))) {
               return {
                 contents: transformIsomorphicFunctions(stripRouteView(source, path), path, "server")
                   .code,
@@ -212,7 +213,7 @@ export async function discoverClientBoundaries(
     throw new AggregateError(result.logs, "[furin/rsc] Client boundary discovery failed");
   }
   return [...paths]
-    .map((path) => path.replaceAll("\\", "/"))
+    .map((path) => toPosixPath(path))
     .toSorted()
     .map((path) => ({ id: clientModuleId(path), path }));
 }

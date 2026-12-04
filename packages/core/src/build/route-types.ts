@@ -3,6 +3,7 @@ import { extname, join, relative, resolve } from "node:path";
 import { type RouteInstanceSpec, scanRouteManifest } from "../plugin/route-manifest.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
 import { compareCodeUnits, routeMapDeclaration, type RouteMapEntry } from "../shared/route-map.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 function tagKeyToPropertyName(tag: string): string {
   return /^[$A-Z_a-z][$\w]*$/.test(tag) ? tag : JSON.stringify(tag);
@@ -16,7 +17,7 @@ function tagToStringLiteral(tag: string): string {
 function importSpecifier(path: string, projectRoot: string): string {
   const extension = extname(path);
   const sourcePath = extension ? path.slice(0, -extension.length) : path;
-  const relativePath = relative(projectRoot, sourcePath).replaceAll("\\", "/");
+  const relativePath = toPosixPath(relative(projectRoot, sourcePath));
   return relativePath.startsWith(".") ? relativePath : `./${relativePath}`;
 }
 

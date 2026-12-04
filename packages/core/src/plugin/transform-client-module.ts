@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { walk } from "yuku-ast";
 import type { Node, Program } from "yuku-parser";
 import { unwrapTSExpression } from "../server/lang-detect.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { hasShadowingDeclaration } from "./binding-scope.ts";
 import { type ModuleTransform, parseModule, replaceRange } from "./module-transform.ts";
 import type { IsomorphicEnvironment } from "./transform-isomorphic.ts";
@@ -17,7 +18,7 @@ const SERVER_LOAD =
  * unchanged and can be swapped for the module's chunk URLs after the build.
  */
 export function clientModuleKey(modulePath: string): string {
-  const realPath = realpathSync(modulePath).replaceAll("\\", "/");
+  const realPath = toPosixPath(realpathSync(modulePath));
   return `__FURIN_CLIENT_MODULE_${Bun.hash(realPath).toString(36)}__`;
 }
 

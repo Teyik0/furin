@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 /** Fingerprint server imports without importing their code into the client bundle. */
 export function hmrDependencySignature(imports: Set<string>, filename: string): string | undefined {
@@ -23,11 +24,7 @@ export function hmrDependencySignature(imports: Set<string>, filename: string): 
       return false;
     }
     hash.update(JSON.stringify([specifier, path]));
-    if (
-      !isAbsolute(path) ||
-      path.replaceAll("\\", "/").includes("/node_modules/") ||
-      visited.has(path)
-    ) {
+    if (!isAbsolute(path) || toPosixPath(path).includes("/node_modules/") || visited.has(path)) {
       return true;
     }
     visited.add(path);

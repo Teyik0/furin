@@ -4,6 +4,7 @@ import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
 import type { RouteInstanceSpec, RouteStyle } from "../../plugin/route-manifest.ts";
 import { prefixSlug } from "../../shared/prefix.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
 import { createInstrumentationPlugin } from "../devtools/instrumentation.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
@@ -18,8 +19,8 @@ import type { DevelopmentRouteSnapshot, DevGraph } from "./graph.ts";
 
 /** Routes never import their layouts, so the import graph can't tell what wraps a page. */
 function wrapsRoute(sourcePath: string, route: ResolvedRoute): boolean {
-  const normalized = sourcePath.replaceAll("\\", "/");
-  return route.layouts.some(({ path }) => path.replaceAll("\\", "/") === normalized);
+  const normalized = toPosixPath(sourcePath);
+  return route.layouts.some(({ path }) => toPosixPath(path) === normalized);
 }
 
 function repairedDevelopmentRoutes(
@@ -212,8 +213,7 @@ export async function createDevRuntime(
       ...clientBoundaries,
       ...clientBoundaries
         .filter(
-          ({ path }) =>
-            path !== LINK_MODULE_PATH.replaceAll("\\", "/") && !path.includes("/node_modules/")
+          ({ path }) => path !== toPosixPath(LINK_MODULE_PATH) && !path.includes("/node_modules/")
         )
         .map((boundary) => ({
           ...boundary,

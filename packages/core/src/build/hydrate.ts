@@ -75,7 +75,7 @@ function hydrateEntry(
   clientLogging: boolean,
   modulePathKey: (path: string) => string
 ): string {
-  const rootDirectory = rootLayout.replaceAll("\\", "/").split("/").slice(0, -1).join("/");
+  const rootDirectory = toPosixPath(rootLayout).split("/").slice(0, -1).join("/");
   const getBoundaryIdent = (idents: Map<string, string>, filePath: string | undefined) => {
     if (!filePath) {
       return;
@@ -97,7 +97,7 @@ function hydrateEntry(
   );
 
   for (const route of clientRoutes) {
-    const resolvedPage = route.path.replace(/\\/g, "/");
+    const resolvedPage = toPosixPath(route.path);
     const regexPattern = buildRouteRegex(route.pattern).regex.source;
     const searchDefaults = routeBuildInfo(route).searchDefaults;
     const boundaryIdents = new Map<string, string>();
@@ -107,7 +107,7 @@ function hydrateEntry(
       .map((entry) => entry.sourcePath as string);
     activeHotComponentKeys.add(`page:${modulePathKey(resolvedPage)}`);
     for (const layoutPath of layoutPaths) {
-      activeHotComponentKeys.add(`layout:${modulePathKey(layoutPath.replace(/\\/g, "/"))}`);
+      activeHotComponentKeys.add(`layout:${modulePathKey(toPosixPath(layoutPath))}`);
     }
     const layoutIdents = layoutPaths.map((_, index) => `__furin_layout_${index}`);
 
@@ -131,7 +131,7 @@ function hydrateEntry(
       if (pendingIdent) {
         parts.push(`pending: ${pendingIdent}.route.pending`);
       }
-      if (seg.depth === 0 && seg.path.replaceAll("\\", "/") !== rootDirectory) {
+      if (seg.depth === 0 && toPosixPath(seg.path) !== rootDirectory) {
         parts.push("isRoot: false");
       }
       boundaryLiterals.push(`{ ${parts.join(", ")} }`);
@@ -139,15 +139,15 @@ function hydrateEntry(
 
     const lazyImports = [
       `import(${JSON.stringify(resolvedPage)})`,
-      ...layoutPaths.map((filePath) => `import(${JSON.stringify(filePath.replace(/\\/g, "/"))})`),
-      ...[...boundaryIdents.keys()].map((filePath) => `import(${JSON.stringify(filePath.replace(/\\/g, "/"))})`),
+      ...layoutPaths.map((filePath) => `import(${JSON.stringify(toPosixPath(filePath))})`),
+      ...[...boundaryIdents.keys()].map((filePath) => `import(${JSON.stringify(toPosixPath(filePath))})`),
     ];
     const importIdents = ["__furin_page", ...layoutIdents, ...boundaryIdents.values()];
     const layoutAssignments = layoutPaths
       .map((filePath, index) => {
         const ident = layoutIdents[index];
         const componentKey = JSON.stringify(
-          `layout:${modulePathKey(filePath.replace(/\\/g, "/"))}`
+          `layout:${modulePathKey(toPosixPath(filePath))}`
         );
         return `const __furin_layout_route_${index} = ${ident}.route; __furin_parent = { __type: "FURIN_ROUTE", layout: hotComponent(${componentKey}, __furin_layout_route_${index}.component), parent: __furin_parent };`;
       })
@@ -177,7 +177,7 @@ initLogger({ drain: createHttpLogDrain({ drain: { endpoint: ${JSON.stringify(`${
 `
     : "";
 
-  const resolvedRootLayout = rootLayout.replace(/\\/g, "/");
+  const resolvedRootLayout = toPosixPath(rootLayout);
   const rootComponentKey = `root:${modulePathKey(resolvedRootLayout)}`;
   activeHotComponentKeys.add(rootComponentKey);
 

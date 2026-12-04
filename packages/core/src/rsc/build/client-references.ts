@@ -7,6 +7,7 @@ import { parseSource } from "../../shared/parser.ts";
 import { flightLoaderPlugin } from "./flight-loader.ts";
 import type { ClientReference } from "./index.ts";
 import { CLIENT_REFERENCE_RUNTIME_PATH } from "./paths.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 
 const IMPLEMENTATION = "?furin-client-implementation";
 const SCRIPTS = /\.[cm]?[jt]sx?$/;
@@ -14,7 +15,7 @@ const REFERENCE_NAMESPACE = "furin-client-reference";
 const REFERENCE_MODULE = /^furin-client-reference:/;
 
 export function clientModuleId(path: string): string {
-  return `furin:${Bun.hash(path.replaceAll("\\", "/")).toString(16)}`;
+  return `furin:${Bun.hash(toPosixPath(path)).toString(16)}`;
 }
 
 export function isClientModule(source: string, path: string): boolean {

@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CompileContext, CompileContextAdapter } from "../server/internal.ts";
 import type { ClientPreloadManifest } from "./preload-manifest.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
@@ -9,7 +10,7 @@ import type { ClientPreloadManifest } from "./preload-manifest.ts";
 // segments to reach the package root.
 const _pkgRoot = dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin"))));
 // Normalize to forward slashes so template paths work on Windows.
-const _pkgSrcDir = join(_pkgRoot, "src").replace(/\\/g, "/");
+const _pkgSrcDir = toPosixPath(join(_pkgRoot, "src"));
 const INTERNAL_MODULE_PATH = `${_pkgSrcDir}/server/internal.ts`;
 const RUNTIME_ENV_MODULE_PATH = `${_pkgSrcDir}/server/runtime-env.ts`;
 const STATIC_EXPORT_MODULE_PATH = `${_pkgSrcDir}/server/static-export.ts`;
@@ -99,7 +100,7 @@ function buildAppContextBlock(
   const moduleEntries: string[] = [];
 
   for (let i = 0; i < allModulePaths.length; i++) {
-    const absPath = (allModulePaths[i] as string).replace(/\\/g, "/");
+    const absPath = toPosixPath(allModulePaths[i] as string);
     const varName = `${varPrefix}mod${i}`;
     importLines.push(`import * as ${varName} from ${JSON.stringify(absPath)};`);
     moduleEntries.push(`  ${JSON.stringify(absPath)}: ${varName},`);
@@ -113,7 +114,7 @@ function buildAppContextBlock(
 
   const routeEntries = app.routes.map(
     (r) =>
-      `    { pattern: ${JSON.stringify(r.pattern)}, path: ${JSON.stringify(r.path.replace(/\\/g, "/"))}, mode: ${JSON.stringify(r.mode)} },`
+      `    { pattern: ${JSON.stringify(r.pattern)}, path: ${JSON.stringify(toPosixPath(r.path))}, mode: ${JSON.stringify(r.mode)} },`
   );
 
   const routeMetadataLine = app.routeMetadata
@@ -135,7 +136,7 @@ function buildAppContextBlock(
     `  clientLogging: ${JSON.stringify(app.clientLogging ?? false)},`,
     adapterLine,
     `  prefix: ${JSON.stringify(app.prefix ?? "")},`,
-    `  rootPath: ${JSON.stringify(app.rootPath.replace(/\\/g, "/"))},`,
+    `  rootPath: ${JSON.stringify(toPosixPath(app.rootPath))},`,
     app.nativeRoutes ? `  nativeRoutes: ${nativeRoutesVar},` : "",
     "  modules: {",
     ...moduleEntries,
@@ -199,7 +200,7 @@ export function buildEntrySource(options: EntryTemplateOptions): string {
     "",
     ...(serverEntry && mode === "boot"
       ? [
-          `const __serverModule = await import(${JSON.stringify(serverEntry.replace(/\\/g, "/"))});`,
+          `const __serverModule = await import(${JSON.stringify(toPosixPath(serverEntry))});`,
           "if (typeof __serverModule.startServer === \"function\") {",
           "  await __serverModule.startServer();",
           "} else {",
@@ -219,7 +220,7 @@ export function buildEntrySource(options: EntryTemplateOptions): string {
         ]
       : serverEntry && mode === "app"
         ? [
-            `const __serverModule = await loadServerEntry(() => import(${JSON.stringify(serverEntry.replace(/\\/g, "/"))}));`,
+            `const __serverModule = await loadServerEntry(() => import(${JSON.stringify(toPosixPath(serverEntry))}));`,
             "export const app = __serverModule.default;",
             "export const port = __serverModule.port;",
             "export const idleTimeout = __serverModule.idleTimeout;",
