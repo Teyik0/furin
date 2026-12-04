@@ -29,7 +29,7 @@ export function useRouteAnnouncer(href: string): void {
       region.current = null;
     };
   }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `href` marks each committed page; the name is read from the DOM it rendered.
+  // `href` marks each committed page; the name is read from the DOM it rendered.
   useEffect(() => {
     const name =
       document.title || document.querySelector("h1")?.textContent || window.location.pathname;
