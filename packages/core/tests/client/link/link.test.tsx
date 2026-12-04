@@ -517,6 +517,17 @@ describe("Link", () => {
     expect(html).toContain('href="/furin/docs"');
   });
 
+  test("B12: a `to` already carrying the mount prefix is not prefixed again", () => {
+    // Generated route keys of a prefixed mount carry its prefix: `/furin/docs`.
+    const ctx = makeRouterContext({ basePath: "/furin", currentHref: "/docs" });
+    const html = renderWithRouter(
+      createElement(Link, { to: "/furin/docs" as RouteTo }, "Docs"),
+      ctx
+    );
+    expect(html).toContain('href="/furin/docs"');
+    expect(html).toContain('data-status="active"');
+  });
+
   test("B11b: link is NOT active when currentHref is a different logical path", () => {
     const ctx = makeRouterContext({ basePath: "/furin", currentHref: "/other" });
     const html = renderWithRouter(createElement(Link, { to: "/docs" as RouteTo }, "Docs"), ctx);

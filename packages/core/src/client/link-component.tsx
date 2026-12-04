@@ -17,6 +17,7 @@ import { CLIENT_FALLBACK_ROUTER, RouterContext, useRouterStore } from "./router/
 import {
   applyLinkParams,
   buildHref,
+  logicalTo,
   navigationHrefPolicy,
   normalizeHref,
   resolveTargetSearch,
@@ -49,7 +50,7 @@ function resolveLinkHref<To extends RouteTo>(
   router: Pick<StableRouter, "basePath" | "searchRoutes">
 ): LinkHref {
   const resolvedTo = applyLinkParams(
-    to as string,
+    logicalTo(to as string, router.basePath),
     params as Record<string, string | number> | null | undefined
   );
   const searchDefaults = findSearchDefaultsForRouteTarget(resolvedTo, router.searchRoutes);
@@ -136,12 +137,13 @@ function LinkInteractive<To extends RouteTo>({
   // logicalHref: route-relative path (no basePath), used for navigation + active state.
   // physicalHref (href): what the browser sees — basePath + logicalHref.
   const { activeHref, logicalHref, href } = resolveLinkHref({ hash, params, search, to }, router);
+  const logicalPath = logicalTo(to as string, router.basePath);
   // Keyed by `logicalHref`, which encodes `to`, `params` and `search`: inline objects keep one identity.
   const targetSearch = useMemo(
     () =>
       resolveTargetSearch(
         // biome-ignore lint/nursery/useReactCompiler: read through `logicalHref`, see above.
-        applyLinkParams(to as string, params as Record<string, string | number> | null | undefined),
+        applyLinkParams(logicalPath, params as Record<string, string | number> | null | undefined),
         search as SearchParamsInput | null | undefined,
         router.searchRoutes
       ),
