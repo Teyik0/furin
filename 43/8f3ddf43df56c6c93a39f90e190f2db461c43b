@@ -1,0 +1,55 @@
+apps/scaffolder/README.md
+  s_51eea3543498ed::t_8bf427b172f516 203
+apps/scaffolder/tests/package.test.ts
+  s_51eea3543498ed::t_8bf427b172f516 71
+apps/scaffolder/tests/templates.test.ts
+  s_51eea3543498ed::t_8bf427b172f516 423
+  s_51eea3543498ed::t_b4522558207600 324-341
+  s_51eea3543498ed::t_e6d613dc861c3e 104-130
+apps/scaffolder/templates/shared/src/server.test.ts
+  s_51eea3543498ed::t_b4522558207600 4-7,9-11
+  s_51eea3543498ed::t_c37489feed925f 1-3,8,12
+apps/scaffolder/tests/generation.test.ts
+  s_51eea3543498ed::t_568eef2dd84ea4 21,52,80,98,129
+  s_51eea3543498ed::t_607782d59c54fc 191-192
+apps/scaffolder/src/pipeline/context.ts
+  s_51eea3543498ed::t_568eef2dd84ea4 22
+apps/scaffolder/templates/full/src/pages/root.tsx
+  s_51eea3543498ed::t_699dccbecf33cc 8-10,13-45,48-49
+  s_51eea3543498ed::t_713b3acc10475a 1-7
+apps/scaffolder/templates/simple/src/pages/root.tsx
+  s_51eea3543498ed::t_713b3acc10475a 1-7
+  s_51eea3543498ed::t_699dccbecf33cc 8,11-41,44-45
+apps/scaffolder/bunfig.toml
+  s_51eea3543498ed::t_8925aa35eb84e2 1-3
+apps/scaffolder/tests/ejs-renderer.test.ts
+  s_51eea3543498ed::t_568eef2dd84ea4 30,32,39,63
+apps/scaffolder/templates/manifest.json
+  s_51eea3543498ed::t_c37489feed925f 71-75,200-202
+  s_51eea3543498ed::t_713b3acc10475a 169-172,174-179,203-204
+  s_51eea3543498ed::t_b20ff4dd938a9f 35,45,49,51,56,66,76,117,159,173,180,195,205,266
+apps/docs/src/content/docs/getting-started.mdx
+  s_51eea3543498ed::t_8bf427b172f516 41,55-56,139,142
+apps/scaffolder/templates/shared/README.md.ejs
+  s_51eea3543498ed::t_8bf427b172f516 14
+apps/scaffolder/tests/scaffolded-project-typecheck.test.ts
+  s_51eea3543498ed::t_607782d59c54fc 121-135
+apps/scaffolder/src/pipeline/stages/5-generation.ts
+  s_51eea3543498ed::t_c37489feed925f 53,74-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "438f3ddf43df56c6c93a39f90e190f2db461c43b",
+  "prompts": {},
+  "sessions": {
+    "s_51eea3543498ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0011a086-4807-4bc4-83f3-0c4bfe6ecdc6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
