@@ -52,7 +52,21 @@ src/app/
 └── _lib/                        → private, ignored
 ```
 
-Only `page` and `layout` files are route files, so components and helpers can sit next to them. A `route.ts` file fails the scan with `route handlers are not supported`: Furin serves no route handlers, so declare API routes on your Elysia app (see [API Routes](/docs/api-routes)). `error.tsx`, `not-found.tsx` and `loading.tsx` files fail the scan too, naming the route method that replaces each one: [`.error()`, `.notFound()`](/docs/error-handling) and [`.pending()`](/docs/link-navigation#pending-screens). Furin does not support `template.tsx`, parallel routes (`@slot`) or intercepting routes (`(.)`).
+Only `page` and `layout` files are route files, so components and helpers can sit next to them. A `route.ts` file fails the scan with `route handlers are not supported`: Furin serves no route handlers, so declare API routes on your Elysia app (see [API Routes](/docs/api-routes)). `error.tsx`, `not-found.tsx` and `loading.tsx` files fail the scan too, naming the route method that replaces each one: [`.error()`, `.notFound()`](/docs/error-handling) and [`.pending()`](/docs/link-navigation#pending-screens).
+
+The scan also rejects the App Router conventions Furin has no equivalent file for, naming what to use instead:
+
+| App Router | Use instead |
+| --- | --- |
+| `@slot` folders (parallel routes), `default.tsx` | Render the slot's view from the folder's `layout.tsx` or `page.tsx` |
+| `(.)`, `(..)`, `(...)` folders (intercepting routes) | Open the view as a modal from the linking page, for example behind a search param |
+| `template.tsx` | `layout.tsx`, with [`remountDeps`](/docs/layouts) to reset state on navigation |
+| `global-error.tsx` | `.error()` on the root `layout.tsx` |
+| `forbidden.tsx`, `unauthorized.tsx` | An access check in the loader that redirects or throws, rendered by `.error()` |
+| `sitemap.ts`, `robots.ts`, `manifest.ts` | An Elysia route, such as `.get("/sitemap.xml", handler)` |
+| `opengraph-image`, `twitter-image`, `icon`, `apple-icon` | An image in `public/` linked from the page's [`head()`](/docs/head-seo) |
+
+A folder named `%5Fname` serves the literal segment `/_name`, as in Next.js; its route id spells it `[_]name`. A parameter name cannot appear twice in one path (`[id]/[id]`), in either style.
 
 ### TanStack Start style
 
@@ -77,7 +91,9 @@ src/routes/
 └── -components/                 → private, ignored
 ```
 
-Dots in a file name nest like directories: `posts.$postId.edit.tsx` and `posts/$postId/edit.tsx` are the same route. Brackets escape a dot: `script[.]js.tsx` serves `/script.js`. A file with the same name as a directory, such as `settings.tsx` next to `settings/`, or with a flat child such as `posts.tsx` next to `posts.index.tsx`, is that directory's layout. A file prefixed with `_` is a pathless layout: it wraps the routes below it without adding a URL segment. A segment suffixed with `_`, such as `posts_`, keeps its URL segment but leaves the `posts` layout.
+Dots in a file name nest like directories: `posts.$postId.edit.tsx` and `posts/$postId/edit.tsx` are the same route. Brackets escape a dot: `script[.]js.tsx` serves `/script.js`. A file with the same name as a directory, such as `settings.tsx` next to `settings/`, or with a flat child such as `posts.tsx` next to `posts.index.tsx`, is that directory's layout. A file prefixed with `_` is a pathless layout: it wraps the routes below it without adding a URL segment. A segment suffixed with `_`, such as `posts_` or `$postId_`, keeps its URL segment but leaves the `posts` or `$postId` layout; `$postId_` still reads `params.postId`.
+
+Furin supports `$name` and `{-$name}` params only: a segment with a param prefix or suffix (`post-{$id}`, `{$id}.json`) or `{$name}` fails the scan. `.lazy` route files fail it too: Furin already loads each route file on demand, so keep the component in the route file.
 
 `error.tsx` and `not-found.tsx` are ordinary routes in this style (`/error`, `/not-found`). Declare boundaries with [`.error()` and `.notFound()`](/docs/error-handling). A top-level `route.tsx` is rejected: the root document lives in `__root.tsx`.
 
