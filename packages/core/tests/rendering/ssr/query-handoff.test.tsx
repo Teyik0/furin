@@ -172,6 +172,40 @@ test("a loader read with credentials the page request did not carry stays privat
   expect(html).not.toContain("service-token");
 });
 
+test("a page header other than the cookie keeps a forwarding read private", async () => {
+  const { api } = productsApi();
+  function LowStock() {
+    const { data } = useQuery(api.products.get.live(PRODUCTS_QUERY));
+    return <p>{data ? data[0]?.name : "skeleton"}</p>;
+  }
+  const page = defineRoute("/dashboard")
+    .config({ mode: "ssr" })
+    .loader(async ({ headers }) => {
+      await api.products.get.live({
+        ...PRODUCTS_QUERY,
+        headers: { cookie: headers.cookie, "x-tenant": headers["x-tenant"] },
+      });
+      return {};
+    })
+    .page(() => <LowStock />);
+  const { app } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/dashboard", route: page }],
+    root: layout,
+  });
+
+  const html = await (
+    await app.handle(
+      new Request("http://localhost/dashboard", {
+        headers: { cookie: "session=alice-secret", "x-tenant": "acme" },
+      })
+    )
+  ).text();
+
+  expect(markup(html)).toContain("<p>skeleton</p>");
+  expect(html).not.toContain("Saffron");
+});
+
 /**
  * Mounts the browser router over the server document's body with a client on another base
  * (`/api`, as behind a proxy) and reports what it rendered and how many GETs it made.

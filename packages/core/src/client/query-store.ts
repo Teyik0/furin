@@ -206,15 +206,18 @@ export class QueryStore {
   }
 
   /**
-   * Headers equal to the page request's are the browser's own (its cookie): the browser sends
-   * them with the same read, so they do not make it a different variant.
+   * The page request's own cookie is the browser's: the browser sends it with the same read, so
+   * it does not make it a different variant. Any other header is one the browser would not send.
    */
-  private withoutPageHeaders(value: unknown): unknown {
+  private withoutPageCookie(value: unknown): unknown {
     const { pageHeaders } = this;
     if (!pageHeaders || value === null || typeof value !== "object" || Array.isArray(value)) {
       return value;
     }
-    const own = Object.entries(value).filter(([name, header]) => pageHeaders.get(name) !== header);
+    const cookie = pageHeaders.get("cookie");
+    const own = Object.entries(value).filter(
+      ([name, header]) => name !== "cookie" || header !== cookie
+    );
     return own.length === 0 ? undefined : Object.fromEntries(own);
   }
 
@@ -226,7 +229,7 @@ export class QueryStore {
         .filter(([option]) => option !== "query" && option !== "select")
         .map(([option, value]) => [
           option,
-          option === "headers" ? this.withoutPageHeaders(this.headerValue(value)) : value,
+          option === "headers" ? this.withoutPageCookie(this.headerValue(value)) : value,
         ])
         .filter(([, value]) => value !== undefined)
     );

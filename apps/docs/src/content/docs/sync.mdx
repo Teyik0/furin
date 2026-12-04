@@ -281,7 +281,7 @@ export const route = defineRoute("/board/$boardId")
 
 No matching loader tag is needed: Furin registers the dependency of every completed live read, so cache tags and sync refreshes target the route. A plain `await api.…get()` stays an untracked Eden call.
 
-Furin does not forward the page request's headers itself: pass the ones the API needs, such as `headers: { cookie }`. A header whose value is the page request's own, like its cookie, is the browser's credential, so the read keeps the cache identity of the same read without headers. Use SSR or request loaders for personalized reads; public SSG/ISR loaders cannot read the request and remain public.
+Furin does not forward the page request's headers itself: pass the ones the API needs, such as `headers: { cookie }`. A `cookie` header equal to the page request's own is the browser's credential, so the read keeps the cache identity of the same read without headers. Any other header, even one copied from the page request (such as a tenant header), makes the read its own variant, because the browser does not send it with its reads. Use SSR or request loaders for personalized reads; public SSG/ISR loaders cannot read the request and remain public.
 
 The read's response body is sent to the browser, so `useQuery` and `cache.update` start from it without a GET, only when the loader output already exposes all of it by object identity: either the whole response (`return { initialCards: data }`) or every top-level field as an object or array (`return { board: data.board, cards: data.cards }`). Otherwise only the dependency travels and, unless a server-rendered `useQuery` reads it (see [Server-Rendered Queries](#server-rendered-queries)), the browser fetches the GET when it needs it. A loader that reads `{ displayName, passwordResetToken }` and returns `displayName`, or returns `board` and `cards` but not a scalar `total`, never sends the rest of the response.
 
@@ -389,7 +389,7 @@ function LowStock() {
 
 - Only reads a server-rendered `useQuery` consumed are sent, whole, because the browser would fetch the same response itself. A loader read no component renders sends nothing beyond its dependency.
 - The browser matches a read by its path and query under the client's base, so an isomorphic client can call an internal API URL on the server and a same-origin `/api` proxy in the browser. On the server, a client on another base is another API and never sees these reads.
-- Reads with credentials the page request did not carry, such as a service token, stay private: server rendering and hydration render them as not loaded, and the browser fetches its own variant.
+- Reads with any header other than the page request's own cookie, such as a service token or a tenant header, stay private: server rendering and hydration render them as not loaded, and the browser fetches its own variant.
 - The handoff is a JSON data block, not a script, so cached ISR, SSG and PPR documents need no CSP nonce. A cached document or PPR shell only contains public loader reads; `requestLoader` reads stream with each request.
 - Client navigations render in the browser: there, only the response bodies a loader exposes (see [Live Reads In Loaders](#live-reads-in-loaders)) skip the GET.
 
@@ -398,7 +398,7 @@ A server client configured with its own credentials, such as a service token in 
 Cache sharing and invalidation:
 
 - Consumers of the same GET, query arguments and request options share one cache entry and fetch.
-- Completed loader reads with only `query` options, or with headers equal to the page request's own, hydrate the default cache without an initial browser GET. Reads with other request options, such as a service authorization header, keep their loader bindings and PPR metadata under an isolated, opaque seed identity; browser consumers fetch their own variant because the server's credentials cannot be assumed to match.
+- Completed loader reads with only `query` options, or with only the page request's own `cookie` header, hydrate the default cache without an initial browser GET. Reads with other request options, such as a service authorization header, keep their loader bindings and PPR metadata under an isolated, opaque seed identity; browser consumers fetch their own variant because the server's credentials cannot be assumed to match.
 - An invalidation refreshes every cached query variant of that URL, whatever its query string. Other params remain separate unless the invalidation omits them.
 - Client-wide defaults belong to that client's session: create a fresh client when authentication changes and remount the authenticated router (or perform a full navigation). Response session identities also clear data from a previous principal and reject its late responses.
 
