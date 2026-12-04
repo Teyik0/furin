@@ -1,5 +1,9 @@
 import { type Context, Elysia, ElysiaStatus } from "elysia";
-import { type QueryReadIdentity, serializeQueryHeader } from "../../shared/sync-query.ts";
+import {
+  type QueryReadIdentity,
+  queryTags,
+  serializeQueryHeader,
+} from "../../shared/sync-query.ts";
 import {
   appendPendingInvalidationHeader,
   isSuccessfulMutationResponse,
@@ -30,7 +34,7 @@ import { verifiedSyncPrincipal } from "./connection.ts";
 import { MutationLeaseLost } from "./execution-error.ts";
 import { createMutationFingerprint } from "./fingerprint.ts";
 import { installMutationHandlers, prepareMutationHandler } from "./mutation-handler.ts";
-import { principalHash } from "./principal-journal.ts";
+import { principalHash, queryToken } from "./principal-journal.ts";
 import {
   appendQueryInvalidations,
   isInternalRead,
@@ -422,9 +426,12 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       if (principal === undefined) {
         return;
       }
+      const { adapter } = runtime();
+      const url = urlIdentity(ctx);
       const identity: QueryReadIdentity = {
-        ...urlIdentity(ctx),
-        session: principalHash(runtime().adapter, principal),
+        ...url,
+        session: principalHash(adapter, principal),
+        tokens: queryTags(url).map((tag) => queryToken(adapter, tag)),
       };
       ctx.set.headers["x-furin-query"] = serializeQueryHeader(identity);
     })

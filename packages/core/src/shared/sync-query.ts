@@ -10,6 +10,8 @@ export interface QueryIdentity {
 
 export interface QueryReadIdentity extends QueryIdentity {
   session: string;
+  /** Keyed tokens of `queryTags(identity)`, matched against other principals' changes. */
+  tokens?: readonly string[];
 }
 
 export function serializeQueryHeader(identity: QueryIdentity | readonly QueryIdentity[]): string {

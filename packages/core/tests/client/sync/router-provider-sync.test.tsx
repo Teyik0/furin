@@ -628,6 +628,56 @@ describe("RouterProvider sync refresh", () => {
     expect(loaderReads).toBe(1);
   });
 
+  test("another principal's keyed change refreshes only the reads holding its token", async () => {
+    const count = { id: "/count", scope: {}, session: "test", tokens: ["t-count"] };
+    const other = { id: "/other", scope: {}, session: "test", tokens: ["t-other"] };
+    const reads = { count: 0, other: 0 };
+    const app = new Elysia()
+      .get("/count", ({ set }) => {
+        reads.count += 1;
+        set.headers["x-furin-query"] = JSON.stringify(count);
+        return { value: reads.count };
+      })
+      .get("/other", ({ set }) => {
+        reads.other += 1;
+        set.headers["x-furin-query"] = JSON.stringify(other);
+        return { value: reads.other };
+      });
+    const api = treaty<typeof app>(window.location.origin, {
+      fetcher: ((input, init) => app.handle(new Request(input, init))) as typeof fetch,
+    }).use(furinSync);
+    function Counter() {
+      const first = useQuery(api.count.get.live()).data?.value;
+      const second = useQuery(api.other.get.live()).data?.value;
+      return <main>{`${first}:${second}`}</main>;
+    }
+    const route = makeRoute("/board");
+    const initialMatch = await loadInitialMatch(route);
+    initialMatch.component = Counter;
+    globalThis.fetch = mock((input: RequestInfo | URL) => {
+      if (String(input).includes("/changes")) {
+        return Promise.resolve(
+          Response.json({
+            changes: [{ cursor: "1", invalidations: [], tokens: ["t-count"] }],
+            cursor: "1",
+            hasMore: false,
+            reset: false,
+          })
+        );
+      }
+      return Promise.resolve(makeNdjsonResponse({ message: "loader" }));
+    }) as unknown as typeof fetch;
+    const rendered = await renderSyncRouter(route, initialMatch, { message: "Before" });
+    currentCleanup = rendered.cleanup;
+    await waitForDom(() => rendered.container.textContent === "1:1", { timeoutMs: 2000 });
+    await act(async () => {
+      browserEvents.emit("1");
+      await Bun.sleep(0);
+    });
+    await waitForDom(() => rendered.container.textContent === "2:1", { timeoutMs: 2000 });
+    expect(reads).toEqual({ count: 2, other: 1 });
+  });
+
   test.each(["reset", "unknown-tag"])(
     "%s recovery refreshes the active loader and expires other prefetched routes",
     async (recovery) => {

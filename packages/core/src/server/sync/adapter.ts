@@ -39,6 +39,11 @@ export type CompleteMutationResult =
 export interface SyncChange {
   cursor: string;
   invalidations: readonly SyncInvalidation[];
+  /**
+   * Set by Furin on another principal's change: keyed tokens of its query tags, matched by
+   * browsers against the tokens of the reads they were served. Adapters never set it.
+   */
+  tokens?: readonly string[];
 }
 
 export interface ReadChangesInput {

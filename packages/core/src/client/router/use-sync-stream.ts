@@ -1,7 +1,7 @@
 import { log } from "evlog";
 import { useEffect } from "react";
 import type { BrowserEventFor } from "../../shared/browser-events.ts";
-import { queryTag, queryTags } from "../../shared/sync-query.ts";
+import { type QuerySeed, queryTag, queryTags } from "../../shared/sync-query.ts";
 import { setBrowserSyncAuthentication, subscribeBrowserEvent } from "../browser-events.ts";
 import type { QueryStore } from "../query-store.ts";
 import {
@@ -93,6 +93,13 @@ export function useSyncStream(options: {
         }
       }
     };
+    const refreshSeeds = (matches: (seed: QuerySeed) => boolean) => {
+      const affected = (snapshot: RouterState) => snapshot.querySeeds?.some(matches) === true;
+      controller.invalidateQueries(affected);
+      if (autoRefresh && affected(controller.getSnapshot().state)) {
+        invalidationRefresh.run();
+      }
+    };
     const createRecovery = () =>
       createSyncCatchUp({
         fetchPage: async (after) => {
@@ -124,14 +131,12 @@ export function useSyncStream(options: {
         onQueries: (identities) => {
           queries.invalidate(identities);
           const tags = new Set(identities.map(queryTag));
-          const affected = (snapshot: RouterState) =>
-            snapshot.querySeeds?.some((seed) =>
-              queryTags(seed.identity).some((tag) => tags.has(tag))
-            ) === true;
-          controller.invalidateQueries(affected);
-          if (autoRefresh && affected(controller.getSnapshot().state)) {
-            invalidationRefresh.run();
-          }
+          refreshSeeds((seed) => queryTags(seed.identity).some((tag) => tags.has(tag)));
+        },
+        onTokens: (tokens) => {
+          queries.invalidateTokens(tokens);
+          const keys = new Set(tokens);
+          refreshSeeds((seed) => seed.identity.tokens?.some((token) => keys.has(token)) === true);
         },
       });
     let catchUp = createRecovery();

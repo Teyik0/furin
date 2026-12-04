@@ -1,3 +1,4 @@
+import { queryFromTag } from "../../shared/sync-query.ts";
 import type { ChangePage, ReadChangesInput, SyncAdapter, SyncChange } from "./adapter.ts";
 
 const MIN_SECRET_LENGTH = 32;
@@ -25,7 +26,7 @@ export function configurePrincipalSecret(
   principalSecrets.set(adapter, secret);
   if (secret === undefined && !development) {
     console.warn(
-      "[furin] sync.secret is not set: principal hashes sent to browsers and stored in the sync journal are unkeyed SHA-256 and can be reversed with a dictionary. Set sync.secret to a random value of at least 32 characters."
+      "[furin] sync.secret is not set: principal hashes and query tokens sent to browsers and stored in the sync journal are unkeyed SHA-256 and can be reversed with a dictionary. Set sync.secret to a random value of at least 32 characters."
     );
   }
 }
@@ -43,7 +44,7 @@ export function principalHash(adapter: SyncAdapter, principal: string): string {
   return hasher.update(principal).digest("hex");
 }
 
-/** Built-in journals record provenance; arbitrary adapter output is never trusted. */
+/** Built-in journals record which principal wrote each change. */
 export function registerPrincipalJournal(adapter: SyncAdapter): void {
   principalJournals.add(adapter);
 }
@@ -55,24 +56,47 @@ export function journalChange(change: SyncChange, hash: string | null | undefine
   return change;
 }
 
+/**
+ * Keyed token of a query tag: a browser matches it only against the tokens of reads it was
+ * served (`x-furin-query`), so it learns nothing about identities it could not read.
+ */
+export function queryToken(adapter: SyncAdapter, tag: string): string {
+  return principalHash(adapter, `furin.query-token:${tag}`).slice(0, 32);
+}
+
+/** Another principal's change: its query tags as tokens; any other target refreshes the route. */
+function opaqueChange(adapter: SyncAdapter, change: SyncChange): SyncChange {
+  const tokens: string[] = [];
+  let opaque = false;
+  for (const invalidation of change.invalidations) {
+    for (const tag of invalidation.kind === "tags" ? invalidation.tags : []) {
+      if (queryFromTag(tag)) {
+        tokens.push(queryToken(adapter, tag));
+      } else {
+        opaque = true;
+      }
+    }
+    opaque ||= invalidation.kind === "path";
+  }
+  return {
+    cursor: change.cursor,
+    invalidations: opaque ? [{ kind: "path", path: "/", type: "layout" }] : [],
+    tokens,
+  };
+}
+
 export async function readPrincipalChanges(
   adapter: SyncAdapter,
   input: ReadChangesInput,
   principal: string
 ): Promise<ChangePage> {
-  if (principalJournals.has(adapter)) {
-    const page = await adapter.readChanges(input);
-    const hash = principalHash(adapter, principal);
-    if (page.changes.every((change) => changePrincipals.get(change) === hash)) {
-      return page;
-    }
-  }
-  // Historical and other principals' rows require a refresh of authorized reads.
-  const cursor = await adapter.currentCursor();
+  const page = await adapter.readChanges(input);
+  const hash = principalHash(adapter, principal);
+  // Built-in journals record provenance; arbitrary adapter output is never trusted.
+  const own = (change: SyncChange) =>
+    principalJournals.has(adapter) && changePrincipals.get(change) === hash;
   return {
-    changes: [],
-    cursor,
-    hasMore: false,
-    reset: input.after !== undefined && input.after !== cursor,
+    ...page,
+    changes: page.changes.map((change) => (own(change) ? change : opaqueChange(adapter, change))),
   };
 }
