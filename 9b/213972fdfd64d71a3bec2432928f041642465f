@@ -1,0 +1,38 @@
+packages/core/tests/build/request-keys-without-typescript.scenario.ts
+  s_ff29b5f0b0d117::t_fa2d75278c5cee 1-22
+packages/core/tests/build/adapters/vercel-peer-dependency.test.ts
+  s_ff29b5f0b0d117::t_54732b58f89a67 1-14
+packages/core/tests/build/adapters/vercel-without-functions.scenario.ts
+  s_ff29b5f0b0d117::t_54732b58f89a67 1-21
+packages/core/src/adapter/vercel.ts
+  s_ff29b5f0b0d117::t_4b8e8c0198fe2e 513-524,527
+packages/core/package.json
+  s_ff29b5f0b0d117::t_68167710c28bbb 219,223-224,228,235-236,239-241,244-246
+apps/docs/src/content/docs/deployment.mdx
+  s_ff29b5f0b0d117::t_458c5691f5db7b 121-122
+packages/core/tests/build/request-keys.test.ts
+  s_ff29b5f0b0d117::t_fa2d75278c5cee 4,17-26
+  s_ff29b5f0b0d117::t_43f1273125ab21 27
+packages/core/src/build/request-keys.ts
+  s_ff29b5f0b0d117::t_700dcc5e1ed786 1,4-15,22
+apps/docs/src/content/docs/rendering.mdx
+  s_ff29b5f0b0d117::t_458c5691f5db7b 136-137
+bun.lock
+  s_ff29b5f0b0d117::t_21dcb70b627647 160,165,169,177,180,182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9b213972fdfd64d71a3bec2432928f041642465f",
+  "prompts": {},
+  "sessions": {
+    "s_ff29b5f0b0d117": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3256280d-74a4-4985-a117-87f5cbf47bec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
