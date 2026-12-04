@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { BUNDLED_CLIENT_CODEC_PATH, CLIENT_REFERENCE_RUNTIME_PATH } from "./paths.ts";
 
 const CLIENT_CODEC =
@@ -7,15 +8,29 @@ const CODEC_EXPORT = /exports\.([\w$]+)\s*=/g;
 const SERVER_CODEC =
   /react-server-dom-webpack-server\.(?:edge|browser|node)\.(?:development|production)\.js$/;
 const REFERENCE_FIELD = /((?:[\w$]+\.)*[\w$]+)\.\$\$(typeof|id|async)\b/g;
+const REFERENCE_FIELD_NAME = /\$\$(?:typeof|id|async)\b/g;
+// Every mention of the reference fields in the pinned Flight servers: the dotted
+// reads this loader patches, and the rest (definitions, proxy `case` labels).
+// A new React may read them another way (`x["$$typeof"]`, destructuring) that
+// the regex misses: any change in these counts needs a new audit of the patch.
+const REFERENCE_FIELD_SITES = new Map([
+  ["react-server-dom-webpack-server.node.development.js", { other: 21, reads: 48 }],
+  ["react-server-dom-webpack-server.node.production.js", { other: 20, reads: 45 }],
+]);
 
 /** Flight recognizes Furin's client references through the registry's side table. */
 function readReferenceFieldsThroughRegistry(source: string, path: string): string {
-  const patched = source.replace(
-    REFERENCE_FIELD,
-    (_field, owner: string, name: string) => `__furinClientReference(${owner}).$$${name}`
-  );
-  if (patched === source) {
-    throw new Error(`[furin/rsc] Unsupported Flight server codec: ${path}`);
+  let reads = 0;
+  const patched = source.replace(REFERENCE_FIELD, (_field, owner: string, name: string) => {
+    reads += 1;
+    return `__furinClientReference(${owner}).$$${name}`;
+  });
+  const other = (source.match(REFERENCE_FIELD_NAME)?.length ?? 0) - reads;
+  const expected = REFERENCE_FIELD_SITES.get(basename(path));
+  if (expected?.reads !== reads || expected.other !== other) {
+    throw new Error(
+      `[furin/rsc] Unsupported Flight server codec: ${path} has ${reads} reference field reads and ${other} other mentions.`
+    );
   }
   // The registry is ESM, the codec CommonJS: bind it after the strict directive.
   return patched.replace(

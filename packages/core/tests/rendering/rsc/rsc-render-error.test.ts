@@ -77,7 +77,7 @@ test("renderServerComponent rejects before Flight decoding", async () => {
 
   expect(result).toMatchObject({
     component: "HookComponent",
-    hook: "useContext",
+    hook: "useState",
     isFurinRscRenderError: true,
     operation: "renderServerComponent",
     type: "error",
@@ -85,4 +85,17 @@ test("renderServerComponent rejects before Flight decoding", async () => {
   expect(result.message).toContain(
     "[furin/rsc] A component rendered inside renderServerComponent()"
   );
+});
+
+test("does not call server-safe hooks client-only when a second React copy rejects them", async () => {
+  const { createFurinRscRenderError } = await import("../../../src/rsc/render-error.ts");
+
+  for (const hook of ["use", "useId"]) {
+    const error = createFurinRscRenderError(
+      new TypeError(`null is not an object (evaluating 'resolveDispatcher().${hook}')`),
+      "createCompositeComponent"
+    );
+    expect(error.hook).toBeUndefined();
+    expect(error.message).not.toContain("client-only");
+  }
 });

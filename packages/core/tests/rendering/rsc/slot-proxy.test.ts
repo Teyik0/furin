@@ -42,4 +42,13 @@ describe("createSlotProxy", () => {
     expect((props as SlotProps & { then?: unknown }).then).toBeUndefined();
     expect(await Promise.resolve(props)).toBe(props);
   });
+
+  test("a slot read as data throws in development instead of leaking a truthy value", () => {
+    const props = createSlotProxy<SlotProps>();
+
+    expect(() => `${props.renderItem}`).toThrow(
+      '[furin/rsc] Composite prop "renderItem" is a slot rendered on the client, not data.'
+    );
+    expect(() => Number(props.renderItem)).toThrow("is a slot rendered on the client");
+  });
 });

@@ -1,4 +1,4 @@
-declare module "react-server-dom-webpack/server.edge" {
+declare module "react-server-dom-webpack/server.node" {
   export function renderToReadableStream(
     model: unknown,
     clientManifest: object,

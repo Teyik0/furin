@@ -2,13 +2,20 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import React from "react";
 import { isProductionBuild } from "../shared/production-build.ts";
 import { markClientModules } from "./client-references.ts";
 import { drainFlight, type FlightRenderSession } from "./flight-drain.ts";
 import type { RscRenderOperation } from "./render-error.ts";
+import type { HooksDispatcherSlot } from "./server-codec.ts";
+import { assertInstalledRscVersions } from "./version.ts";
 
 interface ServerCodec {
+  cache: <TArgs extends unknown[], TResult>(
+    fn: (...args: TArgs) => TResult
+  ) => (...args: TArgs) => TResult;
   renderFlight: (model: unknown, signal: AbortSignal | undefined) => FlightRenderSession;
+  shareHooksDispatcher: (appInternals: HooksDispatcherSlot) => void;
 }
 
 const serverCodecPromises = new Map<"development" | "production", Promise<ServerCodec>>();
@@ -32,6 +39,21 @@ export function resolveBuiltCodecPath(
   return candidates.find((candidate) => existsSync(candidate));
 }
 
+let activeCodec: ServerCodec | undefined;
+
+/** The codec of the current Flight render: its React implements `cache()`. */
+export function getActiveServerCodec(): ServerCodec | undefined {
+  return activeCodec;
+}
+
+async function importServerCodec(path: string): Promise<ServerCodec> {
+  const codec = (await import(pathToFileURL(path).href)) as ServerCodec;
+  codec.shareHooksDispatcher(
+    Reflect.get(React, "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE")
+  );
+  return codec;
+}
+
 function loadServerCodec(): Promise<ServerCodec> {
   const mode = isProductionBuild() ? "production" : "development";
   const existing = serverCodecPromises.get(mode);
@@ -42,11 +64,11 @@ function loadServerCodec(): Promise<ServerCodec> {
   const codecPromise = (async () => {
     const configuredCodecPath = resolveConfiguredCodecPath(process.env.FURIN_RSC_CODEC_PATH);
     if (configuredCodecPath !== undefined) {
-      return import(pathToFileURL(configuredCodecPath).href) as Promise<ServerCodec>;
+      return importServerCodec(configuredCodecPath);
     }
     const builtCodecPath = resolveBuiltCodecPath(import.meta.dir, process.execPath);
     if (builtCodecPath !== undefined) {
-      return import(pathToFileURL(builtCodecPath).href) as Promise<ServerCodec>;
+      return importServerCodec(builtCodecPath);
     }
     const sourcePath = join(import.meta.dir, "server-codec.ts");
     if (!existsSync(sourcePath)) {
@@ -55,6 +77,7 @@ function loadServerCodec(): Promise<ServerCodec> {
       );
     }
     // Build-time only: compiled servers load the prebuilt codec above.
+    await assertInstalledRscVersions();
     const { flightLoaderPlugin } = await import("./build/flight-loader.ts");
     // The single-file codec is evaluated once imported, so its directory can go.
     const outdir = mkdtempSync(join(tmpdir(), "furin-rsc-"));
@@ -78,7 +101,7 @@ function loadServerCodec(): Promise<ServerCodec> {
       if (output === undefined) {
         throw new Error("[furin/rsc] Isolated RSC codec build produced no output.");
       }
-      return (await import(pathToFileURL(output.path).href)) as ServerCodec;
+      return await importServerCodec(output.path);
     } finally {
       rmSync(outdir, { force: true, recursive: true });
     }
@@ -94,6 +117,7 @@ export async function encodeFlight(
   operation: RscRenderOperation
 ): Promise<Uint8Array> {
   const codec = await loadServerCodec();
+  activeCodec = codec;
   markClientModules();
   return drainFlight(codec.renderFlight(model, signal), operation);
 }
