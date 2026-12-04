@@ -1,0 +1,57 @@
+apps/docs/src/content/docs/sync.mdx
+  s_d81d931b44c21c::t_69eeb84ed8fd2d 58,70,172,806-811
+packages/core/src/client/sync-client.ts
+  s_d81d931b44c21c::t_f86f8f343c1cb7 280
+packages/core/tests/helpers/sync-adapter-conformance.ts
+  s_d81d931b44c21c::t_c73052b1d49ec8 152,154
+  s_d81d931b44c21c::t_480b53873449d6 155-156,159
+packages/core/tests/client/sync/principal-secret.test.ts
+  s_d81d931b44c21c::t_c73052b1d49ec8 85,91-93
+packages/core/tests/client/sync/router-provider-sync.test.tsx
+  s_d81d931b44c21c::t_f86f8f343c1cb7 677
+  s_d81d931b44c21c::t_105c3e79fae734 631-676,678-680
+packages/core/src/client/router/use-sync-stream.ts
+  s_d81d931b44c21c::t_f86f8f343c1cb7 4,96-102,134-139
+packages/core/src/client/sync-catch-up.ts
+  s_d81d931b44c21c::t_f86f8f343c1cb7 10-11,26,171-172
+  s_d81d931b44c21c::t_8b1a84ec8592d1 173
+packages/core/tests/client/sync/invalidate-sync.test.ts
+  s_d81d931b44c21c::t_5996f5529cdc15 8,42,44-51,129-131,134
+packages/core/src/shared/sync-query.ts
+  s_d81d931b44c21c::t_11e66110938a74 13-14
+packages/core/tests/client/sync/security-regressions.test.ts
+  s_d81d931b44c21c::t_0d3ccd5eee097e 4,354,356-368,371,420,440-446,449
+packages/core/tests/client/sync/sync.test.ts
+  s_d81d931b44c21c::t_c73052b1d49ec8 680,682,685,687
+packages/core/tests/runtime/sync/principal-journal.integration.test.ts
+  s_d81d931b44c21c::t_ab069e0a9567b7 1,10,34,65,67,69-78,82-86,92-103
+  s_d81d931b44c21c::t_acadb4fc36ba83 79
+  s_d81d931b44c21c::t_f1405c87bc7d5c 104
+packages/core/src/server/sync/principal-journal.ts
+  s_d81d931b44c21c::t_69eeb84ed8fd2d 29
+  s_d81d931b44c21c::t_11e66110938a74 1,47,59-87,93-97,99-100
+packages/core/src/server/sync/plugin.ts
+  s_d81d931b44c21c::t_11e66110938a74 3-6,37,429-430,432-434
+  s_d81d931b44c21c::t_b9371884395f98 2
+packages/core/src/client/query-store.ts
+  s_d81d931b44c21c::t_f86f8f343c1cb7 501-515
+  s_d81d931b44c21c::t_c3ec1acaa5f103 500
+packages/core/src/server/sync/adapter.ts
+  s_d81d931b44c21c::t_11e66110938a74 42-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ff2ffb8bf34ad73199ba7b2fc251e885e7bd890c",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
