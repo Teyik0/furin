@@ -19,7 +19,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ErrorComponent } from "../shared/error.ts";
 import type { NotFoundComponent } from "../shared/not-found.ts";
-import { Link } from "./link.tsx";
+import { Link } from "./link-component.tsx";
 
 const FONT_SANS =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
