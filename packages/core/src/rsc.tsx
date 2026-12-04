@@ -6,7 +6,7 @@ import { installClientCodec } from "./rsc/server-client-codec.ts";
 import {
   type CompositeComponentSource,
   createRenderableSource,
-  decodeFlightBytes,
+  createRscSourceState,
   type RenderableServerComponent,
 } from "./rsc/shared.tsx";
 import { type CompositeProps, createSlotProxy } from "./rsc/slot-proxy.ts";
@@ -35,11 +35,7 @@ export async function renderServerComponent<TNode extends ReactNode>(
   node: TNode
 ): Promise<RenderableServerComponent<TNode>> {
   const bytes = await encodeFlight(node, undefined, "renderServerComponent");
-  return createRenderableSource<TNode>({
-    bytes,
-    kind: "renderable",
-    tree: decodeFlightBytes(bytes),
-  });
+  return createRenderableSource<TNode>(createRscSourceState("renderable", bytes));
 }
 
 export async function createCompositeComponent<TProps extends object & CompositeProps<TProps>>(
@@ -54,11 +50,5 @@ export async function createCompositeComponent<TProps extends object & Composite
     undefined,
     "createCompositeComponent"
   );
-  return {
-    [RSC_SOURCE]: {
-      bytes,
-      kind: "composite",
-      tree: decodeFlightBytes(bytes),
-    },
-  };
+  return { [RSC_SOURCE]: createRscSourceState("composite", bytes) };
 }

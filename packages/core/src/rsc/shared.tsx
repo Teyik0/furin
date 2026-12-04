@@ -77,8 +77,21 @@ export function getRscSourceState(value: unknown): RscSourceState | undefined {
   return isRscSource(value) ? value[RSC_SOURCE] : undefined;
 }
 
+/** Decodes on the first read: data navigations only send the bytes. */
+export function createRscSourceState(kind: RscSourceKind, bytes: Uint8Array): RscSourceState {
+  let tree: Promise<unknown> | undefined;
+  return {
+    bytes,
+    kind,
+    get tree() {
+      tree ??= decodeFlightBytes(bytes);
+      return tree;
+    },
+  };
+}
+
 export function restoreRscSource(kind: RscSourceKind, bytes: Uint8Array): unknown {
-  const state: RscSourceState = { bytes, kind, tree: decodeFlightBytes(bytes) };
+  const state = createRscSourceState(kind, bytes);
   return kind === "renderable" ? createRenderableSource(state) : { [RSC_SOURCE]: state };
 }
 
