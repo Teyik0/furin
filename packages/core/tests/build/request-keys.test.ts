@@ -22,6 +22,6 @@ test("a requestLoader without TypeScript installed says how to install it", asyn
   );
 
   expect(result.stdout.trim()).toBe(
-    "[furin] requestLoader needs TypeScript to infer its field names. Install it with `bun add -d typescript@~7.0.2`."
+    "[furin] requestLoader needs TypeScript to infer its field names. Install it with `bun add -d typescript@^7.0.2`."
   );
 });

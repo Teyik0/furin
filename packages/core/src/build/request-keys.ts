@@ -7,7 +7,7 @@ async function loadTypeScript(): Promise<typeof import("typescript/unstable/asyn
     return await import("typescript/unstable/async");
   } catch (error) {
     throw new Error(
-      "[furin] requestLoader needs TypeScript to infer its field names. Install it with `bun add -d typescript@~7.0.2`.",
+      "[furin] requestLoader needs TypeScript to infer its field names. Install it with `bun add -d typescript@^7.0.2`.",
       { cause: error }
     );
   }

@@ -250,19 +250,19 @@
     "exact-mirror": "catalog:",
     "expect-type": "^1.4.0",
     "prisma": "7.10.1",
-    "typescript": "~7.0.2"
+    "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "@types/bun": ">=1.4.0",
     "@vercel/functions": "^3.10.1",
     "drizzle-orm": "^1.0.0-rc.4",
-    "elysia": "^2.0.0-rc.1",
+    "elysia": "~2.0.0-rc.1",
     "evlog": "catalog:",
     "exact-mirror": ">=1.2.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typebox": "^1.3.34",
-    "typescript": "~7.0.2"
+    "typescript": "^7.0.2"
   },
   "peerDependenciesMeta": {
     "@vercel/functions": {
