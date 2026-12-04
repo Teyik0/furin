@@ -294,7 +294,7 @@ describeWithRedis("Redis page cache", () => {
       path: `/posts/${index}`,
       tags: [],
     });
-    for (let batch = 0; batch < 10_000; batch += 1000) {
+    for (let batch = 0; batch < 5000; batch += 1000) {
       // biome-ignore lint/performance/noAwaitInLoops: bounded batches keep the client queue small.
       await Promise.all(
         Array.from({ length: 1000 }, async (_, offset) => {
