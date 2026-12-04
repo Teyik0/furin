@@ -117,6 +117,42 @@ test("useQuery renders a deferred loader read the loader did not return", async 
   expect(reads).toHaveLength(1);
 });
 
+test("a read one server consumer rendered before it loaded is not handed off", async () => {
+  const slowApp = new Elysia().get("/products", async () => {
+    await Bun.sleep(20);
+    return [{ name: "Saffron" }];
+  });
+  const api = treaty(slowApp).use(furinSync);
+  function LowStock() {
+    const { data } = useQuery(api.products.get.live(PRODUCTS_QUERY));
+    return <p>{data ? data[0]?.name : "skeleton"}</p>;
+  }
+  const page = defineRoute("/dashboard")
+    .config({ mode: "ssr" })
+    .loader(() =>
+      defer({
+        lowStock: (async () => {
+          await api.products.get.live(PRODUCTS_QUERY);
+        })(),
+      })
+    )
+    .page(({ lowStock }) => (
+      <>
+        <LowStock />
+        <Suspense fallback={<p>fallback</p>}>
+          <Await resolve={lowStock}>{() => <LowStock />}</Await>
+        </Suspense>
+      </>
+    ));
+
+  const html = await render(page);
+
+  // The browser hydrates the early skeleton with the snapshot it rendered, then fetches.
+  expect(markup(html)).toContain("<p>skeleton</p>");
+  expect(markup(html)).toContain("<p>Saffron</p>");
+  expect(html).not.toContain("data-furin-queries");
+});
+
 test("a loader read forwarding the page cookie shares the entry of a read without headers", async () => {
   const { api, reads } = productsApi();
   function LowStock() {
@@ -207,10 +243,11 @@ test("a page header other than the cookie keeps a forwarding read private", asyn
 });
 
 /**
- * Mounts the browser router over the server document's body with a client on another base
- * (`/api`, as behind a proxy) and reports what it rendered and how many GETs it made.
+ * Loads the server document's body, then mounts a fresh browser router (not a hydration: the
+ * streamed Suspense instructions do not run here) with a client on another base (`/api`, as
+ * behind a proxy), and reports what it rendered and how many GETs it made.
  */
-async function hydrateInBrowser(
+async function mountInBrowser(
   html: string,
   infinite?: "infinite"
 ): Promise<{ reads: number; text: string | null }> {
@@ -287,7 +324,7 @@ test("the browser adopts the reads the server UI consumed, under its own client 
   const html = await render(page);
   expect(html.match(/Saffron/g)).toHaveLength(2);
 
-  expect(await hydrateInBrowser(html)).toEqual({ reads: 0, text: "Saffron" });
+  expect(await mountInBrowser(html)).toEqual({ reads: 0, text: "Saffron" });
 });
 
 test("an ISR page hands its anonymous reads to the browser from the cached HTML", async () => {
@@ -308,7 +345,7 @@ test("an ISR page hands its anonymous reads to the browser from the cached HTML"
 
   expect(markup(html)).toContain("<p>Saffron</p>");
   expect(reads).toEqual([null]);
-  expect(await hydrateInBrowser(html)).toEqual({ reads: 0, text: "Saffron" });
+  expect(await mountInBrowser(html)).toEqual({ reads: 0, text: "Saffron" });
 });
 
 test("a PPR document hands each request its own reads, never in the cached shell", async () => {
@@ -352,7 +389,7 @@ test("a PPR document hands each request its own reads, never in the cached shell
   expect(markup(alice)).toContain("<p>Saffron</p>");
   expect(markup(bob)).toContain("<p>Cumin</p>");
   expect(bob).not.toContain("Saffron");
-  expect(await hydrateInBrowser(bob)).toEqual({ reads: 0, text: "Cumin" });
+  expect(await mountInBrowser(bob)).toEqual({ reads: 0, text: "Cumin" });
 });
 
 test("a cached PPR shell hands off the public reads it rendered", async () => {
@@ -385,7 +422,7 @@ test("a cached PPR shell hands off the public reads it rendered", async () => {
   const cached = await visit();
 
   expect(reads).toEqual([null]);
-  expect(await hydrateInBrowser(cached)).toEqual({ reads: 0, text: "Saffron" });
+  expect(await mountInBrowser(cached)).toEqual({ reads: 0, text: "Saffron" });
 });
 
 test("a server component reading the same path through another API client does not see the loader's read", async () => {
@@ -431,5 +468,5 @@ test("useInfiniteQuery renders and hands off a page the loader read", async () =
   const html = await render(page);
 
   expect(markup(html)).toContain("<p>Saffron</p>");
-  expect(await hydrateInBrowser(html, "infinite")).toEqual({ reads: 0, text: "Saffron" });
+  expect(await mountInBrowser(html, "infinite")).toEqual({ reads: 0, text: "Saffron" });
 });

@@ -281,7 +281,7 @@ export const route = defineRoute("/board/$boardId")
 
 No matching loader tag is needed: Furin registers the dependency of every completed live read, so cache tags and sync refreshes target the route. A plain `await api.…get()` stays an untracked Eden call.
 
-Furin does not forward the page request's headers itself: pass the ones the API needs, such as `headers: { cookie }`. A `cookie` header equal to the page request's own is the browser's credential, so the read keeps the cache identity of the same read without headers. Any other header, even one copied from the page request (such as a tenant header), makes the read its own variant, because the browser does not send it with its reads. Use SSR or request loaders for personalized reads; public SSG/ISR loaders cannot read the request and remain public.
+Furin does not forward the page request's headers itself: pass the ones the API needs, such as `headers: { cookie }`. A `cookie` header equal to the page request's own is the browser's credential, so the read keeps the cache identity of the same read without headers. This assumes the browser sends that cookie with its own read: a same-origin API, or a cross-origin one with a cookie scope and `credentials: "include"` that cover it. Any other header, even one copied from the page request (such as a tenant header), makes the read its own variant, because the browser does not send it with its reads. Use SSR or request loaders for personalized reads; public SSG/ISR loaders cannot read the request and remain public.
 
 The read's response body is sent to the browser, so `useQuery` and `cache.update` start from it without a GET, only when the loader output already exposes all of it by object identity: either the whole response (`return { initialCards: data }`) or every top-level field as an object or array (`return { board: data.board, cards: data.cards }`). Otherwise only the dependency travels and, unless a server-rendered `useQuery` reads it (see [Server-Rendered Queries](#server-rendered-queries)), the browser fetches the GET when it needs it. A loader that reads `{ displayName, passwordResetToken }` and returns `displayName`, or returns `board` and `cards` but not a scalar `total`, never sends the rest of the response.
 
@@ -365,7 +365,7 @@ useQuery(api.cards.get.live({ query: { boardId, column: "done" } }), {
 
 ### Server-Rendered Queries
 
-In a server-rendered document, `useQuery` reads the live reads the page's loaders made for this request, `defer()` and `requestLoader` fields included, so the HTML contains their data. Each read the server UI rendered is then handed to the browser in the stream, ahead of the markup that uses it, and the same `useQuery` starts from it without a GET:
+In a server-rendered document, `useQuery` consumes the live reads the page's loaders made for this request, including `defer()` and `requestLoader` fields, so the HTML contains their data. Each read the server UI rendered is handed to the browser: a streamed response places it ahead of the markup that uses it, a buffered (ISR or SSG) one before `</body>`. The same `useQuery` starts from it without a GET:
 
 ```tsx
 // Loader: the read only warms the cache; the field resolves when it completes.
@@ -387,8 +387,10 @@ function LowStock() {
 }
 ```
 
-- Only reads a server-rendered `useQuery` consumed are sent, whole, because the browser would fetch the same response itself. A loader read no component renders sends nothing beyond its dependency.
+- Only reads a server-rendered `useQuery` consumed are handed off, whole, because the browser would fetch the same response itself. A loader read no component renders is not handed off; the loader data still carries its body if the loader exposes the whole response.
+- A read a server-rendered `useQuery` showed before it loaded, such as one outside the `Await` of its field, is not handed off: the browser hydrates that markup as rendered, then fetches.
 - The browser matches a read by its path and query under the client's base, so an isomorphic client can call an internal API URL on the server and a same-origin `/api` proxy in the browser. On the server, a client on another base is another API and never sees these reads.
+- A handoff the browser has not adopted yet is discarded by a matching invalidation or a session change, so it never restores data the mutation or sign-out replaced.
 - Reads with any header other than the page request's own cookie, such as a service token or a tenant header, stay private: server rendering and hydration render them as not loaded, and the browser fetches its own variant.
 - The handoff is a JSON data block, not a script, so cached ISR, SSG and PPR documents need no CSP nonce. A cached document or PPR shell only contains public loader reads; `requestLoader` reads stream with each request.
 - Client navigations render in the browser: there, only the response bodies a loader exposes (see [Live Reads In Loaders](#live-reads-in-loaders)) skip the GET.

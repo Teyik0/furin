@@ -26,6 +26,7 @@ import { withRequestLoaderData } from "./request-loaders.ts";
 import {
   buildSsrTransportScripts,
   injectAfterEntry,
+  reactFlushes,
   writeDeferredSsrChunks,
 } from "./ssr-transport.ts";
 
@@ -267,13 +268,8 @@ export async function resumePprDocument(
       reader = stream.getReader();
       const end = encoder.encode(DOCUMENT_END);
       let tail = new Uint8Array();
-      for (;;) {
-        // biome-ignore lint/performance/noAwaitInLoops: stream chunks must remain ordered.
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
-        }
-        // Between React chunks: after the held tail of the previous one, before this one.
+      for await (const value of reactFlushes(reader)) {
+        // Between React flushes: after the held tail of the previous one, before this one.
         const handoffs = buildQueryHandoffBlock(prepared.queries);
         if (handoffs !== "") {
           await writer.write(tail);

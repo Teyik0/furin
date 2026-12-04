@@ -428,12 +428,119 @@ test("a loader seed reaches a browser client on another base by its path, once",
     load,
   };
   const browserKey = browser.readKey(browserReference, { query: { take: 5 } });
-  const otherClient = new QueryStore("https://app.example", undefined);
-  const otherKey = browser.readKey(
-    { ...browserReference, client: otherClient, url: "https://other.example/cards" },
+  // A second read of the same path in this store, through another API client and base.
+  const otherApi = new QueryStore("https://app.example", undefined);
+  const secondKey = browser.readKey(
+    { ...browserReference, client: otherApi, url: "https://other.example/cards" },
     { query: { take: 5 } }
   );
 
   expect(browser.snapshot(browserKey).data).toBe("Alice");
-  expect(browser.snapshot(otherKey).data).toBeUndefined();
+  expect(browser.snapshot(secondKey).data).toBeUndefined();
+});
+
+function browserReading(blocks: { data: unknown; session: string }[]) {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receiveFrom(() =>
+    blocks.splice(0).map(({ data, session }) => ({
+      data,
+      identity: { ...identity, session },
+      path: "/cards",
+    }))
+  );
+  const read = () =>
+    browser.readKey(
+      {
+        client: browser,
+        path: "/cards",
+        url: "https://app.example/api/cards",
+        load: async () => result("GET", "alice"),
+      },
+      undefined
+    );
+  return { browser, read };
+}
+
+test("a document handoff an invalidation predates is not adopted, even unread", () => {
+  const { browser, read } = browserReading([{ data: "Before", session: "alice" }]);
+  browser.invalidate([identity]);
+  expect(browser.snapshot(read()).data).toBeUndefined();
+});
+
+test("a document handoff of an unrelated read survives an invalidation", () => {
+  const { browser, read } = browserReading([{ data: "Alice", session: "alice" }]);
+  browser.invalidate([{ id: "board.columns", scope: {} }]);
+  expect(browser.snapshot(read()).data).toBe("Alice");
+});
+
+test("a session change discards the previous session's queued handoffs", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receive([{ data: "Alice", identity, path: "/cards" }]);
+  browser.observe(`${url}/session`, result("Bob", "bob"), browser.generation());
+  const key = browser.readKey(
+    {
+      client: browser,
+      path: "/cards",
+      url: "https://app.example/api/cards",
+      load: async () => result("GET", "bob"),
+    },
+    undefined
+  );
+  expect(browser.snapshot(key).data).toBeUndefined();
+});
+
+test("a document handoff of another session than the store's is not adopted", () => {
+  const { browser, read } = browserReading([{ data: "Alice", session: "alice" }]);
+  browser.observe(`${url}/session`, result("Bob", "bob"), browser.generation());
+  expect(browser.snapshot(read()).data).toBeUndefined();
+});
+
+test("a server read a consumer rendered before it loaded is never handed off", () => {
+  const server = new QueryStore(undefined, undefined);
+  const key = server.readKey(
+    { client: server, path: "/cards", url, load: async () => result("Alice", "alice") },
+    undefined
+  );
+  server.consume(key);
+  server.observe(key, result("Alice", "alice"), server.generation());
+  server.consume(key);
+  expect(server.drainHandoffs()).toEqual([]);
+});
+
+test("the page's own cookie, forwarded as tuples or absent, keeps the default variant", () => {
+  const load = async () => result([], "a");
+  const signedIn = new QueryStore(undefined, "session=alice");
+  expect(
+    signedIn.readKey(
+      { client: signedIn, path: "/cards", url, load },
+      { headers: [["Cookie", "session=alice"]] }
+    )
+  ).toBe(url);
+  const anonymous = new QueryStore(undefined, undefined);
+  const reference = { client: anonymous, path: "/cards", url, load };
+  expect(anonymous.readKey(reference, { headers: { cookie: undefined } })).toBe(url);
+  expect(anonymous.readKey(reference, { headers: { cookie: "session=bob" } })).not.toBe(url);
+});
+
+test("pending handoffs are bounded, oldest first", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receive(
+    Array.from({ length: 101 }, (_, index) => ({
+      data: index,
+      identity: undefined,
+      path: `/cards/${index}`,
+    }))
+  );
+  const read = (index: number) =>
+    browser.readKey(
+      {
+        client: browser,
+        path: `/cards/${index}`,
+        url: `https://app.example/api/cards/${index}`,
+        load: async () => result(0, "a"),
+      },
+      undefined
+    );
+  expect(browser.snapshot(read(0)).data).toBeUndefined();
+  expect(browser.snapshot(read(100)).data).toBe(100);
 });

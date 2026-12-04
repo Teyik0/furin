@@ -76,7 +76,7 @@ export function withLoaderQueries<Result extends LoaderResult>(
 
 /**
  * `pageHeaders` is set only where loaders may read the request: there, a read forwarding the
- * page's own headers is the read the browser makes itself.
+ * page's own cookie is the read the browser makes itself.
  */
 export function captureQueryReads<Result extends LoaderResult>(
   ctx: Context,
@@ -85,7 +85,7 @@ export function captureQueryReads<Result extends LoaderResult>(
   owner?: "eden-request-queries"
 ): Promise<Result> {
   const { origin } = new URL(ctx.request.url);
-  const store = new QueryStore(origin, pageHeaders);
+  const store = new QueryStore(origin, pageHeaders?.get("cookie") ?? undefined);
   const registry = getAutoInvalidateRegistry();
   const trackedPaths = trackedQueryPaths(currentInstance());
   const requestUrl = new URL(ctx.request.url);

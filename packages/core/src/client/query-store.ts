@@ -43,8 +43,11 @@ export interface QuerySnapshot {
 interface QueryEntry {
   base: unknown;
   client?: QueryStore;
-  /** A server-rendered `useQuery` read it: hand it off to the browser, once. */
-  handoff?: "consumed" | "sent";
+  /**
+   * A server-rendered `useQuery` read it: hand it off to the browser, once. "empty": one rendered
+   * it before it loaded, so the browser must hydrate that markup without its data.
+   */
+  handoff?: "consumed" | "empty" | "sent";
   identity?: QueryReadIdentity;
   listeners: Set<() => void>;
   load?: () => Promise<ReadResult>;
@@ -126,15 +129,18 @@ export class QueryStore {
   /** Reads handed off by the server, waiting for the first matching read of this browser. */
   private readonly handoffs = new Map<string, QueryHandoff>();
   private handoffSource: (() => QueryHandoff[]) | undefined;
+  /** Invalidations the document's unread handoff blocks may predate (browser stores only). */
+  private readonly invalidatedTags = new Set<string>();
+  private invalidatedReads: "all" | "untagged" | undefined;
   private session: string | undefined;
   private epoch = 0;
   private readonly origin: string | undefined;
-  private readonly pageHeaders: Headers | undefined;
+  private readonly pageCookie: string | undefined;
 
-  /** `pageHeaders`: the server page request's headers, for loader stores that may read them. */
-  constructor(origin: string | undefined, pageHeaders: Headers | undefined) {
+  /** `pageCookie`: the server page request's cookie, for loader stores that may read it. */
+  constructor(origin: string | undefined, pageCookie: string | undefined) {
     this.origin = origin;
-    this.pageHeaders = pageHeaders;
+    this.pageCookie = pageCookie;
   }
 
   private key(url: string): string {
@@ -210,11 +216,20 @@ export class QueryStore {
    * it does not make it a different variant. Any other header is one the browser would not send.
    */
   private withoutPageCookie(value: unknown): unknown {
-    const { pageHeaders } = this;
-    if (!pageHeaders || value === null || typeof value !== "object" || Array.isArray(value)) {
+    // Eden sends a forwarded absent cookie as "undefined", as `headerValue` does.
+    const cookie = String(this.pageCookie);
+    if (Array.isArray(value)) {
+      if (value.length === 2 && typeof value[0] === "string") {
+        return value[0] === "cookie" && value[1] === cookie ? undefined : value;
+      }
+      const own = value
+        .map((source) => this.withoutPageCookie(source))
+        .filter((source) => source !== undefined);
+      return own.length === 0 ? undefined : own;
+    }
+    if (value === null || typeof value !== "object") {
       return value;
     }
-    const cookie = pageHeaders.get("cookie");
     const own = Object.entries(value).filter(
       ([name, header]) => name !== "cookie" || header !== cookie
     );
@@ -264,13 +279,16 @@ export class QueryStore {
   /** A default-variant read starts from the server's handoff of the same path, without a GET. */
   private adopt(url: string, path: string, readDocument: boolean): void {
     if (readDocument && this.handoffSource && !this.handoffs.has(path)) {
-      this.receive(this.handoffSource());
+      this.receive(this.handoffSource().filter((block) => !this.predates(block)));
     }
     const handoff = this.handoffs.get(path);
     if (!handoff) {
       return;
     }
     this.handoffs.delete(path);
+    if (this.otherSession(handoff)) {
+      return;
+    }
     if (handoff.identity) {
       this.setSession(handoff.identity.session, url);
     }
@@ -289,8 +307,31 @@ export class QueryStore {
   /** Queues server handoffs; each is adopted by the first read of its path. */
   receive(handoffs: readonly QueryHandoff[]): void {
     for (const handoff of handoffs) {
+      this.handoffs.delete(handoff.path);
       this.handoffs.set(handoff.path, handoff);
+      if (this.handoffs.size > 100) {
+        this.handoffs.delete(this.handoffs.keys().next().value as string);
+      }
     }
+  }
+
+  /** A handoff for another session than this store's must not restore its data. */
+  private otherSession({ identity }: QueryHandoff): boolean {
+    return (
+      identity !== undefined && this.session !== undefined && identity.session !== this.session
+    );
+  }
+
+  /** A document block rendered before an invalidation or for another session is stale. */
+  private predates(handoff: QueryHandoff): boolean {
+    const { identity } = handoff;
+    return (
+      this.otherSession(handoff) ||
+      this.invalidatedReads === "all" ||
+      (identity
+        ? queryTags(identity).some((tag) => this.invalidatedTags.has(tag))
+        : this.invalidatedReads === "untagged")
+    );
   }
 
   /** Where later handoffs arrive from: the document keeps streaming them after mount. */
@@ -301,9 +342,12 @@ export class QueryStore {
   /** A server-rendered `useQuery` rendered this read: the browser will read it too. */
   consume(url: string): void {
     const key = this.key(url);
-    const entry = this.entries.get(key);
-    if (entry && entry.base !== undefined && entry.handoff === undefined && this.paths.has(key)) {
-      entry.handoff = "consumed";
+    if (!this.paths.has(key)) {
+      return;
+    }
+    const entry = this.entry(url);
+    if (entry.handoff === undefined) {
+      entry.handoff = entry.base === undefined ? "empty" : "consumed";
     }
   }
 
@@ -401,6 +445,7 @@ export class QueryStore {
       );
       if (oldest) {
         this.entries.delete(oldest[0]);
+        this.handoffs.delete(this.paths.get(oldest[0]) ?? "");
         this.paths.delete(oldest[0]);
         this.requests = this.requests.filter((request) => this.key(request.key) !== oldest[0]);
       }
@@ -462,6 +507,7 @@ export class QueryStore {
   clear(preserveData?: boolean): void {
     this.epoch += 1;
     this.handoffs.clear();
+    this.invalidatedReads = "all";
     if (!preserveData) {
       this.session = undefined;
     }
@@ -599,6 +645,14 @@ export class QueryStore {
   invalidate(identities: readonly QueryIdentity[]): boolean {
     const tags = new Set(identities.map(queryTag));
     let affected = false;
+    if (this.handoffSource) {
+      for (const tag of tags) {
+        this.invalidatedTags.add(tag);
+      }
+      if (identities.length > 0) {
+        this.invalidatedReads ??= "untagged";
+      }
+    }
     for (const [path, handoff] of this.handoffs) {
       if (
         handoff.identity
@@ -630,6 +684,7 @@ export class QueryStore {
 
   invalidateAll(): void {
     this.handoffs.clear();
+    this.invalidatedReads = "all";
     for (const [url, entry] of this.entries) {
       this.invalidateEntry(url, entry);
     }
