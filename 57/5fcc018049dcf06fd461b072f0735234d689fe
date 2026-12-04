@@ -1,0 +1,35 @@
+packages/core/tests/architecture/runtime-peers.test.ts
+  s_ff29b5f0b0d117::t_97f4c4f99ced04 52-54,56
+  s_ff29b5f0b0d117::t_0a5bea81a86e12 26-34
+  s_ff29b5f0b0d117::t_644e99b0bdd51b 55
+  s_ff29b5f0b0d117::t_b90e83d7bf57a6 6
+packages/core/package.json
+  s_ff29b5f0b0d117::t_0a5bea81a86e12 253,265
+  s_ff29b5f0b0d117::t_97f4c4f99ced04 259
+packages/core/src/build/request-keys.ts
+  s_ff29b5f0b0d117::t_0a5bea81a86e12 10
+README.md
+  s_ff29b5f0b0d117::t_97f4c4f99ced04 23
+apps/docs/src/content/docs/rendering.mdx
+  s_ff29b5f0b0d117::t_0a5bea81a86e12 136
+packages/core/tests/build/request-keys.test.ts
+  s_ff29b5f0b0d117::t_0a5bea81a86e12 25
+bun.lock
+  s_ff29b5f0b0d117::t_619ced7034e23c 141,165,171,177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "575fcc018049dcf06fd461b072f0735234d689fe",
+  "prompts": {},
+  "sessions": {
+    "s_ff29b5f0b0d117": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3256280d-74a4-4985-a117-87f5cbf47bec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
