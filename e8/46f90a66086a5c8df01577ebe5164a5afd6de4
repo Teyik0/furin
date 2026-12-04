@@ -1,0 +1,27 @@
+packages/core/src/server/render/loaders.ts
+  s_b84791508ec15f::t_03d23d5c1617cc 16,155
+packages/core/tests/rendering/deferred/deferred-unhandled-rejection.test.tsx
+  s_b84791508ec15f::t_72e3117b2def93 43-45
+  s_b84791508ec15f::t_09610de2325200 1-42
+  s_b84791508ec15f::t_9245f7519d856e 68
+  s_b84791508ec15f::t_313570f9cea92d 46-67,69-75
+packages/core/src/server/render/loader-segments.ts
+  s_b84791508ec15f::t_6b6eea10baf8d8 74-80
+  s_b84791508ec15f::t_03d23d5c1617cc 66-73,81-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e846f90a66086a5c8df01577ebe5164a5afd6de4",
+  "prompts": {},
+  "sessions": {
+    "s_b84791508ec15f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59b99744-ce78-441a-8c3c-7f684b578915",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
