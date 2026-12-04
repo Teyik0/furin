@@ -114,6 +114,12 @@ function readUrl(reference: ReadReference, options: unknown): string {
   return url.href;
 }
 
+export interface SentRead {
+  data: unknown;
+  identity: QueryReadIdentity | undefined;
+  url: string;
+}
+
 export class QueryStore {
   private readonly entries = new Map<string, QueryEntry>();
   private requests: { client: QueryStore; options: string; url: string; key: string }[] = [];
@@ -342,7 +348,8 @@ export class QueryStore {
   /** A server-rendered `useQuery` rendered this read: the browser will read it too. */
   consume(url: string): void {
     const key = this.key(url);
-    if (!this.paths.has(key)) {
+    // The browser hydrates from what the server marked; it never marks reads itself.
+    if (typeof window !== "undefined" || !this.paths.has(key)) {
       return;
     }
     const entry = this.entry(url);
@@ -562,8 +569,12 @@ export class QueryStore {
    * What server rendering and hydration see: only default variants, which the browser adopts.
    * A variant with request-specific credentials stays private to the loader that read it.
    */
+  /** What server markup shows: never a private variant, nor a read one consumer showed empty. */
   serverSnapshot(url: string): QuerySnapshot {
-    return this.paths.has(this.key(url)) ? this.snapshot(url) : PRIVATE_SNAPSHOT;
+    const key = this.key(url);
+    return this.paths.has(key) && this.entries.get(key)?.handoff !== "empty"
+      ? this.snapshot(url)
+      : PRIVATE_SNAPSHOT;
   }
 
   subscribe(url: string, listener: () => void): () => void {
@@ -741,6 +752,26 @@ export class QueryStore {
         },
       ];
     });
+  }
+
+  /** The reads the browser already has, through loader data or a handoff. */
+  sentReads(): SentRead[] {
+    return [...this.entries].flatMap(([url, entry]) =>
+      entry.handoff === "sent" && entry.base !== undefined
+        ? [{ data: entry.base, identity: entry.identity, url }]
+        : []
+    );
+  }
+
+  /** A PPR resume renders the reads its cached shell already gave the browser, without resending. */
+  restoreSent(reads: readonly SentRead[]): void {
+    for (const { data, identity, url } of reads) {
+      this.observe(url, { data, error: null, identity, local: false }, this.epoch);
+      const entry = this.entries.get(this.key(url));
+      if (entry) {
+        entry.handoff = "sent";
+      }
+    }
   }
 
   private seedUrl(seed: QuerySeed, localOrigin: string | undefined): string {

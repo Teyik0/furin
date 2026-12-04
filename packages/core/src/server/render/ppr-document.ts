@@ -1,6 +1,8 @@
 import type { Context } from "elysia";
 import { resume } from "react-dom/server.edge";
 import { prerender } from "react-dom/static.edge";
+import { fromCrossJSON, toCrossJSON } from "seroval";
+import type { SentRead } from "../../client/query-store.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
 import { physicalPath } from "../../shared/prefix.ts";
 import { parseRouteFrameLines, serializeRouteFrames } from "../../shared/route-frame.ts";
@@ -189,9 +191,10 @@ export async function prerenderPprDocument(
   assertCompleteShell(html, controller.signal.aborted, reason);
   const scripts = buildSsrTransportScripts(result.syncData, requestKeys, true, false);
   const openDocument = html.slice(0, -DOCUMENT_END.length);
+  const handoffs = buildQueryHandoffBlock(prepared.queries);
   const shell = injectAfterEntry(
     openDocument,
-    scripts.runtimeScripts + buildQueryHandoffBlock(prepared.queries),
+    scripts.runtimeScripts + handoffs,
     openDocument.length,
     prepared.assets.entryModule !== undefined
   );
@@ -212,6 +215,7 @@ export async function prerenderPprDocument(
       path: url.pathname + url.search,
       postponed: output.postponed,
       prefix,
+      queries: JSON.stringify(toCrossJSON(prepared.queries.sentReads())),
       version: 1,
     },
     tags: [...(route.tags ?? []), ...queryTagsFromData(result.syncData)],
@@ -240,6 +244,11 @@ export async function resumePprDocument(
   );
   if (prepared instanceof Response) {
     return prepared;
+  }
+  if (artifact.state.queries !== undefined) {
+    prepared.queries.restoreSent(
+      fromCrossJSON(JSON.parse(artifact.state.queries), {}) as SentRead[]
+    );
   }
   const nonce = artifact.html === "" ? useRequestCspNonce(ctx.request) : undefined;
   const tree = withDocumentState(

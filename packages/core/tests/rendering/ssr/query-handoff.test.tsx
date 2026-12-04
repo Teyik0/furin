@@ -117,15 +117,20 @@ test("useQuery renders a deferred loader read the loader did not return", async 
   expect(reads).toHaveLength(1);
 });
 
-test("a read one server consumer rendered before it loaded is not handed off", async () => {
-  const slowApp = new Elysia().get("/products", async () => {
-    await Bun.sleep(20);
+test("a read one server consumer rendered before it loaded renders as not loaded everywhere", async () => {
+  const shellRendered = Promise.withResolvers<void>();
+  const gatedApp = new Elysia().get("/products", async () => {
+    await shellRendered.promise;
     return [{ name: "Saffron" }];
   });
-  const api = treaty(slowApp).use(furinSync);
+  const api = treaty(gatedApp).use(furinSync);
   function LowStock() {
     const { data } = useQuery(api.products.get.live(PRODUCTS_QUERY));
     return <p>{data ? data[0]?.name : "skeleton"}</p>;
+  }
+  function ReleaseRead() {
+    shellRendered.resolve();
+    return null;
   }
   const page = defineRoute("/dashboard")
     .config({ mode: "ssr" })
@@ -139,6 +144,7 @@ test("a read one server consumer rendered before it loaded is not handed off", a
     .page(({ lowStock }) => (
       <>
         <LowStock />
+        <ReleaseRead />
         <Suspense fallback={<p>fallback</p>}>
           <Await resolve={lowStock}>{() => <LowStock />}</Await>
         </Suspense>
@@ -147,9 +153,9 @@ test("a read one server consumer rendered before it loaded is not handed off", a
 
   const html = await render(page);
 
-  // The browser hydrates the early skeleton with the snapshot it rendered, then fetches.
-  expect(markup(html)).toContain("<p>skeleton</p>");
-  expect(markup(html)).toContain("<p>Saffron</p>");
+  // Both consumers hydrate as the server rendered them, then the browser fetches.
+  expect(markup(html).match(/<p>skeleton<\/p>/g)).toHaveLength(2);
+  expect(html).not.toContain("Saffron");
   expect(html).not.toContain("data-furin-queries");
 });
 
@@ -423,6 +429,41 @@ test("a cached PPR shell hands off the public reads it rendered", async () => {
 
   expect(reads).toEqual([null]);
   expect(await mountInBrowser(cached)).toEqual({ reads: 0, text: "Saffron" });
+});
+
+test("a PPR resume renders the public reads its cached shell handed off", async () => {
+  const { api } = productsApi();
+  function LowStock() {
+    const { data } = useQuery(api.products.get.live(PRODUCTS_QUERY));
+    return <p>{data ? data[0]?.name : "skeleton"}</p>;
+  }
+  const page = defineRoute("/dashboard")
+    .config({ mode: "isr", revalidate: 3600 })
+    .requestLoader(() => ({ user: Promise.resolve("alice") }))
+    .loader(async () => {
+      await api.products.get.live(PRODUCTS_QUERY);
+      return {};
+    })
+    .page(({ user }) => (
+      <>
+        <LowStock />
+        <Suspense fallback={<p>fallback</p>}>
+          <Await resolve={user}>{() => <LowStock />}</Await>
+        </Suspense>
+      </>
+    ));
+  const { app } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/dashboard", requestKeys: ["user"], route: page }],
+    root: layout,
+  });
+  const visit = async () => (await app.handle(new Request("http://localhost/dashboard"))).text();
+
+  await visit();
+  const resumed = markup(await visit());
+
+  expect(resumed.match(/Saffron/g)).toHaveLength(2);
+  expect(resumed).not.toContain("skeleton");
 });
 
 test("a server component reading the same path through another API client does not see the loader's read", async () => {

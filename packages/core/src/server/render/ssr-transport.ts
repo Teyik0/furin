@@ -68,11 +68,11 @@ export async function* reactFlushes(
     let done = false;
     for (;;) {
       next = reader.read();
+      const flushEnd = Promise.withResolvers<undefined>();
+      const timer = setTimeout(() => flushEnd.resolve(undefined), 0);
       // biome-ignore lint/performance/noAwaitInLoops: chunks of one flush arrive in order.
-      const read = await Promise.race([
-        next,
-        new Promise<undefined>((resolve) => setTimeout(resolve, 0)),
-      ]);
+      const read = await Promise.race([next, flushEnd.promise]);
+      clearTimeout(timer);
       if (read === undefined) {
         break;
       }

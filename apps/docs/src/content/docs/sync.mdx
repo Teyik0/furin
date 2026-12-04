@@ -388,11 +388,11 @@ function LowStock() {
 ```
 
 - Only reads a server-rendered `useQuery` consumed are handed off, whole, because the browser would fetch the same response itself. A loader read no component renders is not handed off; the loader data still carries its body if the loader exposes the whole response.
-- A read a server-rendered `useQuery` showed before it loaded, such as one outside the `Await` of its field, is not handed off: the browser hydrates that markup as rendered, then fetches.
+- A read a server-rendered `useQuery` showed before it loaded, such as one outside the `Await` of its field, renders as not loaded in every server consumer and is not handed off: the browser hydrates that markup as rendered, then fetches.
 - The browser matches a read by its path and query under the client's base, so an isomorphic client can call an internal API URL on the server and a same-origin `/api` proxy in the browser. On the server, a client on another base is another API and never sees these reads.
-- A handoff the browser has not adopted yet is discarded by a matching invalidation or a session change, so it never restores data the mutation or sign-out replaced.
+- A handoff the browser has not adopted yet is discarded by a matching invalidation; a session-bound handoff is also discarded when the session changes, so it never restores data the mutation or sign-out replaced.
 - Reads with any header other than the page request's own cookie, such as a service token or a tenant header, stay private: server rendering and hydration render them as not loaded, and the browser fetches its own variant.
-- The handoff is a JSON data block, not a script, so cached ISR, SSG and PPR documents need no CSP nonce. A cached document or PPR shell only contains public loader reads; `requestLoader` reads stream with each request.
+- The handoff is a JSON data block, not a script, so cached ISR, SSG and PPR documents need no CSP nonce. A cached document or PPR shell only contains public loader reads; `requestLoader` reads stream with each request, and a resumed PPR boundary renders the public reads its shell handed off.
 - Client navigations render in the browser: there, only the response bodies a loader exposes (see [Live Reads In Loaders](#live-reads-in-loaders)) skip the GET.
 
 A server client configured with its own credentials, such as a service token in `treaty()` options, reads data the browser may not be allowed to fetch: do not render such reads with `useQuery`.
