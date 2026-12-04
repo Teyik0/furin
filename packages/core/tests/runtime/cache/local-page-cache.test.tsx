@@ -120,6 +120,50 @@ test("ISR tag invalidation during the first render prevents caching old data", a
   expect(loaderCalls).toBe(2);
 });
 
+test("concurrent cold ISR requests share one render", async () => {
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60 })
+    .loader(async () => {
+      loaderCalls += 1;
+      await Bun.sleep(20);
+      return { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const responses = await Promise.all(
+    Array.from({ length: 50 }, () => app.handle(new Request("http://localhost/catalog")))
+  );
+
+  expect(loaderCalls).toBe(1);
+  const bodies = await Promise.all(responses.map((response) => response.text()));
+  for (const body of bodies) {
+    expect(body).toContain("rendered");
+  }
+});
+
+test("concurrent cold SSG requests share one render", async () => {
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "ssg" })
+    .loader(async () => {
+      loaderCalls += 1;
+      await Bun.sleep(20);
+      return { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const responses = await Promise.all(
+    Array.from({ length: 50 }, () => app.handle(new Request("http://localhost/catalog")))
+  );
+
+  expect(loaderCalls).toBe(1);
+  const bodies = await Promise.all(responses.map((response) => response.text()));
+  for (const body of bodies) {
+    expect(body).toContain("rendered");
+  }
+});
+
 test("PPR invalidation during the first render prevents caching the old shell", async () => {
   const started = Promise.withResolvers<void>();
   const gate = Promise.withResolvers<void>();

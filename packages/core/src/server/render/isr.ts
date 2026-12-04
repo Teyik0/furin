@@ -13,10 +13,12 @@ import {
   type PageCacheAdapter,
   type PageCacheIdentity,
   type PageCacheLease,
+  pageCacheIdentityKey,
   withRenderedTags,
 } from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
+import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
 import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance } from "../instance.ts";
@@ -457,53 +459,66 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     return responder.hit(entry, isFresh);
   };
 
-  const lookup = await lookupISRCache(
-    pageCache,
-    pageCacheIdentity,
-    cacheKey,
-    externalPrerender,
-    revalidate
-  );
-  const { cached, sharedAvailable: initialSharedAvailable } = lookup;
-  if (cached !== undefined) {
-    return serveHit(cached);
-  }
-
-  let pageCacheLease: PageCacheLease | null = null;
-  let sharedAvailable = initialSharedAvailable;
-  if (pageCache !== undefined && sharedAvailable) {
-    const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
-    ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
-  }
-  if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
-    const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
-    const {
-      cached: concurrentCached,
-      lease: concurrentLease,
-      sharedAvailable: concurrentAvailable,
-    } = concurrent;
-    sharedAvailable = concurrentAvailable;
-    pageCacheLease = concurrentLease;
-    if (concurrentCached !== undefined) {
-      return serveHit(concurrentCached);
+  const renderMiss = async (initialSharedAvailable: boolean): Promise<T> => {
+    let pageCacheLease: PageCacheLease | null = null;
+    let sharedAvailable = initialSharedAvailable;
+    if (pageCache !== undefined && sharedAvailable) {
+      const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
+      ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
     }
+    if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
+      const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
+      const {
+        cached: concurrentCached,
+        lease: concurrentLease,
+        sharedAvailable: concurrentAvailable,
+      } = concurrent;
+      sharedAvailable = concurrentAvailable;
+      pageCacheLease = concurrentLease;
+      if (concurrentCached !== undefined) {
+        return serveHit(concurrentCached);
+      }
+    }
+    const cacheGeneration =
+      externalPrerender || pageCache !== undefined
+        ? undefined
+        : captureISRCacheGeneration(cacheKey);
+    const outcome = await renderISRCacheMiss({
+      buildId,
+      cacheGeneration,
+      cacheKey,
+      ctx: canonical.ctx,
+      externalPrerender,
+      pageCache,
+      pageCacheIdentity,
+      pageCacheLease,
+      revalidate,
+      root,
+      route,
+      searchRoutes,
+      sharedAvailable,
+    });
+    return responder.miss(outcome);
+  };
+  const lookupCache = () =>
+    lookupISRCache(pageCache, pageCacheIdentity, cacheKey, externalPrerender, revalidate);
+
+  const lookup = await lookupCache();
+  if (lookup.cached !== undefined) {
+    return serveHit(lookup.cached);
   }
-  const cacheGeneration =
-    externalPrerender || pageCache !== undefined ? undefined : captureISRCacheGeneration(cacheKey);
-  const outcome = await renderISRCacheMiss({
-    buildId,
-    cacheGeneration,
-    cacheKey,
-    ctx: canonical.ctx,
-    externalPrerender,
-    pageCache,
-    pageCacheIdentity,
-    pageCacheLease,
-    revalidate,
-    root,
-    route,
-    searchRoutes,
-    sharedAvailable,
-  });
-  return responder.miss(outcome);
+  if (externalPrerender) {
+    return renderMiss(lookup.sharedAvailable);
+  }
+  const renderKey = pageCacheIdentityKey(pageCacheIdentity);
+  const leader = runningRender(renderKey);
+  if (leader === undefined) {
+    return trackRender(renderKey, renderMiss(lookup.sharedAvailable));
+  }
+  // Another request of this process is rendering this page: serve what it stored.
+  await leader.catch(() => undefined);
+  const settled = await lookupCache();
+  return settled.cached === undefined
+    ? renderMiss(settled.sharedAvailable)
+    : serveHit(settled.cached);
 }

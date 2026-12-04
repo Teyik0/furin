@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   createMemoryPageCache,
   type PageCacheIdentity,
+  waitForPageCacheEntry,
   withRenderedTags,
 } from "../../../src/server/cache/page-cache.ts";
 
@@ -191,4 +192,19 @@ test("a discovered tag invalidated during the render supersedes the commit", asy
     })
   ).toBe("superseded");
   expect(await cache.read(identity)).toBeNull();
+});
+
+test("waiting for another replica's render backs off instead of polling every 10ms", async () => {
+  const cache = createMemoryPageCache();
+  let reads = 0;
+  const counted = {
+    ...cache,
+    read: (target: PageCacheIdentity) => {
+      reads += 1;
+      return cache.read(target);
+    },
+  };
+
+  expect(await waitForPageCacheEntry(counted, identity, 1000)).toBeNull();
+  expect(reads).toBeLessThan(15);
 });

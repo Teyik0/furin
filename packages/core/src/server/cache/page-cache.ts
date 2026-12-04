@@ -68,9 +68,12 @@ export async function waitForPageCacheEntry(
   timeoutMs: number
 ): Promise<PageCacheEntry | null> {
   const deadline = Date.now() + timeoutMs;
+  // Every waiting request polls the shared store: back off from 10ms to 250ms.
+  let delayMs = 10;
   while (Date.now() < deadline) {
     // biome-ignore lint/performance/noAwaitInLoops: bounded polling must observe the preceding read before retrying.
-    await Bun.sleep(10);
+    await Bun.sleep(Math.min(delayMs, Math.max(deadline - Date.now(), 0)));
+    delayMs = Math.min(delayMs * 2, 250);
     const entry = await adapter.read(identity);
     if (entry !== null) {
       return entry;
