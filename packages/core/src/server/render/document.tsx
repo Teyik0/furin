@@ -12,6 +12,7 @@ import { serializeRouteFrames } from "../../shared/route-frame.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import { currentInstance } from "../instance.ts";
 import { getSyncClientConfig } from "../sync/config.ts";
+import { SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { safeJson } from "./shell.ts";
 
 export function withDocumentState(
@@ -41,7 +42,13 @@ export function withDocumentState(
     head,
     nonce,
     routeFrames,
-    syncJson: syncConfig === undefined ? undefined : safeJson(syncConfig),
+    syncJson:
+      syncConfig === undefined
+        ? undefined
+        : safeJson({
+            ...syncConfig,
+            cursor: (data as { [SYNC_CURSOR_KEY]?: string } | undefined)?.[SYNC_CURSOR_KEY],
+          }),
   };
   const queries = new QueryStore(undefined);
   queries.hydrate((data as { __furinQueries?: QuerySeed[] } | undefined)?.__furinQueries ?? []);

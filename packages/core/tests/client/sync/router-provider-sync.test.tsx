@@ -883,6 +883,39 @@ describe("RouterProvider sync refresh", () => {
     expect(container.textContent).toBe("fresh");
   });
 
+  test("recovers from the cursor the server read before rendering, not from zero", async () => {
+    const requested: string[] = [];
+    globalThis.fetch = mock((input: RequestInfo | URL) => {
+      const url = new URL(input.toString(), window.location.origin);
+      if (url.pathname === "/_furin/sync/changes") {
+        requested.push(url.searchParams.get("after") ?? "initial");
+        return Promise.resolve(
+          Response.json({ changes: [], cursor: "1100", hasMore: false, reset: false })
+        );
+      }
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }) as unknown as typeof globalThis.fetch;
+
+    const route = makeRoute("/board");
+    const { cleanup } = await renderRouter({
+      basePath: "",
+      initialData: { message: "stale" },
+      initialMatch: await loadInitialMatch(route),
+      routes: [route],
+      syncCursor: "1099",
+      syncPath: "/_furin/sync",
+      wrap: undefined,
+    });
+    currentCleanup = cleanup;
+    await waitForDom(() => browserEvents.listener !== undefined, { timeoutMs: 2000 });
+    await act(async () => {
+      browserEvents.emit("1100");
+      await Promise.resolve();
+    });
+    await waitForDom(() => requested.length === 1, { timeoutMs: 100 });
+    expect(requested).toEqual(["1099"]);
+  });
+
   test("refreshes the current page after a sync event catches up through /changes", async () => {
     const requested = {
       changes: [] as string[],

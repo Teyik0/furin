@@ -191,7 +191,7 @@ function hydrateEntry(
     : "const log = { error() {}, info() {} };";
 
   // RouterProvider receives basePath so navigate() / Link push physical paths.
-  const routerProviderDefaults = `\n      autoRefresh: true,\n      basePath: __furinBasePath,\n      defaultPreload: "intent",\n      defaultPreloadDelay: 50,\n      defaultPreloadStaleTime: 30000,\n      prefetchCacheSize: 50,\n      syncPath,\n      syncUrl,`;
+  const routerProviderDefaults = `\n      autoRefresh: true,\n      basePath: __furinBasePath,\n      defaultPreload: "intent",\n      defaultPreloadDelay: 50,\n      defaultPreloadStaleTime: 30000,\n      prefetchCacheSize: 50,\n      syncCursor,\n      syncPath,\n      syncUrl,`;
 
   const resolvedRootLayout = rootLayout.replace(/\\/g, "/");
   const rootComponentKey = JSON.stringify(`root:${modulePathKey(resolvedRootLayout)}`);
@@ -267,6 +267,7 @@ const syncEl = document.getElementById("__FURIN_SYNC__");
 const syncConfig = syncEl ? JSON.parse(syncEl.textContent || "{}") : {};
 const syncPath = typeof syncConfig.path === "string" ? syncConfig.path : undefined;
 const syncUrl = typeof syncConfig.url === "string" ? syncConfig.url : undefined;
+const syncCursor = typeof syncConfig.cursor === "string" ? syncConfig.cursor : undefined;
 const headEl = document.getElementById("__FURIN_HEAD__");
 const routeStylesEl = document.getElementById("__FURIN_STYLES__");
 const head = headEl ? JSON.parse(headEl.textContent || "{}") : {};

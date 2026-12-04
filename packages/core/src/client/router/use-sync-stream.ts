@@ -29,12 +29,22 @@ export function useSyncStream(options: {
   controller: NavigationController;
   invalidationRefresh: InvalidationRefresh;
   queries: QueryStore;
+  /** Cursor read before the server ran this page's loaders: a safe lower bound to recover from. */
+  syncCursor: string | undefined;
   syncPath: string | undefined;
   /** A remote Sync API's base URL, used as is and read with its cookies. */
   syncUrl: string | undefined;
 }): void {
-  const { autoRefresh, basePath, controller, invalidationRefresh, queries, syncPath, syncUrl } =
-    options;
+  const {
+    autoRefresh,
+    basePath,
+    controller,
+    invalidationRefresh,
+    queries,
+    syncCursor,
+    syncPath,
+    syncUrl,
+  } = options;
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     if (!(syncPath || syncUrl !== undefined) || typeof window === "undefined") {
@@ -125,6 +135,9 @@ export function useSyncStream(options: {
         },
       });
     let catchUp = createRecovery();
+    if (syncCursor !== undefined) {
+      catchUp.seed(syncCursor);
+    }
     const recover = () => {
       if (disposed) {
         return;
@@ -159,8 +172,8 @@ export function useSyncStream(options: {
         log.warn({ action: "sync_invalid_event", event: "browser-events.sync" });
         return;
       }
-      // Notifications do not prove the rendered snapshot includes earlier writes.
-      // Recover from zero first; only successful HTTP recovery advances the cursor.
+      // Notifications do not prove the rendered snapshot includes earlier writes: recover from
+      // the snapshot's cursor (zero without one); only successful HTTP recovery advances it.
       recover();
     };
     const connect = () => {
@@ -180,5 +193,14 @@ export function useSyncStream(options: {
       catchUp.close();
       unsubscribe?.();
     };
-  }, [syncPath, syncUrl, basePath, invalidationRefresh, autoRefresh, queries, controller]);
+  }, [
+    syncCursor,
+    syncPath,
+    syncUrl,
+    basePath,
+    invalidationRefresh,
+    autoRefresh,
+    queries,
+    controller,
+  ]);
 }

@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import type { FurinInstance } from "../instance.ts";
 import { IS_DEV } from "../runtime-env.ts";
 import type { SyncAdapter, SyncSubscription } from "./adapter.ts";
 import type { FurinSyncOptions } from "./config.ts";
@@ -10,6 +11,7 @@ import {
 } from "./connection.ts";
 import { principalHash, readPrincipalChanges } from "./principal-journal.ts";
 import { markInternalRead } from "./queries.ts";
+import { bindSyncSnapshotCursor } from "./query-context.ts";
 import { prepareSyncRuntime, type ResolvedSyncRuntime, resolveSyncRuntime } from "./runtime.ts";
 
 export type { ChangePage as SyncChangePage, SyncChange } from "./adapter.ts";
@@ -179,13 +181,25 @@ function parseChangeQuery(
 
 /** A standalone changes endpoint belongs to no Furin runtime: it follows the default mode. */
 export function createSyncChangesPlugin(options: FurinSyncOptions) {
-  return createRuntimeSyncChangesPlugin(options, IS_DEV);
+  return createRuntimeSyncChangesPlugin(options, IS_DEV, undefined);
 }
 
-/** The changes endpoint of a Furin runtime, validated for that runtime's mode. */
-export function createRuntimeSyncChangesPlugin(options: FurinSyncOptions, development: boolean) {
+/**
+ * The changes endpoint of a Furin runtime, validated for that runtime's mode. With the
+ * runtime `instance`, its documents also carry the cursor to recover from.
+ */
+export function createRuntimeSyncChangesPlugin(
+  options: FurinSyncOptions,
+  development: boolean,
+  instance: FurinInstance | undefined
+) {
   const syncPath = options.path ?? defaultSyncPath;
   prepareSyncRuntime(options, development);
+  if (instance) {
+    bindSyncSnapshotCursor(instance, () =>
+      resolveSyncRuntime(options, development).adapter.currentCursor()
+    );
+  }
   return new Elysia({ name: `furin-sync-changes-${syncPath}` }).get(
     `${syncPath}/changes`,
     async (context) => {

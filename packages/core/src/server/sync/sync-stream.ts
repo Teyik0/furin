@@ -47,5 +47,5 @@ export function furinSyncStream(sync: FurinSyncOptions, options?: FurinSyncStrea
     })
     .head(`${path}/events`, (context) => syncAuthenticationResponse(sync, context as Context))
     .get(`${path}/events`, (context) => stream(context as Context))
-    .use(createRuntimeSyncChangesPlugin(sync, development));
+    .use(createRuntimeSyncChangesPlugin(sync, development, undefined));
 }

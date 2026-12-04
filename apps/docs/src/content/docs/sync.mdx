@@ -801,6 +801,8 @@ The standalone `sqliteSyncAdapter`, `postgresSyncAdapter` and `redisSyncAdapter`
 
 After a commit, the notifier wakes connected browsers with the latest cursor. The client then reads ordered pages from the `/_furin/sync/changes` recovery endpoint, invalidates prefetched routes, and refreshes the active route when affected.
 
+A server-rendered document carries the journal cursor read before its loaders ran, so the first catch-up after a page load replays only the writes its snapshot may have missed. Without that cursor (a remote Sync, or a document rendered without loaders), the browser recovers from the start of the journal, which resets every live query once the journal is older than its retention.
+
 Built-in adapters return paginated changes attributable to the current principal. If recovery crosses another principal's changes, older entries without principal provenance, or a custom adapter without that provenance, Furin invalidates all cached queries and prefetched routes instead of exposing journal scopes. With `autoRefresh: true`, it also reloads the active route's loaders; with `autoRefresh: false`, they refresh on the next navigation or an explicit router refresh.
 
 Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.

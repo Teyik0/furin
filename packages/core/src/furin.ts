@@ -323,7 +323,8 @@ async function createFurinApp(options: FurinOptions): Promise<{
       localSync
         ? (await import("./server/sync/stream.ts")).createRuntimeSyncChangesPlugin(
             localSync,
-            development
+            development,
+            instance
           )
         : new Elysia()
     )
