@@ -1,0 +1,39 @@
+packages/core/tests/cli/dev.test.ts
+  s_89de0f8c94cdf7::t_44d48642e539df 382-385,396,418,425
+  s_89de0f8c94cdf7::t_92a57450e27c4a 386-395,397-417,419-424,426-428
+packages/core/src/server/dev/plugin.ts
+  s_89de0f8c94cdf7::t_ce2b6ad228f793 126-128,130-133
+apps/docs/src/content/docs/cli.mdx
+  s_89de0f8c94cdf7::t_4bcf76ac09f049 18,21,26
+packages/core/src/server/router/dispatch.ts
+  s_89de0f8c94cdf7::t_ce2b6ad228f793 73-74,264-268
+packages/core/src/server/router/hmr.ts
+  s_89de0f8c94cdf7::t_ce2b6ad228f793 129-130,138,500,505,517-518
+packages/core/src/cli/dev.ts
+  s_89de0f8c94cdf7::t_57b33f5914d3a5 48-53,65-66,68,80-81
+  s_89de0f8c94cdf7::t_9e1b4a3c91e1e3 38-44
+packages/core/src/cli/index.ts
+  s_89de0f8c94cdf7::t_4bcf76ac09f049 267
+packages/core/src/cli/dev-worker.ts
+  s_89de0f8c94cdf7::t_57b33f5914d3a5 25,95-100
+packages/core/tests/dev/hmr/dev-error-overlay.test.ts
+  s_89de0f8c94cdf7::t_36e56c6856359a 41-46
+packages/core/tests/dev/hmr/dev-diagnostics.integration.test.ts
+  s_89de0f8c94cdf7::t_7d818b68737b3b 234-243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a1486c26c1570bd77661cc1052fd2fe11f20e7a",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
