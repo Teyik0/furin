@@ -1,4 +1,5 @@
 import { dirname, isAbsolute, resolve } from "node:path";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { isFurinPackageImport, moduleGraphNode } from "./module-graph.ts";
 
 /** Fingerprint server imports without importing their code into the client bundle. */
@@ -16,11 +17,7 @@ export function hmrDependencySignature(imports: Set<string>, filename: string): 
       return false;
     }
     hash.update(JSON.stringify([specifier, path]));
-    if (
-      !isAbsolute(path) ||
-      path.replaceAll("\\", "/").includes("/node_modules/") ||
-      visited.has(path)
-    ) {
+    if (!isAbsolute(path) || toPosixPath(path).includes("/node_modules/") || visited.has(path)) {
       return true;
     }
     visited.add(path);

@@ -56,6 +56,7 @@ import { dirname, isAbsolute } from "node:path";
 import { parseModule, removeRange } from "../plugin/module-transform.ts";
 import { splitDevPage } from "../plugin/transform-dev-page.ts";
 import { transformIsomorphicFunctions } from "../plugin/transform-isomorphic.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "./cache/dev-loader.ts";
 import { publishDevError } from "./dev/error.ts";
 import { developmentGraphs, moduleVersionGraph, resolveDevSourceImports } from "./dev/graph.ts";
@@ -96,7 +97,7 @@ function getSourceLoader(filePath: string): SourceLoader | null {
 }
 
 function shouldSkipWorkspaceTransform(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, "/");
+  const normalized = toPosixPath(filePath);
   return normalized.includes("/.furin/");
 }
 

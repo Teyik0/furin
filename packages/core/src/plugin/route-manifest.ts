@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
 import { expandOptionalSegments } from "../shared/route-specificity.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 /**
  * File-routing convention of one `furin()` app. Both styles produce the same
@@ -494,7 +495,7 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
  * discovery, typegen, route-config checks, dev topology).
  */
 export function scanRouteManifest({ pagesDir, prefix, style }: RouteInstanceSpec): RouteManifest {
-  const directory = pagesDir.replaceAll("\\", "/");
+  const directory = toPosixPath(pagesDir);
   return buildManifest(
     style === "nextjs" ? scanNext(directory) : scanTanstack(directory),
     directory,

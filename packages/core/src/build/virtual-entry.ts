@@ -1,4 +1,5 @@
 import { escapeRegExp } from "../server/router/patterns.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 export interface VirtualBuildEntry {
   entrypoint: string;
@@ -11,7 +12,7 @@ export function createVirtualBuildEntry(
   source: string,
   loader: Bun.Loader
 ): VirtualBuildEntry {
-  const normalizedEntrypoint = entrypoint.replaceAll("\\", "/");
+  const normalizedEntrypoint = toPosixPath(entrypoint);
   const entrypointFilter = new RegExp(`^${escapeRegExp(normalizedEntrypoint)}$`);
   return {
     entrypoint: normalizedEntrypoint,

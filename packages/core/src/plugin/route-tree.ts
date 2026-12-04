@@ -8,8 +8,13 @@ export function instanceKey(instance: RouteInstanceSpec): string {
   return `${resolve(instance.pagesDir)}\0${instance.prefix}`;
 }
 
+/** Short stable id of an app, used in generated specifiers and export names. */
+export function instanceId(instance: RouteInstanceSpec): string {
+  return Bun.hash(instanceKey(instance)).toString(16);
+}
+
 export function routeModuleSpecifier(instance: RouteInstanceSpec): string {
-  return `@teyik0/furin/routes?instance=${Bun.hash(instanceKey(instance)).toString(16)}`;
+  return `@teyik0/furin/routes?instance=${instanceId(instance)}`;
 }
 
 export interface RouteFile {
@@ -32,11 +37,11 @@ export interface RouteTreeNode {
   prefix: string;
 }
 
-function routeId(instanceId: string, id: string): string {
+function routeId(appId: string, id: string): string {
   const encodedId = Array.from(new TextEncoder().encode(id), (byte) =>
     byte.toString(16).padStart(2, "0")
   ).join("");
-  return `_route_${instanceId}_${encodedId}`;
+  return `_route_${appId}_${encodedId}`;
 }
 
 /** `pattern` with the part its layout already mounts removed. */
@@ -51,7 +56,7 @@ function relativePrefix(pattern: string, parentPattern: string): string {
   return own.slice(parent.length);
 }
 
-export function buildRouteTree(instance: RouteInstanceSpec, instanceId: string): RouteTreeNode {
+export function buildRouteTree(instance: RouteInstanceSpec, appId: string): RouteTreeNode {
   const { routes } = scanRouteManifest(instance);
   const byPath = new Map(routes.map((route) => [route.sourcePath, route]));
   const root: RouteTreeNode = { children: [], layout: undefined, pages: [], prefix: "" };
@@ -72,7 +77,7 @@ export function buildRouteTree(instance: RouteInstanceSpec, instanceId: string):
     const node: RouteTreeNode = {
       children: [],
       layout: {
-        id: routeId(instanceId, layout.id),
+        id: routeId(appId, layout.id),
         path: "",
         prefix,
         sourcePath: resolve(layout.sourcePath),
@@ -91,7 +96,7 @@ export function buildRouteTree(instance: RouteInstanceSpec, instanceId: string):
       continue;
     }
     ensureNode(route.parentPath).pages.push({
-      id: routeId(instanceId, route.id),
+      id: routeId(appId, route.id),
       path: route.pattern,
       prefix: relativePrefix(route.pattern, parentPattern(route)),
       sourcePath: resolve(route.sourcePath),

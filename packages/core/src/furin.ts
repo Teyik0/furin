@@ -38,6 +38,7 @@ import {
 import { bindSyncValidation } from "./server/sync/validation.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
+import { toPosixPath } from "./shared/utils/index.ts";
 
 // biome-ignore lint/suspicious/noEmptyInterface: intentionally augmentable via furin-env.d.ts
 export interface FurinCacheTags {}
@@ -251,7 +252,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   const paramPagesDir = resolve(cwd, pagesDir ?? DEFAULT_PAGES_DIRS[style]);
   const ctx = getCompileContext(paramPagesDir, prefix);
   const resolvedPagesDir = ctx?.rootPath ? dirname(ctx.rootPath) : paramPagesDir;
-  const normalizedPagesDir = resolvedPagesDir.replaceAll("\\", "/");
+  const normalizedPagesDir = toPosixPath(resolvedPagesDir);
 
   // All per-app runtime state (build ID, caches, template, sync path) hangs
   // off this object; the plugin's closures bind requests to it.

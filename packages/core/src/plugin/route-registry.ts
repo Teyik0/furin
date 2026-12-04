@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path";
+import { toPosixPath } from "../shared/utils/index.ts";
 import {
   loadRouteModule,
   type RouteModuleInfo,
@@ -8,7 +9,7 @@ import {
 import {
   buildRouteTree,
   collectRouteFiles,
-  instanceKey,
+  instanceId,
   type RouteFile,
   type RouteInstanceSpec,
   type RouteTreeNode,
@@ -50,7 +51,7 @@ export function composableRouteModuleSpecifier(instance: RouteInstanceSpec): str
 }
 
 function instanceNamespace(instance: RouteInstanceSpec): string {
-  return `${ROUTES_NAMESPACE_PREFIX}-${Bun.hash(instanceKey(instance)).toString(16)}`;
+  return `${ROUTES_NAMESPACE_PREFIX}-${instanceId(instance)}`;
 }
 
 function emitRouteNode(
@@ -122,14 +123,14 @@ async function generateServerInstance(
       ? instance.routeRegistry.complete
       : instance.routeRegistry.composable;
   }
-  const instanceId = Bun.hash(instanceKey(instance)).toString(16);
-  const tree = buildRouteTree(instance, instanceId);
+  const id = instanceId(instance);
+  const tree = buildRouteTree(instance, id);
   await retainComposableRoutes(tree);
   const imports = collectRouteFiles(tree)
     .sort((left, right) => left.sourcePath.localeCompare(right.sourcePath))
     .map((route) => {
       const specifier = materialized
-        ? resolve(route.sourcePath).replaceAll("\\", "/")
+        ? toPosixPath(resolve(route.sourcePath))
         : routeFileSpecifier(route);
       routeFilesBySpecifier.set(specifier, {
         routePath: route.path,
@@ -140,7 +141,7 @@ async function generateServerInstance(
     .join("\n");
   return {
     appExpression: emitRouteNode(tree, "", includeRootCatchAll),
-    exportName: `furinApp_${instanceId}`,
+    exportName: `furinApp_${id}`,
     imports,
   };
 }
@@ -177,7 +178,7 @@ export async function materializedRouteModuleSource(instance: RegistryInstance):
   const routeFilesBySpecifier = new Map<string, RouteModuleInfo>();
   const source = await serverRegistrySource([instance], routeFilesBySpecifier, true, false);
   await validateRouteModules(routeFilesBySpecifier.values());
-  const exportName = `furinApp_${Bun.hash(instanceKey(instance)).toString(16)}`;
+  const exportName = `furinApp_${instanceId(instance)}`;
   return `${source}\nexport { ${exportName} as furinApp };\n`;
 }
 
@@ -191,7 +192,7 @@ async function clientRoutesSource(instance: RegistryInstance): Promise<string> {
   if (instance.routeRegistry) {
     return instance.routeRegistry.client;
   }
-  const tree = buildRouteTree(instance, Bun.hash(instanceKey(instance)).toString(16));
+  const tree = buildRouteTree(instance, instanceId(instance));
   const routes = collectRouteFiles(tree)
     .filter((route) => route.path !== "")
     .sort((left, right) => left.path.localeCompare(right.path));
@@ -235,7 +236,7 @@ function primaryInstance(instances: RegistryInstance[]): RegistryInstance {
 }
 
 function serverProxySource(instance: RouteInstanceSpec, includeRootCatchAll: boolean): string {
-  const exportName = `furinApp_${Bun.hash(instanceKey(instance)).toString(16)}`;
+  const exportName = `furinApp_${instanceId(instance)}`;
   const registry = includeRootCatchAll
     ? ROUTES_REGISTRY_SPECIFIER
     : COMPOSABLE_ROUTES_REGISTRY_SPECIFIER;

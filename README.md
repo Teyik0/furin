@@ -20,7 +20,7 @@ cd my-app
 bun run dev
 ```
 
-Furin supports Elysia `^2.0.0-rc.1` while Elysia 2 is a release candidate; a weekly workflow tests the latest `elysia@rc` release.
+Furin supports Elysia `~2.0.0-rc.1` (every 2.0 release candidate and 2.0.x patch) while Elysia 2 is a release candidate; a weekly workflow tests the latest `elysia@rc` release. Furin reads some Elysia internals, so a new Elysia minor needs a Furin release that widens the range.
 
 For the shadcn/ui starter:
 

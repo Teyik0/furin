@@ -1,6 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // Workspace-only export condition: self-imports of @teyik0/furin resolve to
+    // src/, so checking core never depends on a built (or stale) dist/.
+    "customConditions": ["furin-source"],
     "paths": {
       "@teyik0/furin/link": ["./src/client/link.tsx"],
       "@teyik0/furin/search": ["./src/client/router/search/index.ts"],

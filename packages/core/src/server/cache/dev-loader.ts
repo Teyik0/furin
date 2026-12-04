@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { relative } from "node:path";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import { isInvalidatedPath } from "../../shared/invalidation-header.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import { autoInvalidateRegistry } from "../auto-invalidate/registry";
 import { devGraph } from "../dev/graph.ts";
 import {
@@ -41,7 +42,7 @@ interface DevLoaderState {
 
 /** Source index key: Windows paths may arrive native or with forward slashes. */
 function sourceKey(path: string): string {
-  return path.replaceAll("\\", "/");
+  return toPosixPath(path);
 }
 
 function indexEntryDependencies(
@@ -268,7 +269,7 @@ function invalidateInstanceBySource(instance: FurinInstance, filePath: string): 
     purgedPaths: cleared.length,
     reason: "source",
     requestId,
-    target: relative(process.cwd(), filePath).replaceAll("\\", "/"),
+    target: toPosixPath(relative(process.cwd(), filePath)),
   });
   return { cleared, isr, ssg };
 }
