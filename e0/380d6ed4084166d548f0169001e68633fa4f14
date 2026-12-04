@@ -1,0 +1,45 @@
+packages/core/tests/support/router.ts
+  s_d81d931b44c21c::t_e5e9e926a89221 69-70,95
+packages/core/tests/runtime/sync/snapshot-cursor.test.tsx
+  s_d81d931b44c21c::t_f00737b3e6a611 1-63
+packages/core/src/server/render/document.tsx
+  s_d81d931b44c21c::t_4c2aa2a0696d8b 15,45-51
+packages/core/src/client/router/types.ts
+  s_d81d931b44c21c::t_9c7d6a54504ae1 490-491
+packages/core/tests/client/sync/router-provider-sync.test.tsx
+  s_d81d931b44c21c::t_e5e9e926a89221 886-918
+packages/core/src/client/router/use-sync-stream.ts
+  s_d81d931b44c21c::t_9c7d6a54504ae1 32-33,38-47,138-140,175-176,196-205
+packages/core/src/client/router/provider.tsx
+  s_d81d931b44c21c::t_9c7d6a54504ae1 83,378
+packages/core/src/server/sync/query-context.ts
+  s_d81d931b44c21c::t_4c2aa2a0696d8b 8-13,29-47,49-50,52-57
+  s_d81d931b44c21c::t_475896c7d2b20c 48,51,130-131
+  s_d81d931b44c21c::t_584c55a10bf901 126-128,132
+packages/core/src/furin.ts
+  s_d81d931b44c21c::t_e84835e922f256 326-327
+packages/core/src/server/sync/stream.ts
+  s_d81d931b44c21c::t_e84835e922f256 2,14,184,187-195,198-202
+packages/core/src/server/sync/sync-stream.ts
+  s_d81d931b44c21c::t_e84835e922f256 50
+packages/core/src/build/hydrate.ts
+  s_d81d931b44c21c::t_92e2604a04c194 194,270
+apps/docs/src/content/docs/sync.mdx
+  s_d81d931b44c21c::t_bc331e1ffb924a 804-805
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e0380d6ed4084166d548f0169001e68633fa4f14",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
