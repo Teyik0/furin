@@ -1,0 +1,21 @@
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_3a6bc28ace37da::t_7b8014973b6901 270-293
+packages/core/src/client/router/navigation-controller.ts
+  s_3a6bc28ace37da::t_26d7019d607898 250,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0860ed242a15b63134b6db9a647044f6399eba74",
+  "prompts": {},
+  "sessions": {
+    "s_3a6bc28ace37da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62d36b02-2548-4104-a877-c12ad1c824ec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
