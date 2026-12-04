@@ -247,12 +247,9 @@ export class NavigationController {
       staleTime: staleTime ?? this.#config.defaultStaleTime,
     };
     this.#store(href, entry);
-    // Failures, errors and not-found pages are transient: never serve them later.
+    // Only pages are ever reused: drop redirects, failures, errors and not-found pages.
     entry.promise.then(({ result }) => {
-      if (
-        !(result.kind === "page" || result.kind === "redirect") &&
-        this.#cache.get(href) === entry
-      ) {
+      if (result.kind !== "page" && this.#cache.get(href) === entry) {
         this.#cache.delete(href);
       }
     });

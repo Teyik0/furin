@@ -267,3 +267,27 @@ test("navigating to the current URL replaces its history entry instead of stacki
   expect(history.length - before).toBe(1);
   expect(window.location.pathname).toBe("/docs");
 });
+
+test("a prefetched redirect does not take a cache slot from a reusable page", async () => {
+  const { controller, fetched } = createController(2);
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    maxCacheSize: 2,
+    resolvePending: () => Promise.resolve(undefined),
+    fetchPage: ({ href }) => {
+      fetched.push(href);
+      return Promise.resolve(
+        href === "/old"
+          ? { kind: "redirect", href: "/new" }
+          : { kind: "page", reusable: () => true, state: { data: { href }, match: null } }
+      );
+    },
+  });
+  controller.prefetch("/a", undefined);
+  controller.prefetch("/old", undefined);
+  await Bun.sleep(0);
+  controller.prefetch("/b", undefined);
+  await controller.navigate("/a");
+  expect(fetched).toEqual(["/a", "/old", "/b"]);
+});
