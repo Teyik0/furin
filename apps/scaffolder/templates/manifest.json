@@ -32,7 +32,7 @@
           "kind": "package-json"
         },
         {
-          "src": "simple/furin.config.ts",
+          "src": "shared/furin.config.ts",
           "dest": "furin.config.ts",
           "kind": "static"
         },
@@ -42,18 +42,18 @@
           "kind": "static"
         },
         {
-          "src": "simple/bunfig.toml.ejs",
+          "src": "shared/bunfig.toml.ejs",
           "dest": "bunfig.toml",
           "kind": "ejs"
         },
-        { "src": "simple/gitignore", "dest": ".gitignore", "kind": "static" },
+        { "src": "shared/gitignore", "dest": ".gitignore", "kind": "static" },
         {
-          "src": "simple/biome.jsonc.ejs",
+          "src": "shared/biome.jsonc.ejs",
           "dest": "biome.jsonc",
           "kind": "ejs"
         },
         {
-          "src": "simple/furin-env.d.ts.ejs",
+          "src": "shared/furin-env.d.ts.ejs",
           "dest": "furin-env.d.ts",
           "kind": "ejs"
         },
@@ -63,12 +63,17 @@
           "kind": "ejs"
         },
         {
-          "src": "simple/src/server.ts.ejs",
+          "src": "shared/src/server.ts.ejs",
           "dest": "src/server.ts",
           "kind": "ejs"
         },
         {
-          "src": "simple/src/api/hello.ts",
+          "src": "shared/src/server.test.ts",
+          "dest": "src/server.test.ts",
+          "kind": "static"
+        },
+        {
+          "src": "shared/src/api/hello.ts",
           "dest": "src/api/hello.ts",
           "kind": "static"
         },
@@ -109,7 +114,7 @@
           "style": "nextjs"
         },
         {
-          "src": "simple/public/favicon.ico",
+          "src": "shared/public/favicon.ico",
           "dest": "public/favicon.ico",
           "kind": "static"
         }
@@ -151,7 +156,7 @@
           "kind": "package-json"
         },
         {
-          "src": "full/furin.config.ts",
+          "src": "shared/furin.config.ts",
           "dest": "furin.config.ts",
           "kind": "static"
         },
@@ -160,11 +165,19 @@
           "dest": "tsconfig.json",
           "kind": "static"
         },
-        { "src": "full/bunfig.toml.ejs", "dest": "bunfig.toml", "kind": "ejs" },
-        { "src": "full/gitignore", "dest": ".gitignore", "kind": "static" },
-        { "src": "full/biome.jsonc.ejs", "dest": "biome.jsonc", "kind": "ejs" },
         {
-          "src": "full/furin-env.d.ts.ejs",
+          "src": "shared/bunfig.toml.ejs",
+          "dest": "bunfig.toml",
+          "kind": "ejs"
+        },
+        { "src": "shared/gitignore", "dest": ".gitignore", "kind": "static" },
+        {
+          "src": "shared/biome.jsonc.ejs",
+          "dest": "biome.jsonc",
+          "kind": "ejs"
+        },
+        {
+          "src": "shared/furin-env.d.ts.ejs",
           "dest": "furin-env.d.ts",
           "kind": "ejs"
         },
@@ -179,12 +192,17 @@
           "kind": "ejs"
         },
         {
-          "src": "full/src/server.ts.ejs",
+          "src": "shared/src/server.ts.ejs",
           "dest": "src/server.ts",
           "kind": "ejs"
         },
         {
-          "src": "full/src/api/hello.ts",
+          "src": "shared/src/server.test.ts",
+          "dest": "src/server.test.ts",
+          "kind": "static"
+        },
+        {
+          "src": "shared/src/api/hello.ts",
           "dest": "src/api/hello.ts",
           "kind": "static"
         },
@@ -245,7 +263,7 @@
           "style": "nextjs"
         },
         {
-          "src": "full/public/favicon.ico",
+          "src": "shared/public/favicon.ico",
           "dest": "public/favicon.ico",
           "kind": "static"
         }
