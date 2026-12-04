@@ -1,5 +1,6 @@
 import type MagicString from "magic-string";
 import type {
+  ClassDeclaration,
   ImportDeclaration,
   Node,
   Program,
@@ -10,6 +11,7 @@ import type {
   VariableDeclaration,
   VariableDeclarator,
 } from "yuku-parser";
+import { unwrapTSExpression } from "../server/lang-detect.ts";
 import { isNode } from "../shared/utils/ast-walk.ts";
 import { hasShadowingDeclaration } from "./binding-scope.ts";
 import {
@@ -59,9 +61,18 @@ interface ModuleReferences {
  * One module being pruned: `program` is the AST of `source.original`, and
  * every edit already applied to `source` that dropped code is in `removed`.
  */
+/**
+ * What happens to the initializer of a binding the transform orphaned:
+ * `drop` when the stripped code was its only consumer (a browser bundle must
+ * not run server setup), `keep` when the module must still initialize as
+ * written (build discovery evaluates it for its route metadata).
+ */
+export type OrphanedEffects = "drop" | "keep";
+
 interface DeadCodeState {
   /** References of the module before the transform stripped anything. */
   before: ModuleReferences;
+  orphanedEffects: OrphanedEffects;
   program: Program;
   removed: SourceRange[];
   /** Names referenced by code the transform inserted into `source`. */
@@ -292,6 +303,79 @@ function referencedOutsideDeclaration(references: ModuleReferences, name: string
   return references.units.some((unit) => !unit.names.includes(name) && unit.references.has(name));
 }
 
+function isSideEffectFree(value: Node | null): boolean {
+  if (!value) {
+    return true;
+  }
+  const node = unwrapTSExpression(value);
+  switch (node.type) {
+    case "ArrowFunctionExpression":
+    case "FunctionExpression":
+    case "Identifier":
+    case "Literal":
+      return true;
+    case "TemplateLiteral":
+      return node.expressions.every(isSideEffectFree);
+    case "ArrayExpression":
+      return node.elements.every(
+        (element) =>
+          element === null || (element.type !== "SpreadElement" && isSideEffectFree(element))
+      );
+    case "ObjectExpression":
+      return node.properties.every(
+        (property) =>
+          property.type === "Property" &&
+          (!property.computed || isSideEffectFree(property.key)) &&
+          isSideEffectFree(property.value)
+      );
+    default:
+      return false;
+  }
+}
+
+function isPatternSideEffectFree(node: Node | null): boolean {
+  if (!node) {
+    return true;
+  }
+  switch (node.type) {
+    case "AssignmentPattern":
+      return isPatternSideEffectFree(node.left) && isSideEffectFree(node.right);
+    case "RestElement":
+      return isPatternSideEffectFree(node.argument);
+    case "ArrayPattern":
+      return node.elements.every(isPatternSideEffectFree);
+    case "ObjectPattern":
+      return node.properties.every((property) =>
+        property.type === "Property"
+          ? (!property.computed || isSideEffectFree(property.key)) &&
+            isPatternSideEffectFree(property.value)
+          : isPatternSideEffectFree(property)
+      );
+    default:
+      return true;
+  }
+}
+
+/** Declaring the class runs no code: no decorators, static blocks or effectful static values. */
+function isClassSideEffectFree(node: ClassDeclaration): boolean {
+  return (
+    node.decorators.length === 0 &&
+    isSideEffectFree(node.superClass) &&
+    node.body.body.every(
+      (member) =>
+        member.type === "TSIndexSignature" ||
+        (member.type !== "StaticBlock" &&
+          member.decorators.length === 0 &&
+          (!member.computed || isSideEffectFree(member.key)) &&
+          !(
+            member.type === "PropertyDefinition" &&
+            member.static &&
+            !isSideEffectFree(member.value)
+          ))
+    )
+  );
+}
+
 function isDeadBinding(unit: ModuleUnit, after: ModuleReferences, state: DeadCodeState): boolean {
   if (
     unit.exported ||
@@ -301,9 +385,20 @@ function isDeadBinding(unit: ModuleUnit, after: ModuleReferences, state: DeadCod
     return false;
   }
   // A binding unused before the transform is kept: the user may rely on its
-  // initialization. A binding the transform orphaned only served the stripped
-  // code, so its initializer goes too, effects included (babel-dce's rule).
-  return unit.names.some((name) => referencedOutsideDeclaration(state.before, name));
+  // initialization. Only bindings the transform orphaned are candidates.
+  if (!unit.names.some((name) => referencedOutsideDeclaration(state.before, name))) {
+    return false;
+  }
+  // Dropping effects too is babel-dead-code-elimination's rule.
+  if (state.orphanedEffects === "drop") {
+    return true;
+  }
+  const { node } = unit;
+  if (node.type === "VariableDeclarator") {
+    return isPatternSideEffectFree(node.id) && isSideEffectFree(node.init);
+  }
+  const declaration = node.type === "ClassDeclaration" ? node : null;
+  return declaration === null || isClassSideEffectFree(declaration);
 }
 
 /** Removes one declarator, or its whole declaration once it is the last one left. */
@@ -437,6 +532,7 @@ function pruneDeadImports(state: DeadCodeState): void {
 export function pruneOrphanedImports(module: ModuleTransform): void {
   pruneDeadImports({
     before: collectModuleReferences(module.program, []),
+    orphanedEffects: "keep",
     program: module.program,
     removed: module.removed,
     retained: new Set(),
@@ -448,9 +544,14 @@ export function pruneOrphanedImports(module: ModuleTransform): void {
  * Prunes the top-level bindings, then the imports, the module's edits
  * orphaned. `retained` names are referenced by code the transform inserted.
  */
-export function pruneOrphanedCode(module: ModuleTransform, retained: ReadonlySet<string>): void {
+export function pruneOrphanedCode(
+  module: ModuleTransform,
+  retained: ReadonlySet<string>,
+  orphanedEffects: OrphanedEffects
+): void {
   const state: DeadCodeState = {
     before: collectModuleReferences(module.program, []),
+    orphanedEffects,
     program: module.program,
     removed: module.removed,
     retained,

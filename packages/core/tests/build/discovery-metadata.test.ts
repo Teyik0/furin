@@ -71,6 +71,7 @@ test.each([
   'const tags = []; function initialize() { tags.push("imperative-metadata"); } initialize();',
   'const tags = []; const initialized = tags.push("imperative-metadata");',
   'const tags = []; class View { static { tags.push("imperative-metadata"); } }',
+  'const tags = []; const View = tags.push("imperative-metadata");',
 ])("discovery preserves configuration initialization: %s", async (initialization) => {
   const app = createTmpApp("cli-app");
   try {
@@ -81,7 +82,7 @@ test.each([
 ${initialization}
 export const route = defineRoute("/")
   .config({ mode: "ssr", tags })
-  .page(() => { ${initialization.includes("class View") ? "void View;" : ""} return null; });`
+  .page(() => { ${initialization.includes("View") ? "void View;" : ""} return null; });`
     );
     await generateRouteTypes({ apps: [{ pagesDir: "src/pages", style: "tanstack" }], rootDir: app.path });
     expect(await Bun.file(join(app.path, "furin-env.d.ts")).text()).toContain(
