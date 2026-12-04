@@ -1,0 +1,25 @@
+packages/core/scripts/benchmark-rsc-transport.ts
+  s_a7dde01a0193af::t_6dc7694caee4c5 1
+packages/core/src/shared/route-frame.ts
+  s_a7dde01a0193af::t_279f7b2a57544a 34
+packages/core/tests/rendering/rsc/rsc-transport-benchmark.test.ts
+  s_a7dde01a0193af::t_6dc7694caee4c5 2
+packages/core/scripts/rsc-transport-benchmark.ts
+  s_a7dde01a0193af::t_6dc7694caee4c5 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "88519fd441587a01c60f4125c659c31da059b83b",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
