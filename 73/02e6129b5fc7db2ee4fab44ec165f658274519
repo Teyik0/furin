@@ -1,0 +1,40 @@
+packages/core/src/client/router/link-utils.ts
+  s_3a6bc28ace37da::t_35cece0dafee24 271
+packages/core/src/client/link.tsx
+  s_3a6bc28ace37da::t_f3cefcbddb763c 24,181-182,185
+  s_3a6bc28ace37da::t_35cece0dafee24 179,246
+packages/core/src/client/router/provider.tsx
+  s_3a6bc28ace37da::t_1f2199a90fdb50 338
+packages/core/tests/client/link/should-intercept-click.test.ts
+  s_3a6bc28ace37da::t_c7ac6e750bbb1d 92,96-98,102-104
+  s_3a6bc28ace37da::t_1f2199a90fdb50 65
+  s_3a6bc28ace37da::t_35cece0dafee24 53,59,71,77,83,89,113,119
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_3a6bc28ace37da::t_f3cefcbddb763c 251
+  s_3a6bc28ace37da::t_6377881f429bb0 250,252-258
+packages/core/src/client/router/navigation-controller.ts
+  s_3a6bc28ace37da::t_1f2199a90fdb50 645
+  s_3a6bc28ace37da::t_11635797c11c66 461-464,597-606,641-644,646-647,661,663,669,805-809,816-817,819,821,824-830
+packages/core/tests/client/link/scroll-restoration.test.tsx
+  s_3a6bc28ace37da::t_f09a47c6463a44 74,119,121,325,343,363,371
+  s_3a6bc28ace37da::t_cc9d76c5e0b9a4 301-314,316-324,326-342,344-362,364-370,372-379
+  s_3a6bc28ace37da::t_7b10a9edc17a4f 19,315
+apps/docs/src/content/docs/link-navigation.mdx
+  s_3a6bc28ace37da::t_be30b193cae348 256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7302e6129b5fc7db2ee4fab44ec165f658274519",
+  "prompts": {},
+  "sessions": {
+    "s_3a6bc28ace37da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62d36b02-2548-4104-a877-c12ad1c824ec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
