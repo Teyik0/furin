@@ -466,6 +466,52 @@ test("a PPR resume renders the public reads its cached shell handed off", async 
   expect(resumed).not.toContain("skeleton");
 });
 
+test("a PPR resume keeps the request's own read over the shell's public one", async () => {
+  const app = new Elysia().get("/products", ({ request }) => [
+    { name: request.headers.get("cookie") === "session=alice-secret" ? "Saffron" : "Cumin" },
+  ]);
+  const api = treaty(app).use(furinSync);
+  function LowStock() {
+    const { data } = useQuery(api.products.get.live(PRODUCTS_QUERY));
+    return <p>{data ? data[0]?.name : "skeleton"}</p>;
+  }
+  const page = defineRoute("/dashboard")
+    .config({ mode: "isr", revalidate: 3600 })
+    .requestLoader(({ headers }) => ({
+      mine: api.products.get
+        .live({ ...PRODUCTS_QUERY, headers: { cookie: headers.get("cookie") ?? undefined } })
+        .then(() => "alice"),
+    }))
+    .loader(async () => {
+      await api.products.get.live(PRODUCTS_QUERY);
+      return {};
+    })
+    .page(({ mine }) => (
+      <>
+        <LowStock />
+        <Suspense fallback={<p>fallback</p>}>
+          <Await resolve={mine}>{() => <LowStock />}</Await>
+        </Suspense>
+      </>
+    ));
+  const { app: server } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/dashboard", requestKeys: ["mine"], route: page }],
+    root: layout,
+  });
+  const visit = async () =>
+    (
+      await server.handle(
+        new Request("http://localhost/dashboard", { headers: { cookie: "session=alice-secret" } })
+      )
+    ).text();
+
+  await visit();
+  const resumed = markup(await visit());
+
+  expect(resumed).toContain('<div hidden id="S:0"><p>Saffron</p></div>');
+});
+
 test("a server component reading the same path through another API client does not see the loader's read", async () => {
   const api = treaty(
     new Elysia().get("/products", ({ set }) => {

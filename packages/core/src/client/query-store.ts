@@ -767,9 +767,15 @@ export class QueryStore {
     );
   }
 
-  /** A PPR resume renders the reads its cached shell already gave the browser, without resending. */
+  /**
+   * A PPR resume renders the reads its cached shell already gave the browser, without resending.
+   * A read this request already made keeps its own result.
+   */
   restoreSent(reads: readonly SentRead[]): void {
     for (const { data, identity, url } of reads) {
+      if (this.entries.has(this.key(url))) {
+        continue;
+      }
       this.observe(url, { data, error: null, identity, local: false }, this.epoch);
       const entry = this.entries.get(this.key(url));
       if (entry) {
