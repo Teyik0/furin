@@ -257,5 +257,6 @@ The server never renders pending screens. `router.refresh()` and HMR refreshes k
 - `resetScroll={false}` suppresses automatic scrolling.
 - [In-place commits](#search-changes-without-reloading) keep the scroll position unless `resetScroll` or a hash asks for a scroll.
 - Redirects preserve the server's canonical destination.
+- Screen readers hear each client navigation: a visually hidden `aria-live` region announces the new document title (else the first `<h1>`, else the path), as Next.js does. The first page load and commits that keep the title, such as a filter change, stay silent.
 
 If `<Link>` renders outside Furin's router provider, it remains functional and falls back to a normal document navigation.

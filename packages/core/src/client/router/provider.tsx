@@ -49,6 +49,7 @@ import type {
 import { useFetchInterception } from "./use-fetch-interception.ts";
 import { useHistorySync } from "./use-history-sync.ts";
 import { useHmrRefresh } from "./use-hmr-refresh.ts";
+import { useRouteAnnouncer } from "./use-route-announcer.ts";
 import { useSyncStream } from "./use-sync-stream.ts";
 
 const EMPTY_SEARCH: SearchParamsInput = {};
@@ -356,6 +357,7 @@ export function RouterProvider({
 
   useHmrRefresh(controller);
   useHistorySync(controller, navigation);
+  useRouteAnnouncer(currentHref);
 
   // Intercept clicks on native <a> tags so that internal links (including
   // those rendered by MDX, CMS content, or third-party components) participate
