@@ -59,7 +59,6 @@ export interface TargetBuildManifest {
   buildId: string;
   clientDir: string | null;
   generatedAt: string;
-  rscManifestPath?: string;
   serverPath: string | null;
   targetDir: string;
   templatePath: string | null;

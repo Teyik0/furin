@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildRscGraph } from "../../../src/rsc/build";
+import { buildFlightCodec } from "../../../src/rsc/build";
 import { environmentGuardPlugin } from "../../../src/rsc/build/environment";
 import { resolveBuiltCodecPath, resolveConfiguredCodecPath } from "../../../src/rsc/codec";
 import { assertCompatibleRscVersions } from "../../../src/rsc/version";
@@ -34,103 +34,13 @@ describe("RSC graph environment guards", () => {
   test("emits the Flight codec next to the production server bundle", async () => {
     const root = mkdtempSync(join(tmpdir(), "furin-rsc-build-"));
     paths.push(root);
-    const rootEntry = join(root, "root.tsx");
-    writeFileSync(rootEntry, "export default function Root() { return null; }");
 
-    await buildRscGraph(
-      [{ root: { path: rootEntry, route: {} as never }, routes: [] }],
-      root,
-      "test-build",
-      undefined
-    );
+    await buildFlightCodec(root, undefined);
 
     expect(existsSync(join(root, "server-codec.js"))).toBe(true);
     expect(readFileSync(join(root, "server-codec.js"), "utf8")).not.toContain(
       "Flight payload exceeds"
     );
-  });
-
-  test("builds the shared Flight drain into the direct react-server graph", async () => {
-    const root = mkdtempSync(join(tmpdir(), "furin-rsc-direct-"));
-    paths.push(root);
-    const result = await Bun.build({
-      conditions: ["react-server"],
-      entrypoints: [join(import.meta.dir, "../../../src/rsc-server.tsx")],
-      outdir: root,
-      target: "bun",
-    });
-
-    expect(result.success).toBe(true);
-    const [output] = result.outputs;
-    expect(output).toBeDefined();
-    expect(await output?.text()).toContain("Flight payload exceeds");
-  });
-
-  test("keeps only the server isomorphic branch in the RSC graph", async () => {
-    const root = mkdtempSync(join(tmpdir(), "furin-rsc-isomorphic-"));
-    paths.push(root);
-    const rootEntry = join(root, "root.tsx");
-    writeFileSync(join(root, "server.ts"), 'export const value = "RSC_SERVER_MARKER";');
-    writeFileSync(join(root, "client.ts"), 'export const value = "RSC_CLIENT_MARKER";');
-    writeFileSync(
-      rootEntry,
-      `
-        import { createIsomorphicFn } from "@teyik0/furin";
-        import { value as serverValue } from "./server";
-        import { value as clientValue } from "./client";
-
-        export const getValue = createIsomorphicFn()
-          .server(() => serverValue)
-          .client(() => clientValue);
-        export default function Root() { return null; }
-      `
-    );
-
-    await buildRscGraph(
-      [{ root: { path: rootEntry, route: {} as never }, routes: [] }],
-      root,
-      "test-build",
-      undefined
-    );
-    const output = readdirSync(join(root, "rsc"))
-      .filter((file) => file.endsWith(".js"))
-      .map((file) => readFileSync(join(root, "rsc", file), "utf8"))
-      .join("\n");
-
-    expect(output).toContain("RSC_SERVER_MARKER");
-    expect(output).not.toContain("RSC_CLIENT_MARKER");
-  });
-
-  test("builds all mounted apps into one RSC graph", async () => {
-    const root = mkdtempSync(join(tmpdir(), "furin-rsc-multi-app-"));
-    paths.push(root);
-    const firstRoot = join(root, "first-root.tsx");
-    const secondRoot = join(root, "second-root.tsx");
-    writeFileSync(
-      firstRoot,
-      'export const firstMarker = "FIRST_RSC_APP"; export default function Root() { return null; }'
-    );
-    writeFileSync(
-      secondRoot,
-      'export const secondMarker = "SECOND_RSC_APP"; export default function Root() { return null; }'
-    );
-
-    await buildRscGraph(
-      [
-        { root: { path: firstRoot, route: {} as never }, routes: [] },
-        { root: { path: secondRoot, route: {} as never }, routes: [] },
-      ],
-      root,
-      "test-build",
-      undefined
-    );
-    const output = readdirSync(join(root, "rsc"))
-      .filter((file) => file.endsWith(".js"))
-      .map((file) => readFileSync(join(root, "rsc", file), "utf8"))
-      .join("\n");
-
-    expect(output).toContain("FIRST_RSC_APP");
-    expect(output).toContain("SECOND_RSC_APP");
   });
 
   test("uses an explicitly configured prebuilt Flight codec", () => {
