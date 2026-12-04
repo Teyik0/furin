@@ -1,0 +1,32 @@
+packages/core/src/plugin/transform-client.ts
+  s_1b423f95f8edfd::t_b48855aa9cdab1 34-42,64-66
+packages/core/tests/build/hydrate/transform-isomorphic.test.ts
+  s_1b423f95f8edfd::t_251a967cdf2d80 24,206,233,242,249,260,417
+packages/core/tests/build/hydrate/transform-line-numbers.test.ts
+  s_1b423f95f8edfd::t_251a967cdf2d80 42,56
+packages/core/tests/build/hydrate/transform-parse-count.test.ts
+  s_1b423f95f8edfd::t_251a967cdf2d80 71,85
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_1b423f95f8edfd::t_251a967cdf2d80 76,90,103,174,183,216,222,236,251,271,285,299,308,310,317,324,331,348,364,382,431,447,461,475,489,505,521,541,574,622,648,665,687,721,744,767,795,811,827,846,864,884,904,924,946,963,989,1004,1020,1037,1051,1068,1088,1103,1113,1127,1141,1155,1168,1182,1190,1200,1209,1216
+  s_1b423f95f8edfd::t_af0f31ceb729f3 596-611
+packages/core/src/plugin/client-plugin.ts
+  s_1b423f95f8edfd::t_b48855aa9cdab1 50
+packages/core/src/plugin/strip-server.ts
+  s_1b423f95f8edfd::t_b48855aa9cdab1 17-18,22-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "32a1488e03b3bf5d57c5cefe1b638dccdae50180",
+  "prompts": {},
+  "sessions": {
+    "s_1b423f95f8edfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d424f51-a1fa-4f62-a41f-0dfc8ddf26f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
