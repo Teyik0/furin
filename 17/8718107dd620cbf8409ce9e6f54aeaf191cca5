@@ -1,0 +1,37 @@
+apps/docs/src/content/docs/sync.mdx
+  s_c14d736db05acc::t_c3fea703c85ed3 391,393,395
+packages/core/src/client/query-store.ts
+  s_c14d736db05acc::t_5ee2e6ff2337ab 117-122,758-775
+  s_c14d736db05acc::t_393d9b8045763e 351-352,572,574-577,757
+  s_c14d736db05acc::t_34414e84534e2c 776
+packages/core/tests/rendering/ssr/query-handoff.test.tsx
+  s_c14d736db05acc::t_a1a51fe4bea95c 120-123,126,131-134,147,156-158
+  s_c14d736db05acc::t_29a62403e40554 434-468
+packages/core/src/server/render/ppr-request.ts
+  s_c14d736db05acc::t_393d9b8045763e 10-11,26,37
+packages/core/src/server/render/ppr-document.ts
+  s_c14d736db05acc::t_6806c63e2fc079 4
+  s_c14d736db05acc::t_5ee2e6ff2337ab 218,249-250
+  s_c14d736db05acc::t_a1a51fe4bea95c 5
+  s_c14d736db05acc::t_393d9b8045763e 194,197,248,251
+  s_c14d736db05acc::t_0e020c72b414c0 252
+packages/core/src/server/render/ssr-transport.ts
+  s_c14d736db05acc::t_e842f210070287 71-72,74
+  s_c14d736db05acc::t_c3fea703c85ed3 75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "178718107dd620cbf8409ce9e6f54aeaf191cca5",
+  "prompts": {},
+  "sessions": {
+    "s_c14d736db05acc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61a47cc3-dcdd-47bd-88d5-75f06fedabd0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
