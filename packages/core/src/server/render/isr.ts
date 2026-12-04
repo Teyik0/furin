@@ -232,6 +232,12 @@ type ISRMissOutcome =
  * answer with an error document or the raw loader result.
  */
 async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
+  // In memory, `revalidateTag` reaches a render in flight only through the registry.
+  const pendingTagsOwner =
+    input.cacheGeneration === undefined ? undefined : `render:isr-pending:${crypto.randomUUID()}`;
+  if (pendingTagsOwner !== undefined) {
+    autoInvalidateRegistry.registerLoaderTags(input.cacheKey, input.route.tags, pendingTagsOwner);
+  }
   try {
     const renderStart = Date.now();
     const loaderResult = await (hasMixedLoaderModes(input.route)
@@ -289,6 +295,9 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
     }
     return { cacheStored, entry, headers, loaderResult, type: "rendered" };
   } finally {
+    if (pendingTagsOwner !== undefined) {
+      autoInvalidateRegistry.unregisterPath(input.cacheKey, pendingTagsOwner);
+    }
     await releaseISRRenderLocks(input);
   }
 }

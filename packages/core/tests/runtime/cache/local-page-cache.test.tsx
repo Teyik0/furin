@@ -6,6 +6,7 @@ import {
   notFound,
   Scripts,
 } from "../../../src/furin.ts";
+import { revalidateTag } from "../../../src/server/auto-invalidate/index.ts";
 import { __resetCacheState, revalidatePath } from "../../../src/server/cache/index.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { renderSsgSnapshot } from "../../../src/server/prerender.ts";
@@ -85,6 +86,37 @@ test("SSG invalidation during the first render prevents caching old data", async
 
   expect(response.headers.get("cache-control")).toBe("no-store");
   await app.handle(new Request("http://localhost/catalog"));
+  expect(loaderCalls).toBe(2);
+});
+
+test("ISR tag invalidation during the first render prevents caching old data", async () => {
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let value = "old";
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60, tags: ["catalog"] })
+    .loader(async () => {
+      loaderCalls += 1;
+      const read = value;
+      if (loaderCalls === 1) {
+        started.resolve();
+        await gate.promise;
+      }
+      return { value: read };
+    })
+    .page(({ value: rendered }) => <main>{rendered}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const first = app.handle(new Request("http://localhost/catalog"));
+  await started.promise;
+  value = "new";
+  await revalidateTag("catalog");
+  gate.resolve();
+  const response = await first;
+
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const next = await (await app.handle(new Request("http://localhost/catalog"))).text();
+  expect(next).toContain("new");
   expect(loaderCalls).toBe(2);
 });
 
