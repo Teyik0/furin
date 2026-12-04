@@ -1,0 +1,28 @@
+packages/core/src/adapter/static.ts
+  s_89de0f8c94cdf7::t_e788b9903ff79d 262-264
+packages/core/tests/build/adapters/adapter-static.test.ts
+  s_89de0f8c94cdf7::t_fc19a94daa9738 175-187
+  s_89de0f8c94cdf7::t_3cf813afc9c5f6 174
+apps/docs/src/components/root-layout.tsx
+  s_89de0f8c94cdf7::t_034db4bb48d3f9 11,13
+apps/docs/src/content/docs/getting-started.mdx
+  s_89de0f8c94cdf7::t_97a38ace8b55c3 53
+apps/docs/src/content/docs/deployment.mdx
+  s_89de0f8c94cdf7::t_97a38ace8b55c3 298-299
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8916db7bbf454194303d0c7d9bbd8d62d4442fbd",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
