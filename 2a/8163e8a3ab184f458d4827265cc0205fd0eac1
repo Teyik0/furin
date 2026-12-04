@@ -1,0 +1,31 @@
+packages/core/src/client/document.tsx
+  s_b84791508ec15f::t_cf119cd5e392ed 122-124
+apps/docs/src/content/docs/head-seo.mdx
+  s_b84791508ec15f::t_fb500fad12c199 95
+packages/core/tests/rendering/document/document-script.test.tsx
+  s_a7dde01a0193af::t_b93a34219ba1a7 5-7,46-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2a8163e8a3ab184f458d4827265cc0205fd0eac1",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_b84791508ec15f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59b99744-ce78-441a-8c3c-7f684b578915",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
