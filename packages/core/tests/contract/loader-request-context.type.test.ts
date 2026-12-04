@@ -32,7 +32,8 @@ test("without a registered app the context has no application fields", () => {
   expectTypeOf<Context>().toHaveProperty("redirect");
 });
 
-test("a layout loader field named like an Elysia context key is a compile error", () => {
+// Never called: `defineRoute` only exists for the type checker.
+const contextKeyLayouts = () => {
   defineRootRoute()
     .config({ mode: "ssr" })
     .loader(() => ({ status: "active" }))
@@ -48,4 +49,8 @@ test("a layout loader field named like an Elysia context key is a compile error"
     .config({ mode: "ssr" })
     .loader(() => ({ status: "active" }))
     .page(({ status }) => status);
+};
+
+test("a layout loader field named like an Elysia context key is a compile error", () => {
+  expectTypeOf(contextKeyLayouts).toBeFunction();
 });
