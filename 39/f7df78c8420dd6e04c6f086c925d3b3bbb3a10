@@ -1,0 +1,29 @@
+packages/core/tests/routing/discovery/route-manifest.test.ts
+  s_1b423f95f8edfd::t_e9feefefc5deb0 114-125
+  s_1b423f95f8edfd::t_3cfba720620c8b 129
+  s_1b423f95f8edfd::t_6f822506f66862 126-128,130-140,142-144
+  s_1b423f95f8edfd::t_fe26d87ec275dd 141
+  s_1b423f95f8edfd::t_09d11e96dda3fe 145-148
+packages/core/src/plugin/route-manifest.ts
+  s_1b423f95f8edfd::t_45c50403f94c28 138-140,142,153-159
+  s_1b423f95f8edfd::t_fe26d87ec275dd 148-152
+  s_1b423f95f8edfd::t_64eb59de205915 164,173-177
+apps/docs/src/content/docs/routing.mdx
+  s_1b423f95f8edfd::t_0db8e6c5876954 94-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39f7df78c8420dd6e04c6f086c925d3b3bbb3a10",
+  "prompts": {},
+  "sessions": {
+    "s_1b423f95f8edfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d424f51-a1fa-4f62-a41f-0dfc8ddf26f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
