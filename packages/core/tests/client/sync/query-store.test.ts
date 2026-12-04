@@ -231,6 +231,24 @@ test("late streamed hydration cannot replace a newer committed mutation or anoth
   expect(store.snapshot(url).data).toBe(2);
 });
 
+test("navigation seeds of a read first seen during the request yield to an invalidation", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  const hydrate = browser.captureHydration();
+  browser.invalidate([identity]);
+  hydrate([{ url, identity, data: "Before", path: "/cards" }], "https://app.example");
+  expect(browser.snapshot(url).data).toBeUndefined();
+  const key = browser.readKey(
+    {
+      client: browser,
+      path: "/cards",
+      url: "https://app.example/api/cards",
+      load: async () => result("After", "alice"),
+    },
+    undefined
+  );
+  expect(browser.snapshot(key).data).toBeUndefined();
+});
+
 test("a completed GET supersedes an older streamed snapshot", () => {
   const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());

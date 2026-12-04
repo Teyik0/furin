@@ -140,6 +140,8 @@ export class QueryStore {
   private invalidatedReads: "all" | "untagged" | undefined;
   private session: string | undefined;
   private epoch = 0;
+  /** Counts invalidations, so seeds fetched across one cannot restore a read it covered. */
+  private invalidations = 0;
   private readonly origin: string | undefined;
   private readonly pageCookie: string | undefined;
 
@@ -656,6 +658,7 @@ export class QueryStore {
   invalidate(identities: readonly QueryIdentity[]): boolean {
     const tags = new Set(identities.map(queryTag));
     let affected = false;
+    this.invalidations += 1;
     if (this.handoffSource) {
       for (const tag of tags) {
         this.invalidatedTags.add(tag);
@@ -694,6 +697,7 @@ export class QueryStore {
   }
 
   invalidateAll(): void {
+    this.invalidations += 1;
     this.handoffs.clear();
     this.invalidatedReads = "all";
     for (const [url, entry] of this.entries) {
@@ -782,14 +786,18 @@ export class QueryStore {
   }
 
   captureHydration(): (seeds: readonly QuerySeed[], localOrigin: string | undefined) => void {
-    const { epoch } = this;
+    const { epoch, invalidations } = this;
     const versions = new Map([...this.entries].map(([key, entry]) => [key, entry.version]));
     return (seeds, localOrigin) => {
       if (epoch === this.epoch) {
         this.hydrate(
           seeds.filter((seed) => {
-            const url = this.seedUrl(seed, localOrigin);
-            return this.version(url) === (versions.get(this.key(url)) ?? 0);
+            const key = this.key(this.seedUrl(seed, localOrigin));
+            const version = versions.get(key);
+            // A read without an entry at capture has no version an invalidation could bump.
+            return version === undefined
+              ? invalidations === this.invalidations && this.version(key) === 0
+              : this.version(key) === version;
           }),
           localOrigin
         );

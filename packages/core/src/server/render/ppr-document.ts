@@ -222,6 +222,16 @@ export async function prerenderPprDocument(
   };
 }
 
+/** An unreadable stored state only costs the browser its own GETs. */
+function storedReads(queries: string): SentRead[] {
+  try {
+    const reads: unknown = fromCrossJSON(JSON.parse(queries), {});
+    return Array.isArray(reads) ? (reads as SentRead[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function resumePprDocument(
   route: ResolvedRoute,
   ctx: Context,
@@ -246,9 +256,7 @@ export async function resumePprDocument(
     return prepared;
   }
   if (artifact.state.queries !== undefined) {
-    prepared.queries.restoreSent(
-      fromCrossJSON(JSON.parse(artifact.state.queries), {}) as SentRead[]
-    );
+    prepared.queries.restoreSent(storedReads(artifact.state.queries));
   }
   const nonce = artifact.html === "" ? useRequestCspNonce(ctx.request) : undefined;
   const tree = withDocumentState(
