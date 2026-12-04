@@ -33,6 +33,11 @@ const DOCUMENT_END = "</body></html>";
 export interface PprArtifact {
   cachedAt: number;
   html: string;
+  /**
+   * `state.data` decoded when the artifact was read and validated from a
+   * shared cache, so its request does not decode it again. Never stored.
+   */
+  publicResult?: Extract<LoaderResult, { type: "data" }>;
   state: PprResumeState;
   tags?: string[];
 }
@@ -216,10 +221,10 @@ export async function resumePprDocument(
   route: ResolvedRoute,
   ctx: Context,
   root: RootLayout,
-  artifact: Pick<PprArtifact, "html" | "state">,
+  artifact: Pick<PprArtifact, "html" | "publicResult" | "state">,
   searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<Response> {
-  const publicResult = await pprPublicResult(artifact.state);
+  const publicResult = artifact.publicResult ?? (await pprPublicResult(artifact.state));
   const actual = route.routeChain.some((entry) => entry.requestLoader)
     ? await withRequestLoaderData(route, ctx, publicResult)
     : publicResult;
