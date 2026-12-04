@@ -1,0 +1,24 @@
+packages/core/src/server/production-server.ts
+  s_89de0f8c94cdf7::t_0dcf23bbdf5a1c 9-12,15,86,91,97,147-148,163-164
+  s_89de0f8c94cdf7::t_c5f969301ee4d8 14,26-27,150-151,160-161
+packages/core/tests/runtime/production-server.test.ts
+  s_89de0f8c94cdf7::t_65bc463e2adf94 17-46
+apps/docs/src/content/docs/deployment.mdx
+  s_89de0f8c94cdf7::t_2b55900b0ea493 392
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ffc39e71faebd554889a94e927ced6b71430751b",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
