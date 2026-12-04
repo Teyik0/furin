@@ -242,7 +242,7 @@ describe.serial("buildBunTarget Bun branches", () => {
     expect(clientBuild?.reactCompilerOutputMode).toBe("client");
     const clientEntrypoint = clientBuild?.entrypoints[0];
     expect(clientEntrypoint).toEndWith("_hydrate.tsx");
-    expect(clientBuild?.files?.[clientEntrypoint as string]).toContain("hydrateRoot");
+    expect(clientBuild?.files?.[clientEntrypoint as string]).toContain("hydrateApp({");
     expect(existsSync(clientEntrypoint as string)).toBe(false);
   });
 
