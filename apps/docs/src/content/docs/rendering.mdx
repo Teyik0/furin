@@ -216,6 +216,8 @@ async function Avatar({ id }: { id: string }) {
 }
 ```
 
+A server render runs until its tree settles. Pass `{ signal }` as the last argument of `createCompositeComponent()` or `renderServerComponent()` to stop it earlier, for instance with `request.signal` from the loader context or `AbortSignal.timeout(ms)`: the call then rejects with the abort reason.
+
 ## Content Security Policy
 
 Install `furinCsp()` before Furin routes. Its `policy` callback receives a fresh nonce for live SSR and `undefined` for cached SSG/ISR HTML. Furin adds the SSR nonce to its own scripts, React's streaming scripts, and scripts and styles declared through `head()`. The callback lets the application choose the rest of the policy.

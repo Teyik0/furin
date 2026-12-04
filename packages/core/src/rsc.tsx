@@ -31,15 +31,22 @@ export function cache<TArgs extends unknown[], TResult>(
   };
 }
 
+export interface ServerRenderOptions {
+  /** Stops the render, e.g. the request's signal when the client goes away. */
+  signal: AbortSignal;
+}
+
 export async function renderServerComponent<TNode extends ReactNode>(
-  node: TNode
+  node: TNode,
+  options?: ServerRenderOptions
 ): Promise<RenderableServerComponent<TNode>> {
-  const bytes = await encodeFlight(node, undefined, "renderServerComponent");
+  const bytes = await encodeFlight(node, options?.signal, "renderServerComponent");
   return createRenderableSource<TNode>(createRscSourceState("renderable", bytes));
 }
 
 export async function createCompositeComponent<TProps extends object & CompositeProps<TProps>>(
-  component: (props: TProps) => ReactNode | Promise<ReactNode>
+  component: (props: TProps) => ReactNode | Promise<ReactNode>,
+  options?: ServerRenderOptions
 ): Promise<CompositeComponentSource<TProps>> {
   const proxy = createSlotProxy<TProps>();
   function CompositeServerTree(): ReactNode | Promise<ReactNode> {
@@ -47,7 +54,7 @@ export async function createCompositeComponent<TProps extends object & Composite
   }
   const bytes = await encodeFlight(
     createElement(CompositeServerTree),
-    undefined,
+    options?.signal,
     "createCompositeComponent"
   );
   return { [RSC_SOURCE]: createRscSourceState("composite", bytes) };
