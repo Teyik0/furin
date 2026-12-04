@@ -13,6 +13,7 @@ import type { ResolvedRoute } from "../router/types.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
 import {
+  claimDeferredPromises,
   flattenSegments,
   mergeParentData,
   NO_SEGMENT_DATA,
@@ -151,7 +152,7 @@ function startSegmentLoader(
   );
   return observeLoader(
     () => {
-      const run = async () => (await segment.loader?.(loaderCtx)) ?? {};
+      const run = async () => claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
       return publicSegment
         ? cacheMixedPublicLoader(route, ctx, segment, index, publicParent, parentFieldsRead, run)
         : run();

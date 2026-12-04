@@ -63,6 +63,26 @@ export function splitOneLoaderResult(result: RuntimeData): {
   return { deferred, sync };
 }
 
+/**
+ * Takes ownership of a `defer()` result's promises the moment its loader
+ * resolves: each becomes a native promise whose rejection is marked handled.
+ * Furin may only listen once every sibling loader and the shell settle, or
+ * never (redirect, shell error, PPR postpone); an unhandled rejection in
+ * between would crash the process. Later consumers still see the rejection.
+ */
+export function claimDeferredPromises(result: RuntimeData): RuntimeData {
+  if (isDeferred(result)) {
+    for (const [key, value] of Object.entries(result)) {
+      if (isPromiseLike(value)) {
+        const promise = Promise.resolve(value);
+        promise.catch(() => undefined);
+        Object.assign(result, { [key]: promise });
+      }
+    }
+  }
+  return result;
+}
+
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (
     (typeof value === "object" || typeof value === "function") &&
