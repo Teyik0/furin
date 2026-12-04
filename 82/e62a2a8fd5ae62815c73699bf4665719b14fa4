@@ -1,0 +1,25 @@
+packages/core/tests/client/sync/adapters/postgres-sync-adapter.test.ts
+  s_d81d931b44c21c::t_4340a3c32445cd 118-131,133-140,142-145
+  s_d81d931b44c21c::t_b69a7f9bf662be 141
+  s_d81d931b44c21c::t_e7a2bedfbe3c53 132
+packages/core/src/server/sync/postgres/index.ts
+  s_d81d931b44c21c::t_44915ef897c69f 22,282-286
+apps/docs/src/content/docs/sync.mdx
+  s_d81d931b44c21c::t_6c04f3707c0a14 947-948
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "82e62a2a8fd5ae62815c73699bf4665719b14fa4",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
