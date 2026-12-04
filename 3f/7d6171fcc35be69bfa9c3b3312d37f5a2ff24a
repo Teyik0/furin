@@ -1,0 +1,33 @@
+.github/workflows/cd.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 23,27,30
+.github/workflows/ci.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 28,33,134,137,174,209,212,256,262,272,281,433,438,491
+.github/workflows/elysia-next.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 20,23
+.github/workflows/pages.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 29,32,48,65
+.github/workflows/vercel-benchmark.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 38,74,82
+.github/workflows/distributed-sync-validation.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 44,47
+.github/workflows/electrobun-latest.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 23,26
+.github/workflows/hmr-soak.yaml
+  s_51eea3543498ed::t_a684656f42ecfe 19,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3f7d6171fcc35be69bfa9c3b3312d37f5a2ff24a",
+  "prompts": {},
+  "sessions": {
+    "s_51eea3543498ed": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0011a086-4807-4bc4-83f3-0c4bfe6ecdc6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
