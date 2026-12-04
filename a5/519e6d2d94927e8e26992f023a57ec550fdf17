@@ -1,0 +1,122 @@
+packages/core/tests/rendering/ssr/transport-lifecycle.test.tsx
+  s_c14d736db05acc::t_a53c6c99974670 390
+packages/core/src/server/sync/query-context.ts
+  s_c14d736db05acc::t_dc6a1d0c8752e9 77-80,83,88
+  s_c14d736db05acc::t_c3907e3d85c097 24,60-64,116
+  s_c14d736db05acc::t_e684b10e83ea90 65-76
+packages/core/src/server/render/assemble.ts
+  s_c14d736db05acc::t_67d7859c23dc69 167,169-178
+  s_c14d736db05acc::t_6646d6bae4cb85 2-3,163-165
+  s_c14d736db05acc::t_8102a7a85ba8d1 158-162,166
+  s_c14d736db05acc::t_eca6e72307187b 168
+packages/core/src/server/render/prepare-render.ts
+  s_c14d736db05acc::t_a53c6c99974670 163
+  s_c14d736db05acc::t_c3907e3d85c097 59-60,164,254
+  s_c14d736db05acc::t_e5c79f8a932364 5,23,26
+packages/core/tests/client/sync/infinite-query.test.tsx
+  s_c14d736db05acc::t_a53c6c99974670 196,206
+packages/core/src/server/render/buffered-render.ts
+  s_c14d736db05acc::t_67d7859c23dc69 8,37
+packages/core/tests/rendering/ssr/query-handoff.test.tsx
+  s_c14d736db05acc::t_0d1f710fe9e27f 6,179-182,196-201,204-207,221,227,379-400
+  s_c14d736db05acc::t_12a4e1b21d7619 365-366
+  s_c14d736db05acc::t_40850f040c4fd7 5,12,14,173-174,194-195,214-219,228-255,257,264
+  s_c14d736db05acc::t_36430d87e9203b 1-4,7-11,13,15-46,48-49,52-88
+  s_c14d736db05acc::t_51632ee6d224a0 175
+  s_c14d736db05acc::t_331b9a0f1ee5db 258-263,265-277
+  s_c14d736db05acc::t_dd6872baeff11d 364
+  s_c14d736db05acc::t_32c225e287ad70 150-172,278
+  s_c14d736db05acc::t_6ae9ba34292df7 323-355
+  s_c14d736db05acc::t_ff93c517f67690 358-363
+  s_c14d736db05acc::t_d56ba52f2141f4 89-118
+  s_c14d736db05acc::t_0c308291bd2186 119-149
+  s_c14d736db05acc::t_69b16fab307c7c 279-322
+  s_c14d736db05acc::t_db5977c38284c1 192,356-357,367-378,401
+  s_c14d736db05acc::t_5d644ac7fac025 47,50-51,176-178,183-191,193,202-203,208-213,220,222-226,256
+packages/core/src/client/sync.ts
+  s_c14d736db05acc::t_12a4e1b21d7619 120-123
+  s_c14d736db05acc::t_75a4d271b366e1 314,319-320
+packages/core/tests/client/sync/query-client.test.tsx
+  s_c14d736db05acc::t_4179b25503c212 17
+  s_c14d736db05acc::t_0c13493e548072 128-129
+  s_c14d736db05acc::t_a53c6c99974670 133
+packages/core/src/server/render/ssr.ts
+  s_c14d736db05acc::t_82f8de30fe2c94 74,86
+  s_c14d736db05acc::t_8102a7a85ba8d1 9,168
+  s_c14d736db05acc::t_c637efa4d10a28 167
+packages/core/src/client/query-store.ts
+  s_c14d736db05acc::t_51632ee6d224a0 239-241,256,262-263
+  s_c14d736db05acc::t_60e0c733a900f8 70-71,512-517
+  s_c14d736db05acc::t_a85f8b57e332f7 132,134-135,137,208-220,226-231
+  s_c14d736db05acc::t_a4c456ea80bffc 1,3,27-28,46-47,124-127,253-255,257,261,266-290,296-318,401,461,485-486,518,599-607,629,675-684,729-733,736-737,741,753,755
+  s_c14d736db05acc::t_75a4d271b366e1 242
+  s_c14d736db05acc::t_4d65cbb12f1165 711,734-735
+  s_c14d736db05acc::t_8102a7a85ba8d1 128,264-265,291-295,742-752,754,756-757
+  s_c14d736db05acc::t_e22ff674984296 519
+packages/core/src/server/render/document.tsx
+  s_c14d736db05acc::t_e5c79f8a932364 8,21
+packages/core/tests/runtime/plugin/react-singleton-integration.test.ts
+  s_c14d736db05acc::t_0c13493e548072 214-215
+  s_c14d736db05acc::t_4179b25503c212 12
+packages/core/src/server/render/request-loaders.ts
+  s_c14d736db05acc::t_dc6a1d0c8752e9 189
+packages/core/tests/client/sync/query-store.test.ts
+  s_c14d736db05acc::t_12a4e1b21d7619 53-58,104-109,139-144,165-170,413-418
+  s_c14d736db05acc::t_daf529624afd00 16
+  s_c14d736db05acc::t_a53c6c99974670 8,52,65,89,103,123,138,164,197,220,235,244,266,293,332,343,357,370,376,386
+  s_c14d736db05acc::t_9885d3e575e0e2 409-412,419-439
+apps/docs/src/content/docs/sync.mdx
+  s_c14d736db05acc::t_7d968573d0d9b9 284,286,366-397,401,433
+packages/core/src/client/router/provider.tsx
+  s_c14d736db05acc::t_fc48a2a81e45eb 20
+  s_c14d736db05acc::t_dc6a1d0c8752e9 88-89
+  s_c14d736db05acc::t_75a4d271b366e1 95-97
+packages/core/src/server/render/ssr-transport.ts
+  s_c14d736db05acc::t_6646d6bae4cb85 60-62,77
+  s_c14d736db05acc::t_c637efa4d10a28 67,82,90,108-110
+packages/core/src/server/render/isr.ts
+  s_c14d736db05acc::t_44e2290c4dc7be 20-25
+  s_c14d736db05acc::t_67d7859c23dc69 127,261
+packages/core/src/server/render/ppr-document.ts
+  s_c14d736db05acc::t_7bee5ea45d6a3a 15
+  s_c14d736db05acc::t_82f8de30fe2c94 168-174,249
+  s_c14d736db05acc::t_e684b10e83ea90 150
+  s_c14d736db05acc::t_9adef47d36667d 193,276-281
+  s_c14d736db05acc::t_17b14d138b6db7 14
+  s_c14d736db05acc::t_38b5e07f53042f 282
+packages/core/src/server/render/document-stream.ts
+  s_c14d736db05acc::t_82f8de30fe2c94 179,183-189
+packages/core/src/server/render/loaders.ts
+  s_c14d736db05acc::t_12a4e1b21d7619 387-389,413-415
+  s_c14d736db05acc::t_dc6a1d0c8752e9 393,423
+packages/core/src/client/sync-client.ts
+  s_c14d736db05acc::t_a53c6c99974670 220
+packages/core/src/client/query.tsx
+  s_c14d736db05acc::t_60e0c733a900f8 25,41-42,102,110
+  s_c14d736db05acc::t_30da7533fb610b 23-24
+  s_c14d736db05acc::t_75a4d271b366e1 43,108-109,111
+packages/core/src/server/render/not-found.ts
+  s_c14d736db05acc::t_12a4e1b21d7619 3
+  s_c14d736db05acc::t_a53c6c99974670 138,164
+packages/core/tests/rendering/ssr/query-loaders.test.tsx
+  s_c14d736db05acc::t_0c13493e548072 6,23,81-82
+packages/core/src/shared/sync-query.ts
+  s_c14d736db05acc::t_a4c456ea80bffc 27-28,32-39
+  s_c14d736db05acc::t_2df10c63838693 40-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a5519e6d2d94927e8e26992f023a57ec550fdf17",
+  "prompts": {},
+  "sessions": {
+    "s_c14d736db05acc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61a47cc3-dcdd-47bd-88d5-75f06fedabd0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
