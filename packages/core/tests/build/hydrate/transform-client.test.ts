@@ -73,7 +73,7 @@ export class Local {
     if (globalThis.localFactory) { var defineRoute = globalThis.localFactory; }
     globalThis.customRoute = defineRoute("/").loader(() => "LOCAL_STATIC_DSL").page(() => null);
   }
-}`, "route.ts");
+}`, "route.ts", "dev");
     expect(result.code).not.toContain("PRIVATE_REAL_ROUTE");
     expect(result.code).toContain("LOCAL_STATIC_DSL");
   });
@@ -87,7 +87,7 @@ export class Local {
       const entry = join(app.path, "entry.ts");
       const source = `import ${imported} from "@teyik0/furin"; export const route = (() => { ${body} })(); console.log(route.component);`;
       writeAppFile(app.path, "entry.ts", source);
-      expect(() => transformForClient(source, entry)).toThrow(diagnostic);
+      expect(() => transformForClient(source, entry, "dev")).toThrow(diagnostic);
       await expect(Bun.build({ entrypoints: [entry], plugins: [buildStrip], target: "browser" })).rejects.toThrow();
       await expectDevBuildHides(entry, "PRIVATE_UNSAFE_ALIAS");
     } finally {
@@ -100,7 +100,7 @@ export const route = (() => {
   const create = defineRoute as typeof defineRoute;
   const local = create satisfies typeof defineRoute;
   return (local!()).loader(() => "PRIVATE_TYPED_ALIAS").page(() => null);
-})();`, "route.ts");
+})();`, "route.ts", "dev");
     expect(result.code).not.toContain("PRIVATE_TYPED_ALIAS");
     expect(() => new Bun.Transpiler({ loader: "ts" }).transformSync(result.code)).not.toThrow();
   });
@@ -171,7 +171,7 @@ export const route = (() => {
         .rejects.toThrow();
       await expectDevBuildHides(entry, "PRIVATE_AMBIGUOUS_FACTORY");
       const source = await Bun.file(entry).text();
-      expect(() => transformForClient(source, entry)).toThrow("route factory");
+      expect(() => transformForClient(source, entry, "dev")).toThrow("route factory");
     } finally {
       app.cleanup();
     }
@@ -180,7 +180,7 @@ export const route = (() => {
   test("rejects an escaping incomplete builder before exposing downstream server code", () => {
     expect(() => transformForClient(`import { defineRoute } from "furin";
 function factory() { return defineRoute("/"); }
-export const route = factory().loader(() => "PRIVATE_ESCAPING_BUILDER").page(() => null);`, "route.ts"))
+export const route = factory().loader(() => "PRIVATE_ESCAPING_BUILDER").page(() => null);`, "route.ts", "dev"))
       .toThrow("one fluent chain");
   });
 
@@ -213,13 +213,13 @@ export const route = (() => {
   const namespace = Furin;
   const key = "defineRoute";
   return namespace[key]().loader(() => "PRIVATE_NAMESPACE_FACTORY").page(() => null);
-})();`, "route.ts")).toThrow("named import");
+})();`, "route.ts", "dev")).toThrow("named import");
   });
 
   test("strips loaders reached through a constant route factory alias", () => {
     const result = transformForClient(`import { defineRoute } from "furin";
       const create = defineRoute;
-      export const route = create().config({ mode: "ssr" }).loader(() => ({ secret: "SERVER_SECRET" })).page(() => null);`, "route.tsx");
+      export const route = create().config({ mode: "ssr" }).loader(() => ({ secret: "SERVER_SECRET" })).page(() => null);`, "route.tsx", "dev");
     expect(result.code).not.toContain("SERVER_SECRET");
     expect(result.code).not.toContain(".loader(");
     expect(result.code).toContain("create().page(");
@@ -233,7 +233,7 @@ const sharedConfig = {
   remountDeps: ({ query }) => [query.view],
 };
 export const route = defineRoute("/").config({ ...sharedConfig, mode: "ssr" }).page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain("remountDeps: ({ query }) => [query.view]");
     expect(result.code).not.toContain("./server");
@@ -248,7 +248,7 @@ import { serverKeys } from "./server";
 export const route = defineRoute("/")
   .config({ remountDeps: createIsomorphicFn().server(() => serverKeys()).client(() => ["CLIENT_KEYS"]) })
   .page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(
       'defineRoute("/")\n  .config({ remountDeps: (() => ["CLIENT_KEYS"]) })\n  .page(() => null);'
@@ -268,7 +268,7 @@ export const route = defineRoute("/")
 const base = { mode: "ssr", remountDeps: () => ["base"] };
 const sharedConfig = { ...base, remountDeps: () => ["shared"] };
 export const route = defineRoute("/").config({ ${config} }).page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(`.config({ ${expected} })`);
   });
@@ -282,7 +282,7 @@ export const route = defineRoute("/")
   .config({ ...base, mode: "ssr", query: schema, remountDeps: () => [] })
   .loader(() => ({ secret: "SERVER_SECRET" }))
   .page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(
       ".config({ loaderDeps: ({ edit, ...deps }) => deps, remountDeps: () => [] })"
@@ -296,7 +296,7 @@ export const route = defineRoute("/")
       `import { defineRoute } from "furin";
 import { config } from "./shared";
 export const route = defineRoute("/").config({ ...config, remountDeps: () => [] }).page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(".config({ remountDeps: () => [] })");
   });
@@ -305,30 +305,30 @@ export const route = defineRoute("/").config({ ...config, remountDeps: () => [] 
     const source = `import { defineRoute } from "furin";
 import { config } from "./shared";
 export const route = defineRoute("/").config({ ...config, POLICY }).page(() => null);`;
-    expect(() => transformForClient(source.replace("POLICY", "mode: 'ssr'"), "route.tsx"))
+    expect(() => transformForClient(source.replace("POLICY", "mode: 'ssr'"), "route.tsx", "dev"))
       .toThrow("declare remountDeps after dynamic spreads");
-    expect(transformForClient(source.replace("POLICY", "remountDeps: () => []"), "route.tsx").code)
+    expect(transformForClient(source.replace("POLICY", "remountDeps: () => []"), "route.tsx", "dev").code)
       .toContain(".config({ remountDeps: () => [] })");
   });
 
   test("rejects a route builder split across variables before exposing its loader", () => {
     expect(() => transformForClient(
       'import { defineRoute } from "furin"; const builder = defineRoute("/").config({ mode: "ssr" }); export const route = builder.loader(() => ({ secret: "PRIVATE_MARKER" })).page(() => null);',
-      "route.tsx"
+      "route.tsx", "dev"
     )).toThrow("one fluent chain");
   });
 
   test("rejects calculated builder methods before exposing server code", () => {
     expect(() => transformForClient(
       'import { defineRoute } from "furin"; export const route = defineRoute("/").config({ mode: "ssr" })["loader"](() => ({ secret: "PRIVATE_MARKER" })).page(() => null);',
-      "route.tsx"
+      "route.tsx", "dev"
     )).toThrow("static builder methods");
   });
 
   test("rejects namespace route factories that cannot be stripped safely", () => {
     expect(() => transformForClient(
       'import * as Furin from "furin"; export const route = Furin.defineRoute("/").config({ mode: "ssr" }).loader(() => ({ secret: "PRIVATE_MARKER" })).page(() => null);',
-      "route.tsx"
+      "route.tsx", "dev"
     )).toThrow("named import");
   });
 
@@ -345,7 +345,7 @@ const selectIdentity = remountDeps;
 export const route = defineRoute("/")
   .config({ mode: "ssr", ${declaration} })
   .page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(`.config({ ${declaration} })`);
     expect(result.code).not.toContain("serverLayout");
@@ -361,7 +361,7 @@ export const route = defineRoute("/")
     remountDeps: ({ params }) => [documentKey(params.id)] })
   .loader(() => ({ secret }))
   .page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain(".config({ remountDeps: ({ params }) => [documentKey(params.id)] })");
     expect(result.code).toContain('from "./identity"');
@@ -379,7 +379,7 @@ export const route = defineRoute("/")
   .loader(() => ({ secret }))
   .head(({ secret }) => ({ meta: [{ title: secret }] }))
   .page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('from "@teyik0/furin/client"');
@@ -428,7 +428,7 @@ export const route = defineRoute("/").loader(loadData).page(({ x }) => <div>{x}<
   ])("removes server code only reachable from a $name", ({ source }) => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";\n${source}`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).not.toContain("PRIVATE_QUERY");
     expect(result.code).not.toContain("db.server");
@@ -444,7 +444,7 @@ function Page({ loadData }, [db] = []) {
   try { return <p>public</p>; } catch (db) { return null; }
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).not.toContain("PRIVATE_QUERY");
     expect(result.code).not.toContain("db.server");
@@ -458,7 +458,7 @@ export const route = defineRoute("/")
   .config({ mode: "ssr" })
   .loader(async () => ({ users: [String(users.table)] }))
   .page(({ users }) => <ul>{users.map((user) => <li key={user}>{user}</li>)}</ul>);`,
-      "route.jsx"
+      "route.jsx", "dev"
     );
     expect(result.code).not.toContain("schema.server");
     expect(result.code).toContain("users.map(");
@@ -472,7 +472,7 @@ class Repo {
   static all() { return db.all("PRIVATE_QUERY"); }
 }
 export const route = defineRoute("/").loader(() => ({ rows: Repo.all() })).page(() => null);`,
-      "route.jsx"
+      "route.jsx", "dev"
     );
     expect(result.code).not.toContain("PRIVATE_QUERY");
     expect(result.code).not.toContain("db.server");
@@ -486,7 +486,7 @@ const sideEffect = register("KEEP_SIDE_EFFECT");
 const unusedHelper = () => "KEEP_UNUSED_HELPER";
 const loadData = () => ({ value: "PRIVATE_VALUE" });
 export const route = defineRoute("/").loader(loadData).page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).toContain("KEEP_SIDE_EFFECT");
     expect(result.code).toContain("KEEP_UNUSED_HELPER");
@@ -502,7 +502,7 @@ export const route = defineRoute("/c")
   .config({ mode: "ssr" })
   .loader(() => ({ v: stripe.key.length }))
   .page(() => <div />);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
     expect(result.code).not.toContain("PRIVATE_INIT");
     expect(result.code).not.toContain("mk.server");
@@ -518,7 +518,7 @@ function Page() {
   return <output ref={ref}>{count}</output>;
 }
 export const route = defineRoute("/").loader(() => useServerValue()).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('Symbol.for("furin.hmr.hook-signature")');
@@ -538,7 +538,7 @@ function Page() {
   return <output>{c}</output>;
 }
 export const route = defineRoute("/").page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
       return code.match(/hook-signature"\), \{\s+configurable: true,\s+value: (.+),/u)?.[1] ?? "";
     };
@@ -571,7 +571,7 @@ export const route = defineRoute("/").page(Page);`;
       const signature = async (source: string): Promise<unknown> => {
         evaluation += 1;
         const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(
-          transformForClient(source, "route.tsx").code.replaceAll(
+          transformForClient(source, "route.tsx", "dev").code.replaceAll(
             "import.meta.hot",
             "globalThis.__furinTestHot"
           )
@@ -593,6 +593,22 @@ export const route = defineRoute("/").page(Page);`;
     }
   });
 
+  test("a production build emits no HMR boundary and fingerprints no server imports", () => {
+    const result = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+import { readPosts } from "./missing-server-module";
+function Page({ posts }) {
+  return <output>{posts.length}</output>;
+}
+export const route = defineRoute("/").loader(() => ({ posts: readPosts() })).page(Page);`,
+      "route.tsx",
+      "build"
+    );
+    expect(result.code).not.toContain("import.meta.hot");
+    expect(result.code).not.toContain("missing-server-module");
+    expect(result.code).toContain(".page(Page)");
+  });
+
   test("keeps the HMR data signature stable for component-only edits", () => {
     const transform = (componentMessage: string, loaderMessage: string) =>
       transformForClient(
@@ -603,7 +619,7 @@ function Page({ message }) {
 export const route = defineRoute("/")
   .loader(() => ({ message: "${loaderMessage}" }))
   .page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string => {
       const value = code.match(/const previousDataSignature = "([^"]+)"/u)?.[1];
@@ -629,7 +645,7 @@ function Page({ message }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string =>
       code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
@@ -646,7 +662,7 @@ const widget = { Input: () => <span>${componentValue}</span> };
 export const route = defineRoute("/")
   .loader(() => ({ content: <><input /><widget.Input /></> }))
   .page(({ content }) => content);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
 
     const initial = signature("before", "before");
@@ -668,7 +684,7 @@ function Page({ message }) {
 export const route = defineRoute("/")
   .loader(() => ({ message: loadMessage() }))
   .page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string =>
       code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
@@ -702,7 +718,7 @@ function Page({ message }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string =>
       code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
@@ -725,7 +741,7 @@ function Page() {
   return <output>{message + value}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string =>
       code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
@@ -748,7 +764,7 @@ export const route = defineRootRoute()
       writeAppFile(app.path, "src/lib/data.ts", `export const loadData = () => ({ message: "v1" });
 export const otherLoader = () => ({ message: "other" });`);
       const signature = (version: string, imported: string) => {
-        const output = transformForClient(source(version, imported), filename).code;
+        const output = transformForClient(source(version, imported), filename, "dev").code;
         return output.match(/const previousDataSignature = "([^"]+)"/u)?.[1];
       };
 
@@ -776,7 +792,7 @@ export const route = defineRoute("/").loader(loadData).page(({ message }) => <p>
       writeAppFile(app.path, "src/lib/loader.ts", `import { message } from "../pages/index";
 export const loadData = () => ({ message });`);
 
-      const output = transformForClient(source, join(app.path, "src/pages/index.tsx"));
+      const output = transformForClient(source, join(app.path, "src/pages/index.tsx"), "dev");
       expect(output.code).toContain('const previousDataSignature = "external:');
     } finally {
       app.cleanup();
@@ -792,7 +808,7 @@ export const loadData = () => ({ message });`);
         `import { defineRoute } from "@teyik0/furin";
 import { loadData } from "hmr-loader";
 export const route = defineRoute("/").loader(loadData).page(() => null);`,
-        join(app.path, "src/pages/index.tsx")
+        join(app.path, "src/pages/index.tsx"), "dev"
       );
       expect(output.code).toContain('const previousDataSignature = "imports:');
     } finally {
@@ -808,7 +824,7 @@ function Page({ message }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('const previousDataSignature = "external:');
@@ -827,7 +843,7 @@ export const route = defineRoute("/")
   .config({ query: shared })
   .loader(shared)
   .page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('const previousDataSignature = "external:');
@@ -845,7 +861,7 @@ function Page({ message }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string =>
       code.match(/const previousDataSignature = "([^"]+)"/u)?.[1] ?? "";
@@ -865,7 +881,7 @@ function Page({ message }: LoaderData) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).not.toContain('const previousDataSignature = "external:');
@@ -885,7 +901,7 @@ function Page({ message }: { message: string }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('const previousDataSignature = "external:');
@@ -905,7 +921,7 @@ function Page({ message }: { message: string }) {
   return <output>{message}</output>;
 }
 export const route = defineRoute("/").loader(loadData).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('const previousDataSignature = "external:');
@@ -927,7 +943,7 @@ function Page() {
   return <Child>{count}</Child>;
 }
 export const route = defineRoute("/").page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('["useState{[count](0)}"]');
@@ -944,7 +960,7 @@ ${declarations}
   return null;
 }
 export const route = defineRoute("/").page(Page);`,
-        "route.tsx"
+        "route.tsx", "dev"
       ).code;
     const signature = (code: string): string[] => {
       const value = code.match(/value: (\[[^\n]+\])/u)?.[1];
@@ -970,7 +986,7 @@ export const route = defineRoute("/").page(Page);`,
       `import { defineRoute } from "@teyik0/furin";
 import { ImportedPage } from "../components/imported-page";
 export const route = defineRoute("/").page(ImportedPage);`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain(
@@ -985,7 +1001,7 @@ export const route = defineRoute("/").page(ImportedPage);`,
 import { Page } from "../components/page";
 const __furinCreateElement = "existing";
 export const route = defineRoute("/").page(Page);`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain(
@@ -1001,7 +1017,7 @@ export const route = defineRoute("/").page(Page);`,
       `import { defineRoute } from "@teyik0/furin";
 import * as Pages from "../components/pages";
 export const route = defineRoute("/").page(Pages.Page);`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain(
@@ -1018,7 +1034,7 @@ export const route = defineRoute("/").page(memo(function Page() {
   const [count] = useState(0);
   return <output>{count}</output>;
 }));`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain('value: ["useState{[count](0)}"]');
@@ -1032,7 +1048,7 @@ export const route = defineRoute("/").page(React.memo(function Page() {
   const [count] = useState(0);
   return <output>{count}</output>;
 }));`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain('value: ["useState{[count](0)}"]');
@@ -1049,7 +1065,7 @@ function Page() {
   return <output>{count}</output>;
 }
 export const route = defineRoute("/").page(${wrapper}(Page));`,
-        "/app/pages/index.tsx"
+        "/app/pages/index.tsx", "dev"
       );
 
       expect(route.code).toContain('value: ["useState{[count](0)}"]');
@@ -1069,7 +1085,7 @@ function helper() {
   return Page;
 }
 export const route = defineRoute("/").page(Page);`,
-      "/app/pages/index.tsx"
+      "/app/pages/index.tsx", "dev"
     );
 
     expect(route.code).toContain(
@@ -1084,7 +1100,7 @@ export const route = defineRoute("/").page(Page);`,
 export function helper() {
   return defineRoute;
 }`,
-      "helper.ts"
+      "helper.ts", "dev"
     )).toThrow("cannot escape");
   });
 
@@ -1094,7 +1110,7 @@ export function helper() {
 import { defineRootRoute } from "${moduleName}";
 export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ children }) =>
   <html><head><Head /></head><body>{children}<Scripts /></body></html>);`,
-      "root.tsx"
+      "root.tsx", "dev"
     );
 
     expect(result.code).not.toContain(`from "${moduleName}"`);
@@ -1108,7 +1124,7 @@ export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ childre
       `import { defineRoute as routeBuilder } from "furin";
 const Page = () => null;
 export const route = routeBuilder().config({ mode: "ssg" }).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('from "furin/client"');
@@ -1122,7 +1138,7 @@ export const route = routeBuilder().config({ mode: "ssg" }).page(Page);`,
 import { cacheTags } from "./tags";
 const Page = () => null;
 export const route = defineRoute("/").config({ mode: "ssr", tags: cacheTags }).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).not.toContain("./tags");
@@ -1136,7 +1152,7 @@ import { loaderOnly, Page } from "./feature";
 export const route = defineRoute("/")
   .loader(() => ({ loaderOnly }))
   .page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('import { Page } from "./feature"');
@@ -1149,7 +1165,7 @@ export const route = defineRoute("/")
 import styles from "./styles.module.css";
 const Page = () => <main className={styles.color}>CSS module</main>;
 export const route = defineRoute("/").config({ mode: "ssr" }).page(Page);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('import styles from "./styles.module.css"');
@@ -1163,7 +1179,7 @@ function local(defineRoute) {
   return defineRoute("/").loader(() => "local").page(() => null);
 }
 export const route = defineRoute("/").page(() => null);`,
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).toContain('.loader(() => "local")');
@@ -1171,7 +1187,7 @@ export const route = defineRoute("/").page(() => null);`,
   });
 
   test("leaves unrelated code unchanged", () => {
-    const result = transformForClient("export const value = 1;", "module.ts");
+    const result = transformForClient("export const value = 1;", "module.ts", "dev");
 
     expect(result.code).toContain("value = 1");
     expect(result.code).not.toContain("import.meta.hot.accept");
@@ -1181,7 +1197,7 @@ export const route = defineRoute("/").page(() => null);`,
   test("supports CRLF source", () => {
     const result = transformForClient(
       'import { defineRoute } from "@teyik0/furin";\r\nexport const route = defineRoute("/").loader(() => ({})).page(() => null);\r\n',
-      "route.tsx"
+      "route.tsx", "dev"
     );
 
     expect(result.code).not.toContain(".loader(");
@@ -1190,14 +1206,14 @@ export const route = defineRoute("/").page(() => null);`,
 
   test("passes declaration files through", () => {
     const code = "declare module 'furin' { interface Route {} }";
-    expect(transformForClient(code, "furin-env.d.ts")).toEqual({
+    expect(transformForClient(code, "furin-env.d.ts", "dev")).toEqual({
       code,
       removedServerCode: false,
     });
   });
 
   test("throws on invalid source", () => {
-    expect(() => transformForClient("<<<invalid>>>", "bad.tsx")).toThrow();
+    expect(() => transformForClient("<<<invalid>>>", "bad.tsx", "dev")).toThrow();
   });
 });
 

@@ -21,7 +21,7 @@ afterEach(() => {
 describe("transformIsomorphicFunctions", () => {
   test("leaves unrelated client and server methods unchanged", () => {
     const source = 'export const value = api.server("production").client({ name: "browser" });';
-    expect(transformForClient(source, "helper.ts").code).toBe(source);
+    expect(transformForClient(source, "helper.ts", "dev").code).toBe(source);
   });
   test("selects the client implementation", () => {
     const result = transformIsomorphicFunctions(
@@ -203,7 +203,7 @@ describe("transformIsomorphicFunctions", () => {
           const serverMethod = "server" as const;
           export const getValue = createIsomorphicFn()[serverMethod](() => "SERVER_SECRET")["client"](() => "client");
         `,
-        "shared.ts"
+        "shared.ts", "dev"
     );
     expect(result.code).toContain("client");
     expect(result.code).not.toContain("SERVER_SECRET");
@@ -230,7 +230,7 @@ export const read = createIsomorphicFn().server(readServer).client(readClient);`
 
   test("the last environment implementation wins", () => {
     const result = transformForClient(`import { createIsomorphicFn } from "furin";
-      export const value = createIsomorphicFn().client(() => "first").client(() => "last");`, "shared.ts");
+      export const value = createIsomorphicFn().client(() => "first").client(() => "last");`, "shared.ts", "dev");
     expect(result.code).toContain("last");
     expect(result.code).not.toContain("first");
   });
@@ -239,14 +239,14 @@ export const read = createIsomorphicFn().server(readServer).client(readClient);`
     expect(() => transformForClient(`
       import { createIsomorphicFn } from "@teyik0/furin";
       export const getValue = createIsomorphicFn()[globalThis.method](() => "SERVER_SECRET").client(() => "public");
-    `, "shared.ts")).toThrow("static .server() and .client() methods");
+    `, "shared.ts", "dev")).toThrow("static .server() and .client() methods");
   });
 
   test.each([
     'let create = createIsomorphicFn; export const value = create().server(() => "SECRET");',
     'const factories = { create: createIsomorphicFn }; export const value = factories.create().server(() => "SECRET");',
   ])("rejects an opaque factory boundary: %s", (expression) => {
-    expect(() => transformForClient(`import { createIsomorphicFn } from "furin"; ${expression}`, "shared.ts"))
+    expect(() => transformForClient(`import { createIsomorphicFn } from "furin"; ${expression}`, "shared.ts", "dev"))
       .toThrow("statically resolvable");
   });
 
@@ -257,7 +257,7 @@ export const read = createIsomorphicFn().server(readServer).client(readClient);`
         static value() { return createIsomorphicFn().server(() => "local"); }
       };
     `;
-    expect(transformForClient(source, "shared.ts").code).toContain('createIsomorphicFn().server(() => "local")');
+    expect(transformForClient(source, "shared.ts", "dev").code).toContain('createIsomorphicFn().server(() => "local")');
   });
 
   test("rejects computed environment methods on a split builder", () => {
@@ -414,7 +414,7 @@ test("transformForClient applies the client isomorphic branch", () => {
         .server(() => readServerValue())
         .client(() => "client-value");
     `,
-    "shared.ts"
+    "shared.ts", "dev"
   );
 
   expect(result.code).toContain("client-value");

@@ -68,7 +68,7 @@ export const route = defineRoute("/page")
 }
 
 test("a route module is parsed once for the client", () => {
-  expect(parseCount(() => transformForClient(ROUTE, "page.tsx"))).toBe(1);
+  expect(parseCount(() => transformForClient(ROUTE, "page.tsx", "dev"))).toBe(1);
 });
 
 test("a module with nested isomorphic functions and factory aliases is parsed once", () => {
@@ -82,7 +82,7 @@ test("a module with nested isomorphic functions and factory aliases is parsed on
 test("a route module using clientModule and createIsomorphicFn is parsed once for the client", () => {
   const filename = clientModuleRoute();
   const source = readFileSync(filename, "utf8");
-  expect(parseCount(() => transformForClient(source, filename))).toBe(1);
+  expect(parseCount(() => transformForClient(source, filename, "dev"))).toBe(1);
 });
 
 const SPLIT_PAGE = `import { defineRoute } from "@teyik0/furin";

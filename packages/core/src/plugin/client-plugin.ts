@@ -47,7 +47,7 @@ function stripForMode(
   mode: ClientStripPluginOptions["mode"]
 ): { contents: string; loader: Bun.Loader } {
   try {
-    return stripServerCode(filePath, source);
+    return stripServerCode(filePath, source, mode);
   } catch (error) {
     if (mode === "build") {
       throw error;

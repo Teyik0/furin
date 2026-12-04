@@ -31,7 +31,15 @@ export function getHmrDataSignature(code: string, filename: string): string {
   return createHmrDataSignature(code, program, chains.serverStages, filename);
 }
 
-export function transformForClient(code: string, filename: string): TransformResult {
+/**
+ * `dev` also installs the HMR boundary of route modules; a production `build`
+ * would only ship it dead, after fingerprinting the route's server imports.
+ */
+export function transformForClient(
+  code: string,
+  filename: string,
+  mode: "dev" | "build"
+): TransformResult {
   const lang = detectLangFromPath(filename);
   if (lang === "dts") {
     return { code, removedServerCode: false };
@@ -53,7 +61,9 @@ export function transformForClient(code: string, filename: string): TransformRes
     pruneOrphanedCode(module, stripped.retained);
   }
   let hookSignature =
-    routeBindings.size > 0 ? collectClientHookSignature(code, program, chains.component) : null;
+    mode === "dev" && routeBindings.size > 0
+      ? collectClientHookSignature(code, program, chains.component)
+      : null;
   if (hookSignature && typeof hookSignature === "object" && !Array.isArray(hookSignature)) {
     const createElementBinding = unusedIdentifier(program, "__furinCreateElement");
     // On the first line: an added line would shift every stack frame of the module.
