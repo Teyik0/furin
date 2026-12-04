@@ -1,0 +1,21 @@
+apps/docs/src/content/docs/data-loading.mdx
+  s_ff29b5f0b0d117::t_50d7c8c8c6b91e 40-41
+apps/docs/src/content/docs/cli.mdx
+  s_ff29b5f0b0d117::t_50d7c8c8c6b91e 140-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b566897f304fc457ca189506397f22949c68868b",
+  "prompts": {},
+  "sessions": {
+    "s_ff29b5f0b0d117": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3256280d-74a4-4985-a117-87f5cbf47bec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
