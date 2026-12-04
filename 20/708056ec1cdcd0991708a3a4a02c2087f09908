@@ -1,0 +1,21 @@
+packages/core/src/server/sync/plugin.ts
+  s_d81d931b44c21c::t_7d3376874acb5a 177-179,245-248
+packages/core/tests/runtime/sync/atomic-lease.test.ts
+  s_d81d931b44c21c::t_44bade1d18fc38 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "20708056ec1cdcd0991708a3a4a02c2087f09908",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
