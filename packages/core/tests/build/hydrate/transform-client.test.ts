@@ -464,6 +464,20 @@ export const route = defineRoute("/")
     expect(result.code).toContain("users.map(");
   });
 
+  test("removes a class only a stripped loader used, with its server import", () => {
+    const result = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+import { db } from "../db.server";
+class Repo {
+  static all() { return db.all("PRIVATE_QUERY"); }
+}
+export const route = defineRoute("/").loader(() => ({ rows: Repo.all() })).page(() => null);`,
+      "route.jsx"
+    );
+    expect(result.code).not.toContain("PRIVATE_QUERY");
+    expect(result.code).not.toContain("db.server");
+  });
+
   test("keeps module bindings that were already unreferenced before stripping", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";

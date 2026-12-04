@@ -258,7 +258,10 @@ function moduleUnits(program: Program): Omit<ModuleUnit, "references">[] {
       }
       continue;
     }
-    const id = declaration?.type === "FunctionDeclaration" ? declaration.id : null;
+    const id =
+      declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration"
+        ? declaration.id
+        : null;
     units.push({
       declaration: null,
       exported,
