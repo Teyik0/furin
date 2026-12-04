@@ -4,6 +4,8 @@ import { hasShadowingDeclaration } from "./binding-scope.ts";
 import { importedName, localName, unwrapped } from "./module-bindings.ts";
 
 const REACT_COMPONENT_WRAPPERS = new Set(["forwardRef", "memo"]);
+/** Marks the call site of a custom hook imported from another module. */
+export const IMPORTED_HOOK_MARKER = "@import";
 const REACT_HOOK_NAME_RE = /^use[A-Z0-9]/;
 
 function calledHookName(call: CallExpression): string | null {
@@ -60,6 +62,25 @@ interface ImportedRouteComponent {
   end: number;
   expression: string;
   start: number;
+}
+
+/** `useX()` or `hooks.useX()` bound to an import from a module other than React. */
+function isImportedCustomHook(program: Program, call: CallExpression, ancestors: Node[]): boolean {
+  const callee = unwrapped(call.callee);
+  let object = callee;
+  while (object?.type === "MemberExpression") {
+    object = unwrapped(object.object);
+  }
+  return (
+    object?.type === "Identifier" &&
+    !hasShadowingDeclaration(object.name, ancestors) &&
+    program.body.some(
+      (statement) =>
+        statement.type === "ImportDeclaration" &&
+        statement.source.value !== "react" &&
+        statement.specifiers.some((specifier) => localName(specifier) === object.name)
+    )
+  );
 }
 
 function isImportedBinding(program: Program, name: string): boolean {
@@ -223,6 +244,9 @@ function collectFunctionHookSignature(
         visiting.add(hook);
         signature += `[${collectFunctionHookSignature(code, program, hook, visiting).join(",")}]`;
         visiting.delete(hook);
+      }
+      if (isImportedCustomHook(program, call, context.ancestors())) {
+        signature += IMPORTED_HOOK_MARKER;
       }
       hooks.push(signature);
     },

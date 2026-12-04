@@ -525,6 +525,46 @@ export const route = defineRoute("/").page(Page);`,
     expect(v2).not.toBe(v1);
   });
 
+  test("re-evaluating a route after an imported custom hook changed remounts its component", async () => {
+    const app = createTmpApp("cli-app");
+    const hot = { accept: () => undefined, data: {} };
+    Object.assign(globalThis, { __furinTestHot: hot });
+    try {
+      writeAppFile(app.path, "hooks.ts", "export function useCounter() { return 1; }");
+      const route = (text: string) => `import { defineRoute } from "@teyik0/furin";
+import { useCounter } from "./hooks";
+function Page() {
+  const c = useCounter();
+  return <output>${text}{c}</output>;
+}
+export const route = defineRoute("/").page(Page);`;
+      let evaluation = 0;
+      // Evaluates the module Bun would serve; the fake `import.meta.hot` keeps its `data`.
+      const signature = async (source: string): Promise<unknown> => {
+        evaluation += 1;
+        const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(
+          transformForClient(source, "route.tsx").code.replaceAll(
+            "import.meta.hot",
+            "globalThis.__furinTestHot"
+          )
+        );
+        writeAppFile(app.path, `route-${evaluation}.js`, code);
+        const module = await import(join(app.path, `route-${evaluation}.js`));
+        return module.route.component[Symbol.for("furin.hmr.hook-signature")];
+      };
+
+      const initial = await signature(route("v1"));
+      // Bun re-evaluates the unchanged route when a module it imports changes.
+      const afterHookEdit = await signature(route("v1"));
+      expect(afterHookEdit).not.toEqual(initial);
+      // A later component-only edit keeps the state of that remount.
+      expect(await signature(route("v2"))).toEqual(afterHookEdit);
+    } finally {
+      Reflect.deleteProperty(globalThis, "__furinTestHot");
+      app.cleanup();
+    }
+  });
+
   test("keeps the HMR data signature stable for component-only edits", () => {
     const transform = (componentMessage: string, loaderMessage: string) =>
       transformForClient(

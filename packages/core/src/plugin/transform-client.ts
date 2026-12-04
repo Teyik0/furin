@@ -1,7 +1,11 @@
 import { detectLangFromPath } from "../server/lang-detect.ts";
 import { pruneOrphanedCode } from "./dead-code-elimination.ts";
 import { createHmrDataSignature } from "./hmr-data-signature.ts";
-import { collectClientHookSignature, unusedIdentifier } from "./hmr-hook-signature.ts";
+import {
+  collectClientHookSignature,
+  IMPORTED_HOOK_MARKER,
+  unusedIdentifier,
+} from "./hmr-hook-signature.ts";
 import { parseModule } from "./module-transform.ts";
 import {
   analyzeRouteChains,
@@ -63,13 +67,30 @@ export function transformForClient(code: string, filename: string): TransformRes
   }
   if (routeBindings.size > 0 && hookSignature !== null) {
     const hmrDataSignature = createHmrDataSignature(code, program, chains.serverStages, filename);
-    const signatureValue = Array.isArray(hookSignature)
+    const importedHooks =
+      Array.isArray(hookSignature) &&
+      hookSignature.some((hook) => hook.includes(IMPORTED_HOOK_MARKER));
+    let signatureValue = Array.isArray(hookSignature)
       ? JSON.stringify(hookSignature)
       : 'route.component[Symbol.for("furin.hmr.hook-signature")] ?? [String(route.component)]';
+    if (importedHooks) {
+      signatureValue += '.concat("imports#" + import.meta.hot.data.furinHookGeneration)';
+    }
     source.append(`
 if (import.meta.hot && route?.component) {
   const previousDataSignature = ${JSON.stringify(hmrDataSignature)};
-  const previousSourceSignature = ${JSON.stringify(Bun.hash(code).toString(16))};
+  const previousSourceSignature = ${JSON.stringify(Bun.hash(code).toString(16))};${
+    importedHooks
+      ? `
+  // Bun re-evaluates an unchanged route when one of its imports changes, maybe
+  // the hooks of an imported custom hook: remount, and keep that across edits.
+  import.meta.hot.data.furinHookGeneration ??= 0;
+  if (import.meta.hot.data.furinSourceSignature === previousSourceSignature) {
+    import.meta.hot.data.furinHookGeneration += 1;
+  }
+  import.meta.hot.data.furinSourceSignature = previousSourceSignature;`
+      : ""
+  }
   Object.defineProperty(route, Symbol.for(${JSON.stringify(HMR_SOURCE_SIGNATURE)}), {
     configurable: true,
     value: previousSourceSignature,
