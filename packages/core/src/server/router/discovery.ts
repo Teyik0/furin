@@ -106,6 +106,7 @@ export function loadProdRoutes(ctx: CompileContext): {
 
     routes.push({
       layouts,
+      loaderKeysByLoader: meta?.loaderKeysByLoader,
       mode,
       page,
       path,

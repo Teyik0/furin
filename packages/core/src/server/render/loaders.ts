@@ -15,10 +15,10 @@ import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
 import {
   claimDeferredPromises,
   flattenSegments,
-  mergeParentData,
   NO_SEGMENT_DATA,
   type SegmentData,
   splitOneLoaderResult,
+  warnParentDataCollisions,
 } from "./loader-segments.ts";
 import { cacheMixedPublicLoader } from "./mixed-cache.ts";
 import { observeLoader } from "./observe-loader.ts";
@@ -77,19 +77,45 @@ export type LoaderResult =
       deferredPromises?: { [key: string]: Promise<unknown> };
     };
 
+/** An ancestor loader and the public field names it may return (`null`: unknown). */
+interface ParentProducer {
+  keys: readonly string[] | null;
+  result: Promise<RuntimeData>;
+}
+
+/**
+ * Resolves a parent field from its deepest producer, so a field waits only
+ * for the ancestors that may return it, not for every ancestor. Producers are
+ * walked deepest first and the first one that returns the key wins (deepest
+ * wins, as when layout results are merged). Without build-time keys every
+ * ancestor is a possible producer.
+ */
+async function resolveParentField(producers: readonly ParentProducer[], key: string) {
+  for (let index = producers.length - 1; index >= 0; index -= 1) {
+    const producer = producers[index];
+    if (producer && (producer.keys === null || producer.keys.includes(key))) {
+      // biome-ignore lint/performance/noAwaitInLoops: a shallower producer only matters when every deeper one lacks the key.
+      const data = await producer.result;
+      if (Object.hasOwn(data, key)) {
+        return data[key];
+      }
+    }
+  }
+}
+
 /**
  * Wraps the Elysia context so that any property NOT present on `ctx` is
- * returned as an individual `Promise<value>` resolved from the accumulated
- * parent data. Inherited request fields use their own promises, independent
- * of public parent loaders. Properties that ARE present on `ctx` (request,
- * params, set, …) are returned as-is.
+ * returned as an individual `Promise<value>` that settles as soon as the
+ * deepest ancestor able to return it settles. Inherited request fields use
+ * their own promises, independent of public parent loaders. Properties that
+ * ARE present on `ctx` (request, params, set, …) are returned as-is.
  *
  * A per-prop cache ensures the same Promise instance is returned on repeated
  * access of the same field (stable reference for Promise.all etc.).
  */
 function createLoaderCtx(
   ctx: RuntimeData,
-  accumulatedParentPromise: Promise<RuntimeData>,
+  producers: readonly ParentProducer[],
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
   onParentFieldAccess?: (key: string) => void
 ): RuntimeData {
@@ -121,7 +147,10 @@ function createLoaderCtx(
       onParentFieldAccess?.(prop);
       let entry = cache.get(prop);
       if (!entry) {
-        entry = accumulatedParentPromise.then((data) => data[prop]);
+        entry = resolveParentField(producers, prop);
+        // A loader may read a field it never awaits; the request still fails
+        // through the ancestor's own promise, so this one must not crash it.
+        entry.catch(() => undefined);
         cache.set(prop, entry);
       }
       return entry;
@@ -135,7 +164,8 @@ function startSegmentLoader(
   segment: RuntimeRoute | RuntimePage,
   index: number,
   label: string,
-  parent: Promise<RuntimeData>,
+  producers: readonly ParentProducer[],
+  publicProducers: readonly ParentProducer[],
   publicParent: Promise<RuntimeData>,
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
   ctxRecord: RuntimeData,
@@ -146,7 +176,7 @@ function startSegmentLoader(
   const parentFieldsRead = new Set<string>();
   const loaderCtx = createLoaderCtx(
     publicSegment ? publicCtxRecord : ctxRecord,
-    publicSegment ? publicParent : parent,
+    publicSegment ? publicProducers : producers,
     publicSegment ? undefined : inheritedRequestFields,
     publicSegment ? (key) => parentFieldsRead.add(key) : undefined
   );
@@ -241,14 +271,15 @@ async function runLoadersInternal(
 
     // All loaders in the chain start immediately. Each receives a Proxy where
     // parent-data fields are individually-awaitable Promises. The loader opts
-    // in to waiting by doing `await user` (or `Promise.all([user, org])`);
-    // if it never awaits a parent field it runs in full parallel.
-    let accumulatedParentPromise: Promise<RuntimeData> = Promise.resolve({});
+    // in to waiting by doing `await user` (or `Promise.all([user, org])`),
+    // which waits only for the ancestors that may return `user`; if it never
+    // awaits a parent field it runs in full parallel.
     let publicParentPromise: Promise<RuntimeData> = Promise.resolve({});
+    const producers: ParentProducer[] = [];
+    const publicProducers: ParentProducer[] = [];
 
     let loaderIndex = 0;
     for (const [routeIndex, r] of route.routeChain.entries()) {
-      const parentAccum = accumulatedParentPromise; // capture for closure
       const publicParent = publicParentPromise;
       const privateSegment = mixed && (r.mode ?? route.mode) === "ssr";
 
@@ -260,7 +291,8 @@ async function runLoadersInternal(
           r,
           index,
           `layout:${loaderIndex}`,
-          parentAccum,
+          [...producers],
+          [...publicProducers],
           publicParent,
           requestFields?.fieldsByLoader[routeIndex - 1],
           ctxRecord,
@@ -269,21 +301,13 @@ async function runLoadersInternal(
         );
         loaderIndex += 1;
         loaderMap.set(r, loaderPromise);
-
-        // Accumulate: previous ancestors + this loader's result.
-        // A void .catch() suppresses the "unhandled rejection" warning that
-        // fires when a sibling or child loader throws — but unlike `.catch(
-        // () => ({}))` it does NOT resolve the promise, so child loaders'
-        // field-accesses via createLoaderCtx still receive the rejection
-        // instead of silently resolving to undefined. The real rejection is
-        // re-thrown by the Promise.all below.
-        accumulatedParentPromise = Promise.all([parentAccum, loaderPromise]).then(([acc, own]) =>
-          mergeParentData(acc, own, ctx.path)
-        );
-        accumulatedParentPromise.catch(() => {
-          /* suppress unhandled-rejection warning */
-        });
+        const producer = {
+          keys: route.loaderKeysByLoader?.[routeIndex] ?? null,
+          result: loaderPromise,
+        };
+        producers.push(producer);
         if (mixed && !privateSegment) {
+          publicProducers.push(producer);
           publicParentPromise = Promise.all([publicParent, loaderPromise]).then(([acc, own]) => ({
             ...acc,
             ...own,
@@ -303,7 +327,8 @@ async function runLoadersInternal(
           route.page,
           route.routeChain.length,
           "page",
-          accumulatedParentPromise,
+          producers,
+          publicProducers,
           publicParentPromise,
           requestFields?.fields,
           ctxRecord,
@@ -319,6 +344,7 @@ async function runLoadersInternal(
       ...route.routeChain.map((entry) => loaderMap.get(entry)),
     ]);
     await requestFields?.noFieldCompletion;
+    warnParentDataCollisions(chainResults, ctx.path);
     const headers: Record<string, string> = {};
     Object.assign(headers, ctx.set.headers);
 

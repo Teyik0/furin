@@ -91,6 +91,7 @@ export interface CompileContext {
     {
       /** Layouts wrapping the page, shallow → deep, from the route manifest. */
       layouts: Array<{ path: string; pattern: string }>;
+      loaderKeysByLoader?: (string[] | null)[];
       requestKeys?: string[];
       requestKeysByLoader?: string[][];
       segmentBoundaries: Array<{

@@ -42,6 +42,42 @@ function warnings(event: WideEvent): string[] {
   return logs.filter((log) => log.level === "warn").map((log) => log.message);
 }
 
+describe("runLoaders parent fields", () => {
+  test("a parent field resolves once its last possible producer settles", async () => {
+    const slowLayout = Promise.withResolvers<void>();
+    let pageSawUser: unknown;
+    const route = {
+      loaderKeysByLoader: [["user"], ["org"]],
+      mode: "ssr",
+      page: {
+        loader: async ({ user }: { user: Promise<string> }) => {
+          pageSawUser = await user;
+          return {};
+        },
+      },
+      path: "/waterfall.tsx",
+      pattern: "/waterfall",
+      routeChain: [
+        { __type: "FURIN_ROUTE", loader: () => ({ user: "ada" }) },
+        {
+          __type: "FURIN_ROUTE",
+          loader: async () => {
+            await slowLayout.promise;
+            return { org: "acme" };
+          },
+        },
+      ],
+      segmentBoundaries: [],
+    } as unknown as ResolvedRoute;
+
+    const result = runLoaders(route, createMockLoaderContext({ path: "/waterfall" }));
+    await Bun.sleep(0);
+    expect(pageSawUser).toBe("ada");
+    slowLayout.resolve();
+    expect((await result).type).toBe("data");
+  });
+});
+
 describe("runLoaders requestLoader", () => {
   test("rejects request fields shadowed by the SSR loader context", async () => {
     const route = {

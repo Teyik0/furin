@@ -155,15 +155,23 @@ export function flattenSegments(
   return { allDeferred, allSync, matches };
 }
 
-export function mergeParentData(parent: RuntimeData, own: RuntimeData, path: string): RuntimeData {
-  if (isDevelopment()) {
-    for (const key of Object.keys(own)) {
-      if (Object.hasOwn(parent, key)) {
+/** Warns in development when a deeper layout loader overwrites an ancestor's field. */
+export function warnParentDataCollisions(
+  chainResults: (RuntimeData | undefined)[],
+  path: string
+): void {
+  if (!isDevelopment()) {
+    return;
+  }
+  const seen = new Set<string>();
+  for (const result of chainResults) {
+    for (const key of Object.keys(result ?? {})) {
+      if (seen.has(key)) {
         getLogger().warn(
           `[furin] Loader data collision on "${key}" for ${path}: a deeper loader overwrites the value inherited from its layout chain (deepest wins).`
         );
       }
+      seen.add(key);
     }
   }
-  return { ...parent, ...own };
 }
