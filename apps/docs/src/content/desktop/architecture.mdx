@@ -17,6 +17,8 @@ Packaged-app startup is fail-closed, in this order:
 3. Install session guards, await Elysia `app.modules`, and run every `.onStart()` hook.
 4. Create the main window with the original SDK constructor once Elysia's successful listen callback fires.
 
+The generated bootstrap carries its mode as a literal. A packaged app never reads the development variables (`FURIN_DESKTOP_DEV`, `FURIN_DESKTOP_CHANNEL`, `FURIN_NATIVE_TEST_SCRIPT`) from its launch environment, and a restart relaunches with the same configured data directory, like Electron's fuses for packaged apps.
+
 In development, Furin's hot worker starts the backend first; the native shell then connects, loads the native entrypoint and opens the main window. No window opens after a failed or cancelled startup, and the host's `open()` throws before readiness (so `desktop.open()` rejects) instead of queueing a promise that could deadlock initialization.
 
 Quit/restart/update behavior is coordinated around the backend:
