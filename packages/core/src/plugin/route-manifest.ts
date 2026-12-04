@@ -135,23 +135,33 @@ function tanstackSegment(raw: string, sourcePath: string): Segment {
   if (raw === "$") {
     return { raw, type: "splat" };
   }
-  if (raw.startsWith("{-$") && raw.endsWith("}")) {
+  // `posts_` and `$postId_` leave their layout: same URL segment, different id.
+  const unnested = raw.endsWith("_") ? raw.slice(0, -1) : raw;
+  if (unnested.startsWith("{-$") && unnested.endsWith("}")) {
     return {
-      name: paramName(raw.slice(3, -1), raw, sourcePath),
+      name: paramName(unnested.slice(3, -1), raw, sourcePath),
       optional: true,
       raw,
       type: "param",
     };
   }
-  if (raw.startsWith("$")) {
-    return { name: paramName(raw.slice(1), raw, sourcePath), optional: false, raw, type: "param" };
+  if (unnested.replace(BRACKET_ESCAPE, "").includes("{")) {
+    throw new Error(
+      `[furin] ${sourcePath}: path param prefixes, suffixes and {$name} are not supported. Use $name for a param or {-$name} for an optional one.`
+    );
+  }
+  if (unnested.startsWith("$")) {
+    return {
+      name: paramName(unnested.slice(1), raw, sourcePath),
+      optional: false,
+      raw,
+      type: "param",
+    };
   }
   if (raw.startsWith("_")) {
     return { raw, type: "pathless" };
   }
-  // `posts_` leaves the `posts` layout: same URL segment, different id.
-  const value = (raw.endsWith("_") ? raw.slice(0, -1) : raw).replace(BRACKET_ESCAPE, "$1");
-  return { raw, type: "static", value };
+  return { raw, type: "static", value: unnested.replace(BRACKET_ESCAPE, "$1") };
 }
 
 /** A TanStack route file: `index`, `route` and flat `a.$b` names under `segments`. */
@@ -160,6 +170,11 @@ function tanstackCandidate(base: string, segments: Segment[], sourcePath: string
   const last = tokens.at(-1);
   const index = last === "index";
   const routeFile = last === "route";
+  if (last === "lazy" && tokens.length > 1) {
+    throw new Error(
+      `[furin] ${sourcePath}: .lazy route files are not supported. Furin already loads each route file on demand: move its component into ${tokens.slice(0, -1).join(".")}${extname(sourcePath)}.`
+    );
+  }
   const own = (index || routeFile ? tokens.slice(0, -1) : tokens).map((token) =>
     tanstackSegment(token, sourcePath)
   );

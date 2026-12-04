@@ -91,7 +91,9 @@ src/routes/
 └── -components/                 → private, ignored
 ```
 
-Dots in a file name nest like directories: `posts.$postId.edit.tsx` and `posts/$postId/edit.tsx` are the same route. Brackets escape a dot: `script[.]js.tsx` serves `/script.js`. A file with the same name as a directory, such as `settings.tsx` next to `settings/`, or with a flat child such as `posts.tsx` next to `posts.index.tsx`, is that directory's layout. A file prefixed with `_` is a pathless layout: it wraps the routes below it without adding a URL segment. A segment suffixed with `_`, such as `posts_`, keeps its URL segment but leaves the `posts` layout.
+Dots in a file name nest like directories: `posts.$postId.edit.tsx` and `posts/$postId/edit.tsx` are the same route. Brackets escape a dot: `script[.]js.tsx` serves `/script.js`. A file with the same name as a directory, such as `settings.tsx` next to `settings/`, or with a flat child such as `posts.tsx` next to `posts.index.tsx`, is that directory's layout. A file prefixed with `_` is a pathless layout: it wraps the routes below it without adding a URL segment. A segment suffixed with `_`, such as `posts_` or `$postId_`, keeps its URL segment but leaves the `posts` or `$postId` layout; `$postId_` still reads `params.postId`.
+
+Furin supports `$name` and `{-$name}` params only: a segment with a param prefix or suffix (`post-{$id}`, `{$id}.json`) or `{$name}` fails the scan. `.lazy` route files fail it too: Furin already loads each route file on demand, so keep the component in the route file.
 
 `error.tsx` and `not-found.tsx` are ordinary routes in this style (`/error`, `/not-found`). Declare boundaries with [`.error()` and `.notFound()`](/docs/error-handling). A top-level `route.tsx` is rejected: the root document lives in `__root.tsx`.
 

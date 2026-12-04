@@ -111,6 +111,41 @@ describe("tanstack style", () => {
     });
   });
 
+  test("a trailing underscore on a param leaves the param layout and keeps the param name", () => {
+    touch("__root.tsx", "posts.$id.tsx", "posts.$id.index.tsx", "posts.$id_.edit.tsx");
+    const manifest = scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" });
+    expect(
+      manifest.routes
+        .filter((route) => route.id === "/posts/$id_/edit")
+        .map(({ params, parentPath, pattern }) => ({ params, parentPath, pattern }))
+    ).toEqual([
+      {
+        params: [{ name: "id", optional: false }],
+        parentPath: undefined,
+        pattern: "/posts/:id/edit",
+      },
+    ]);
+  });
+
+  test.each([
+    "files.{$id}.json.tsx",
+    "posts.post-{$id}.tsx",
+    "posts.{-$id}[.]txt.tsx",
+    "{$id}/index.tsx",
+  ])("a brace param other than {-$name} is rejected: %s", (file) => {
+    touch("__root.tsx", file);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
+      "path param prefixes, suffixes and {$name} are not supported. Use $name for a param or {-$name} for an optional one."
+    );
+  });
+
+  test("a .lazy route file is rejected", () => {
+    touch("__root.tsx", "posts.tsx", "posts.lazy.tsx");
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
+      `[furin] ${pagesDir}/posts.lazy.tsx: .lazy route files are not supported. Furin already loads each route file on demand: move its component into posts.tsx.`
+    );
+  });
+
   test("optional params, splats, groups and escapes", () => {
     touch(
       "__root.tsx",
