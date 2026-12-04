@@ -1,0 +1,21 @@
+packages/core/src/client/query-store.ts
+  s_c14d736db05acc::t_fe80151d78b422 770-773,776-778
+packages/core/tests/rendering/ssr/query-handoff.test.tsx
+  s_c14d736db05acc::t_b5bb72382ad32e 469-514
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22713b948c343b09aab0f607886957682924ef31",
+  "prompts": {},
+  "sessions": {
+    "s_c14d736db05acc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61a47cc3-dcdd-47bd-88d5-75f06fedabd0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
