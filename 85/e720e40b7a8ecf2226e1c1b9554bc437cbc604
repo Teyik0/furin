@@ -1,0 +1,39 @@
+packages/core/src/server/cache/single-flight.ts
+  s_82a041469b9915::t_5b1bac855fd14b 1-21
+packages/core/tests/runtime/cache/page-cache-adapter.test.ts
+  s_82a041469b9915::t_d670b353935cd0 5,196-209
+  s_82a041469b9915::t_0c87f8b412817f 210
+packages/core/src/server/render/ssg.ts
+  s_82a041469b9915::t_c8b8178a74409f 12,17,242-253
+packages/core/src/server/render/mixed-cache.ts
+  s_82a041469b9915::t_903d19632807eb 23,289,364-365,368-369
+  s_82a041469b9915::t_77ad014e0259a2 256-266,270-271,279-288,290-295,352-363,366,370-371
+  s_82a041469b9915::t_434fd8800e4835 367
+packages/core/src/server/cache/page-cache.ts
+  s_82a041469b9915::t_4e1cb653aea0a0 71-72,75-76
+packages/core/tests/rendering/ssr/query-loaders.test.tsx
+  s_82a041469b9915::t_66ad798997c9be 289-328
+packages/core/src/server/render/isr.ts
+  s_82a041469b9915::t_b37ac44ecd69fd 16,21,462-482,486-504,506-508,510-511,513-523
+  s_82a041469b9915::t_5e9a8192f13ac8 483-485
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_82a041469b9915::t_cd47f18a4904fc 123-138,142-144
+  s_82a041469b9915::t_08392ba38f973f 145-160,164-166
+  s_82a041469b9915::t_89c46bf286afde 139-141,161-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "85e720e40b7a8ecf2226e1c1b9554bc437cbc604",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
