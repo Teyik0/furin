@@ -1,0 +1,24 @@
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_1b423f95f8edfd::t_b3eba840df236e 453-466
+packages/core/src/plugin/dead-code-elimination.ts
+  s_1b423f95f8edfd::t_3fc706f8d96ee4 14,166-168,170-172,175,181
+  s_1b423f95f8edfd::t_f939073eaea178 53,119-130,136,140,145,169,178-180,182-195,198,201-205,207,211-222,277,279
+packages/core/src/plugin/strip-server-stages.ts
+  s_1b423f95f8edfd::t_f939073eaea178 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3b4ad8ff4b3aad96742175f6bca30c3b68d2dd5",
+  "prompts": {},
+  "sessions": {
+    "s_1b423f95f8edfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d424f51-a1fa-4f62-a41f-0dfc8ddf26f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
