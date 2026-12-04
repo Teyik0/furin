@@ -1,0 +1,23 @@
+packages/core/tests/dev/hmr/deferred-page.fixture.ts
+  s_1fce2af8afec41::t_74afabda3192b5 128
+packages/core/tests/dev/hmr/dev-route-rebuild.test.ts
+  s_1fce2af8afec41::t_54a23e04a53f15 43,49,55,61,79
+packages/core/tests/contract/loader-request-context.type.test.ts
+  s_1fce2af8afec41::t_3125c32c4dd66b 35-36,52-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7d3d47417ce83a7732c2cebb0c1e3abe2d63be0a",
+  "prompts": {},
+  "sessions": {
+    "s_1fce2af8afec41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b3827c6-cb5a-479a-8e59-484f4babb61e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
