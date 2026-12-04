@@ -1,0 +1,27 @@
+packages/core/src/server/render/ppr-document.ts
+  s_b84791508ec15f::t_9d19003854b4c4 26-27,264,271,273
+packages/core/src/server/render/ssr.ts
+  s_b84791508ec15f::t_9d19003854b4c4 119,151
+packages/core/src/server/render/ssr-transport.ts
+  s_b84791508ec15f::t_d7ad3963bcf80e 44-89,92-97,106,108-109,117-118,121-124,126-130,132-135,137,140,142
+packages/core/tests/rendering/ssr/document-stream-bytes.test.tsx
+  s_b84791508ec15f::t_9e6e6eb4b36b60 1-10,14-19,21-25,27-29,31-65
+  s_b84791508ec15f::t_4ff64f18182631 11-13,20,26,30
+  s_b84791508ec15f::t_d7837631dcaf20 66-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "db5bd20587b5fbc6d9a7679d9a25a29780edf973",
+  "prompts": {},
+  "sessions": {
+    "s_b84791508ec15f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59b99744-ce78-441a-8c3c-7f684b578915",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
