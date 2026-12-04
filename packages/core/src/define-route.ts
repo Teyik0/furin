@@ -28,6 +28,13 @@ export interface FurinNativeRouteContext {
  */
 export type FurinRouteKey = object | string;
 
+/**
+ * `furin({ beforeHandle })`: runs before every page document and navigation
+ * data request of a mount, before loaders and the page cache. A returned
+ * value (a redirect, a status) answers the request instead.
+ */
+export type FurinPageGuard = (context: Context) => unknown;
+
 /** Page input that failed validation, rendered through the route's boundaries. */
 export type InvalidPageInput = "params" | "query";
 

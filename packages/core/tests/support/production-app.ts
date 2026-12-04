@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
-import { furin } from "../../src/furin.ts";
+import { type FurinOptions, furin } from "../../src/furin.ts";
 import type { RouteInstanceSpec } from "../../src/plugin/route-manifest.ts";
 import { materializedRouteModuleSource } from "../../src/plugin/route-registry.ts";
 import type { PageCacheAdapter } from "../../src/server/cache/page-cache.ts";
@@ -94,11 +94,19 @@ async function mount(
   context: CompileContext,
   pagesDir: string,
   pageCache: PageCacheAdapter | undefined,
-  sync: FurinSyncOption | undefined
+  sync: FurinSyncOption | undefined,
+  beforeHandle: FurinOptions["beforeHandle"]
 ): Promise<MountedApp> {
   __setCompileContext(context);
   const app = new Elysia().use(
-    await furin({ pageCache, pagesDir, prefix: context.prefix, style: "tanstack", sync })
+    await furin({
+      beforeHandle,
+      pageCache,
+      pagesDir,
+      prefix: context.prefix,
+      style: "tanstack",
+      sync,
+    })
   );
   // Furin stores pagesDir with POSIX separators on every platform.
   const instance = allInstances().find(
@@ -154,7 +162,8 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
     },
     pagesDir,
     options.pageCache,
-    options.sync
+    options.sync,
+    undefined
   );
 }
 
@@ -164,7 +173,8 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
  */
 export async function mountProductionPages(
   instance: RouteInstanceSpec,
-  buildId: string
+  buildId: string,
+  beforeHandle?: FurinOptions["beforeHandle"]
 ): Promise<MountedApp> {
   const { root, routes } = await scanPages(instance);
   const paths = new Set<string | undefined>([root.path]);
@@ -219,6 +229,7 @@ export async function mountProductionPages(
     },
     root.path.slice(0, root.path.lastIndexOf("/")),
     undefined,
-    undefined
+    undefined,
+    beforeHandle
   );
 }

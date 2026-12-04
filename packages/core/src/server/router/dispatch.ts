@@ -2,6 +2,7 @@ import type { AnyElysia, Context } from "elysia";
 import { toLogical } from "../../client/router/link-utils.ts";
 import type {
   FurinNativeRouteContext,
+  FurinPageGuard,
   FurinRouteDispatcher,
   FurinRouteKey,
   InvalidPageInput,
@@ -115,6 +116,12 @@ export interface RuntimeRoutes {
 }
 
 const runtimeRoutes = new WeakMap<FurinInstance, RuntimeRoutes>();
+const pageGuards = new WeakMap<FurinInstance, FurinPageGuard>();
+
+/** `furin({ beforeHandle })`: runs before each page render of the runtime. */
+export function bindPageGuard(instance: FurinInstance, guard: FurinPageGuard): void {
+  pageGuards.set(instance, guard);
+}
 
 export function bindRuntimeRoutes(instance: FurinInstance, routes: RuntimeRoutes): void {
   runtimeRoutes.set(instance, routes);
@@ -141,16 +148,18 @@ export function isFurinPageRequest(request: Request, prefix: string): boolean {
     return false;
   }
   const path = pathname.slice(mountPrefix.length) || "/";
-  if (
+  return !isFurinAssetPath(path) && routes.matches(path);
+}
+
+/** Paths Furin reserves for its assets and endpoints: never a page, even a catch-all. */
+function isFurinAssetPath(path: string): boolean {
+  return (
     path.startsWith("/_client/") ||
     path.startsWith("/_furin/") ||
     path.startsWith("/_bun_hmr_entry") ||
     path.startsWith("/public/") ||
     path === "/favicon.ico"
-  ) {
-    return false;
-  }
-  return routes.matches(path);
+  );
 }
 
 /**
@@ -289,6 +298,12 @@ export function createRouteRenderer(
     params: { [key: string]: unknown },
     paramsValidated: boolean
   ): Promise<unknown> => {
+    // Every page render, native or through the not-found path (root
+    // catch-alls, pages added in development), passes the guard first.
+    const answer = await pageGuards.get(instance)?.(context as unknown as Context);
+    if (answer !== undefined) {
+      return answer;
+    }
     const requestUrl = new URL(context.request.url);
     const logicalPath = toLogical(requestUrl.pathname, prefix);
     const parsedParams = paramsValidated
@@ -320,9 +335,10 @@ export function createRouteRenderer(
 
   const notFound = (context: FurinNativeRouteContext): Promise<unknown> => {
     const { request } = context;
+    const path = toLogical(new URL(request.url).pathname, prefix);
     const matched =
-      request.method === "GET" || request.method === "HEAD"
-        ? matchRoute(toLogical(new URL(request.url).pathname, prefix))
+      (request.method === "GET" || request.method === "HEAD") && !isFurinAssetPath(path)
+        ? matchRoute(path)
         : null;
     if (matched && ports.routes.has(matched.route)) {
       return render(context, matched.route, matched.params, false);

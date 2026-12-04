@@ -83,6 +83,9 @@ export const route = defineRoute("/dashboard/settings")
 
 If the child does not read a parent field, its work stays parallel. Layout results are merged from root to leaf and the page result is applied last. Reusing a key overwrites the parent value; development logs a collision, so prefer unique field names.
 
+> [!WARNING]
+> **A layout loader is not a guard.** Loaders run in parallel, so a page loader starts before its layout's loader decides to `redirect()` or throw. The response is still the layout's redirect, but the page loader has already run: its queries, upstream calls and side effects happened for a request the layout rejected. Guard a subtree with an Elysia hook before the Furin mount instead (`beforeHandle`, or `furin({ beforeHandle })` for pages only, see [Guarding pages](/docs/api-routes#guarding-pages)): it runs before every loader of the chain, for documents and SPA navigation data alike, and authorize sensitive loaders and APIs directly.
+
 ## Loader Context
 
 For SSR routes, `loader()` receives the Elysia context plus typed route values and ancestor promises:
