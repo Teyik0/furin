@@ -1,0 +1,23 @@
+packages/core/src/shared/invalidation-header.ts
+  s_82a041469b9915::t_b56632c4461158 35-41,43-46
+packages/core/tests/runtime/invalidation/auto-invalidate.test.ts
+  s_82a041469b9915::t_2cbe341ae57d9e 315-331
+apps/docs/src/content/docs/caching.mdx
+  s_82a041469b9915::t_b3a8c1a13418ca 222-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df50f44bffc3eae38d1f0058eb3d1b54c953831c",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
