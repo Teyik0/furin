@@ -1,13 +1,11 @@
 import type { Context } from "elysia";
 import { resume } from "react-dom/server.edge";
 import { prerender } from "react-dom/static.edge";
-import { computeErrorDigest } from "../../shared/digest.ts";
 import { physicalPath } from "../../shared/prefix.ts";
 import { parseRouteFrameLines, serializeRouteFrames } from "../../shared/route-frame.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
-import { getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
@@ -21,6 +19,7 @@ import {
 } from "./loaders.ts";
 import { isPprResumeState, type PprResumeState } from "./ppr-request.ts";
 import { assertDeferredModeAllowed, prepareRender } from "./prepare-render.ts";
+import { reportRenderError } from "./react-stream.ts";
 import { withRequestLoaderData } from "./request-loaders.ts";
 import {
   buildSsrTransportScripts,
@@ -253,10 +252,7 @@ export async function resumePprDocument(
     if (artifact.state.postponed !== null) {
       const stream = await resume(tree, structuredClone(artifact.state.postponed), {
         nonce,
-        onError: (error) => {
-          getLogger().error(error instanceof Error ? error : new Error(String(error)));
-          return computeErrorDigest(error);
-        },
+        onError: (error) => reportRenderError(error, ctx.request.signal),
         signal: ctx.request.signal,
       });
       reader = stream.getReader();

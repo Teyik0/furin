@@ -66,7 +66,7 @@ export const route = defineRoute("/blog")
 | `error.status` | HTTP status; thrown Responses and Eden problems retain their status, while other errors become `500` |
 | `reset()` | Clears the client boundary and reloads the current route; it is a no-op during server rendering |
 
-Thrown `Error` messages are not exposed directly. Ordinary failures become `Something went wrong`; the complete error and matching digest stay in server logs. A deliberately thrown `Response` may supply a public body and status. Throwing an Eden error whose value is an Elysia Problem Detail preserves its HTTP status and uses the problem's `detail` (or `title`) as the public message:
+Thrown `Error` messages are not exposed directly. Ordinary failures become `Something went wrong`; the complete error and matching digest stay in server logs. This includes an error thrown inside a `<Suspense>` boundary after the page shell has streamed: Furin logs it on the request logger and React sends the same digest to the client. A deliberately thrown `Response` may supply a public body and status. Throwing an Eden error whose value is an Elysia Problem Detail preserves its HTTP status and uses the problem's `detail` (or `title`) as the public message:
 
 ```ts
 const { data: content, error } = await api().content.get();
