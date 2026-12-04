@@ -197,6 +197,8 @@ export const route = defineRootRoute()
 
 `header` is typed from the loader, so `<CompositeComponent>` checks the slots it receives against the props declared on `createCompositeComponent()`. `UserMenu` here is an ordinary component of the layout: it is rendered in the slot, not sent through Flight.
 
+Every prop of a composite is a slot: on the server it is a placeholder the browser fills in, never the value the layout passes later. Props other than `children` must therefore be render functions or components; a data prop such as `isAdmin: boolean` is a type error, because the server would see a function and `isAdmin ? <Secret /> : null` would always send `<Secret />`. Read data in the loader and close over it instead. In development, reading a slot as a string or number throws.
+
 Furin's `Link` already declares this client boundary. It keeps its router context and SPA navigation when rendered through Flight. Props passed from a server tree to a client component must be serializable by React; event handlers belong inside the client component.
 
 Server trees may be `async` and may call the hooks React allows in Server Components (`use`, `useId`, `useMemo`, `useCallback`) from `react`. Import `cache` from `@teyik0/furin/rsc` instead of `react`: the server runs the app's ordinary React build, whose `cache()` never dedupes. Furin's `cache()` shares results within one server render and calls the function directly anywhere else.

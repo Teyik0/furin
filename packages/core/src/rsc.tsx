@@ -9,7 +9,7 @@ import {
   decodeFlightBytes,
   type RenderableServerComponent,
 } from "./rsc/shared.tsx";
-import { type CompositePropsWithSupportedChildren, createSlotProxy } from "./rsc/slot-proxy.ts";
+import { type CompositeProps, createSlotProxy } from "./rsc/slot-proxy.ts";
 import { RSC_SOURCE } from "./rsc/symbols.ts";
 
 installClientCodec();
@@ -42,10 +42,10 @@ export async function renderServerComponent<TNode extends ReactNode>(
   });
 }
 
-export async function createCompositeComponent<TProps extends object>(
-  component: (props: CompositePropsWithSupportedChildren<TProps>) => ReactNode | Promise<ReactNode>
+export async function createCompositeComponent<TProps extends object & CompositeProps<TProps>>(
+  component: (props: TProps) => ReactNode | Promise<ReactNode>
 ): Promise<CompositeComponentSource<TProps>> {
-  const proxy = createSlotProxy<CompositePropsWithSupportedChildren<TProps>>();
+  const proxy = createSlotProxy<TProps>();
   function CompositeServerTree(): ReactNode | Promise<ReactNode> {
     return component(proxy);
   }
