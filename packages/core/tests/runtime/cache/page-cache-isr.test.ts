@@ -520,6 +520,105 @@ test("ISR renders fresh with no-store when the shared cache is unavailable", asy
   expect(ctx.set.headers["cache-control"]).toBe("no-store");
 });
 
+test("a page cache that stops answering degrades to a fresh no-store render quickly", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  const hang = (): Promise<never> => new Promise<never>(() => undefined);
+  const instance = createInstance("", "/hung-cache/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    acquire: hang,
+    commit: hang,
+    invalidate: hang,
+    read: hang,
+    release: hang,
+  });
+  const ctx = createContext("/isr-page");
+  const started = performance.now();
+  try {
+    const html = await withInstance(instance, () =>
+      handleISR(matched, ctx, result.root, instance.buildId)
+    );
+    expect(html).toContain("ISR Page");
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(ctx.set.headers["cache-control"]).toBe("no-store");
+}, 5000);
+
+test("a failing page cache is skipped after repeated failures", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  let calls = 0;
+  const unavailable = (): Promise<never> => {
+    calls += 1;
+    return Promise.reject(new Error("cache unavailable"));
+  };
+  const instance = createInstance("", "/failing-cache/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    acquire: unavailable,
+    commit: unavailable,
+    invalidate: unavailable,
+    read: unavailable,
+    release: unavailable,
+  });
+  try {
+    for (let request = 0; request < 10; request += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each request must observe the previous failures.
+      await withInstance(instance, () =>
+        handleISR(matched, createContext("/isr-page"), result.root, instance.buildId)
+      );
+    }
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+
+  expect(calls).toBe(3);
+});
+
+test("a lease granted after the request gave up is released", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  const memory = createMemoryPageCache();
+  const released = Promise.withResolvers<void>();
+  const instance = createInstance("", "/late-lease/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    ...memory,
+    acquire: async (input) => {
+      await Bun.sleep(400);
+      return memory.acquire(input);
+    },
+    release: async (input) => {
+      await memory.release(input);
+      released.resolve();
+    },
+  });
+  try {
+    await withInstance(instance, () =>
+      handleISR(matched, createContext("/isr-page"), result.root, instance.buildId)
+    );
+    await released.promise;
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+});
+
 test("concurrent ISR misses share one render", (done) => {
   const scenario = runConcurrentISRMisses();
   scenario.then(() => done(), done);

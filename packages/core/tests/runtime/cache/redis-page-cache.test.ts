@@ -21,6 +21,31 @@ describe("Redis page cache validation", () => {
   });
 });
 
+test("reconnects a Redis client that stopped reconnecting on its own", async () => {
+  let connects = 0;
+  // Bun's client fails every command once it reaches `maxRetries`, until `connect()` is called.
+  const client = {
+    connect: () => {
+      connects += 1;
+      return Promise.reject(new Error("Connection refused"));
+    },
+    connected: false,
+    send: () => Promise.reject(new Error("Connection has failed")),
+  } as unknown as RedisClient;
+  const cache = redisPageCache({ client, namespace: "reconnect" });
+  const identity: PageCacheIdentity = {
+    buildId: "build-a",
+    key: "/posts",
+    mode: "isr",
+    path: "/posts",
+    scope: "",
+    tags: [],
+  };
+
+  await expect(cache.read(identity)).rejects.toThrow("Connection has failed");
+  expect(connects).toBe(1);
+});
+
 const redisUrl = process.env.FURIN_PAGE_CACHE_REDIS_URL;
 const describeWithRedis = redisUrl === undefined ? describe.skip : describe;
 

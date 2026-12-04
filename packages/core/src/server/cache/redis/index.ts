@@ -168,7 +168,7 @@ class RedisPageCache implements PageCacheAdapter {
       this.leasesKey(identity.scope),
       ...[...new Set(identity.tags)].map((tag) => this.tagLeasesKey(identity.scope, tag)),
     ];
-    const raw = await this.client.send("EVAL", [
+    const raw = await this.eval([
       ACQUIRE_PAGE_CACHE_LEASE_SCRIPT,
       String(keys.length),
       ...keys,
@@ -218,7 +218,7 @@ class RedisPageCache implements PageCacheAdapter {
       this.leasesKey(identity.scope),
       ...tagKeys,
     ];
-    const result = await this.client.send("EVAL", [
+    const result = await this.eval([
       COMMIT_PAGE_CACHE_ENTRY_SCRIPT,
       String(keys.length),
       ...keys,
@@ -242,7 +242,7 @@ class RedisPageCache implements PageCacheAdapter {
       const encoded = `"path":${JSON.stringify(path)}`;
       const memberPath = input.type === "page" ? encoded : encoded.slice(0, -1);
       const result = stringArrayResult(
-        await this.client.send("EVAL", [
+        await this.eval([
           INVALIDATE_PAGE_CACHE_PATH_SCRIPT,
           "3",
           this.versionsKey(input.scope),
@@ -270,7 +270,7 @@ class RedisPageCache implements PageCacheAdapter {
       ...tags.map((tag) => this.tagLeasesKey(input.scope, tag)),
     ];
     const result = stringArrayResult(
-      await this.client.send("EVAL", [
+      await this.eval([
         INVALIDATE_PAGE_CACHE_TAGS_SCRIPT,
         String(keys.length),
         ...keys,
@@ -283,7 +283,7 @@ class RedisPageCache implements PageCacheAdapter {
   }
 
   async read(identity: PageCacheIdentity): Promise<PageCacheEntry | null> {
-    const raw = await this.client.send("EVAL", [
+    const raw = await this.eval([
       READ_PAGE_CACHE_ENTRY_SCRIPT,
       "2",
       this.entryKey(identity),
@@ -302,7 +302,7 @@ class RedisPageCache implements PageCacheAdapter {
     identity: PageCacheIdentity;
     lease: PageCacheLease;
   }): Promise<void> {
-    await this.client.send("EVAL", [
+    await this.eval([
       RELEASE_PAGE_CACHE_LEASE_SCRIPT,
       "2",
       this.leaseKey(identity),
@@ -310,6 +310,21 @@ class RedisPageCache implements PageCacheAdapter {
       lease.id,
       String(lease.fence),
     ]);
+  }
+
+  /**
+   * Bun's client fails every command once it exhausts its reconnection attempts,
+   * until `connect()` is called: start one so the cache recovers with Redis.
+   */
+  private async eval(args: string[]): Promise<unknown> {
+    try {
+      return await this.client.send("EVAL", args);
+    } catch (error) {
+      if (!this.client.connected) {
+        this.client.connect().catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
   private entryKey(identity: PageCacheIdentity): string {
