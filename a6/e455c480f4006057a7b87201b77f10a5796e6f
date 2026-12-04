@@ -1,0 +1,50 @@
+packages/core/src/client/hydrate-runtime.ts
+  s_ff29b5f0b0d117::t_59f410ef47c317 181,339,346
+  s_ff29b5f0b0d117::t_746278675ff7a9 1-93,95-123,125,129-147,149-180,182-238,240-250,252,254-291,293-338,340-345,347-349,351,355-361
+  s_ff29b5f0b0d117::t_b37933a29f5528 94,124,126-128,251,253,350,352
+  s_ff29b5f0b0d117::t_b9158e3636124a 148
+  s_ff29b5f0b0d117::t_43a44e155d2967 239,292,353-354
+packages/core/tests/client/hydration/hydrate-app.test.tsx
+  s_ff29b5f0b0d117::t_59f410ef47c317 7-11,19,131-135,137-140,142-144
+  s_ff29b5f0b0d117::t_3e321b19d3ea5d 287,301
+  s_ff29b5f0b0d117::t_5a223d98d47bba 110-114
+  s_ff29b5f0b0d117::t_6047b6b00a7902 5,15,193-212,214-226,231,233-234,236-255
+  s_ff29b5f0b0d117::t_fd468a57943a4f 1,18,22-27,35
+  s_ff29b5f0b0d117::t_d8c95a0b964142 96-101
+  s_ff29b5f0b0d117::t_7c05be29e36876 213
+  s_ff29b5f0b0d117::t_3bfe7970e6579a 227-230,232,235
+  s_ff29b5f0b0d117::t_7a0538eb0e811e 84-93,102-103,119
+  s_ff29b5f0b0d117::t_b37933a29f5528 3,21,28-30,36-37
+  s_ff29b5f0b0d117::t_d9c86766ab85bf 94-95,104-109,123
+  s_ff29b5f0b0d117::t_8c13b1a1bd6e81 125-126,148-151,153,155-156,304
+  s_ff29b5f0b0d117::t_f393286d6075b1 31-34
+  s_ff29b5f0b0d117::t_dd2abc43d18a53 6,256-286,288-300,302-303
+  s_ff29b5f0b0d117::t_afa14937761c7b 12,14,20,38-83,115-118,120,122,124
+  s_ff29b5f0b0d117::t_d28f6e52639dff 16,121,127-130,136,141,145-147,152,154,157
+  s_ff29b5f0b0d117::t_4f8b37458a8a92 2,4,13,17,158-192
+packages/core/tests/build/adapters/adapter-bun-client.test.ts
+  s_ff29b5f0b0d117::t_08c98c34d3dd5d 245
+packages/core/src/build/hydrate.ts
+  s_ff29b5f0b0d117::t_d273b94d2665ce 170-177,181-182,184-186,188,212-219,221
+packages/core/tests/build/hydrate/hydrate-entry.test.ts
+  s_ff29b5f0b0d117::t_4af2799359bda6 2-4,49,51-53,103,111,150,152,155-157,160-162,376,378
+  s_ff29b5f0b0d117::t_00820ba13ebffc 225-227
+packages/core/src/client.ts
+  s_ff29b5f0b0d117::t_ea8b429e22f339 24-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6e455c480f4006057a7b87201b77f10a5796e6f",
+  "prompts": {},
+  "sessions": {
+    "s_ff29b5f0b0d117": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3256280d-74a4-4985-a117-87f5cbf47bec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
