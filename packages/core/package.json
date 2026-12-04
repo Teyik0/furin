@@ -31,8 +31,7 @@
         "furin-source": "./src/furin.ts",
         "default": "./dist/furin.d.ts"
       },
-      "bun": "./src/furin.ts",
-      "import": "./dist/furin.js"
+      "bun": "./src/furin.ts"
     },
     "./client": {
       "types": {
@@ -47,24 +46,21 @@
         "furin-source": "./src/cache.ts",
         "default": "./dist/cache.d.ts"
       },
-      "bun": "./src/cache.ts",
-      "import": "./dist/cache.js"
+      "bun": "./src/cache.ts"
     },
     "./cache/redis": {
       "types": {
         "furin-source": "./src/server/cache/redis/index.ts",
         "default": "./dist/server/cache/redis/index.d.ts"
       },
-      "bun": "./src/server/cache/redis/index.ts",
-      "import": "./dist/server/cache/redis/index.js"
+      "bun": "./src/server/cache/redis/index.ts"
     },
     "./routes": {
       "types": {
         "furin-source": "./src/routes.ts",
         "default": "./dist/routes.d.ts"
       },
-      "bun": "./src/routes.ts",
-      "import": "./dist/routes.js"
+      "bun": "./src/routes.ts"
     },
     "./rsc": {
       "types": {
@@ -72,40 +68,35 @@
         "default": "./dist/rsc.d.ts"
       },
       "browser": "./dist/rsc-client.js",
-      "bun": "./src/rsc.tsx",
-      "import": "./dist/rsc.js"
+      "bun": "./src/rsc.tsx"
     },
     "./build": {
       "types": {
         "furin-source": "./src/build/index.ts",
         "default": "./dist/build/index.d.ts"
       },
-      "bun": "./src/build/index.ts",
-      "import": "./dist/build/index.js"
+      "bun": "./src/build/index.ts"
     },
     "./config": {
       "types": {
         "furin-source": "./src/config.ts",
         "default": "./dist/config.d.ts"
       },
-      "bun": "./src/config.ts",
-      "import": "./dist/config.js"
+      "bun": "./src/config.ts"
     },
     "./adapters/vercel": {
       "types": {
         "furin-source": "./src/adapter/vercel.ts",
         "default": "./dist/adapter/vercel.d.ts"
       },
-      "bun": "./src/adapter/vercel.ts",
-      "import": "./dist/adapter/vercel.js"
+      "bun": "./src/adapter/vercel.ts"
     },
     "./sync": {
       "types": {
         "furin-source": "./src/server/sync/index.ts",
         "default": "./dist/server/sync/index.d.ts"
       },
-      "bun": "./src/server/sync/index.ts",
-      "import": "./dist/server/sync/index.js"
+      "bun": "./src/server/sync/index.ts"
     },
     "./sync/client": {
       "types": {
@@ -120,8 +111,7 @@
         "furin-source": "./src/server/sync/postgres/index.ts",
         "default": "./dist/server/sync/postgres/index.d.ts"
       },
-      "bun": "./src/server/sync/postgres/index.ts",
-      "import": "./dist/server/sync/postgres/index.js"
+      "bun": "./src/server/sync/postgres/index.ts"
     },
     "./sync/postgres/migration.sql": "./src/server/sync/postgres/migration.sql",
     "./sync/redis": {
@@ -129,16 +119,14 @@
         "furin-source": "./src/server/sync/redis/index.ts",
         "default": "./dist/server/sync/redis/index.d.ts"
       },
-      "bun": "./src/server/sync/redis/index.ts",
-      "import": "./dist/server/sync/redis/index.js"
+      "bun": "./src/server/sync/redis/index.ts"
     },
     "./sync/sqlite": {
       "types": {
         "furin-source": "./src/server/sync/sqlite/index.ts",
         "default": "./dist/server/sync/sqlite/index.d.ts"
       },
-      "bun": "./src/server/sync/sqlite/index.ts",
-      "import": "./dist/server/sync/sqlite/index.js"
+      "bun": "./src/server/sync/sqlite/index.ts"
     },
     "./sync/sqlite/migration.sql": "./src/server/sync/sqlite/migration.sql",
     "./strip-plugin": {
@@ -146,8 +134,7 @@
         "furin-source": "./src/plugin/index.ts",
         "default": "./dist/plugin/index.d.ts"
       },
-      "bun": "./src/plugin/index.ts",
-      "import": "./dist/plugin/index.js"
+      "bun": "./src/plugin/index.ts"
     },
     "./link": {
       "types": {
@@ -177,56 +164,50 @@
         "furin-source": "./src/server/internal.ts",
         "default": "./dist/server/internal.d.ts"
       },
-      "bun": "./src/server/internal.ts",
-      "import": "./dist/server/internal.js"
+      "bun": "./src/server/internal.ts"
     },
     "./production-server": {
       "types": {
         "furin-source": "./src/server/production-server.ts",
         "default": "./dist/server/production-server.d.ts"
       },
-      "bun": "./src/server/production-server.ts",
-      "import": "./dist/server/production-server.js"
+      "bun": "./src/server/production-server.ts"
     },
     "./server-only": {
       "types": {
         "furin-source": "./src/server-only.ts",
         "default": "./dist/server-only.d.ts"
       },
-      "bun": "./src/server-only.ts",
-      "import": "./dist/server-only.js"
+      "bun": "./src/server-only.ts"
     },
     "./client-only": {
       "types": {
         "furin-source": "./src/client-only.ts",
         "default": "./dist/client-only.d.ts"
       },
-      "bun": "./src/client-only.ts",
-      "import": "./dist/client-only.js"
+      "bun": "./src/client-only.ts"
     },
     "./sync/drizzle": {
       "types": {
         "furin-source": "./src/server/sync/drizzle/index.ts",
         "default": "./dist/server/sync/drizzle/index.d.ts"
       },
-      "bun": "./src/server/sync/drizzle/index.ts",
-      "import": "./dist/server/sync/drizzle/index.js"
+      "bun": "./src/server/sync/drizzle/index.ts"
     },
     "./sync/prisma": {
       "types": {
         "furin-source": "./src/server/sync/prisma/index.ts",
         "default": "./dist/server/sync/prisma/index.d.ts"
       },
-      "bun": "./src/server/sync/prisma/index.ts",
-      "import": "./dist/server/sync/prisma/index.js"
+      "bun": "./src/server/sync/prisma/index.ts"
     }
   },
-  "main": "./dist/furin.js",
-  "module": "./dist/furin.js",
+  "main": "./src/furin.ts",
+  "module": "./src/furin.ts",
   "types": "./dist/furin.d.ts",
   "bin": {
     "furin": "./src/cli/index.ts",
-    "furin-sync-postgres-migrate": "./dist/server/sync/postgres/migrate.js"
+    "furin-sync-postgres-migrate": "./src/server/sync/postgres/migrate.ts"
   },
   "files": [
     "dist",

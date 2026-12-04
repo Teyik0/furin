@@ -57,11 +57,12 @@ function dependencyNames(manifestValue: PackageManifest): string[] {
 }
 
 describe("sync adapter bundle isolation", () => {
-  // These tests inspect the published dist/ output; refuse to run on a stale build.
-  beforeAll(() => assertDistFresh("server/sync/index.js"));
+  // Bun consumers load the server entrypoints from src/; the browser bundles
+  // are built into dist/, so refuse to run those tests on a stale build.
+  beforeAll(() => assertDistFresh("sync-client.js"));
 
-  test("loads the built sync entrypoint without exposing test internals", async () => {
-    const sync = await import("../../dist/server/sync/index.js");
+  test("loads the sync entrypoint without exposing test internals", async () => {
+    const sync = await import("@teyik0/furin/sync");
     expect(sync.furinSync).toBeFunction();
     expect("MemorySyncAdapter" in sync).toBe(false);
     expect("MemorySyncNotifier" in sync).toBe(false);
@@ -89,9 +90,9 @@ describe("sync adapter bundle isolation", () => {
   });
 
   test("local client failures are recognized by the public standalone error class", async () => {
-    const { createLocalSyncClient } = await import("../../dist/server/sync/index.js");
-    const { furinSync, SyncClientError } = await import("../../dist/sync-client.js");
-    const { sqliteSyncAdapter, migrateSqliteSync } = await import("../../dist/server/sync/sqlite/index.js");
+    const { createLocalSyncClient } = await import("@teyik0/furin/sync");
+    const { furinSync, SyncClientError } = await import("@teyik0/furin/sync/client");
+    const { sqliteSyncAdapter, migrateSqliteSync } = await import("@teyik0/furin/sync/sqlite");
     const { Database } = await import("bun:sqlite");
     const database = new Database(":memory:");
     migrateSqliteSync(database);
@@ -111,10 +112,10 @@ describe("sync adapter bundle isolation", () => {
   });
 
   test("local validity lifetimes work across separately published server entrypoints", async () => {
-    const { createLocalSyncClient } = await import("../../dist/furin.js");
-    const { createSyncChangesPlugin } = await import("../../dist/server/sync/index.js");
-    const { furinSync } = await import("../../dist/sync-client.js");
-    const { sqliteSyncAdapter, migrateSqliteSync } = await import("../../dist/server/sync/sqlite/index.js");
+    const { createLocalSyncClient } = await import("@teyik0/furin");
+    const { createSyncChangesPlugin } = await import("@teyik0/furin/sync");
+    const { furinSync } = await import("@teyik0/furin/sync/client");
+    const { sqliteSyncAdapter, migrateSqliteSync } = await import("@teyik0/furin/sync/sqlite");
     const { Database } = await import("bun:sqlite");
     const database = new Database(":memory:");
     migrateSqliteSync(database);

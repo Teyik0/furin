@@ -1,3 +1,3 @@
-import { furinSync } from "../../../dist/server/sync/index.js";
+import { furinSync } from "@teyik0/furin/sync";
 
 console.log(furinSync);

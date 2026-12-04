@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CompileContext, CompileContextAdapter } from "../server/internal.ts";
@@ -6,19 +5,15 @@ import type { ClientPreloadManifest } from "./preload-manifest.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
-// `src/furin.ts` (or `dist/furin.js`), so we strip two path segments to reach
-// the package root.
+// `src/furin.ts` (Bun runs the published sources), so we strip two path
+// segments to reach the package root.
 const _pkgRoot = dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin"))));
-const _pkgSrcDirRaw = existsSync(join(_pkgRoot, "src", "furin.ts"))
-  ? join(_pkgRoot, "src")
-  : join(_pkgRoot, "dist");
-// Normalize to forward slashes so endsWith checks and template paths work on Windows.
-const _pkgSrcDir = _pkgSrcDirRaw.replace(/\\/g, "/");
-const _ext = _pkgSrcDir.endsWith("/src") ? ".ts" : ".js";
-const INTERNAL_MODULE_PATH = `${_pkgSrcDir}/server/internal${_ext}`;
-const RUNTIME_ENV_MODULE_PATH = `${_pkgSrcDir}/server/runtime-env${_ext}`;
-const STATIC_EXPORT_MODULE_PATH = `${_pkgSrcDir}/server/static-export${_ext}`;
-const SERVER_ENTRY_MODULE_PATH = `${_pkgSrcDir}/server/server-entry${_ext}`;
+// Normalize to forward slashes so template paths work on Windows.
+const _pkgSrcDir = join(_pkgRoot, "src").replace(/\\/g, "/");
+const INTERNAL_MODULE_PATH = `${_pkgSrcDir}/server/internal.ts`;
+const RUNTIME_ENV_MODULE_PATH = `${_pkgSrcDir}/server/runtime-env.ts`;
+const STATIC_EXPORT_MODULE_PATH = `${_pkgSrcDir}/server/static-export.ts`;
+const SERVER_ENTRY_MODULE_PATH = `${_pkgSrcDir}/server/server-entry.ts`;
 /** Sidecar holding the SSG documents the production bundle rendered at build time. */
 export const PRERENDER_SNAPSHOT_FILE = "furin-prerender.json";
 

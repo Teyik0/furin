@@ -1,4 +1,4 @@
-import { postgresSyncAdapter } from "../../../dist/server/sync/postgres/index.js";
-import { redisSyncNotifier } from "../../../dist/server/sync/redis/index.js";
+import { postgresSyncAdapter } from "@teyik0/furin/sync/postgres";
+import { redisSyncNotifier } from "@teyik0/furin/sync/redis";
 
 console.log(postgresSyncAdapter, redisSyncNotifier);
