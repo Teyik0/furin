@@ -1,0 +1,19 @@
+packages/core/tests/runtime/cache/redis-page-cache.test.ts
+  s_82a041469b9915::t_b41c5395c34326 297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "22d51c056362e3b1d0088b75fa2a16fac394f8fd",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
