@@ -1,0 +1,21 @@
+packages/core/tests/cli/dev.test.ts
+  s_89de0f8c94cdf7::t_8c5f5dd326cc17 329-381
+packages/core/src/cli/dev-worker.ts
+  s_89de0f8c94cdf7::t_b90bbbc9b3b10c 22,60-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d13e5fd1ff4b424162182199fecff527d0f35bea",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
