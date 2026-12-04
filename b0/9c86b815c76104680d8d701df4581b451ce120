@@ -1,0 +1,27 @@
+packages/core/src/server/router/discovery.ts
+  s_1fce2af8afec41::t_f3452201eaca53 313,437
+packages/core/tests/routing/layouts/route-chain-layouts.test.ts
+  s_1fce2af8afec41::t_f3452201eaca53 100-102
+  s_1fce2af8afec41::t_8be4c566a73e14 5
+packages/core/src/server/router/patterns.ts
+  s_1fce2af8afec41::t_45bd5d466caa10 1
+  s_1fce2af8afec41::t_f3452201eaca53 38-40
+packages/core/src/server/router/hmr.ts
+  s_1fce2af8afec41::t_f3452201eaca53 296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b09c86b815c76104680d8d701df4581b451ce120",
+  "prompts": {},
+  "sessions": {
+    "s_1fce2af8afec41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b3827c6-cb5a-479a-8e59-484f4babb61e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
