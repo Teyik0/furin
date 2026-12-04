@@ -172,6 +172,20 @@ describe("static export output", () => {
   );
 
   test(
+    "serves public files at /public/ like every other target, and at the root as before",
+    async () => {
+      const app = makeApp("cli-app");
+      writeAppFile(app.path, "public/logo.svg", "<svg/>");
+      await exportApp(app, {});
+      const distDir = join(app.path, "dist");
+
+      expect(readFileSync(join(distDir, "public/logo.svg"), "utf8")).toBe("<svg/>");
+      expect(readFileSync(join(distDir, "logo.svg"), "utf8")).toBe("<svg/>");
+    },
+    BUILD_TIMEOUT_MS
+  );
+
+  test(
     "rejects SSR routes unless onSSR is skip",
     async () => {
       const app = makeApp("cli-app-ssr");

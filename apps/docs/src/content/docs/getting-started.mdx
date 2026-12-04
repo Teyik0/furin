@@ -50,6 +50,7 @@ my-app/
 
 With the `nextjs` style, `src/routes/__root.tsx` and `src/routes/index.tsx` are `src/app/layout.tsx` and `src/app/page.tsx`. `full` also adds `components.json`, `src/components/ui/` and `src/lib/utils.ts` for shadcn/ui.
 
+- `public/` holds files served as is at `/public/<file>` on every target (`public/hero.webp` is `/public/hero.webp`), plus `/favicon.ico`.
 - `src/server.ts` composes the Elysia application.
 - `src/routes/__root.tsx` (`src/app/layout.tsx`) owns the HTML document shared by every page.
 - `src/routes/index.tsx` (`src/app/page.tsx`) maps to `/`.

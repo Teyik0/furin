@@ -8,10 +8,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getDocsPlatform } from "@/lib/docs-platform";
 
 export function RootLayout({ children }: { children: React.ReactNode }) {
-  // basePath is available during static pre-render (RouterContext injected) and on the client.
-  // Falls back to "/public" in dev (Elysia static plugin serves public/ at /public/).
+  // public/ is served at /public/ on every target, below the static export's basePath.
   const router = use(RouterContext);
-  const imgPrefix = router?.basePath || "/public";
+  const imgPrefix = `${router?.basePath ?? ""}/public`;
   const pathname = router?.currentHref.split("?")[0];
   const platform = getDocsPlatform(pathname ?? "/");
   const isDocs = pathname === "/docs" || pathname?.startsWith("/docs/") === true;

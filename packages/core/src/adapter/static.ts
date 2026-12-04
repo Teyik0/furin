@@ -259,6 +259,9 @@ function replaceOutDir(
   rmSync(outDir, { force: true, recursive: true });
   ensureDir(outDir);
   if (existsSync(publicSrcDir)) {
+    // `/public/<file>` is the URL on every target; the root copy keeps the
+    // URLs earlier static exports served working.
+    cpSync(publicSrcDir, join(outDir, "public"), { recursive: true, dereference: true });
     cpSync(publicSrcDir, outDir, { recursive: true, dereference: true });
   }
   if (existsSync(clientSrcDir)) {
