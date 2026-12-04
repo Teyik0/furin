@@ -1,0 +1,46 @@
+packages/core/src/server/auto-invalidate/index.ts
+  s_d81d931b44c21c::t_f304b5419ee967 2
+packages/core/src/server/sync/plugin.ts
+  s_d81d931b44c21c::t_4698ec1cd010f4 12,379-382
+packages/core/src/server/auto-invalidate/plugin.ts
+  s_d81d931b44c21c::t_4698ec1cd010f4 3,33-34,61
+  s_d81d931b44c21c::t_8ce39cd408adef 22-26,30,32
+packages/core/tests/runtime/security/csrf.test.ts
+  s_d81d931b44c21c::t_04f55e56841219 31,35
+  s_d81d931b44c21c::t_239ff195daea20 3,8,18,23-30,32-34,36-41,47-49,108
+  s_d81d931b44c21c::t_95212abc4d2636 19-22,42-46,93-95,98
+  s_d81d931b44c21c::t_2d0af2f1f59024 54-59,61
+  s_d81d931b44c21c::t_9bfcadac48548d 16
+  s_d81d931b44c21c::t_f304b5419ee967 75,85
+  s_d81d931b44c21c::t_3e659ab916a973 1-2,5-7,9-15,86-92,96-97,99-107
+  s_d81d931b44c21c::t_916b06c6877244 4,50-53,60,62-74,76-84
+  s_d81d931b44c21c::t_2492207b55b158 17
+packages/core/src/furin.ts
+  s_d81d931b44c21c::t_f304b5419ee967 66,405-409
+packages/core/src/server/security/csrf.ts
+  s_d81d931b44c21c::t_95212abc4d2636 28-32
+  s_d81d931b44c21c::t_aa8f27f21097a1 1-12,14-27,33-39,57-67
+  s_d81d931b44c21c::t_4698ec1cd010f4 13,40-56
+apps/docs/src/content/docs/api-routes.mdx
+  s_d81d931b44c21c::t_7a96da6a7bf189 95,97-112
+packages/core/src/server/sync/adapter.ts
+  s_d81d931b44c21c::t_2492207b55b158 136-140,152
+apps/docs/src/content/docs/sync.mdx
+  s_d81d931b44c21c::t_45efdaf42ba000 877-878
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de4b7324f3a9ad73530f6a93cdba6763ee0e5aef",
+  "prompts": {},
+  "sessions": {
+    "s_d81d931b44c21c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03c723e-4fe8-4637-908e-7c2978a115e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
