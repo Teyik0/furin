@@ -219,6 +219,8 @@ Furin mutation helpers add a response header such as:
 X-Furin-Revalidate: /blog/hello,/blog:layout
 ```
 
+When the list would exceed 2 KB (a tag covering hundreds of pages), the header becomes `/:layout`, which evicts every prefetched route: proxies with a 4-8 KB header buffer would otherwise reject the response after the mutation already ran.
+
 The generated router observes same-page browser `fetch()` responses, evicts matching prefetch entries, and refreshes the active route when it is affected. `applyRevalidateHeader()` is exported from `@teyik0/furin/link` for a custom integration, but application code normally does not need to call it.
 
 For other tabs and devices, configure [Sync & Invalidations](/docs/sync). Sync distributes invalidation events; it is not a page-cache adapter. Configure `pageCache` separately when origin replicas must share public artifacts.
