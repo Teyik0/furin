@@ -181,7 +181,7 @@ function Pagination() {
 }
 ```
 
-Updates merge with the current search object; the setter also accepts an updater function `(prev) => patch`. Pass `{ replace: true }` to avoid a new history entry, `{ resetScroll: false }` to preserve the current position, or `{ shallow: true }` to [skip the loaders](#search-changes-without-reloading). Setting a field back to its schema default removes it from the URL.
+Updates merge with the current search object; the setter also accepts an updater function `(prev) => patch`. The new search shows at once: every `useSearch()` reader returns it while the navigation loads (as `nuqs` does), so filter inputs stay responsive, and a second update made meanwhile builds on it. It becomes the committed search when the page commits, or reverts if the navigation fails. Pass `{ replace: true }` to avoid a new history entry, `{ resetScroll: false }` to preserve the current position, or `{ shallow: true }` to [skip the loaders](#search-changes-without-reloading). Setting a field back to its schema default removes it from the URL.
 
 The route argument autocompletes generated patterns (for example, `/products/:productId`). It must be a known route pattern or a path matching one, and it must identify the currently rendered route. A mismatch throws instead of reading or updating search state under the wrong route type.
 
