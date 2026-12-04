@@ -1,0 +1,25 @@
+packages/core/src/rsc/build/flight-loader.ts
+  s_a7dde01a0193af::t_f4636a8476d938 2
+  s_a7dde01a0193af::t_53ee7101458eac 11-19,23-33
+packages/core/tests/rendering/rsc/flight-loader.test.ts
+  s_a7dde01a0193af::t_a3b9a2394a0233 1-18,21-43
+  s_a7dde01a0193af::t_939b01305ff4b3 19
+  s_a7dde01a0193af::t_8b31d41c903eff 20
+  s_a7dde01a0193af::t_b94570d8de15bf 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1bde95ce0a067a522a3cdb45aba51e3af4b853e5",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
