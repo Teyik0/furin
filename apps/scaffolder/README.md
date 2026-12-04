@@ -172,8 +172,8 @@ bun run --filter="create-furin" tscheck
 ```
 
 `create-furin` is versioned independently from the core library. `--version` reports
-the scaffolder's own manifest version; generated projects resolve the published
-core separately. Publishing a `create-furin-v<version>` GitHub release runs a
+the scaffolder's own manifest version; generated projects depend on the core
+release the scaffolder was built with. Publishing a `create-furin-v<version>` GitHub release runs a
 packed-package smoke test before publication:
 
 ```bash
@@ -196,7 +196,7 @@ Edit `src/generated/package-catalog.json` — templates automatically pick up ne
 }
 ```
 
-`@teyik0/furin` is resolved from npm at scaffold time. When the registry is unreachable, the scaffolder falls back to the version in `packages/core/package.json`, which `bun build` inlines into `dist/`.
+`@teyik0/furin` is not in the catalog. Generated projects depend on `^` + the version in `packages/core/package.json`, which `bun build` inlines into `dist/`, so a scaffolder always installs the Furin release it was built with, without asking the registry.
 
 ### Adding a template
 
