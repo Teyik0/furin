@@ -174,6 +174,9 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
         throw new Error("[furin] Call mutation() once and return its result from the handler.");
       }
       atomicCalls.add(ctx.request);
+      // The transaction locks the reservation until commit: renewing from another connection
+      // would only wait on that lock, holding a pool connection.
+      clearTimeout(active.renewal);
       try {
         return await executeAtomicMutation(
           {
@@ -236,12 +239,13 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const renewAfter = Math.max(1000, Math.floor(result.lease.leaseMs / 3));
     const scheduleRenewal = () => {
       active.renewal = setTimeout(async () => {
-        if (activeMutations.get(ctx.request) === active) {
-          scheduleRenewal();
-        }
         await runtime()
           .adapter.renewMutation(result.lease)
           .catch(() => undefined);
+        // One renewal at a time; none once the mutation finished or a transaction owns it.
+        if (activeMutations.get(ctx.request) === active && !atomicCalls.has(ctx.request)) {
+          scheduleRenewal();
+        }
       }, renewAfter);
       active.renewal.unref?.();
     };
