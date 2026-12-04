@@ -1,4 +1,4 @@
-import type { FileRoutes } from "@teyik0/furin/routes";
+import type { FileRoutes, Register } from "@teyik0/furin/routes";
 import { type AnyElysia, type Context, Elysia, ValidationError } from "elysia";
 import type { RequestLogger } from "evlog";
 import type { HeadOptions, RenderingMode } from "./client.ts";
@@ -33,7 +33,7 @@ export type FurinRouteKey = object | string;
  * data request of a mount, before loaders and the page cache. A returned
  * value (a redirect, a status) answers the request instead.
  */
-export type FurinPageGuard = (context: Context) => unknown;
+export type FurinPageGuard = (context: RegisteredRequestContext<Register>) => unknown;
 
 /** Page input that failed validation, rendered through the route's boundaries. */
 export type InvalidPageInput = "params" | "query";
@@ -228,6 +228,24 @@ type PublicLoaderContext<Params, Query> = {
   log: RequestLogger;
 } & Pick<Context, "redirect">;
 
+/**
+ * @internal The request context of the application registered through
+ * `Register`: its global derive and resolve, decorators and store.
+ */
+export type RegisteredRequestContext<Registry> = Context<
+  NoFields,
+  Registry extends { app: infer App extends AnyElysia }
+    ? {
+        decorator: App["~Singleton"]["decorator"];
+        derive: App["~Singleton"]["derive"];
+        store: App["~Singleton"]["store"];
+      }
+    : { decorator: NoFields; derive: NoFields; store: NoFields }
+>;
+
+/** Names an SSR loader reads from the request context, never from parent data. */
+type RequestContextKey = keyof RegisteredRequestContext<Register> | "log";
+
 type LoaderContext<
   Params,
   Query,
@@ -238,7 +256,7 @@ type LoaderContext<
       params: Params;
       query: Query;
       log: RequestLogger;
-    } & Omit<Context<{ params: Params; query: Query }>, "params" | "query">
+    } & Omit<RegisteredRequestContext<Register>, "params" | "query">
   : PublicLoaderContext<Params, Query>) &
   PromisedData<Mode extends "ssr" ? SsrLoaderParentData<ParentData> : PublicParentData<ParentData>>;
 
@@ -722,6 +740,16 @@ interface NoLayoutOption {
   layout?: FurinTypeError<"defineRoute(id) reads the parent layout from the pages tree: remove layout">;
 }
 
+/**
+ * A layout loader field named like a request context key would be shadowed
+ * by the context value in its children's SSR loaders.
+ */
+type LayoutDataCheck<State extends ChainState, ValidComponent> = [
+  Extract<keyof State["data"], RequestContextKey>,
+] extends [never]
+  ? ValidComponent
+  : FurinTypeError<`layout loader field "${Extract<keyof State["data"], RequestContextKey> & string}" is a request context key that child SSR loaders read from the context: rename it`>;
+
 /** A terminal the route file's kind does not allow becomes a compile error. */
 type KindCheck<
   State extends ChainState,
@@ -990,7 +1018,9 @@ class RouteChain<State extends ChainState> {
     return terminal as unknown as PageTerminal<State>;
   }
 
-  layout(component: KindCheck<State, "layout", LayoutComponentOf<State>>): LayoutTerminal<State> {
+  layout(
+    component: KindCheck<State, "layout", LayoutDataCheck<State, LayoutComponentOf<State>>>
+  ): LayoutTerminal<State> {
     const { paramsSchema, querySchema } = this.runtime;
     return {
       ...terminalFields(this.runtime),

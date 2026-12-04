@@ -97,7 +97,35 @@ For SSR routes, `loader()` receives the Elysia context plus typed route values a
 | `request` | Incoming Web `Request` |
 | `cookie`, `headers`, `set`, `redirect` | Elysia request/response helpers |
 | `log` | Request-scoped evlog logger |
+| `store`, decorators, global `derive`/`resolve` fields | Your application's context, typed once it is [registered](#typed-application-context) |
 | ancestor fields | `Promise<T>` values from layout loaders |
+
+### Typed application context
+
+Register your Elysia application once, and SSR loaders and `furin({ beforeHandle })` see its decorators, store and global `derive`/`resolve` fields with their types:
+
+```ts
+// src/server.ts
+const app = new Elysia()
+  .decorate("db", db)
+  .derive("global", async ({ request }) => ({ user: await getSession(request) }))
+  .use(await furin({ style: "tanstack" }));
+
+declare module "@teyik0/furin" {
+  interface Register {
+    app: typeof app;
+  }
+}
+```
+
+```tsx
+export const route = defineRoute("/dashboard/")
+  .config({ mode: "ssr" })
+  .loader(async ({ db, user }) => ({ projects: await db.projects(user.id) }))
+  .page(({ projects }) => <Projects value={projects} />);
+```
+
+A layout loader cannot return a field named like a context key (`status`, `headers`, `user` above...): its children's SSR loaders read that name from the request context, so TypeScript rejects the layout.
 
 On SSG and ISR segments, `loader()` exposes only public route values (`params`, `query`, `path`, `log`, `redirect`, and public ancestor fields). Request-bound properties (`request`, `cookie`, `headers`, and `set`) are absent from its TypeScript context and throw if accessed dynamically, including in development. An SSR layout keeps its request context when it serves an SSG or ISR child; the child's public loader cannot access the layout's private fields, and the combined document is served without public caching.
 
