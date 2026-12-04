@@ -1,0 +1,40 @@
+packages/core/tests/dev/hmr/dev-route-topology.integration.test.ts
+  s_1fce2af8afec41::t_c1254ecd6cffb7 267,307
+packages/core/src/define-route.ts
+  s_1fce2af8afec41::t_fd44abbb9aefed 31-33,36-37,354-365,368-379,409,425-430,434-439,448-452,454
+packages/core/tests/rendering/errors/invalid-input.test.tsx
+  s_1fce2af8afec41::t_9c378d0997b004 36-39,41-45,107-113
+  s_1fce2af8afec41::t_40a1fc97a1aca3 1-33,35,46-87,90-95,97-98,100-103,105,118-125,128-129
+  s_1fce2af8afec41::t_7c1fd8dfb83808 34,40,88-89,96,99,104,106,114-117
+  s_1fce2af8afec41::t_181ab8bde7ffcd 126-127
+packages/core/tests/contract/define-route.test.tsx
+  s_1fce2af8afec41::t_d08e2a272c4fdf 109-117,218-219,228-229,487
+packages/core/tests/runtime/plugin/furinjs.test.ts
+  s_1fce2af8afec41::t_e44b48d9eb34bc 785-790,863
+packages/core/src/server/router/dispatch.ts
+  s_1fce2af8afec41::t_fd44abbb9aefed 1,7,26,28-33,242-244,247-257,265-266,268-272,274-285,298,305,341,347-349,379-380,382
+  s_1fce2af8afec41::t_58f7e74ce1bcb8 12,245-246,258-264,267,273
+  s_1fce2af8afec41::t_151d3b6502b0e7 10
+packages/core/src/server/router/plugin.ts
+  s_1fce2af8afec41::t_fd44abbb9aefed 362-375
+packages/core/tests/rendering/deferred/deferred-endpoint.test.ts
+  s_1fce2af8afec41::t_1d467a33f6b06b 280-285,535-539
+apps/docs/src/content/docs/error-handling.mdx
+  s_1fce2af8afec41::t_7c7224706895fd 134-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "577f5e25017eff7fbc67350d7245706b135d5a8a",
+  "prompts": {},
+  "sessions": {
+    "s_1fce2af8afec41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b3827c6-cb5a-479a-8e59-484f4babb61e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
