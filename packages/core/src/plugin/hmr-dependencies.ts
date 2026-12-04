@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
-import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { isFurinPackageImport, moduleGraphNode } from "./module-graph.ts";
 
 /** Fingerprint server imports without importing their code into the client bundle. */
 export function hmrDependencySignature(imports: Set<string>, filename: string): string | undefined {
@@ -8,13 +7,7 @@ export function hmrDependencySignature(imports: Set<string>, filename: string): 
   const visited = new Set<string>();
   const hash = new Bun.CryptoHasher("sha256");
   const visit = (specifier: string, importer: string): boolean => {
-    // Framework/package internals are not application source dependencies.
-    if (
-      specifier === "furin" ||
-      specifier.startsWith("furin/") ||
-      specifier === "@teyik0/furin" ||
-      specifier.startsWith("@teyik0/furin/")
-    ) {
+    if (isFurinPackageImport(specifier)) {
       return true;
     }
     const path = Bun.resolveSync(specifier, dirname(importer));
@@ -31,17 +24,9 @@ export function hmrDependencySignature(imports: Set<string>, filename: string): 
       return true;
     }
     visited.add(path);
-    const source = readFileSync(path, "utf8");
-    hash.update(source);
-    if (SCRIPT_FILE_FILTER.test(path)) {
-      const transpiler = new Bun.Transpiler({ loader: detectLoaderFromPath(path) });
-      for (const dependency of transpiler.scanImports(source)) {
-        if (!visit(dependency.path, path)) {
-          return false;
-        }
-      }
-    }
-    return true;
+    const module = moduleGraphNode(path);
+    hash.update(module.hash);
+    return module.imports.every((dependency) => visit(dependency, path));
   };
   try {
     for (const specifier of imports) {

@@ -21,7 +21,8 @@ import { isRemoved, type ModuleTransform, parseModule, replaceRange } from "./mo
 import { rewriteClientModules } from "./transform-client-module.ts";
 
 const FURIN_MODULES = new Set(["@teyik0/furin", "furin"]);
-const SCRIPT_FILE_FILTER =
+/** Application scripts: lang-detect's SCRIPT_FILE_FILTER minus packages and Furin's build output. */
+const APPLICATION_SCRIPT_FILTER =
   /^(?!.*(?:[\\/]node_modules[\\/]|[\\/]\.furin[\\/]build[\\/])).*\.(?:[cm]?[jt]s|[jt]sx)(?:\?.*)?$/;
 
 export type IsomorphicEnvironment = "client" | "server";
@@ -666,7 +667,7 @@ export function isomorphicTransformPlugin(environment: IsomorphicEnvironment): B
   return {
     name: `furin-isomorphic-${environment}`,
     setup(build) {
-      build.onLoad({ filter: SCRIPT_FILE_FILTER }, async (args) => {
+      build.onLoad({ filter: APPLICATION_SCRIPT_FILTER }, async (args) => {
         const path = args.path.split("?")[0] as string;
         const source = await Bun.file(path).text();
         const loader = detectLoaderFromPath(path);
