@@ -239,13 +239,13 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const renewAfter = Math.max(1000, Math.floor(result.lease.leaseMs / 3));
     const scheduleRenewal = () => {
       active.renewal = setTimeout(async () => {
-        await runtime()
-          .adapter.renewMutation(result.lease)
-          .catch(() => undefined);
-        // One renewal at a time; none once the mutation finished or a transaction owns it.
+        // A hung renewal must not stop the next one; a transaction owning the lease stops both.
         if (activeMutations.get(ctx.request) === active && !atomicCalls.has(ctx.request)) {
           scheduleRenewal();
         }
+        await runtime()
+          .adapter.renewMutation(result.lease)
+          .catch(() => undefined);
       }, renewAfter);
       active.renewal.unref?.();
     };
