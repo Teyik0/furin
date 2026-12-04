@@ -1,0 +1,29 @@
+packages/core/src/build/discover-mounts.ts
+  s_89de0f8c94cdf7::t_2aeaa7be2207bd 116-117
+  s_89de0f8c94cdf7::t_3ef10cab84fbed 2-3,5-8,10-11,16-112,114-115,123-126
+packages/core/src/furin.ts
+  s_89de0f8c94cdf7::t_22a4c40fe9f722 5
+packages/core/tests/build/route-typegen.test.ts
+  s_89de0f8c94cdf7::t_5202a6fc6a3dea 4,31-51
+  s_89de0f8c94cdf7::t_19268897c9d25c 52-55
+packages/core/src/plugin/route-manifest.ts
+  s_89de0f8c94cdf7::t_22a4c40fe9f722 11-16
+apps/docs/src/content/docs/cli.mdx
+  s_89de0f8c94cdf7::t_7d8f15856a58d9 106,112-117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d6be0c403fff3f2ef94f8bef2961fbdf3c1aa3b9",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
