@@ -86,24 +86,45 @@ function isLazyNode(value: object): boolean {
   return "$$typeof" in value && value.$$typeof === Symbol.for("react.lazy");
 }
 
-function containsSlot(value: unknown, visited: WeakSet<object>): value is object {
-  if (value === null || typeof value !== "object" || visited.has(value)) {
+// Decoded trees never change, so whether a slot lies below a node is computed
+// once: each level of resolution then checks its subtree in constant time.
+const slotPresence = new WeakMap<object, boolean>();
+
+interface SlotSearch {
+  /** Set once the search revisits a node: its negative answers may be partial. */
+  cyclic: boolean;
+  seen: Set<object>;
+}
+
+function containsSlot(value: unknown, search: SlotSearch): value is object {
+  if (value === null || typeof value !== "object") {
     return false;
   }
-  visited.add(value);
+  const known = slotPresence.get(value);
+  if (known !== undefined) {
+    return known;
+  }
+  if (search.seen.has(value)) {
+    search.cyclic = true;
+    return false;
+  }
+  search.seen.add(value);
+  let found: boolean;
   if (isLazyNode(value)) {
-    return true;
+    found = true;
+  } else if (isValidElement(value)) {
+    found = value.type === SLOT_MARKER || containsSlot(value.props, search);
+  } else if (Array.isArray(value)) {
+    found = value.some((item) => containsSlot(item, search));
+  } else {
+    found =
+      Object.getPrototypeOf(value) === Object.prototype &&
+      Object.values(value).some((item) => containsSlot(item, search));
   }
-  if (isValidElement(value)) {
-    return value.type === SLOT_MARKER || containsSlot(value.props, visited);
+  if (found || !search.cyclic) {
+    slotPresence.set(value, found);
   }
-  if (Array.isArray(value)) {
-    return value.some((item) => containsSlot(item, visited));
-  }
-  return (
-    Object.getPrototypeOf(value) === Object.prototype &&
-    Object.values(value).some((item) => containsSlot(item, visited))
-  );
+  return found;
 }
 
 function resolveSlotArgument(
@@ -111,7 +132,7 @@ function resolveSlotArgument(
   slots: object,
   visited: WeakMap<object, unknown>
 ): unknown {
-  if (!containsSlot(value, new WeakSet())) {
+  if (!containsSlot(value, { cyclic: false, seen: new Set() })) {
     return value;
   }
   if (visited.has(value)) {
