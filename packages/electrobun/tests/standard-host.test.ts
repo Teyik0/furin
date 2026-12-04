@@ -258,7 +258,9 @@ test("standard host lifecycle and successful update handoff", async () => {
       expect(browser.status).toBe(303);
       expect(new URL(browser.headers.get("location") ?? "").origin).toBe(authenticated.origin);
       const cookie = browser.headers.get("set-cookie")?.split(";")[0] ?? "";
-      expect(cookie).toBe(authenticated.cookie);
+      // The system browser gets its own session: the window's credential stays in the webview.
+      expect(cookie.split("=")[0]).toBe(authenticated.cookie.split("=")[0]);
+      expect(cookie).not.toBe(authenticated.cookie);
       expect(await (await fetch(authenticated.origin, { headers: { cookie } })).text()).toBe(
         "private"
       );

@@ -75,7 +75,9 @@ Loopback traffic and in-process dispatch are distinct layers:
 
 ### Window bootstrap cookies
 
-In a packaged app, each HTTP managed window receives a fresh one-use bootstrap token and an HttpOnly/SameSite cookie on a separate ephemeral listener bound to the same hostname as the window destination, so the cookie survives the bootstrap redirect (IPv6 and LAN listeners included). The backend verifies origin, cookie, and navigation provenance; tokens expire and are bounded, and paths cannot leave the app origin. The bootstrap listener stays bound until backend cleanup finishes.
+Every mode (packaged app, desktop development and `--web`) shares one bootstrap. Each HTTP managed window receives a fresh signed, one-use token that the application's own listener redeems on its origin, before any application hook, and answers with a host-only HttpOnly SameSite=Strict cookie (Secure on HTTPS). Redemption requires a local TCP peer (loopback, or the listener's own LAN address), no forwarded headers and no foreign `Origin` or `Referer`. Tokens expire after one minute, and their destination is stored as a validated absolute URL, so it can never leave the app origin. Quitting refuses every outstanding token.
+
+The native window's credential never leaves the webview. `desktop.browser.open()` and the development `Open in browser` link grant the system browser a separate session value, which ends after 30 idle minutes and when the app quits. Like any loopback cookie, a browser session is not port-isolated (RFC 6265), which is why it is separate, short-lived and revocable.
 
 TLS windows get a verified HttpOnly/Secure/SameSite cookie through the original SDK Session before navigation; SDKs that cannot preserve those cookie attributes fail closed. A system browser cannot receive that native TLS session — `desktop.browser.open` fails for TLS listeners even when the backend invites it.
 

@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BrowserWindow } from "electrobun/main";
 import type { RPCWithTransport } from "electrobun/main/rpc";
 import { createAssociations } from "./associations";
+import { isBootstrapUrl } from "./bootstrap";
 import type {
   DesktopHost,
   DesktopIdentity,
@@ -79,13 +80,9 @@ function openEvent(url: URL): OpenEvent {
     : { type: "url", url: url.href };
 }
 
-function openBrowserUrl(
-  sdk: DesktopSdk,
-  destination: string,
-  bootstrapOrigin: string
-): OpenBrowserResult {
+function openBrowserUrl(sdk: DesktopSdk, destination: string, origin: string): OpenBrowserResult {
   const url = getBrowserUrl(destination, undefined);
-  if (!url || new URL(url).origin === bootstrapOrigin) {
+  if (!url || (new URL(url).origin === origin && isBootstrapUrl(new URL(url)))) {
     return { ok: false, reason: "invalid-url" };
   }
   try {
@@ -308,7 +305,7 @@ export async function runStandardDesktopHost(
         result =
           message.command === "available"
             ? { ok: true }
-            : openBrowserUrl(sdk, message.url, active.bootstrapOrigin);
+            : openBrowserUrl(sdk, message.url, active.origin);
       }
       created.webview.executeJavascript(
         `window.dispatchEvent(new CustomEvent(${JSON.stringify(DESKTOP_RESPONSE)}, {detail: ${JSON.stringify({ id: message.id, result })}}));`
@@ -404,7 +401,8 @@ export async function runStandardDesktopHost(
       open(destination) {
         const active = requireBackend();
         // A system browser cannot receive a natively installed TLS window session.
-        return !active.session && sdk.Utils.openExternal(active.createWindowUrl(destination));
+        // Its own session: the window's credential never leaves the webview.
+        return !active.session && sdk.Utils.openExternal(active.createBrowserUrl(destination));
       },
     },
     associations: {

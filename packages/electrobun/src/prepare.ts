@@ -75,6 +75,10 @@ export async function prepareDesktop(
     await Bun.file(join(SOURCES, "runtime.ts")).text()
   );
   await writeFile(
+    join(generated, "bootstrap.ts"),
+    await Bun.file(join(SOURCES, "bootstrap.ts")).text()
+  );
+  await writeFile(
     join(generated, "desktop-bridge.ts"),
     await Bun.file(join(SOURCES, "desktop-bridge.ts")).text()
   );

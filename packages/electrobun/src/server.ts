@@ -9,6 +9,7 @@ import type {
   RouteBase,
   SingletonBase,
 } from "elysia/types";
+import { LOOPBACK } from "./bootstrap";
 import type { ApplicationRuntime, DesktopAppOptions } from "./capabilities";
 import {
   type DesktopMode,
@@ -115,8 +116,6 @@ export function desktopApp<Singleton extends SingletonBase>(
 
 const HMR_ENTRY = /(?:^|\/)_bun_hmr_entry(?:\/index\.html)?$/;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
-const LOOPBACK_PEERS =
-  /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
 const networkKey: unique symbol = Symbol.for("@teyik0/furin-electrobun/network-requests/v1");
 const shared = globalThis as typeof globalThis & { [networkKey]?: WeakSet<Request> };
 const networkRequests = (shared[networkKey] ??= new WeakSet<Request>());
@@ -174,7 +173,7 @@ function protectNetworkDispatch(
       state.guard !== undefined &&
       denied === undefined &&
       peerAddress !== undefined &&
-      LOOPBACK_PEERS.test(peerAddress),
+      LOOPBACK.test(peerAddress),
     peerAddress,
   });
 }
