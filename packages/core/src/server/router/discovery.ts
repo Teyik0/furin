@@ -310,7 +310,7 @@ async function scanPageFiles(
 
     routes.push({
       layouts,
-      mode: resolveMode(page, routeChain),
+      mode: resolveMode(page),
       page,
       path: absolutePath,
       pattern,
@@ -434,7 +434,7 @@ async function buildDevRoute(
 
   return {
     layouts,
-    mode: page ? resolveMode(page, routeChain) : "ssr",
+    mode: page ? resolveMode(page) : "ssr",
     // Still lazily re-imported on each request for fresh code.
     page: page ?? devStubPage,
     path: absolutePath,

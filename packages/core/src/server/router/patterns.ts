@@ -1,4 +1,4 @@
-import type { RuntimePage, RuntimeRoute } from "../../client/internal/runtime-types.ts";
+import type { RuntimePage } from "../../client/internal/runtime-types.ts";
 import { compareRouteSpecificity } from "../../shared/route-specificity.ts";
 import type { ResolvedRoute } from "./types.ts";
 
@@ -35,31 +35,9 @@ export function resolveDocumentRevalidate(route: ResolvedRoute): number | undefi
   return Math.min(...intervals);
 }
 
-export function resolveMode(page: RuntimePage, routeChain: RuntimeRoute[]): "ssr" | "ssg" | "isr" {
-  const routeConfig = page._route;
-  const mode = routeConfig.mode ?? page.mode;
-  const revalidate = resolveRouteRevalidate(page);
-
-  if (mode) {
-    return mode;
-  }
-
-  const hasLoader = routeChain.some((r) => r.loader) || !!page.loader;
-  const hasQuery = routeChain.some((r) => r.query);
-
-  if (hasQuery) {
-    return "ssr";
-  }
-
-  if (!hasLoader) {
-    return "ssg";
-  }
-
-  if (typeof revalidate === "number" && revalidate >= 0) {
-    return "isr";
-  }
-
-  return "ssr";
+/** A page's rendering mode: `config()` requires one, so nothing is inferred. */
+export function resolveMode(page: RuntimePage): "ssr" | "ssg" | "isr" {
+  return page._route.mode ?? page.mode ?? "ssr";
 }
 
 /** Param name of a catch-all segment (`*` in patterns), as in TanStack Start. */

@@ -293,7 +293,7 @@ export function rebuildDevRoute(
 ): ResolvedRoute {
   return {
     ...base,
-    mode: resolveMode(page, chain),
+    mode: resolveMode(page),
     page,
     routeChain: chain,
     tags: collectRouteTags(chain, page),
