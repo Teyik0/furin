@@ -1,12 +1,9 @@
-import { type Component, createElement, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { isProductionBuild } from "../shared/production-build.ts";
 import { SLOT_MARKER } from "./symbols.ts";
 
-type CompositeSlot =
-  | ((...args: never[]) => ReactNode | Promise<ReactNode>)
-  | (abstract new (
-      ...args: never[]
-    ) => Component);
+// `never` parameters: comparing a slot's own props could make a typed route circular.
+type CompositeSlot = ((...args: never) => unknown) | (abstract new (...args: never) => unknown);
 
 /**
  * On the server every composite prop is a slot the client fills in, so a data
