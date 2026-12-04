@@ -1,0 +1,33 @@
+packages/core/src/rsc-server.tsx
+  s_a7dde01a0193af::t_9f782d90b1aad1 12,58-59,61
+apps/docs/src/content/docs/rendering.mdx
+  s_a7dde01a0193af::t_5eb3744c23b5d2 200-201
+packages/core/tests/contract/composite-props.type.test.tsx
+  s_a7dde01a0193af::t_b32c53890f1447 1-32
+packages/core/src/rsc/slot-proxy.ts
+  s_a7dde01a0193af::t_9f782d90b1aad1 8-20,22
+  s_a7dde01a0193af::t_cf370b0f3e683a 6
+  s_a7dde01a0193af::t_47b166f58c7bb6 2,41-48
+  s_a7dde01a0193af::t_8ed8542bae7e51 1,5,7
+  s_a7dde01a0193af::t_da3b111dac1aec 21,49-50
+packages/core/src/rsc.tsx
+  s_a7dde01a0193af::t_9f782d90b1aad1 12,45-46,48
+packages/core/tests/rendering/rsc/slot-proxy.test.ts
+  s_a7dde01a0193af::t_e4d7910a344b67 45-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8c955c95d7ac6a828b3bc1ac1ab4922fcc225c63",
+  "prompts": {},
+  "sessions": {
+    "s_a7dde01a0193af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca90ce23-d01f-4d9c-af34-9656320c4b8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
