@@ -1,0 +1,22 @@
+packages/core/src/server/render/isr.ts
+  s_82a041469b9915::t_3ed5dcb271f40a 235-240,298-300
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_82a041469b9915::t_d5d6c118d80489 9,92-119
+  s_82a041469b9915::t_43d8cd91edd9ba 120-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "96578daad43c358fb2379c14b75201ac097e975b",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
