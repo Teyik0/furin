@@ -1,0 +1,31 @@
+packages/core/src/plugin/transform-client.ts
+  s_1b423f95f8edfd::t_eae1d876a471b8 45,49
+packages/core/src/build/discovery-module.ts
+  s_1b423f95f8edfd::t_eae1d876a471b8 24
+packages/core/src/plugin/dead-code-elimination.ts
+  s_1b423f95f8edfd::t_eae1d876a471b8 253-255,398,400
+packages/core/src/plugin/transform-isomorphic.ts
+  s_1b423f95f8edfd::t_eae1d876a471b8 660
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_1b423f95f8edfd::t_55191a3b76a00f 468,471-476,479-480
+packages/core/src/plugin/strip-server-stages.ts
+  s_1b423f95f8edfd::t_eae1d876a471b8 107,123
+packages/core/tests/build/hydrate/transform-isomorphic.test.ts
+  s_1b423f95f8edfd::t_0935d14e724b0c 62-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2b36224438628644006edae729f0d1b8ec69a48c",
+  "prompts": {},
+  "sessions": {
+    "s_1b423f95f8edfd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d424f51-a1fa-4f62-a41f-0dfc8ddf26f5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
