@@ -1,0 +1,60 @@
+packages/core/tests/fixtures/pages/loader-keys/dashboard/route.tsx
+  s_b84791508ec15f::t_1d0173151b9362 1-6
+packages/core/src/build/route-metadata.ts
+  s_b84791508ec15f::t_b16cca886045dc 28-35,84
+packages/core/src/server/router/types.ts
+  s_b84791508ec15f::t_74ba1a5c836f9f 38-42
+packages/core/src/server/render/loaders.ts
+  s_b84791508ec15f::t_8f4a6844bd04d9 21,347
+  s_b84791508ec15f::t_b16990d67bb3c1 310
+  s_b84791508ec15f::t_d0086599c62cd4 80-105,108-111,118,150-153,167-168,179,274-276,278-279,294-295,304-308,330-331
+packages/core/src/server/router/discovery.ts
+  s_b84791508ec15f::t_b16cca886045dc 109
+packages/core/src/adapter/runtime-build.ts
+  s_b84791508ec15f::t_b16cca886045dc 216,257
+packages/core/tests/fixtures/pages/loader-keys/__root.tsx
+  s_b84791508ec15f::t_1d0173151b9362 1-16
+packages/core/src/build/discover-pages-process.ts
+  s_b84791508ec15f::t_b16cca886045dc 139
+  s_b84791508ec15f::t_b0ab8f19e2ad36 22
+packages/core/src/server/render/loader-segments.ts
+  s_b84791508ec15f::t_8f4a6844bd04d9 158-169,174
+packages/core/src/build/request-keys.ts
+  s_b84791508ec15f::t_2f1f9287721ccc 4-5,9-17,28,39,46,49,51,53,55-57,59,65,69,71,77,79,87-101
+  s_b84791508ec15f::t_bc5cf71a4c7d32 6-8,72-75
+  s_b84791508ec15f::t_b16cca886045dc 102,104-129
+  s_b84791508ec15f::t_18f69f7e90852c 103
+packages/core/tests/build/loader-keys.fixture.tsx
+  s_b84791508ec15f::t_ffe73c598ae7e6 1-6
+packages/core/tests/fixtures/pages/loader-keys/dashboard/index.tsx
+  s_b84791508ec15f::t_1d0173151b9362 1-5
+packages/core/tests/build/loader-keys-open.fixture.tsx
+  s_b84791508ec15f::t_73143c4fec78bf 5
+  s_b84791508ec15f::t_ffe73c598ae7e6 1-4,6
+apps/docs/src/content/docs/data-loading.mdx
+  s_b84791508ec15f::t_124f4fd2dc7d65 86-87
+packages/core/tests/rendering/ssr/loaders.test.ts
+  s_b84791508ec15f::t_b8c75e1b62c5b3 45-80
+packages/core/src/server/internal.ts
+  s_b84791508ec15f::t_b16cca886045dc 94
+packages/core/tests/build/request-keys.test.ts
+  s_b84791508ec15f::t_1d0173151b9362 3-8,32-41,43
+  s_b84791508ec15f::t_ffe73c598ae7e6 21-31
+  s_b84791508ec15f::t_d041a24b15aa9c 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fab7b7d9404fdab7bc32fef75da7d0989f355ff8",
+  "prompts": {},
+  "sessions": {
+    "s_b84791508ec15f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59b99744-ce78-441a-8c3c-7f684b578915",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
