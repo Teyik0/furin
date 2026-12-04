@@ -1,4 +1,4 @@
-import { buildRouteFrameTemplate } from "../server/render/assemble.ts";
+import { buildRouteFrameTemplate } from "../src/server/render/assemble.ts";
 
 interface TransportMetrics {
   browserScriptUnits: number;
