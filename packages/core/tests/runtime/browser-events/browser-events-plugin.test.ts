@@ -1006,3 +1006,43 @@ test("a reconnect burst never subscribes sources above the connection limit", as
     await app.stop();
   }
 });
+
+test("a production socket opens behind a TLS-terminating proxy and refuses another site", async () => {
+  const app = new Elysia()
+    .use(
+      createBrowserEventsPlugin({
+        development: false,
+        sync: { adapter, notifier, principal: userPrincipal },
+      })
+    )
+    .listen(0);
+  const url = `ws://127.0.0.1:${app.server?.port}/_furin/events?user=alice`;
+  const open = (headers: Record<string, string>) => {
+    const socket = new WebSocket(url, { headers } as unknown as string[]);
+    return new Promise<{ opened: boolean; socket: WebSocket }>((resolve) => {
+      socket.addEventListener("open", () => resolve({ opened: true, socket }), { once: true });
+      socket.addEventListener("error", () => resolve({ opened: false, socket }), { once: true });
+    });
+  };
+  const sockets: WebSocket[] = [];
+  try {
+    const proxied = await open({
+      host: "app.example.com",
+      origin: "https://app.example.com",
+      "x-forwarded-proto": "https",
+    });
+    const forwardedHost = await open({
+      host: "internal:3000",
+      origin: "https://app.example.com",
+      "x-forwarded-host": "app.example.com",
+    });
+    const crossSite = await open({ host: "app.example.com", origin: "https://evil.example" });
+    sockets.push(proxied.socket, forwardedHost.socket, crossSite.socket);
+    expect([proxied.opened, forwardedHost.opened, crossSite.opened]).toEqual([true, true, false]);
+  } finally {
+    for (const socket of sockets) {
+      socket.close();
+    }
+    await app.stop();
+  }
+});
