@@ -1,0 +1,24 @@
+packages/core/src/client/router/route-styles.ts
+  s_3a6bc28ace37da::t_6194f7b14660c1 7-9,34-35,49-54
+packages/core/tests/client/navigation/route-styles.test.ts
+  s_3a6bc28ace37da::t_2367170da94990 2,60-88
+  s_3a6bc28ace37da::t_26c67ed23249c5 89
+apps/docs/src/content/docs/head-seo.mdx
+  s_3a6bc28ace37da::t_246bdfebdeaa58 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "94ad5db5cf7dec943c475811341857fa61c919ac",
+  "prompts": {},
+  "sessions": {
+    "s_3a6bc28ace37da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62d36b02-2548-4104-a877-c12ad1c824ec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
