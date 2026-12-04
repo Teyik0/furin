@@ -1,0 +1,19 @@
+apps/docs/src/content/docs/rendering.mdx
+  s_b84791508ec15f::t_bb91572c2b1098 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b8fddc9068e40f39f60603142466e7cc407e13e",
+  "prompts": {},
+  "sessions": {
+    "s_b84791508ec15f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59b99744-ce78-441a-8c3c-7f684b578915",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
