@@ -13,7 +13,7 @@ test("dev route modules are imported once per source version", async () => {
   let imports = 0;
   const resolveImport = (): Promise<CompiledModule> => {
     imports += 1;
-    return Promise.resolve({ default: imports });
+    return Promise.resolve({ route: imports });
   };
 
   try {
@@ -47,7 +47,7 @@ test("a route is re-imported when a recorded dependency changes", async () => {
   let imports = 0;
   const resolveImport = (): Promise<CompiledModule> => {
     imports += 1;
-    return Promise.resolve({ default: imports });
+    return Promise.resolve({ route: imports });
   };
 
   try {

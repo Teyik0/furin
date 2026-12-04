@@ -138,25 +138,6 @@ export async function createBuildFingerprint(
   if (serverEntry) {
     fingerprintPaths.add(serverEntry);
   }
-  if (root.errorPath) {
-    fingerprintPaths.add(root.errorPath);
-  }
-  if (root.notFoundPath) {
-    fingerprintPaths.add(root.notFoundPath);
-  }
-  for (const route of routes) {
-    for (const segment of route.segmentBoundaries) {
-      if (segment.errorPath) {
-        fingerprintPaths.add(segment.errorPath);
-      }
-      if (segment.notFoundPath) {
-        fingerprintPaths.add(segment.notFoundPath);
-      }
-      if (segment.pendingPath) {
-        fingerprintPaths.add(segment.pendingPath);
-      }
-    }
-  }
   const sources = new Map<string, string>();
   const visit = async (inputPath: string): Promise<void> => {
     const path = existsSync(inputPath) ? realpathSync(inputPath) : inputPath;
@@ -267,15 +248,7 @@ function stableFingerprintPath(path: string, projectRoot: string): string {
   return `external/${toPosixPath(projectPath)}`;
 }
 
-export function buildCompileMetadata(root: BuildRoot | RootLayout, routes: BuildRouteInput[]) {
-  const rootConventions =
-    root.errorPath || root.notFoundPath
-      ? {
-          errorPath: root.errorPath ? toPosixPath(root.errorPath) : undefined,
-          notFoundPath: root.notFoundPath ? toPosixPath(root.notFoundPath) : undefined,
-        }
-      : undefined;
-
+export function buildCompileMetadata(routes: BuildRouteInput[]) {
   const routeMetadata: NonNullable<EntryAppContext["routeMetadata"]> = {};
   for (const route of routes) {
     routeMetadata[toPosixPath(route.path)] = {
@@ -285,7 +258,6 @@ export function buildCompileMetadata(root: BuildRoot | RootLayout, routes: Build
       segmentBoundaries: route.segmentBoundaries.map((boundary) => ({
         depth: boundary.depth,
         errorPath: boundary.errorPath ? toPosixPath(boundary.errorPath) : undefined,
-        ...(boundary.fromRoute ? { fromRoute: boundary.fromRoute } : {}),
         notFoundPath: boundary.notFoundPath ? toPosixPath(boundary.notFoundPath) : undefined,
         path: toPosixPath(boundary.path),
         pendingPath: boundary.pendingPath ? toPosixPath(boundary.pendingPath) : undefined,
@@ -293,7 +265,7 @@ export function buildCompileMetadata(root: BuildRoot | RootLayout, routes: Build
     };
   }
 
-  return { rootConventions, routeMetadata };
+  return routeMetadata;
 }
 
 /** One mounted app's build input (root + routes scanned from its pagesDir). */
@@ -451,7 +423,7 @@ export async function buildRuntimeApp(
   );
   writeFileSync(join(clientDir, "index.html"), indexHtml);
 
-  const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);
+  const routeMetadata = buildCompileMetadata(routes);
   console.log(`[furin] Built ${label} (buildId ${buildId})`);
 
   return {
@@ -464,7 +436,6 @@ export async function buildRuntimeApp(
       nativeRoutes: composableRouteModuleSpecifier(app),
       prefix,
       preloadManifest,
-      rootConventions,
       rootPath: root.path,
       routeMetadata,
       routes: routes.map((route) => ({

@@ -49,6 +49,8 @@ const createDashboardRoot = (load: (path: string) => void) =>
       load(path);
       return { dashboard: { settings: { theme: "forest" } } };
     })
+    .error(Unavailable)
+    .notFound(Missing)
     .layout(({ children, dashboard }) => (
       <html lang="en">
         <head>
@@ -83,8 +85,8 @@ declare module "@teyik0/furin/routes" {
 
 /**
  * Serves `/missing` and `/ok` through a production `furin()`. Both pages sit
- * under a `library/` layout; the root and the library directory each declare
- * `error.tsx` and `not-found.tsx`, as the build would record them.
+ * under a `library/` layout; the root and each page declare `.error()` and
+ * `.notFound()`, as the build would record them.
  */
 async function mountBoundaryApp(
   template: string,
@@ -94,27 +96,15 @@ async function mountBoundaryApp(
 ): Promise<AnyElysia> {
   const pagesDir = `/furin-virtual/${crypto.randomUUID()}`;
   const libraryDir = `${pagesDir}/library`;
+  const rootPath = `${pagesDir}/layout.tsx`;
   const modules: { [path: string]: CompiledModule } = {
     [`${libraryDir}/layout.tsx`]: { route: library },
-    [`${libraryDir}/error.tsx`]: { default: Unavailable },
-    [`${libraryDir}/not-found.tsx`]: { default: Missing },
-    [`${pagesDir}/error.tsx`]: { default: Unavailable },
-    [`${pagesDir}/not-found.tsx`]: { default: Missing },
-    [`${pagesDir}/layout.tsx`]: { route: root },
+    [rootPath]: { route: root },
   };
-  const segmentBoundaries = [
-    {
-      depth: 0,
-      errorPath: `${pagesDir}/error.tsx`,
-      notFoundPath: `${pagesDir}/not-found.tsx`,
-      path: pagesDir,
-    },
-    {
-      depth: 1,
-      errorPath: `${libraryDir}/error.tsx`,
-      notFoundPath: `${libraryDir}/not-found.tsx`,
-      path: libraryDir,
-    },
+  // A page's own boundary sits inside the library layout (depth 1).
+  const segmentBoundaries = (path: string) => [
+    { depth: 0, errorPath: rootPath, notFoundPath: rootPath, path: pagesDir },
+    { depth: 1, errorPath: path, notFoundPath: path, path },
   ];
   const nativeRoutes = new Elysia();
   const routes = [...pages].map(([pattern, route]) => {
@@ -127,15 +117,14 @@ async function mountBoundaryApp(
     buildId: "",
     modules,
     nativeRoutes,
-    rootConventions: {
-      errorPath: `${pagesDir}/error.tsx`,
-      notFoundPath: `${pagesDir}/not-found.tsx`,
-    },
-    rootPath: `${pagesDir}/layout.tsx`,
+    rootPath,
     routeMetadata: Object.fromEntries(
       routes.map(({ path }) => [
         path,
-        { layouts: [{ path: `${libraryDir}/layout.tsx`, pattern: "/" }], segmentBoundaries },
+        {
+          layouts: [{ path: `${libraryDir}/layout.tsx`, pattern: "/" }],
+          segmentBoundaries: segmentBoundaries(path),
+        },
       ])
     ),
     routes,
@@ -196,6 +185,8 @@ test.each([
             }
             return {};
           })
+          .error(Unavailable)
+          .notFound(Missing)
           .page(() => (
             <main>
               <p>Ready</p>
@@ -210,7 +201,7 @@ test.each([
           path: `${pattern}.tsx`,
           pattern,
           routeChain: collectRouteChainFromRoute(page._route),
-          // The nested boundary sits inside the library layout, so a page
+          // The page's boundary sits inside the library layout, so a page
           // failure keeps both layouts.
           segmentBoundaries: [
             { depth: 0, path: "/", error: Unavailable, notFound: Missing },

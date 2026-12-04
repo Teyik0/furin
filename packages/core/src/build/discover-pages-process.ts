@@ -140,8 +140,6 @@ for (const spec of apps) {
     routeRegistry: await snapshotRouteRegistry(spec),
     root: {
       path: root.path,
-      errorPath: root.errorPath,
-      notFoundPath: root.notFoundPath,
       hasRequestLoader: rootHasRequestLoader(root),
     },
     routes: routes.map(buildRouteMetadata),

@@ -152,7 +152,7 @@ export interface FurinOptions {
   prefix?: string;
   /**
    * File-routing convention of `pagesDir`: `"nextjs"` (App Router: `layout.tsx`,
-   * `page.tsx`, `[id]`, `error.tsx`) or `"tanstack"` (TanStack Start:
+   * `page.tsx`, `[id]`, `(group)`) or `"tanstack"` (TanStack Start:
    * `__root.tsx`, `route.tsx`, `$id`, flat `a.$b.tsx`). Both key
    * `defineRoute(id)` with TanStack Start ids.
    */

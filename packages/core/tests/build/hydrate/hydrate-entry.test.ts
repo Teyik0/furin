@@ -333,7 +333,6 @@ function makeRouteWithBoundaries(
   boundaries: Array<{
     depth: number;
     errorPath?: string;
-    fromRoute?: true;
     notFoundPath?: string;
     pendingPath?: string;
   }>
@@ -351,7 +350,6 @@ function makeRouteWithBoundaries(
       notFound: b.notFoundPath ? () => null : undefined,
       notFoundPath: b.notFoundPath,
       pendingPath: b.pendingPath,
-      ...(b.fromRoute ? { fromRoute: b.fromRoute } : {}),
       path: (b.errorPath ?? b.notFoundPath ?? filePath).split("/").slice(0, -1).join("/"),
     })),
   } as ResolvedRoute;
@@ -361,17 +359,15 @@ function makeRouteWithBoundaries(
 // of the hot path; declaring them at module scope also makes the intent (what
 // the hydrate output is expected to look like) clearer.
 const STATIC_BOUNDARY_IMPORT_RE = /import __furin_bnd_\d+ from/;
-const ERROR_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/error\.tsx"\)/;
-const NOT_FOUND_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/blog\/not-found\.tsx"\)/;
+const ERROR_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/layout\.tsx"\)/;
+const NOT_FOUND_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/blog\/layout\.tsx"\)/;
 const ERROR_BOUNDARY_DEPTH0_RE =
   /segmentBoundaries:\s*\[\s*\{\s*depth:\s*0,\s*error:\s*__furin_bnd_\d+/;
 const NOT_FOUND_BOUNDARY_DEPTH1_RE =
   /segmentBoundaries:\s*\[\s*\{\s*depth:\s*1,\s*notFound:\s*__furin_bnd_\d+/;
-const LOADING_BOUNDARY_RE =
-  /\{\s*depth:\s*1,\s*pending:\s*\{\s*component:\s*(__furin_bnd_\d+)\.default,\s*minMs:\s*\1\.pendingMinMs,\s*ms:\s*\1\.pendingMs\s*\}\s*\}/;
 const ROUTE_PENDING_BOUNDARY_RE = /\{\s*depth:\s*1,\s*pending:\s*__furin_bnd_\d+\.route\.pending\s*\}/;
 const ERROR_AND_NOT_FOUND_BOUNDARY_RE =
-  /\{\s*depth:\s*0,\s*error:\s*__furin_bnd_\d+\.default,\s*notFound:\s*__furin_bnd_\d+\.default\s*\}/;
+  /\{\s*depth:\s*0,\s*error:\s*(__furin_bnd_\d+)\.route\.errorComponent,\s*notFound:\s*\1\.route\.notFoundComponent\s*\}/;
 
 describe("generateHydrateEntry — boundary chain emission", () => {
   test("no segmentBoundaries → no `segmentBoundaries:` field in the emitted route", () => {
@@ -381,7 +377,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
   });
 
   test("route with error boundary at depth 0 → lazy import + segmentBoundaries field", () => {
-    const errorPath = "/app/src/pages/error.tsx";
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
     ];
@@ -397,14 +393,14 @@ describe("generateHydrateEntry — boundary chain emission", () => {
 
   test("a group boundary at root chain depth does not own the root fallback", () => {
     const route = makeRouteWithBoundaries("/page", "/app/src/pages/(outer)/page.tsx", [
-      { depth: 0, errorPath: "/app/src/pages/(outer)/error.tsx" },
+      { depth: 0, errorPath: "/app/src/pages/(outer)/layout.tsx" },
     ]);
     const code = generateHydrateEntry([route], ROOT, "", false);
     expect(code).toContain("isRoot: false");
   });
 
   test("route with notFound boundary at middle depth → lazy import + field", () => {
-    const notFoundPath = "/app/src/pages/blog/not-found.tsx";
+    const notFoundPath = "/app/src/pages/blog/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/blog/:slug", "/app/src/pages/blog/$slug.tsx", [
         { depth: 1, notFoundPath },
@@ -416,8 +412,8 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     expect(code).toMatch(NOT_FOUND_BOUNDARY_DEPTH1_RE);
   });
 
-  test("same convention file shared across two routes → emitted as lazy import once per route", () => {
-    const errorPath = "/app/src/pages/error.tsx";
+  test("a boundary shared by two routes → emitted as lazy import once per route", () => {
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
       makeRouteWithBoundaries("/about", "/app/src/pages/about.tsx", [{ depth: 0, errorPath }]),
@@ -425,39 +421,26 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     const code = generateHydrateEntry(routes, ROOT, "", false);
 
     expect(code).not.toMatch(STATIC_BOUNDARY_IMPORT_RE);
-    const lazyMatches = code.match(/import\("\/app\/src\/pages\/error\.tsx"\)/g);
+    const lazyMatches = code.match(/import\("\/app\/src\/pages\/layout\.tsx"\)/g);
     expect(lazyMatches?.length ?? 0).toBe(2);
   });
 
-  test("error + notFound at the same depth → both idents in one boundary entry", () => {
-    const errorPath = "/app/src/pages/error.tsx";
-    const notFoundPath = "/app/src/pages/not-found.tsx";
+  test("error + notFound declared by one route → one boundary entry reading both", () => {
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [
-        { depth: 0, errorPath, notFoundPath },
+        { depth: 0, errorPath, notFoundPath: errorPath },
       ]),
     ];
     const code = generateHydrateEntry(routes, ROOT, "", false);
     expect(code).toMatch(ERROR_AND_NOT_FOUND_BOUNDARY_RE);
   });
 
-  test("a loading.tsx boundary → lazy import + pending from its exports", () => {
-    const pendingPath = "/app/src/pages/blog/loading.tsx";
-    const routes = [
-      makeRouteWithBoundaries("/blog/:slug", "/app/src/pages/blog/[slug]/page.tsx", [
-        { depth: 1, pendingPath },
-      ]),
-    ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
-    expect(code).toContain('import("/app/src/pages/blog/loading.tsx")');
-    expect(code).toMatch(LOADING_BOUNDARY_RE);
-  });
-
   test("a route's .pending() → pending read from its route export", () => {
     const pagePath = "/app/src/pages/blog/$slug.tsx";
     const routes = [
       makeRouteWithBoundaries("/blog/:slug", pagePath, [
-        { depth: 1, fromRoute: true, pendingPath: pagePath },
+        { depth: 1, pendingPath: pagePath },
       ]),
     ];
     const code = generateHydrateEntry(routes, ROOT, "", false);

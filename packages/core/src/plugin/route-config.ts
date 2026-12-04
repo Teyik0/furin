@@ -302,35 +302,8 @@ function checkParams(
   );
 }
 
-const BOUNDARY_CONVENTIONS = {
-  error: "an error.tsx",
-  notFound: "a not-found.tsx",
-  pending: "a loading.tsx",
-} as const;
-const BOUNDARY_METHODS = ["error", "notFound", "pending"] as const;
-
-/** Next.js-style apps declare boundaries as files, TanStack-style ones on the route. */
-function checkBoundaryMethods(
-  file: string,
-  instance: RouteInstanceSpec,
-  parsed: ParsedRoute
-): RouteConfigIssue | undefined {
-  const method = BOUNDARY_METHODS.find((name) => parsed.route.methods.has(name));
-  if (instance.style !== "nextjs" || method === undefined) {
-    return;
-  }
-  const convention = BOUNDARY_CONVENTIONS[method];
-  return issueAt(
-    file,
-    parsed,
-    parsed.route.head,
-    `.${method}() is the TanStack style. In the nextjs style, default-export the component from ${convention} next to this route.`
-  );
-}
-
 function checkRoute(
   file: string,
-  instance: RouteInstanceSpec,
   route: ManifestRoute | undefined,
   parsed: ParsedRoute
 ): (RouteConfigIssue | undefined)[] {
@@ -343,7 +316,6 @@ function checkRoute(
     route === undefined ? undefined : checkKey(file, route, parsed),
     checkMode(file, parsed),
     route === undefined || route.kind === "layout" ? undefined : checkParams(file, route, parsed),
-    checkBoundaryMethods(file, instance, parsed),
   ];
 }
 
@@ -364,9 +336,7 @@ export function validateRouteConfig(spec: RouteInstanceSpec): RouteConfigIssue[]
   const instance = { ...spec, pagesDir: resolve(spec.pagesDir) };
   return routeFiles(scanRouteManifest(instance)).flatMap(([file, route]) => {
     const parsed = parseRoute(file);
-    return parsed
-      ? checkRoute(file, instance, route, parsed).filter((issue) => issue !== undefined)
-      : [];
+    return parsed ? checkRoute(file, route, parsed).filter((issue) => issue !== undefined) : [];
   });
 }
 

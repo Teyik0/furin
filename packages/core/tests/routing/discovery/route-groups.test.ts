@@ -52,7 +52,9 @@ test("group error and not-found boundaries belong only to their descendants", as
   expectDefined(marketing);
 
   expect(admin.segmentBoundaries).toHaveLength(1);
-  expect(admin.segmentBoundaries[0]?.path).toBe(join(PAGES_DIR, "(admin)").replaceAll("\\", "/"));
+  expect(admin.segmentBoundaries[0]?.path).toBe(
+    join(PAGES_DIR, "(admin)/layout.tsx").replaceAll("\\", "/")
+  );
   expect(admin.segmentBoundaries[0]?.error).toBeDefined();
   expect(admin.segmentBoundaries[0]?.notFound).toBeDefined();
   expect(marketing.segmentBoundaries).toEqual([]);

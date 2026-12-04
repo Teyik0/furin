@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Boundaries are route methods in both routing styles (breaking)** — a Next.js-style app now declares `.error()`, `.notFound()` and `.pending(Component, { ms, minMs })` on its routes, exactly as a TanStack-style app does; `error.tsx`, `not-found.tsx` and `loading.tsx` are no longer conventions and fail the scan with the method that replaces them. A boundary renders in place of its route, inside the parent layout: declare the app-wide ones on the root `layout.tsx`; to keep a layout on screen when one of its pages fails (the scope of a directory's `error.tsx`), declare the boundary on the page. The migration table is in the Error Handling docs page.
+
 ## [0.9.0-alpha.7] — 2026-12-03
 
 ### Added

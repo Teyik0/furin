@@ -31,12 +31,12 @@ export interface BuildRoute
   routeChain: { layout: boolean; sourcePath?: string }[];
   segmentBoundaries: Pick<
     SegmentBoundary,
-    "depth" | "path" | "errorPath" | "fromRoute" | "notFoundPath" | "pendingPath"
+    "depth" | "path" | "errorPath" | "notFoundPath" | "pendingPath"
   >[];
 }
 
 export type BuildRouteInput = BuildRoute | ResolvedRoute;
-export type BuildRoot = Pick<RootLayout, "path" | "errorPath" | "notFoundPath"> & {
+export type BuildRoot = Pick<RootLayout, "path"> & {
   hasRequestLoader: boolean;
 };
 
@@ -84,11 +84,10 @@ export function buildRouteMetadata(route: ResolvedRoute): BuildRoute {
       sourcePath: entry.sourcePath,
     })),
     segmentBoundaries: route.segmentBoundaries.map(
-      ({ depth, path, errorPath, fromRoute, notFoundPath, pendingPath }) => ({
+      ({ depth, path, errorPath, notFoundPath, pendingPath }) => ({
         depth,
         path,
         errorPath,
-        ...(fromRoute ? { fromRoute } : {}),
         notFoundPath,
         pendingPath,
       })

@@ -204,6 +204,6 @@ An SSR page cannot declare its own `requestLoader()`: use `loader()` for request
 - Use Elysia's redirect response from a loader for navigation redirects.
 - Call `notFound()` when the URL is valid but the resource is missing.
 - Set response headers through the Elysia context on SSR routes.
-- Throwing from any public loader selects the nearest `error.tsx`; rejecting a request-loader field is observed by React's Suspense/error boundaries.
+- Throwing from any public loader selects the nearest `.error()` boundary; rejecting a request-loader field is observed by React's Suspense/error boundaries.
 
 For progressive public data, continue with [Deferred Data](/docs/defer).

@@ -33,7 +33,7 @@ export interface RouteElementInput {
   page: { component: ElementType; pattern: string } | undefined;
   /** Client navigations only: renders in place of everything below the layout at `depth`. */
   pending?: { component: ElementType; depth: number } | undefined;
-  /** Passed to the rendered `error.tsx`. */
+  /** Passed to the rendered `.error()` component. */
   reset: () => void;
   /** The root directory's own conventions, used when the root segment failed. */
   rootBoundary: RootBoundary | undefined;

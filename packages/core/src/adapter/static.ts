@@ -343,7 +343,7 @@ async function bundleStaticExport(
   options: BuildAppOptions
 ): Promise<string> {
   const { root, routes } = app;
-  const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);
+  const routeMetadata = buildCompileMetadata(routes);
   const entry = createVirtualBuildEntry(
     join(serverDir, `${STATIC_ENTRY}.ts`),
     buildEntrySource({
@@ -352,7 +352,6 @@ async function bundleStaticExport(
           clientLogging: Boolean(options.clientLogging),
           modulePaths: routeSourcePaths(app),
           preloadManifest,
-          rootConventions,
           rootPath: root.path,
           routeMetadata,
           routes: routes.map((route) => ({

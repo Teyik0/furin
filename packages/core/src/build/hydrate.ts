@@ -111,9 +111,8 @@ function hydrateEntry(
     }
     const layoutIdents = layoutPaths.map((_, index) => `__furin_layout_${index}`);
 
-    // Emit one boundary literal per segment that actually carries a convention
-    // file — segments that only declare one of the two are emitted with the
-    // missing field omitted entirely (keeps the generated JS tidy).
+    // One boundary literal per route declaring `.error()`, `.notFound()` or
+    // `.pending()`; an undeclared field is omitted.
     const boundaryLiterals: string[] = [];
     for (const seg of route.segmentBoundaries ?? []) {
       const errorIdent = getBoundaryIdent(boundaryIdents, seg.errorPath);
@@ -123,22 +122,14 @@ function hydrateEntry(
         continue;
       }
       const parts = [`depth: ${seg.depth}`];
-      // TanStack style: `.error()` / `.notFound()` live on the route export.
-      const errorExport = seg.fromRoute ? "route.errorComponent" : "default";
-      const notFoundExport = seg.fromRoute ? "route.notFoundComponent" : "default";
       if (errorIdent) {
-        parts.push(`error: ${errorIdent}.${errorExport}`);
+        parts.push(`error: ${errorIdent}.route.errorComponent`);
       }
       if (notFoundIdent) {
-        parts.push(`notFound: ${notFoundIdent}.${notFoundExport}`);
+        parts.push(`notFound: ${notFoundIdent}.route.notFoundComponent`);
       }
-      // `.pending()` stores its options with it; `loading.tsx` exports them by name.
       if (pendingIdent) {
-        parts.push(
-          seg.fromRoute
-            ? `pending: ${pendingIdent}.route.pending`
-            : `pending: { component: ${pendingIdent}.default, minMs: ${pendingIdent}.pendingMinMs, ms: ${pendingIdent}.pendingMs }`
-        );
+        parts.push(`pending: ${pendingIdent}.route.pending`);
       }
       if (seg.depth === 0 && seg.path.replaceAll("\\", "/") !== rootDirectory) {
         parts.push("isRoot: false");

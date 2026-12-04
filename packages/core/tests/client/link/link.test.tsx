@@ -1025,10 +1025,10 @@ describe("buildRouterTree", () => {
 
   test("omits no fallback prop (uses FurinErrorBoundary's built-in default)", () => {
     // The TOP boundary is the LAST line of defense — users who want a custom
-    // global error UI declare a root-level error.tsx, which segmentBoundaries
+    // global error UI declare a root-level .error(), which segmentBoundaries
     // already picks up at depth 0. The top boundary stays with the built-in
     // default so there's always something to render even if user's own
-    // error.tsx throws during its own render.
+    // .error() throws during its own render.
     const tree = buildRouterTree(makeRouterContext(undefined), page, {});
     const boundaryEl = (tree.props as { children: React.ReactElement }).children;
     expect((boundaryEl.props as { fallback?: unknown }).fallback).toBeUndefined();

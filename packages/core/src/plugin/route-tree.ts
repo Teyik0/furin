@@ -123,15 +123,12 @@ export function routeSourcePaths(instance: RouteInstanceSpec): string[] {
     .toSorted((left, right) => left.localeCompare(right));
 }
 
-/** Every file whose presence shapes the app: root, routes and boundary files. */
+/** Every file whose presence shapes the app: the root and the routes. */
 export function routeSnapshotSourcePaths(instance: RouteInstanceSpec): string[] {
-  const { boundaries, rootPath, routes } = scanRouteManifest(instance);
+  const { rootPath, routes } = scanRouteManifest(instance);
   return [
     ...(existsSync(rootPath) ? [rootPath] : []),
     ...routes.map(({ sourcePath }) => sourcePath),
-    ...boundaries.flatMap(({ errorPath, notFoundPath, pendingPath }) =>
-      [errorPath, notFoundPath, pendingPath].filter((path) => path !== undefined)
-    ),
   ]
     .map((path) => resolve(path))
     .toSorted((left, right) => left.localeCompare(right));

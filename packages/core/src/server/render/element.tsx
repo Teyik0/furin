@@ -49,7 +49,7 @@ export function errorMessageForRender(
 /**
  * Builds the error element rendered when a loader (or the SSR shell) fails.
  *
- * @param component - User-declared `error.tsx` component, or `undefined` to
+ * @param component - User-declared `.error()` component, or `undefined` to
  *   fall back to the built-in `DefaultErrorScreen` with a generic message.
  * @param error - The original thrown value. Kept for `errorMessageOf` lookup
  *   when no explicit `messageOverride` is provided (e.g. shell-render errors).

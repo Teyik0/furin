@@ -26,10 +26,8 @@ export interface EmbeddedAppData {
   publicDir?: string;
 }
 
-/** Namespace of a bundled page, layout or convention module. */
+/** Namespace of a bundled page or layout module. */
 export interface CompiledModule {
-  /** Convention component (`error.tsx`, `not-found.tsx`). */
-  readonly default?: unknown;
   /** `defineRoute(id)` export of a page or layout. */
   readonly route?: unknown;
 }
@@ -86,8 +84,6 @@ export interface CompileContext {
   prefix?: string;
   /** Chunk URLs to modulepreload, produced by the client build. */
   preloadManifest?: ClientPreloadManifest;
-  /** Root-level conventions discovered at compile time. */
-  rootConventions?: { errorPath?: string; notFoundPath?: string };
   rootPath: string;
   /** Per-route metadata including pre-computed segment boundaries. */
   routeMetadata?: Record<
@@ -101,7 +97,6 @@ export interface CompileContext {
         depth: number;
         path: string;
         errorPath?: string;
-        fromRoute?: true;
         notFoundPath?: string;
         pendingPath?: string;
       }>;

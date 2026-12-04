@@ -308,16 +308,12 @@ export async function resolveCurrentDevRoute(
   const rootMod = await importStampedRouteModule(root.path, routeModuleImport);
   const rootExport = rootMod.route;
   if (isDefinedRouteTerminal(rootExport) && typeof rootExport.layout === "function") {
-    // Preserve the RootLayout-level convention fields (error, notFound,
-    // errorPath, notFoundPath) populated by `scanRootLayout` from
-    // `pages/error.tsx` and `pages/not-found.tsx`.  Replacing the whole
-    // RootLayout with just `{ path, route }` would silently drop these
-    // fallbacks — `root.error` / `root.notFound` would resolve to `undefined`
-    // in dev after the first request, making custom 404/500 screens
-    // disappear after a HMR refresh.
+    const rootRoute = adaptDefinedLayout(rootExport, undefined, root.path);
     currentRoot = {
-      ...currentRoot,
-      route: adaptDefinedLayout(rootExport, undefined, root.path),
+      error: rootRoute.errorComponent,
+      notFound: rootRoute.notFoundComponent,
+      path: root.path,
+      route: rootRoute,
     };
   }
 

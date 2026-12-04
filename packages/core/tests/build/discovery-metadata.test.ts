@@ -114,78 +114,41 @@ export const route = defineRoute("/").config({ mode: Meta.mode, tags: Meta.tags 
   }
 );
 
-test.each(["error", "not-found"])("discovery preserves %s boundary metadata", async (boundary) => {
-  const app = createTmpApp("cli-app");
-  try {
-    writeAppFile(
-      app.path,
-      "src/app/layout.tsx",
-      `import { defineRootRoute } from "@teyik0/furin";
-export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ children }) => children);`
-    );
-    writeAppFile(
-      app.path,
-      "src/resource.ts",
-      'throw new Error("Discovery evaluated a boundary component dependency"); export const value = "resource";'
-    );
-    writeAppFile(
-      app.path,
-      `src/app/${boundary}.tsx`,
-      `import { value } from "../resource";
-export const childTags = ["boundary-metadata"];
-export default function Boundary() { return <main>{value}</main>; }`
-    );
-    writeAppFile(
-      app.path,
-      "src/app/page.tsx",
-      `import { defineRoute } from "@teyik0/furin";
-import { childTags } from "./${boundary}";
-export const route = defineRoute("/").config({ mode: "ssr", tags: childTags }).page(() => null);`
-    );
-    await generateRouteTypes({ apps: [{ pagesDir: "src/app", style: "nextjs" }], rootDir: app.path });
-    expect(await Bun.file(join(app.path, "furin-env.d.ts")).text()).toContain("boundary-metadata");
-  } finally {
-    app.cleanup();
-  }
-});
-
-test.each(["method", "field"])(
-  "discovery preserves boundary class initialization with a render %s",
-  async (kind) => {
+test.each([".error", ".notFound", ".pending"])(
+  "discovery never evaluates what a %s() component imports",
+  async (method) => {
     const app = createTmpApp("cli-app");
     try {
       writeAppFile(
         app.path,
+        "src/resource.ts",
+        'throw new Error("Discovery evaluated a boundary component dependency"); export const value = "resource";'
+      );
+      writeAppFile(
+        app.path,
         "src/app/layout.tsx",
         `import { defineRootRoute } from "@teyik0/furin";
-export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ children }) => children);`
-      );
-      writeAppFile(
-        app.path,
-        "src/resource.ts",
-        'throw new Error("Discovery evaluated boundary rendering"); export const value = "resource";'
-      );
-      writeAppFile(
-        app.path,
-        "src/app/error.tsx",
-        `import { Component } from "react";
 import { value } from "../resource";
-export const childTags = [];
-export default class Boundary extends Component {
-  static { childTags.push("boundary-class-metadata"); }
-  ${kind === "method" ? "render() { return <main>{value}</main>; }" : "render = () => <main>{value}</main>;"}
-}`
+export const childTags = ["boundary-metadata"];
+const Boundary = () => <main>{value}</main>;
+export const route = defineRootRoute()
+  .config({ mode: "ssr" })
+  ${method}(Boundary)
+  .layout(({ children }) => children);`
       );
       writeAppFile(
         app.path,
         "src/app/page.tsx",
         `import { defineRoute } from "@teyik0/furin";
-import { childTags } from "./error";
+import { childTags } from "./layout";
 export const route = defineRoute("/").config({ mode: "ssr", tags: childTags }).page(() => null);`
       );
-      await generateRouteTypes({ apps: [{ pagesDir: "src/app", style: "nextjs" }], rootDir: app.path });
+      await generateRouteTypes({
+        apps: [{ pagesDir: "src/app", style: "nextjs" }],
+        rootDir: app.path,
+      });
       expect(await Bun.file(join(app.path, "furin-env.d.ts")).text()).toContain(
-        "boundary-class-metadata"
+        "boundary-metadata"
       );
     } finally {
       app.cleanup();

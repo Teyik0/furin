@@ -67,7 +67,7 @@ export type LoaderResult =
        * values carrying an Eden problem: its detail or title. For other
        * `Error` / non-Error values: a generic "Something went wrong" string (the raw
        * error/message is never leaked here — `errorMessageOf` decides what to
-       * surface from the original `error` value when an `error.tsx` fallback
+       * surface from the original `error` value when an `.error()` fallback
        * exists).
        */
       message: string;

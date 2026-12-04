@@ -33,17 +33,7 @@ export interface ManifestRoute {
   sourcePath: string;
 }
 
-/** The Next.js-style `error` / `not-found` / `loading` files declared in one directory. */
-export interface ManifestBoundary {
-  directory: string;
-  errorPath: string | undefined;
-  notFoundPath: string | undefined;
-  pendingPath: string | undefined;
-}
-
 export interface RouteManifest {
-  /** Directory boundaries, shallow → deep. Always empty in the TanStack style. */
-  boundaries: ManifestBoundary[];
   /** Root layout module (`__root.tsx`, or `layout.tsx` at the top of a Next.js app). */
   rootPath: string;
   /** Layouts and pages in deterministic depth-first order. */
@@ -66,7 +56,6 @@ interface Candidate {
 }
 
 interface StyleScan {
-  boundaries: ManifestBoundary[];
   candidates: Candidate[];
   rootPath: string;
 }
@@ -205,7 +194,6 @@ function scanTanstack(pagesDir: string): StyleScan {
   };
   walk(pagesDir, []);
   return {
-    boundaries: [],
     candidates,
     rootPath: findModule(pagesDir, "__root") ?? child(pagesDir, "__root.tsx"),
   };
@@ -230,12 +218,18 @@ function nextSegment(name: string, sourcePath: string): Segment {
 }
 
 interface NextScanState {
-  boundary: ManifestBoundary;
   candidates: Candidate[];
   rootPath: string | undefined;
 }
 
-/** Records one App Router file: a page, a layout, the root layout or a boundary. */
+/** App Router boundary files, and the route method each one is declared with in Furin. */
+const NEXT_BOUNDARY_METHODS: { [file: string]: string } = {
+  error: ".error()",
+  loading: ".pending()",
+  "not-found": ".notFound()",
+};
+
+/** Records one App Router file: a page, a layout or the root layout. */
 function addNextFile(
   state: NextScanState,
   base: string | undefined,
@@ -245,6 +239,12 @@ function addNextFile(
   if (base === "route") {
     throw new Error(
       `[furin] ${sourcePath}: route handlers are not supported. Declare API routes on your Elysia app instead.`
+    );
+  }
+  const boundaryMethod = base === undefined ? undefined : NEXT_BOUNDARY_METHODS[base];
+  if (boundaryMethod !== undefined) {
+    throw new Error(
+      `[furin] ${sourcePath}: boundary files are not supported. Declare it with ${boundaryMethod} on the route of this folder (layout.tsx or page.tsx).`
     );
   }
   if (base === "layout" && segments.at(-1)?.type === "splat") {
@@ -262,27 +262,12 @@ function addNextFile(
     });
   } else if (base === "layout") {
     state.rootPath ??= sourcePath;
-  } else if (base === "error") {
-    state.boundary.errorPath ??= sourcePath;
-  } else if (base === "not-found") {
-    state.boundary.notFoundPath ??= sourcePath;
-  } else if (base === "loading") {
-    state.boundary.pendingPath ??= sourcePath;
   }
 }
 
 function scanNext(pagesDir: string): StyleScan {
-  const candidates: Candidate[] = [];
-  const boundaries: ManifestBoundary[] = [];
-  let rootPath: string | undefined;
+  const state: NextScanState = { candidates: [], rootPath: undefined };
   const walk = (directory: string, segments: Segment[]): void => {
-    const boundary: ManifestBoundary = {
-      directory,
-      errorPath: undefined,
-      notFoundPath: undefined,
-      pendingPath: undefined,
-    };
-    const state: NextScanState = { boundary, candidates, rootPath };
     for (const entry of sortedEntries(directory)) {
       const sourcePath = child(directory, entry.name);
       if (!entry.isDirectory()) {
@@ -292,15 +277,12 @@ function scanNext(pagesDir: string): StyleScan {
         walk(sourcePath, [...segments, nextSegment(entry.name, sourcePath)]);
       }
     }
-    rootPath ??= state.rootPath;
-    if (boundary.errorPath || boundary.notFoundPath || boundary.pendingPath) {
-      boundaries.push(boundary);
-    }
   };
   walk(pagesDir, []);
-  // Parents first: the walk pushes a directory's boundary after its children.
-  boundaries.sort((left, right) => left.directory.length - right.directory.length);
-  return { boundaries, candidates, rootPath: rootPath ?? child(pagesDir, "layout.tsx") };
+  return {
+    candidates: state.candidates,
+    rootPath: state.rootPath ?? child(pagesDir, "layout.tsx"),
+  };
 }
 
 // ── Shared tree ─────────────────────────────────────────────────────────────
@@ -428,7 +410,7 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
     return { id, kind, params: routeParams(segments), parentPath, pattern, sourcePath };
   });
 
-  return { boundaries: scan.boundaries, rootPath: scan.rootPath, routes };
+  return { rootPath: scan.rootPath, routes };
 }
 
 /**

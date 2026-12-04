@@ -5,18 +5,18 @@ Furin separates unexpected failures from expected missing content:
 - An error boundary catches loader and render failures.
 - A not-found boundary handles unmatched URLs and `notFound()` from a loader.
 
-How you declare them follows the app's [routing style](/docs/routing):
+Both are declared on the route, in either [routing style](/docs/routing): chain `.error(Component)` and `.notFound(Component)` at any stage before `page()` or `layout()`.
 
-| | `nextjs` | `tanstack` |
-|---|---|---|
-| Error boundary | `error.tsx` default export | `.error(Component)` on the route |
-| Not-found boundary | `not-found.tsx` default export | `.notFound(Component)` on the route |
-| Scope | the directory, inside its layout | the route, in its parent's outlet |
-| App-wide boundary | `error.tsx` / `not-found.tsx` at the top | `.error()` / `.notFound()` on `__root.tsx` |
+| | Where |
+|---|---|
+| Error boundary | `.error(Component)` on a page or layout route |
+| Not-found boundary | `.notFound(Component)` on a page or layout route |
+| Scope | the route and everything below it, rendered in its parent's outlet |
+| App-wide boundary | `.error()` / `.notFound()` on the root route (`layout.tsx` or `__root.tsx`) |
 
-The nearest authored boundary wins, and a boundary failure bubbles to the next parent boundary. Both styles share the components' props, the error normalization and the rendering rules below.
+The nearest authored boundary wins, and a boundary failure bubbles to the next parent boundary.
 
-These page conventions return HTML or Furin's navigation transport. For JSON APIs, use Elysia 2's `problem()` and class-based `.onError(ErrorClass, handler)` APIs so failures follow RFC 9457 and Eden can infer each error response:
+These boundaries return HTML or Furin's navigation transport. For JSON APIs, use Elysia 2's `problem()` and class-based `.onError(ErrorClass, handler)` APIs so failures follow RFC 9457 and Eden can infer each error response:
 
 ```ts
 import { Elysia } from "elysia";
@@ -34,15 +34,15 @@ export const postsApi = new Elysia()
   });
 ```
 
-Expected API failures use `application/problem+json`. Furin page `notFound()` remains a render-control signal rather than an API error, so it intentionally keeps the nearest `not-found.tsx` behavior.
+Expected API failures use `application/problem+json`. Furin page `notFound()` remains a render-control signal rather than an API error, so it intentionally keeps the nearest `.notFound()` behavior.
 
 ## Error Boundaries
 
 ```tsx
-// src/app/blog/error.tsx
-import type { ErrorProps } from "@teyik0/furin";
+// src/app/blog/layout.tsx (Next.js style) or src/routes/blog/route.tsx (TanStack style)
+import { defineRoute, type ErrorProps } from "@teyik0/furin";
 
-export default function BlogError({ error, reset }: ErrorProps) {
+function BlogError({ error, reset }: ErrorProps) {
   return (
     <section role="alert">
       <h1>Blog unavailable</h1>
@@ -52,6 +52,11 @@ export default function BlogError({ error, reset }: ErrorProps) {
     </section>
   );
 }
+
+export const route = defineRoute("/blog")
+  .config({ mode: "ssr" })
+  .error(BlogError)
+  .layout(({ children }) => <section className="blog">{children}</section>);
 ```
 
 | Field | Meaning |
@@ -75,15 +80,16 @@ Without an authored boundary, Furin renders its built-in safe error screen insid
 
 ## Boundary Scope
 
-**Next.js style.** A directory's `error.tsx` and `not-found.tsx` render inside that directory's layout. They handle failures of the directory's pages and deeper layouts, but not of the layout beside them: when `blog/layout.tsx` fails, the boundary in the parent directory handles it. This is the `error.tsx` scope of the Next.js App Router.
+A route's `.error()` and `.notFound()` render in place of that route, inside its parent layout, as `errorComponent` and `notFoundComponent` do in TanStack Start. They handle failures of the route itself and of every route below it that declares no boundary of its own:
 
-**TanStack style.** A route's `.error()` and `.notFound()` render in place of that route, inside its parent layout, as `errorComponent` and `notFoundComponent` do in TanStack Start. They handle failures of the route itself and of every route below it that declares no boundary of its own: a layout's `.error()` also catches the layout's own loader failure, and a page's `.error()` renders inside the page's layout. The root's `.error()` and `.notFound()` are the app-wide boundaries.
+- A layout's `.error()` also catches the layout's own loader failure, and replaces the layout.
+- A page's `.error()` renders inside the page's layout, which stays on screen. This is the scope of a directory's `error.tsx` in the Next.js App Router.
+- The root's `.error()` and `.notFound()` are the app-wide boundaries.
 
 | What failed | What renders |
 |---|---|
-| A page loader, `head()` or `notFound()` in a page | The nearest boundary, inside every layout above it |
-| A layout loader (Next.js style) | The nearest boundary in a parent directory, inside the layouts above it |
-| A layout loader (TanStack style) | The layout's own `.error()`, else the nearest one above it, inside the layouts above it |
+| A page loader, `head()` or `notFound()` in a page | The page's own boundary inside its layouts, else the nearest one above it |
+| A layout loader | The layout's own `.error()`, else the nearest one above it, inside the layouts above it |
 | The root loader, or the document shell during rendering | The root boundary inside the framework's minimal document |
 
 The root boundary also handles any failure that no deeper boundary declares, inside the root layout. A shell render failure cannot be traced to one segment, so the server and the client both render it as a root failure.
@@ -91,20 +97,6 @@ The root boundary also handles any failure that no deeper boundary declares, ins
 The layouts that stay rendered keep their loader data. Furin does not rerun their loaders, and failed loaders and their descendants do not contribute data. Hydration and client navigation render the same tree as the server. For an unmatched URL, a root layout that depends on an unexecuted loader is skipped.
 
 ## Not Found
-
-```tsx
-// src/app/blog/not-found.tsx
-import type { NotFoundProps } from "@teyik0/furin";
-
-export default function BlogNotFound({ error }: NotFoundProps) {
-  return (
-    <section>
-      <h1>Post not found</h1>
-      <p>{error.message}</p>
-    </section>
-  );
-}
-```
 
 Trigger it from a loader when the URL matches a page but its resource does not exist:
 
@@ -128,59 +120,23 @@ export const route = defineRoute("/blog/$slug/")
     }
     return { post };
   })
+  .notFound(({ error }) => (
+    <section>
+      <h1>Post not found</h1>
+      <p>{error.message}</p>
+    </section>
+  ))
   .page(({ post }) => <Post value={post} />);
 ```
 
-`notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`src/app/not-found.tsx`, or `.notFound()` on `__root.tsx`) also handles URLs that match no page.
+`notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`.notFound()` on the root route) also handles URLs that match no page.
 
 ## Boundary Placement
 
-```text
-src/app/
-├── error.tsx
-├── not-found.tsx
-├── layout.tsx
-└── blog/
-    ├── error.tsx
-    ├── not-found.tsx
-    ├── layout.tsx
-    └── [slug]/page.tsx
-```
-
-Use root boundaries for the whole application and add deeper ones only where the UI or recovery action is meaningfully different.
-
-## TanStack-Style Boundaries
-
-In the TanStack style, `error.tsx` and `not-found.tsx` are ordinary routes (`/error`, `/not-found`). Chain `.error()` and `.notFound()` on the route instead, at any stage before `page()` or `layout()`:
+Declare the app-wide boundaries on the root route:
 
 ```tsx
-// src/routes/blog/route.tsx
-import { defineRoute, type ErrorProps, type NotFoundProps } from "@teyik0/furin";
-
-function BlogError({ error, reset }: ErrorProps) {
-  return (
-    <section role="alert">
-      <p>{error.message}</p>
-      <button onClick={reset}>Try again</button>
-    </section>
-  );
-}
-
-function BlogNotFound({ error }: NotFoundProps) {
-  return <h1>{error.message}</h1>;
-}
-
-export const route = defineRoute("/blog")
-  .config({ mode: "ssr" })
-  .error(BlogError)
-  .notFound(BlogNotFound)
-  .layout(({ children }) => <section className="blog">{children}</section>);
-```
-
-The components receive the same `ErrorProps` and `NotFoundProps` as `error.tsx` and `not-found.tsx`. `notFound()` from `blog/$slug.tsx` renders `BlogNotFound` in place of the blog layout, inside the root document; give the page its own `.notFound()` to render inside the blog layout instead. Declare the app-wide boundaries on `__root.tsx`:
-
-```tsx
-// src/routes/__root.tsx
+// src/app/layout.tsx (Next.js style) or src/routes/__root.tsx (TanStack style)
 export const route = defineRootRoute()
   .config({ mode: "ssr" })
   .error(AppError)
@@ -188,7 +144,18 @@ export const route = defineRootRoute()
   .layout(({ children }) => <Document>{children}</Document>);
 ```
 
-The [route config checks](/docs/routing#route-config-checks) report `.error()` and `.notFound()` in a Next.js-style app, where boundaries are files.
+Add deeper ones only where the UI or recovery action is meaningfully different. To share one boundary between the pages of a folder, declare it on that folder's layout route (a layout may be a pass-through, `({ children }) => children`), or import one component into each page's `.error()` when the layout must stay on screen.
+
+## Boundary Files Are Not Conventions
+
+Furin has no `error.tsx`, `not-found.tsx` or `loading.tsx` convention. In the Next.js style those files are rejected at build time, with the route method that replaces each one; in the TanStack style they are ordinary routes (`/error`, `/not-found`, `/loading`). Migrating from a Next.js App Router tree:
+
+| App Router file | Furin |
+|---|---|
+| `app/error.tsx`, `app/not-found.tsx` | `.error()`, `.notFound()` on `app/layout.tsx` |
+| `app/blog/error.tsx` (layout stays rendered) | `.error()` on the pages of `app/blog/` |
+| `app/blog/error.tsx` (no layout in `blog/`) | `.error()` on a `blog/layout.tsx`, or on its pages |
+| `app/blog/loading.tsx` | [`.pending()`](/docs/link-navigation#pending-screens) on the pages of `app/blog/` |
 
 ## Redirects And Responses
 

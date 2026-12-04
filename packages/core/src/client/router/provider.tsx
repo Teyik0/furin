@@ -56,7 +56,7 @@ const EMPTY_SEARCH: SearchParamsInput = {};
 /**
  * Root-owned boundary for the "no client route matched" 404 path. When an
  * unknown URL is navigated to, the server's `renderRootNotFound` handles it —
- * the root `not-found.tsx` (depth 0) is the correct component to render inline
+ * the root `.notFound()` (depth 0) is the correct component to render inline
  * instead of doing a full-page reload.
  */
 function findRootBoundaries(routes: ClientRoute[]): ClientSegmentBoundary[] | undefined {

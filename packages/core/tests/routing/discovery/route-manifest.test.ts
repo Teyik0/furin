@@ -146,7 +146,6 @@ describe("tanstack style", () => {
     touch("__root.tsx", "error.tsx");
     const manifest = scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" });
     expect(manifest.rootPath).toBe(`${pagesDir}/__root.tsx`);
-    expect(manifest.boundaries).toEqual([]);
     expect(manifest.routes.map(({ pattern }) => pattern)).toEqual(["/error"]);
   });
 
@@ -196,30 +195,15 @@ describe("nextjs style", () => {
     ]);
   });
 
-  test("error, not-found and loading files declare directory boundaries", () => {
-    touch(
-      "layout.tsx",
-      "error.tsx",
-      "page.tsx",
-      "blog/not-found.tsx",
-      "blog/error.tsx",
-      "blog/loading.tsx",
-      "blog/page.tsx"
+  test.each([
+    ["error.tsx", ".error()"],
+    ["not-found.tsx", ".notFound()"],
+    ["loading.tsx", ".pending()"],
+  ])("%s is rejected with the route method that replaces it", (file, method) => {
+    touch("layout.tsx", "page.tsx", "blog/page.tsx", `blog/${file}`);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/blog/${file}: boundary files are not supported. Declare it with ${method} on the route of this folder (layout.tsx or page.tsx).`
     );
-    expect(scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" }).boundaries).toEqual([
-      {
-        directory: pagesDir,
-        errorPath: `${pagesDir}/error.tsx`,
-        notFoundPath: undefined,
-        pendingPath: undefined,
-      },
-      {
-        directory: `${pagesDir}/blog`,
-        errorPath: `${pagesDir}/blog/error.tsx`,
-        notFoundPath: `${pagesDir}/blog/not-found.tsx`,
-        pendingPath: `${pagesDir}/blog/loading.tsx`,
-      },
-    ]);
   });
 
   test("route handlers are rejected", () => {

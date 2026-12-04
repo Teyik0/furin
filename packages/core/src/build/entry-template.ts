@@ -39,7 +39,6 @@ export interface EntryAppContext {
   prefix?: string;
   /** Chunk URLs to modulepreload, produced by the client build. */
   preloadManifest?: ClientPreloadManifest;
-  rootConventions?: { errorPath?: string; notFoundPath?: string };
   rootPath: string;
   routeMetadata?: CompileContext["routeMetadata"];
   routes: Array<{ mode: "ssr" | "ssg" | "isr"; path: string; pattern: string }>;
@@ -92,32 +91,6 @@ export interface BuildEntryOptions {
   serverEntry?: string;
 }
 
-function collectConventionPaths(
-  rootConventions: EntryAppContext["rootConventions"],
-  routeMetadata: EntryAppContext["routeMetadata"]
-): string[] {
-  const paths: string[] = [];
-  if (rootConventions?.errorPath) {
-    paths.push(rootConventions.errorPath);
-  }
-  if (rootConventions?.notFoundPath) {
-    paths.push(rootConventions.notFoundPath);
-  }
-  if (routeMetadata) {
-    for (const meta of Object.values(routeMetadata)) {
-      for (const seg of meta.segmentBoundaries) {
-        if (seg.errorPath) {
-          paths.push(seg.errorPath);
-        }
-        if (seg.notFoundPath) {
-          paths.push(seg.notFoundPath);
-        }
-      }
-    }
-  }
-  return [...new Set(paths)];
-}
-
 /** Emits one app's module imports + `__setCompileContext({...})` call. */
 function buildAppContextBlock(
   app: EntryAppContext,
@@ -125,12 +98,7 @@ function buildAppContextBlock(
   prerenderSnapshot: boolean
 ): { contextLines: string[]; importLines: string[] } {
   const allModulePaths = [
-    ...new Set([
-      app.rootPath,
-      ...app.routes.map((r) => r.path),
-      ...(app.modulePaths ?? []),
-      ...collectConventionPaths(app.rootConventions, app.routeMetadata),
-    ]),
+    ...new Set([app.rootPath, ...app.routes.map((r) => r.path), ...(app.modulePaths ?? [])]),
   ];
   const importLines: string[] = [];
   const moduleEntries: string[] = [];
@@ -153,9 +121,6 @@ function buildAppContextBlock(
       `    { pattern: ${JSON.stringify(r.pattern)}, path: ${JSON.stringify(r.path.replace(/\\/g, "/"))}, mode: ${JSON.stringify(r.mode)} },`
   );
 
-  const rootConventionsLine = app.rootConventions
-    ? `  rootConventions: ${JSON.stringify(app.rootConventions)},`
-    : "";
   const routeMetadataLine = app.routeMetadata
     ? `  routeMetadata: ${JSON.stringify(app.routeMetadata)},`
     : "";
@@ -177,7 +142,6 @@ function buildAppContextBlock(
     `  prefix: ${JSON.stringify(app.prefix ?? "")},`,
     `  rootPath: ${JSON.stringify(app.rootPath.replace(/\\/g, "/"))},`,
     app.nativeRoutes ? `  nativeRoutes: ${nativeRoutesVar},` : "",
-    rootConventionsLine,
     "  modules: {",
     ...moduleEntries,
     "  },",

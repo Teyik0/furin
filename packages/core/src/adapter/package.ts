@@ -109,7 +109,7 @@ export async function buildPackageTarget(
   );
   writeFileSync(join(clientDir, "index.html"), indexHtml);
 
-  const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);
+  const routeMetadata = buildCompileMetadata(routes);
 
   // 1. register.ts — context registration side-effect module.
   const registerSource = buildEntrySource({
@@ -121,7 +121,6 @@ export async function buildPackageTarget(
         nativeRoutes: composableRouteModuleSpecifier(app),
         prefix,
         preloadManifest,
-        rootConventions,
         rootPath: root.path,
         routeMetadata,
         routes: routes.map((r) => ({ mode: r.mode, path: r.path, pattern: r.pattern })),

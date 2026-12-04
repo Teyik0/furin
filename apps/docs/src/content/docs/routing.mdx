@@ -2,7 +2,7 @@
 
 Furin maps source files to URL paths with one of two conventions, chosen per app with the required `style` option:
 
-- `style: "nextjs"`: the Next.js App Router layout: `layout.tsx`, `page.tsx`, `[id]`, `error.tsx`. Pages live in `src/app` by default.
+- `style: "nextjs"`: the Next.js App Router layout: `layout.tsx`, `page.tsx`, `[id]`, `(group)`. Pages live in `src/app` by default.
 - `style: "tanstack"`: the TanStack Start layout: `__root.tsx`, `index.tsx`, `route.tsx`, `$id`, flat `a.$b.tsx` files. Pages live in `src/routes` by default.
 
 ```ts
@@ -31,8 +31,8 @@ Both styles produce routes keyed by the same [TanStack Start ids](#route-ids), s
 | Pathless layout | — (use a group) | `_auth.tsx` + `_auth/` | `"/_auth"` |
 | Leave the parent layout | — | `posts_.$id.edit.tsx` | `"/posts_/$id/edit"` |
 | Flat nesting | — | `posts.$id.edit.tsx` | `"/posts/$id/edit"` |
-| Error / 404 boundary | `error.tsx`, `not-found.tsx` | `.error()`, `.notFound()` on the route | — |
-| Pending screen | `loading.tsx` | `.pending()` on the route | — |
+| Error / 404 boundary | `.error()`, `.notFound()` on the route | `.error()`, `.notFound()` on the route | — |
+| Pending screen | `.pending()` on the route | `.pending()` on the route | — |
 
 Route modules may use `.tsx`, `.ts`, `.jsx`, or `.js` (`.d.ts` files are ignored). Furin rejects two pages that resolve to the same URL, including ambiguous dynamic names such as `$id.tsx` and `$slug.tsx` in the same directory, and names both files.
 
@@ -42,8 +42,6 @@ Route modules may use `.tsx`, `.ts`, `.jsx`, or `.js` (`.d.ts` files are ignored
 src/app/
 ├── layout.tsx                   → root document
 ├── page.tsx                     → /
-├── error.tsx · not-found.tsx    → root boundaries
-├── loading.tsx                  → pending screen of the root
 ├── board/
 │   ├── layout.tsx               → layout of /board
 │   └── [boardId]/
@@ -54,7 +52,7 @@ src/app/
 └── _lib/                        → private, ignored
 ```
 
-Only `page`, `layout`, `error`, `not-found` and `loading` files are route files, so components and helpers can sit next to them. A `route.ts` file fails the scan with `route handlers are not supported`: Furin serves no route handlers, so declare API routes on your Elysia app (see [API Routes](/docs/api-routes)). Furin does not support `template.tsx`, parallel routes (`@slot`) or intercepting routes (`(.)`).
+Only `page` and `layout` files are route files, so components and helpers can sit next to them. A `route.ts` file fails the scan with `route handlers are not supported`: Furin serves no route handlers, so declare API routes on your Elysia app (see [API Routes](/docs/api-routes)). `error.tsx`, `not-found.tsx` and `loading.tsx` files fail the scan too, naming the route method that replaces each one: [`.error()`, `.notFound()`](/docs/error-handling) and [`.pending()`](/docs/link-navigation#pending-screens). Furin does not support `template.tsx`, parallel routes (`@slot`) or intercepting routes (`(.)`).
 
 ### TanStack Start style
 
@@ -81,7 +79,7 @@ src/routes/
 
 Dots in a file name nest like directories: `posts.$postId.edit.tsx` and `posts/$postId/edit.tsx` are the same route. Brackets escape a dot: `script[.]js.tsx` serves `/script.js`. A file with the same name as a directory, such as `settings.tsx` next to `settings/`, or with a flat child such as `posts.tsx` next to `posts.index.tsx`, is that directory's layout. A file prefixed with `_` is a pathless layout: it wraps the routes below it without adding a URL segment. A segment suffixed with `_`, such as `posts_`, keeps its URL segment but leaves the `posts` layout.
 
-`error.tsx` and `not-found.tsx` are ordinary routes in this style (`/error`, `/not-found`). Declare boundaries with [`.error()` and `.notFound()`](/docs/error-handling#tanstack-style-boundaries). A top-level `route.tsx` is rejected: the root document lives in `__root.tsx`.
+`error.tsx` and `not-found.tsx` are ordinary routes in this style (`/error`, `/not-found`). Declare boundaries with [`.error()` and `.notFound()`](/docs/error-handling). A top-level `route.tsx` is rejected: the root document lives in `__root.tsx`.
 
 ## A Page Route
 
@@ -108,7 +106,7 @@ defineRoute(id)
   → page() or layout()
 ```
 
-`config()` and the terminal `page()` or `layout()` are required. Each stage only exposes the methods allowed after it, so out-of-order declarations fail to type-check. `staticParams()` is restricted to SSG/ISR and must precede both loader stages; see [Rendering Modes](/docs/rendering#ssg) for nested build-time params. `head()` is page-only: a chain that calls it must end with `page()`. In the TanStack style, `.error()` and `.notFound()` may be added at any stage before the terminal.
+`config()` and the terminal `page()` or `layout()` are required. Each stage only exposes the methods allowed after it, so out-of-order declarations fail to type-check. `staticParams()` is restricted to SSG/ISR and must precede both loader stages; see [Rendering Modes](/docs/rendering#ssg) for nested build-time params. `head()` is page-only: a chain that calls it must end with `page()`. `.error()`, `.notFound()` and `.pending()` may be added at any stage before the terminal.
 
 An SSR page cannot declare its own `requestLoader()`; use its `loader()` for request data. Shared layouts may still use `requestLoader()` so their private fields reach nested pages.
 
@@ -122,7 +120,6 @@ The development server and `furin build` check every route file for mistakes tha
 - `defineRoute(id)` passes the file's own [id](#route-ids), and `config()` has no `layout` option.
 - `defineRoute(id)` is followed by `config()` with a `mode`.
 - A page's own `params` schema declares every path param of its URL, including the params its layouts also declare.
-- A Next.js-style app does not call `.error()`, `.notFound()` or `.pending()`: it declares `error.tsx`, `not-found.tsx` and `loading.tsx` files instead.
 
 Each issue names the file, line and column and gives the code to write:
 
@@ -263,7 +260,7 @@ src/app/                           src/routes/
 
 Groups may appear at any directory level and may be nested. For example, `(admin)/(settings)/users/$id.tsx` still resolves to `/users/:id`.
 
-A group's layout wraps only the routes inside that group. In the Next.js style, `error.tsx` and `not-found.tsx` keep their normal directory scope. Route ids keep the group, such as `"/(admin)/users/$id"`. The root document remains required.
+A group's layout wraps only the routes inside that group. A group layout's `.error()` and `.notFound()` cover the routes of that group. Route ids keep the group, such as `"/(admin)/users/$id"`. The root document remains required.
 
 Groups do not create routes or access controls by themselves. Two pages cannot resolve to the same URL: `(admin)/about` and `(marketing)/about` conflict, as do `(admin)/users/$id` and `(marketing)/users/$slug`. Furin reports both source paths when rejecting a conflict.
 

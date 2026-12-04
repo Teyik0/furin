@@ -85,7 +85,7 @@ export const DOCS_NAV: DocNavSection[] = [
         title: "Link & Navigation",
       },
       {
-        description: "error.tsx, not-found.tsx, notFound(), safe messages, and recovery.",
+        description: ".error(), .notFound(), notFound(), safe messages, and recovery.",
         githubPath: "apps/docs/src/content/docs/error-handling.mdx",
         href: "/docs/error-handling",
         label: "Error Handling",

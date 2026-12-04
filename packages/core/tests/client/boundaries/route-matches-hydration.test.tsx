@@ -43,6 +43,8 @@ const SHOP_PAGES = ["/shop/ok", "/shop/error", "/shop/missing", "/shop/broken"];
 
 const rootDefinition = defineRootRoute()
   .config({ mode: "ssr" })
+  .error(RootError)
+  .notFound(RootNotFound)
   .layout(({ children }) => (
     <html lang="en">
       <head>
@@ -136,6 +138,8 @@ function shopPage(pattern: string): TestRoute {
       // Same name as the layout field: the layout must keep its own value.
       return { title: "Page title" };
     })
+    .error(ShopError)
+    .notFound(ShopNotFound)
     .page(({ title }) => <p data-page="shop">{title}</p>);
   return toTestRoute(pattern, definition, adaptDefinedPage(definition, shop), BOUNDARIES);
 }
@@ -165,27 +169,19 @@ afterEach(async () => {
 
 /**
  * Serves `routes` through a production `furin()`. `/shop/*` pages sit under the
- * `shop/` layout; each boundary is recorded as the build would, with its
- * directory's `error.tsx` / `not-found.tsx` modules.
+ * `shop/` layout; each boundary is recorded as the build would, with the route
+ * module that declares it: the root for depth 0, the page for its own.
  */
 async function createApp(routes: TestRoute[]): Promise<AnyElysia> {
   const pagesDir = `/furin-virtual/${crypto.randomUUID()}`;
+  const rootPath = `${pagesDir}/layout.tsx`;
   const modules: { [path: string]: CompiledModule } = {
-    [`${pagesDir}/layout.tsx`]: { route: rootDefinition },
+    [rootPath]: { route: rootDefinition },
     [`${pagesDir}/shop/layout.tsx`]: { route: shopDefinition },
-  };
-  const conventionPath = (directory: string, name: string, component: unknown) => {
-    if (component === undefined) {
-      return;
-    }
-    const path = `${pagesDir}${directory}/${name}.tsx`;
-    modules[path] = { default: component };
-    return path;
   };
   const nativeRoutes = new Elysia();
   const routeMetadata: NonNullable<CompileContext["routeMetadata"]> = {};
   const compiledRoutes = routes.map(({ definition, pattern, segmentBoundaries }) => {
-    // `.page.tsx` keeps `/shop/error` apart from the directory's `error.tsx`.
     const path = `${pagesDir}${pattern}.page.tsx`;
     modules[path] = { route: definition };
     routeMetadata[path] = {
@@ -193,12 +189,12 @@ async function createApp(routes: TestRoute[]): Promise<AnyElysia> {
         ? [{ path: `${pagesDir}/shop/layout.tsx`, pattern: "/shop" }]
         : [],
       segmentBoundaries: segmentBoundaries.map((boundary) => {
-        const directory = boundary.path.slice("/pages".length);
+        const declaredIn = boundary.depth === 0 ? rootPath : path;
         return {
           depth: boundary.depth,
-          errorPath: conventionPath(directory, "error", boundary.error),
-          notFoundPath: conventionPath(directory, "not-found", boundary.notFound),
-          path: `${pagesDir}${directory}`,
+          errorPath: boundary.error && declaredIn,
+          notFoundPath: boundary.notFound && declaredIn,
+          path: boundary.depth === 0 ? pagesDir : path,
         };
       }),
     };
@@ -209,11 +205,7 @@ async function createApp(routes: TestRoute[]): Promise<AnyElysia> {
     buildId: "",
     modules,
     nativeRoutes,
-    rootConventions: {
-      errorPath: conventionPath("", "error", root.error),
-      notFoundPath: conventionPath("", "not-found", root.notFound),
-    },
-    rootPath: `${pagesDir}/layout.tsx`,
+    rootPath,
     routeMetadata,
     routes: compiledRoutes,
     adapter: {
@@ -338,7 +330,7 @@ describe("route matches", () => {
     }
   );
 
-  test("a layout loader error skips that segment's error.tsx on the server and the client", async () => {
+  test("a layout loader error skips the page's boundary on the server and the client", async () => {
     const result = await serverRenderAndHydrate(routes, "/shop/broken");
 
     expect(result.status).toBe(503);
@@ -361,6 +353,7 @@ describe("route matches", () => {
       .head(() => {
         throw new Error("head exploded");
       })
+      .error(ShopError)
       .page(() => <p>never</p>);
     const route = toTestRoute(
       "/shop/head",
