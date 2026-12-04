@@ -5,7 +5,7 @@ import { type AnyElysia, Elysia, file } from "elysia";
 import type { RouteInstanceSpec, RouteStyle } from "../../plugin/route-manifest.ts";
 import { prefixSlug } from "../../shared/prefix.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
-import { createInstrumentationPlugin } from "../devtools/instrumentation.ts";
+import { createInstrumentationPlugin } from "../devtools/plugin.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
 import { bindRuntimeRoutes, createRouteRenderer } from "../router/dispatch.ts";

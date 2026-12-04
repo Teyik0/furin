@@ -1,13 +1,6 @@
-import { type AnyElysia, Elysia } from "elysia";
 import type { DevtoolsServerEventInput } from "../../devtools/protocol.ts";
-import type { ResolvedRoutesSource } from "../router/types.ts";
 import { appendDevtoolsEvent } from "./hub.ts";
-import { createDevtoolsPlugin } from "./plugin.ts";
-import {
-  createDevtoolsRequestPlugin,
-  currentDevtoolsRequest,
-  type DevtoolsRequestContext,
-} from "./request-context.ts";
+import { currentDevtoolsRequest, type DevtoolsRequestContext } from "./request-context.ts";
 
 const CLIENT_PATH = "/_furin/devtools/client.js";
 
@@ -41,28 +34,8 @@ export function currentInstrumentationRequest(): DevtoolsRequestContext | undefi
   return currentDevtoolsRequest();
 }
 
-function shouldInstrumentRequest(pathname: string, prefix: string): boolean {
-  const internalPaths = [
-    `${prefix}/_furin/dev`,
-    `${prefix}/_furin/devtools`,
-    `${prefix}/_furin/events`,
-  ];
-  return internalPaths.every(
-    (internalPath) => pathname !== internalPath && !pathname.startsWith(`${internalPath}/`)
-  );
-}
-
 export function instrumentationLoggerExclusions(prefix: string): string[] {
   return [`${prefix}/_furin/dev/**`, `${prefix}/_furin/devtools/**`, `${prefix}/_furin/events/**`];
-}
-
-export function createInstrumentationPlugin(
-  routes: ResolvedRoutesSource,
-  syncPath: string | undefined
-): AnyElysia {
-  return new Elysia()
-    .use(createDevtoolsRequestPlugin(shouldInstrumentRequest))
-    .use(createDevtoolsPlugin(routes, syncPath));
 }
 
 export function injectInstrumentationClient(html: string, prefix: string): string {
