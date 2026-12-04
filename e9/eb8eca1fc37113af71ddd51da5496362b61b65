@@ -1,0 +1,23 @@
+packages/core/src/client/query-store.ts
+  s_c14d736db05acc::t_46982176ae3034 143-144,661,700,789,795-800
+packages/core/tests/client/sync/query-store.test.ts
+  s_c14d736db05acc::t_28b63ba2afd144 234-251
+packages/core/src/server/render/ppr-document.ts
+  s_c14d736db05acc::t_46982176ae3034 225-234,259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e9eb8eca1fc37113af71ddd51da5496362b61b65",
+  "prompts": {},
+  "sessions": {
+    "s_c14d736db05acc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "61a47cc3-dcdd-47bd-88d5-75f06fedabd0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
