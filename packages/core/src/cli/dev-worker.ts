@@ -22,7 +22,7 @@ if (previous) {
   process.off("disconnect", previous.cancel);
   await previous.dispose();
 }
-const [, , entry, port, integration] = process.argv;
+const [, , entry, port, integration, hostname] = process.argv;
 if (!entry) {
   throw new Error("Missing development server entry.");
 }
@@ -92,9 +92,12 @@ try {
     if (typeof options === "object" && options.unix !== undefined) {
       throw new Error("Web development requires a TCP listener.");
     }
-    const settings = port
-      ? { ...(typeof options === "object" ? options : {}), unix: undefined, port: Number(port) }
-      : options;
+    const settings = {
+      ...(typeof options === "object" ? options : { port: options }),
+      ...(port ? { port: Number(port) } : {}),
+      hostname,
+      unix: undefined,
+    };
     return listen(root, settings, (server) => {
       callback?.(server);
       ready.resolve();

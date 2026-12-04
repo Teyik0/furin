@@ -379,3 +379,50 @@ test("the development worker exits when the furin dev process is killed", async 
     await rm(root, { recursive: true, force: true });
   }
 }, 15_000);
+
+test.each([
+  { args: [], origin: /http:\/\/127\.0\.0\.1:\d+/ },
+  { args: ["--host", "0.0.0.0"], origin: /http:\/\/0\.0\.0\.0:\d+/ },
+])(
+  "furin dev $args binds the app's listener to loopback unless --host is passed",
+  async ({ args, origin }) => {
+    const root = await mkdtemp(join(tmpdir(), "furin-web-host-"));
+    let child: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined;
+    try {
+      await writeFile(join(root, "furin.config.ts"), "export default {serverEntry:'server.ts'};");
+      await writeFile(
+        join(root, "server.ts"),
+        `import {Elysia} from ${JSON.stringify(Bun.resolveSync("elysia", import.meta.dir))};
+      export default new Elysia().get("/", () => "ok").listen({hostname:"0.0.0.0",port:0});`
+      );
+      child = Bun.spawn(
+        [process.execPath, resolve(import.meta.dir, "../../src/cli/index.ts"), "dev", ...args],
+        {
+          cwd: root,
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          timeout: 10_000,
+          killSignal: "SIGKILL",
+        }
+      );
+      const reader = child.stdout.getReader();
+      let text = "";
+      while (!text.includes("Web development:")) {
+        // biome-ignore lint/performance/noAwaitInLoops: Wait for the readiness line.
+        const chunk = await reader.read();
+        if (chunk.done) {
+          throw new Error(await new Response(child.stderr).text());
+        }
+        text += new TextDecoder().decode(chunk.value);
+      }
+      reader.releaseLock();
+      expect(text).toMatch(origin);
+    } finally {
+      child?.kill("SIGKILL");
+      await child?.exited;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  15_000
+);

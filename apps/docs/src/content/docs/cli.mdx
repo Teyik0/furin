@@ -15,14 +15,15 @@ Generated projects map `bun run dev` to `bun --hot src/server.ts`, `bun run buil
 ## `furin dev`
 
 ```sh
-furin dev [--web | --desktop] [--port number]
+furin dev [--web | --desktop] [--port number] [--host hostname]
 ```
 
-Development runs the configured server entry (`serverEntry`, default `src/server.ts`) with Bun hot reloading. In desktop projects that hot worker serves the backend and launches the native shell as a separate process. The entry keeps ownership of its listener: call `.listen()` in it as usual, and Furin honors its hostname, TLS, port, and Elysia start/stop hooks.
+Development runs the configured server entry (`serverEntry`, default `src/server.ts`) with Bun hot reloading. In desktop projects that hot worker serves the backend and launches the native shell as a separate process. The entry keeps ownership of its listener: call `.listen()` in it as usual, and Furin honors its TLS, port, and Elysia start/stop hooks. The listener binds to `127.0.0.1` whatever hostname the entry passes, because development error pages carry stack traces and error messages; pass `--host` to expose it on your network.
 
 | Flag | Meaning |
 |---|---|
 | `--port` | Override the source listener's port (or `PORT`). In desktop projects, only valid with `--web` |
+| `--host` | Bind the listener to this hostname instead of `127.0.0.1` (for example `0.0.0.0` to test from a phone). In desktop projects, only valid with `--web` |
 | `--web` | Web mode: no native shell |
 | `--desktop` | Desktop mode: start the native app without opening a browser owner session |
 

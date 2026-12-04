@@ -123,8 +123,14 @@ export function injectDevDiagnosticClient(html: string, basePath: string): strin
 
 export function renderDevDiagnosticResponse(
   event: Extract<DevDiagnosticEvent, { type: "error" }>,
-  basePath: string
+  basePath: string,
+  request: Request,
+  server: Bun.Server<unknown> | null
 ): Response {
+  // Error messages and stacks can carry secrets: only the local developer sees them.
+  if (forbiddenDevelopmentRequest(request, server)) {
+    return new Response("Internal Server Error", { status: 500 });
+  }
   const state = serializeForHtml({ basePath, event });
   return new Response(
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Furin development error</title><script data-furin-extension-error-filter="">${extensionErrorFilterScript}</script>${browserEventsClientScript(basePath)}</head><body><script id="__FURIN_DEV_DIAGNOSTIC__" type="application/json">${state}</script><script type="module" src="${basePath}/_furin/dev/overlay.js"></script></body></html>`,

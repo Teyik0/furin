@@ -264,7 +264,7 @@ if (command === "dev") {
     `Furin CLI
 
 USAGE
-  furin dev [--web | --desktop] [--port number]
+  furin dev [--web | --desktop] [--port number] [--host hostname]
   furin build [options]
   furin preview [options]
   furin typegen [options]
