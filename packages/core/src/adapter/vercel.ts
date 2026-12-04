@@ -87,6 +87,8 @@ interface PrerenderConfig {
   };
   initialStatus?: number;
   passQuery: true;
+  /** Groups a route's prerendered paths in Vercel observability. */
+  sourcePath: string;
 }
 
 interface PrerenderSpec {
@@ -239,6 +241,7 @@ function createPrerenderSpecs(
           expiration: expirationFor(route),
           passQuery: true,
           chain: pprChain(route, functionName, pprResumeKey),
+          sourcePath: physicalPattern,
         },
         exact: !DYNAMIC_SEGMENT_RE.test(route.pattern),
         functionName,
@@ -264,6 +267,7 @@ function createPrerenderSpecs(
             chain: pprChain(route, functionName, pprResumeKey),
             expiration: expirationFor(route),
             passQuery: true,
+            sourcePath: spec.config.sourcePath,
           },
           exact: true,
           functionName,
