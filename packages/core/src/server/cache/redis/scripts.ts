@@ -22,6 +22,7 @@ local tag_lease_keys = {}
 for index = 5, #KEYS do table.insert(tag_lease_keys, KEYS[index]) end
 local lease = {
   tagLeaseKeys = tag_lease_keys,
+  seq = tonumber(redis.call('HGET', KEYS[3], '#seq') or '0'),
   expiresAt = now + tonumber(ARGV[2]),
   fence = fence,
   fields = fields,
@@ -50,15 +51,36 @@ local now = tonumber(now_parts[1]) * 1000 + math.floor(tonumber(now_parts[2]) / 
 if lease.id ~= ARGV[1] or lease.fence ~= tonumber(ARGV[2]) or lease.expiresAt <= now then
   return 'superseded'
 end
+local function supersede()
+  redis.call('DEL', KEYS[1])
+  if lease.indexMember then redis.call('ZREM', KEYS[5], lease.indexMember) end
+  for _, key in ipairs(lease.tagLeaseKeys or {}) do redis.call('ZREM', key, lease.indexMember) end
+  return 'superseded'
+end
+local known = {}
 for index, field in ipairs(lease.fields) do
+  known[field] = true
   local current = tonumber(redis.call('HGET', KEYS[3], field) or '0')
-  if current ~= lease.values[index] then
-    redis.call('DEL', KEYS[1])
-    if lease.indexMember then redis.call('ZREM', KEYS[5], lease.indexMember) end
-    for _, key in ipairs(lease.tagLeaseKeys or {}) do redis.call('ZREM', key, lease.indexMember) end
-    return 'superseded'
+  if current ~= lease.values[index] then return supersede() end
+end
+local fields = {}
+local values = {}
+for index, field in ipairs(lease.fields) do
+  table.insert(fields, field)
+  table.insert(values, lease.values[index])
+end
+-- Tags the render discovered after acquire: reject one invalidated since then.
+for _, field in ipairs(cjson.decode(ARGV[7])) do
+  if not known[field] then
+    known[field] = true
+    if tonumber(redis.call('HGET', KEYS[3], 'seq:' .. field) or '0') > (lease.seq or 0) then
+      return supersede()
+    end
+    table.insert(fields, field)
+    table.insert(values, tonumber(redis.call('HGET', KEYS[3], field) or '0'))
   end
 end
+local document = string.sub(ARGV[3], 1, -2) .. ',"fields":' .. cjson.encode(fields) .. ',"values":' .. cjson.encode(values) .. '}'
 local previous_raw = redis.call('GET', KEYS[2])
 if previous_raw then
   local previous = cjson.decode(previous_raw)
@@ -70,7 +92,7 @@ if previous_raw then
   end
 end
 local expires_at = now + tonumber(ARGV[5])
-redis.call('SET', KEYS[2], ARGV[3], 'PX', ARGV[5])
+redis.call('SET', KEYS[2], document, 'PX', ARGV[5])
 redis.call('ZREMRANGEBYSCORE', KEYS[4], '-inf', now)
 redis.call('ZADD', KEYS[4], expires_at, ARGV[4])
 redis.call('PEXPIRE', KEYS[4], ARGV[6])
@@ -175,8 +197,10 @@ return affected
 
 export const INVALIDATE_PAGE_CACHE_TAGS_SCRIPT = `
 local tags = cjson.decode(ARGV[1])
+local seq = redis.call('HINCRBY', KEYS[1], '#seq', 1)
 for _, tag in ipairs(tags) do
   redis.call('HINCRBY', KEYS[1], 'tag:' .. tag, 1)
+  redis.call('HSET', KEYS[1], 'seq:tag:' .. tag, seq)
 end
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 local now_parts = redis.call('TIME')

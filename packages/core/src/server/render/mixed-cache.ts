@@ -11,7 +11,12 @@ import { isDeferred } from "../../shared/defer.ts";
 import { bindQueryData, projectQueryData } from "../../shared/query-bindings.ts";
 import { type QuerySeed, queryTags } from "../../shared/sync-query.ts";
 import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { registerCacheInvalidator } from "../cache/registry.ts";
 import { canonicalCacheRequest, createRouteCache } from "../cache/route-cache.ts";
@@ -206,10 +211,6 @@ async function commitSharedSegment(
   cached: CachedSegment,
   revalidate: number
 ): Promise<void> {
-  const identityTags = new Set(identity.tags);
-  if (capturedQueryTags().some((tag) => !identityTags.has(tag))) {
-    return;
-  }
   try {
     await shared.commit({
       entry: {
@@ -217,7 +218,7 @@ async function commitSharedSegment(
         payload: cached.payload,
         revalidate: Number.isFinite(revalidate) ? revalidate : null,
       },
-      identity,
+      identity: withRenderedTags(identity, capturedQueryTags()),
       lease,
     });
   } catch {

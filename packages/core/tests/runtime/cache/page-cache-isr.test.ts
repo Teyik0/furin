@@ -212,7 +212,7 @@ test("stale ISR refreshes the shared entry", (done) => {
   scenario.then(() => done(), done);
 }, 15_000);
 
-test("background discovery cannot drop query tags from a shared ISR entry", async () => {
+test("background regeneration keeps the query tags it discovered on the shared ISR entry", async () => {
   __setDevMode(false);
   const result = await scanFixture();
   const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
@@ -267,7 +267,7 @@ test("background discovery cannot drop query tags from a shared ISR entry", asyn
     );
     await waitForPendingISRRevalidations();
     expect(reads).toBe(1);
-    expect((await cache.read(identity))?.payload).toBe(STALE_PAYLOAD);
+    expect((await cache.read(identity))?.payload).not.toBe(STALE_PAYLOAD);
     await cache.invalidate({ kind: "tags", scope: "", tags: [queryTag(query)] });
     expect(await cache.read(identity)).toBeNull();
   } finally {
@@ -425,7 +425,7 @@ test("revalidateTag invalidates shared ISR entries", async () => {
   }
 });
 
-test("ISR discovers Eden dependencies without loader tags and invalidates the shared entry", async () => {
+test("ISR stores a page on its first render with the query tags it discovered", async () => {
   __setDevMode(false);
   const result = await scanFixture();
   const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
@@ -454,18 +454,20 @@ test("ISR discovers Eden dependencies without loader tags and invalidates the sh
   const render = (context: Context) =>
     withInstance(instance, () => handleISR(route, context, result.root, instance.buildId));
   try {
-    const discovery = createContext("/isr-page");
-    await render(discovery);
-    expect(discovery.set.headers["cache-control"]).toBe("no-store");
+    const first = createContext("/isr-page");
+    await render(first);
+    expect(first.set.headers["cache-control"]).toContain("s-maxage=");
     await render(createContext("/isr-page"));
     await render(createContext("/isr-page"));
-    expect(reads).toBe(2);
+    expect(reads).toBe(1);
 
     value = 2;
+    // The shared entry itself must carry the discovered tag, not just this process's registry.
+    withInstance(instance, () => autoInvalidateRegistry.reset());
     expect(await revalidateTag(queryTag(identity))).toBe(true);
     const fresh = await render(createContext("/isr-page"));
     expect(fresh).toContain('data-timestamp="2"');
-    expect(reads).toBe(3);
+    expect(reads).toBe(2);
   } finally {
     resetPageCacheAdapter(instance);
     __resetCacheState();

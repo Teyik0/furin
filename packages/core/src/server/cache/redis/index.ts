@@ -34,13 +34,12 @@ interface RedisLeaseDocument {
   values: number[];
 }
 
+/** The commit script appends the fenced `fields` and their `values`. */
 interface RedisEntryDocument {
   entry: PageCacheEntry;
-  fields: string[];
   indexMember: string;
   pathsKey: string;
   tagKeys: string[];
-  values: number[];
 }
 
 interface RedisIndexMember {
@@ -210,14 +209,7 @@ class RedisPageCache implements PageCacheAdapter {
       pathsKey,
       tagKeys,
     } satisfies RedisIndexMember);
-    const document: RedisEntryDocument = {
-      entry,
-      fields: selectorFields(identity),
-      indexMember,
-      pathsKey,
-      tagKeys,
-      values: JSON.parse(lease.revision) as number[],
-    };
+    const document: RedisEntryDocument = { entry, indexMember, pathsKey, tagKeys };
     const keys = [
       this.leaseKey(identity),
       entryKey,
@@ -236,6 +228,7 @@ class RedisPageCache implements PageCacheAdapter {
       indexMember,
       String(this.retentionMs),
       String(this.metadataRetentionMs),
+      JSON.stringify(selectorFields(identity)),
     ]);
     if (result === "stored" || result === "superseded") {
       return result;

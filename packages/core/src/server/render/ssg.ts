@@ -5,8 +5,13 @@ import { queryFromTag } from "../../shared/sync-query.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
 import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
 import type { SsgCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
-import { waitForPageCacheEntry } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  waitForPageCacheEntry,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { getSSGCache, setSSGCache, ssgRouteCache } from "../cache/ssg.ts";
 import { createLogger, getLogger } from "../context-logger.ts";
@@ -150,16 +155,12 @@ async function renderAndStoreSharedSsg(
     if (entry instanceof Response || entry.status !== 200 || lease === null) {
       return { cacheStored: false, entry };
     }
-    const identityTags = new Set(input.identity.tags);
-    if ((entry.tags ?? []).some((tag) => !identityTags.has(tag))) {
-      return { cacheStored: false, entry };
-    }
     let cacheStored = false;
     try {
       cacheStored =
         (await input.pageCache.commit({
           entry: { cachedAt: entry.cachedAt, payload: JSON.stringify(entry), revalidate: null },
-          identity: input.identity,
+          identity: withRenderedTags(input.identity, entry.tags ?? []),
           lease,
         })) === "stored";
     } catch {

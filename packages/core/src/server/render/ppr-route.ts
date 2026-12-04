@@ -3,8 +3,13 @@ import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
 import { pendingISRRevalidations } from "../cache/isr.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
-import { waitForPageCacheEntry } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  waitForPageCacheEntry,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { registerCacheInvalidator } from "../cache/registry.ts";
 import {
@@ -209,10 +214,6 @@ async function renderSharedPpr(
     if (lease === null || !isPprArtifact(result)) {
       return result;
     }
-    const identityTags = new Set(identity.tags);
-    if ((result.tags ?? []).some((tag) => !identityTags.has(tag))) {
-      return result;
-    }
     try {
       await input.pageCache.commit({
         entry: {
@@ -220,7 +221,7 @@ async function renderSharedPpr(
           payload: JSON.stringify(result),
           revalidate: resolveDocumentMode(input.route) === "isr" ? revalidate : null,
         },
-        identity,
+        identity: withRenderedTags(identity, result.tags ?? []),
         lease,
       });
     } catch {

@@ -9,7 +9,12 @@ import {
   setISRCacheIfGenerationUnchanged,
 } from "../cache/isr.ts";
 import type { ISRCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { getLogger } from "../context-logger.ts";
@@ -165,7 +170,11 @@ interface ISRCacheMissInput {
   sharedAvailable: boolean;
 }
 
-async function storeRenderedISR(input: ISRCacheMissInput, entry: ISRCacheEntry): Promise<boolean> {
+async function storeRenderedISR(
+  input: ISRCacheMissInput,
+  entry: ISRCacheEntry,
+  discoveredTags: readonly string[]
+): Promise<boolean> {
   if (input.pageCache !== undefined && input.pageCacheLease !== null && input.sharedAvailable) {
     try {
       return (
@@ -175,7 +184,7 @@ async function storeRenderedISR(input: ISRCacheMissInput, entry: ISRCacheEntry):
             payload: serializeISRPayload(entry),
             revalidate: input.revalidate,
           },
-          identity: input.pageCacheIdentity,
+          identity: withRenderedTags(input.pageCacheIdentity, discoveredTags),
           lease: input.pageCacheLease,
         })) === "stored"
       );
@@ -270,11 +279,7 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
       revalidate: input.revalidate,
     };
     const discoveredTags = queryTagsFromData(syncData);
-    const identityTags = new Set(input.pageCacheIdentity.tags);
-    const cacheStored =
-      input.pageCache !== undefined && discoveredTags.some((tag) => !identityTags.has(tag))
-        ? false
-        : await storeRenderedISR(input, entry);
+    const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
     if (cacheStored && input.pageCache === undefined) {
       autoInvalidateRegistry.registerLoaderTags(
         input.cacheKey,

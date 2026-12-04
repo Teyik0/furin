@@ -47,6 +47,11 @@ export interface PageCacheAdapter {
     identity: PageCacheIdentity;
     leaseMs: number;
   }) => Promise<PageCacheLease | null>;
+  /**
+   * `identity.tags` may hold more tags than at `acquire`: the ones the render
+   * discovered. Index the entry under all of them, and answer `superseded`
+   * when one of the added tags was invalidated after `acquire`.
+   */
   commit: (input: {
     entry: PageCacheEntry;
     identity: PageCacheIdentity;
@@ -100,12 +105,16 @@ function identityMatchesTags(
 interface StoredPageCacheEntry {
   entry: PageCacheEntry;
   identity: PageCacheIdentity;
-  revision: string;
 }
 
 interface ActivePageCacheLease {
   identity: PageCacheIdentity;
   lease: PageCacheLease;
+}
+
+interface LoggedPageCacheInvalidation {
+  matches: (identity: PageCacheIdentity) => boolean;
+  sequence: number;
 }
 
 function invalidateMatchingEntries(
@@ -148,8 +157,16 @@ export function pageCacheLayoutPaths(path: string): string[] {
   return paths;
 }
 
-function selectorKey(scope: string, selector: "layout" | "page" | "tag", value: string): string {
-  return JSON.stringify([scope, selector, value]);
+/**
+ * The identity a render commits under: its acquire-time identity plus the tags
+ * the render discovered. Adapters index the entry under every tag and reject
+ * the commit when a tag unknown at acquire was invalidated since then.
+ */
+export function withRenderedTags(
+  identity: PageCacheIdentity,
+  tags: readonly string[]
+): PageCacheIdentity {
+  return { ...identity, tags: [...new Set([...identity.tags, ...tags])] };
 }
 
 export function normalizePageCacheInvalidationPath(path: string): string {
@@ -159,133 +176,102 @@ export function normalizePageCacheInvalidationPath(path: string): string {
 export function createMemoryPageCache(): PageCacheAdapter {
   const maxEntries = 1000;
   const entries = new Map<string, StoredPageCacheEntry>();
+  // Insertion order is acquire order, so the first lease is the oldest one.
   const leases = new Map<string, ActivePageCacheLease>();
-  const fences = new Map<string, number>();
-  const versions = new Map<string, number>();
+  // Invalidations newer than the oldest active lease: a commit replays them against
+  // its final identity, which also fences tags the render discovered after acquire.
+  let log: LoggedPageCacheInvalidation[] = [];
+  let sequence = 0;
 
-  const selectorsFor = (identity: PageCacheIdentity): string[] => [
-    selectorKey(identity.scope, "page", identity.path),
-    ...pageCacheLayoutPaths(identity.path).map((path) =>
-      selectorKey(identity.scope, "layout", path)
-    ),
-    ...identity.tags.map((tag) => selectorKey(identity.scope, "tag", tag)),
-  ];
-
-  const revisionFor = (identity: PageCacheIdentity): string =>
-    JSON.stringify(selectorsFor(identity).map((selector) => versions.get(selector) ?? 0));
-
-  const increment = (key: string): void => {
-    versions.set(key, (versions.get(key) ?? 0) + 1);
+  const forgetLease = (key: string): void => {
+    leases.delete(key);
+    const now = Date.now();
+    for (const [oldestKey, oldest] of leases) {
+      if (oldest.lease.expiresAt > now) {
+        break;
+      }
+      leases.delete(oldestKey);
+    }
+    const oldest = leases.values().next().value;
+    log = oldest === undefined ? [] : log.filter((entry) => entry.sequence > oldest.lease.fence);
   };
 
-  const removeExpiredLeases = (now: number): void => {
-    for (const [key, active] of leases) {
-      if (active.lease.expiresAt <= now) {
-        leases.delete(key);
-      }
+  const invalidate = (
+    matches: (identity: PageCacheIdentity) => boolean
+  ): Promise<PageCacheInvalidationResult> => {
+    sequence += 1;
+    if (leases.size > 0) {
+      log.push({ matches, sequence });
     }
-  };
-
-  const liveSelectors = (): Set<string> => {
-    const selectors = new Set<string>();
-    for (const identity of [
-      ...[...entries.values()].map((stored) => stored.identity),
-      ...[...leases.values()].map((active) => active.identity),
-    ]) {
-      for (const selector of selectorsFor(identity)) {
-        selectors.add(selector);
-      }
-    }
-    return selectors;
-  };
-
-  const cleanupMetadata = (now: number): void => {
-    removeExpiredLeases(now);
-    const liveKeys = new Set([...entries.keys(), ...leases.keys()]);
-    for (const key of fences.keys()) {
-      if (!liveKeys.has(key)) {
-        fences.delete(key);
-      }
-    }
-    const retainedSelectors = liveSelectors();
-    for (const selector of versions.keys()) {
-      if (!retainedSelectors.has(selector)) {
-        versions.delete(selector);
-      }
-    }
+    return Promise.resolve(invalidateMatchingEntries(entries, leases, matches));
   };
 
   return {
     acquire({ identity, leaseMs }) {
       const key = pageCacheIdentityKey(identity);
       const now = Date.now();
-      cleanupMetadata(now);
       const active = leases.get(key);
       if (active !== undefined && active.lease.expiresAt > now) {
         return Promise.resolve(null);
       }
-      if (leases.size >= maxEntries) {
-        return Promise.resolve(null);
+      if (active !== undefined) {
+        forgetLease(key);
       }
+      if (leases.size >= maxEntries) {
+        for (const [leaseKey, candidate] of leases) {
+          if (candidate.lease.expiresAt <= now) {
+            forgetLease(leaseKey);
+          }
+        }
+        if (leases.size >= maxEntries) {
+          return Promise.resolve(null);
+        }
+      }
+      sequence += 1;
       const lease: PageCacheLease = {
         expiresAt: now + leaseMs,
-        fence: (fences.get(key) ?? 0) + 1,
+        fence: sequence,
         id: crypto.randomUUID(),
-        revision: revisionFor(identity),
+        revision: String(sequence),
       };
-      fences.set(key, lease.fence);
       leases.set(key, { identity, lease });
       return Promise.resolve(lease);
     },
     commit({ entry, identity, lease }) {
       const key = pageCacheIdentityKey(identity);
-      cleanupMetadata(Date.now());
       const active = leases.get(key);
       if (active?.lease.id !== lease.id || active.lease.fence !== lease.fence) {
         return Promise.resolve("superseded");
       }
-      leases.delete(key);
-      if (lease.expiresAt <= Date.now() || lease.revision !== revisionFor(identity)) {
+      const invalidated = log.some(
+        (logged) => logged.sequence > lease.fence && logged.matches(identity)
+      );
+      forgetLease(key);
+      if (lease.expiresAt <= Date.now() || invalidated) {
         return Promise.resolve("superseded");
       }
       entries.delete(key);
-      entries.set(key, { entry, identity, revision: lease.revision });
+      entries.set(key, { entry, identity });
       if (entries.size > maxEntries) {
         const oldest = entries.keys().next().value;
         if (oldest !== undefined) {
           entries.delete(oldest);
         }
       }
-      cleanupMetadata(Date.now());
       return Promise.resolve("stored");
     },
     invalidate(input) {
-      cleanupMetadata(Date.now());
       if (input.kind === "path") {
         const normalizedInput = { ...input, path: normalizePageCacheInvalidationPath(input.path) };
-        const result = invalidateMatchingEntries(entries, leases, (identity) =>
-          identityMatchesPath(identity, normalizedInput)
-        );
-        increment(selectorKey(input.scope, input.type, normalizedInput.path));
-        cleanupMetadata(Date.now());
-        return Promise.resolve(result);
+        return invalidate((identity) => identityMatchesPath(identity, normalizedInput));
       }
       const tags = new Set(input.tags);
-      const result = invalidateMatchingEntries(entries, leases, (identity) =>
-        identityMatchesTags(identity, input.scope, tags)
-      );
-      for (const tag of input.tags) {
-        increment(selectorKey(input.scope, "tag", tag));
-      }
-      cleanupMetadata(Date.now());
-      return Promise.resolve(result);
+      return invalidate((identity) => identityMatchesTags(identity, input.scope, tags));
     },
     read(identity) {
-      cleanupMetadata(Date.now());
       const key = pageCacheIdentityKey(identity);
       const stored = entries.get(key);
-      if (stored === undefined || stored.revision !== revisionFor(identity)) {
-        entries.delete(key);
+      if (stored === undefined) {
         return Promise.resolve(null);
       }
       entries.delete(key);
@@ -295,9 +281,8 @@ export function createMemoryPageCache(): PageCacheAdapter {
     release({ identity, lease }) {
       const key = pageCacheIdentityKey(identity);
       if (leases.get(key)?.lease.id === lease.id) {
-        leases.delete(key);
+        forgetLease(key);
       }
-      cleanupMetadata(Date.now());
       return Promise.resolve();
     },
   };
