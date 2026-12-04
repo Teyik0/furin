@@ -1,0 +1,49 @@
+packages/core/src/server/cache/redis/index.ts
+  s_82a041469b9915::t_0d2ebe83466f7c 37,212,231
+packages/core/src/server/render/ssg.ts
+  s_82a041469b9915::t_fef4b9b741d4d7 8-14,163
+packages/core/src/server/cache/redis/scripts.ts
+  s_82a041469b9915::t_0d2ebe83466f7c 25,54-60,62,64-80,83,95,200,203
+packages/core/tests/runtime/cache/page-cache-isr.test.ts
+  s_82a041469b9915::t_5807a9a718b4fd 428,457-459,462,470
+  s_82a041469b9915::t_4af2b5b96e9182 465-466
+  s_82a041469b9915::t_7df27ea5f05b80 215,270
+packages/core/src/server/render/isr-revalidation.ts
+  s_82a041469b9915::t_fef4b9b741d4d7 14,223
+apps/docs/src/content/docs/sync.mdx
+  s_82a041469b9915::t_eb508feef9f372 553
+packages/core/src/server/render/isr.ts
+  s_82a041469b9915::t_fef4b9b741d4d7 12-17,173-177,187,282
+packages/core/src/server/render/mixed-cache.ts
+  s_82a041469b9915::t_fef4b9b741d4d7 14-19,221
+packages/core/src/server/render/ppr-route.ts
+  s_82a041469b9915::t_9e4ad50e303eaf 6-12
+  s_82a041469b9915::t_fef4b9b741d4d7 224
+packages/core/src/server/cache/page-cache.ts
+  s_82a041469b9915::t_1aa4e35bc8e2ea 50-54
+  s_82a041469b9915::t_292bc7164a819a 115-119,160-169,179,181-184,186-191,193,195-196,199-204,206,217-219,221-228,230,233,235,246-250,254,266,269,274,284
+packages/core/tests/runtime/cache/page-cache-adapter.test.ts
+  s_82a041469b9915::t_58172bbd34c957 5,157-194
+packages/core/tests/rendering/ssr/ppr.test.tsx
+  s_82a041469b9915::t_e2cd87534ccd64 1261,1283,1286
+packages/core/tests/runtime/cache/redis-page-cache.test.ts
+  s_82a041469b9915::t_1f76b1b2f4706f 3
+  s_82a041469b9915::t_146d4c9e8bda3d 230-263
+  s_82a041469b9915::t_171711f8d1e2bb 264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "830d925d1a275a7171d90f06a1142a9fe8559a6f",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
