@@ -46,6 +46,7 @@ export async function buildFlightCodec(
   outDir: string,
   userPlugins: Bun.BunPlugin[] | undefined
 ): Promise<void> {
+  await assertInstalledRscVersions();
   const codecResult = await runBunBuild({
     ...reactServerBuild,
     entrypoints: [fileURLToPath(import.meta.resolve("../server-codec.ts"))],
@@ -67,7 +68,6 @@ export async function buildRscGraph(
   userPlugins: Bun.BunPlugin[] | undefined,
   external?: string[]
 ): Promise<RscManifest> {
-  await assertInstalledRscVersions();
   const graphDir = join(outDir, "rsc");
   mkdirSync(graphDir, { recursive: true });
   const rscEntry = fileURLToPath(import.meta.resolve("../../rsc-server.tsx"));

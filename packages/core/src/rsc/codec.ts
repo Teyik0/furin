@@ -8,6 +8,7 @@ import { markClientModules } from "./client-references.ts";
 import { drainFlight, type FlightRenderSession } from "./flight-drain.ts";
 import type { RscRenderOperation } from "./render-error.ts";
 import type { HooksDispatcherSlot } from "./server-codec.ts";
+import { assertInstalledRscVersions } from "./version.ts";
 
 interface ServerCodec {
   cache: <TArgs extends unknown[], TResult>(
@@ -76,6 +77,7 @@ function loadServerCodec(): Promise<ServerCodec> {
       );
     }
     // Build-time only: compiled servers load the prebuilt codec above.
+    await assertInstalledRscVersions();
     const { flightLoaderPlugin } = await import("./build/flight-loader.ts");
     // The single-file codec is evaluated once imported, so its directory can go.
     const outdir = mkdtempSync(join(tmpdir(), "furin-rsc-"));

@@ -2,11 +2,13 @@ import React from "react";
 import { version as reactDomVersion } from "react-dom";
 
 const STABLE_REACT_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+// First patched release of each React 19 line for every RSC advisory, newest:
+// GHSA-xqc2-xf4c-x3h3 (CVE-2026-126187). Raise these with each React RSC advisory.
 const MINIMUM_REACT_19_PATCH = new Map([
-  [0, 6],
-  [1, 7],
-  [2, 6],
-  [3, 0],
+  [0, 9],
+  [1, 10],
+  [2, 9],
+  [3, 1],
 ]);
 
 export interface RscVersions {
