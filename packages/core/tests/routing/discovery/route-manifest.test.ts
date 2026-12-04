@@ -206,6 +206,79 @@ describe("nextjs style", () => {
     );
   });
 
+  test("a parallel-route slot folder is rejected instead of becoming a public URL", () => {
+    touch("layout.tsx", "page.tsx", "@modal/login/page.tsx");
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/@modal: parallel routes are not supported. Render the slot's view from the layout.tsx or page.tsx of this folder.`
+    );
+  });
+
+  test.each(["feed/(.)photo", "feed/(..)photo", "a/(...)", "a/b/(..)(..)photo"])(
+    "an intercepting route folder %s is rejected",
+    (folder) => {
+      touch("layout.tsx", "page.tsx", `${folder}/page.tsx`);
+      expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+        `${pagesDir}/${folder}: intercepting routes are not supported. Open the view as a modal from the page that links to it, for example behind a search param.`
+      );
+    }
+  );
+
+  test.each([
+    [
+      "template.tsx",
+      "use layout.tsx, and remountDeps in the page's .config() to reset state on navigation.",
+    ],
+    ["default.tsx", "it only fills parallel-route slots, which Furin does not support: remove it."],
+    ["global-error.tsx", "declare .error() on the root layout (the top-level layout.tsx)."],
+    [
+      "forbidden.tsx",
+      "check access in the route's loader, then redirect or throw and render the failure with .error().",
+    ],
+    [
+      "unauthorized.tsx",
+      "check access in the route's loader, then redirect or throw and render the failure with .error().",
+    ],
+    ["sitemap.ts", 'serve it from your Elysia app, for example .get("/sitemap.xml", handler).'],
+    ["robots.ts", 'serve it from your Elysia app, for example .get("/robots.txt", handler).'],
+    [
+      "manifest.ts",
+      'serve it from your Elysia app, for example .get("/manifest.webmanifest", handler).',
+    ],
+    [
+      "opengraph-image.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "twitter-image.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "icon.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "apple-icon.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+  ])("the App Router file %s is rejected with its Furin equivalent", (file, equivalent) => {
+    touch("layout.tsx", "page.tsx", "blog/page.tsx", `blog/${file}`);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/blog/${file}: ${file.slice(0, file.lastIndexOf("."))} files are not supported: ${equivalent}`
+    );
+  });
+
+  test("colocated files named like Object.prototype members are not route files", () => {
+    touch("layout.tsx", "page.tsx", "constructor.tsx", "toString.ts");
+    expect(routesOf("nextjs").map(({ id }) => id)).toEqual(["/"]);
+  });
+
+  test("a %5F folder prefix serves a literal underscore segment", () => {
+    touch("layout.tsx", "%5Fdocs/page.tsx");
+    expect(routesOf("nextjs").map(({ id, pattern }) => ({ id, pattern }))).toEqual([
+      { id: "/[_]docs/", pattern: "/_docs" },
+    ]);
+  });
+
   test("route handlers are rejected", () => {
     touch("layout.tsx", "api/route.ts");
     expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
@@ -219,6 +292,16 @@ describe("review: collisions and catch-all layouts", () => {
     touch("__root.tsx", "index.tsx", "{-$lang}/index.tsx");
     expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
       "Duplicate route pattern"
+    );
+  });
+
+  test.each([
+    ["nextjs", ["layout.tsx", "[id]/[id]/page.tsx"], "[id]/[id]/page.tsx"],
+    ["tanstack", ["__root.tsx", "$id/{-$id}.tsx"], "$id/{-$id}.tsx"],
+  ] as const)("%s: a param name repeated in one path is rejected", (style, files, page) => {
+    touch(...files);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style })).toThrow(
+      `[furin] ${pagesDir}/${page}: the parameter "id" appears twice in its path. Rename one of them.`
     );
   });
 

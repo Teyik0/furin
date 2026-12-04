@@ -67,6 +67,9 @@ const SOURCE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
 const PARAM_SEGMENT = /(^|\/):[^/]+/g;
 /** `[...slug]` and the optional `[[...slug]]`. */
 const NEXT_CATCH_ALL = /^\[\[?\.\.\.([^\]]+)\]\]?$/;
+const NEXT_UNDERSCORE = /%5F/gi;
+/** Intercepting route markers: `(.)`, `(..)`, `(..)(..)` and `(...)`. */
+const NEXT_INTERCEPTING = /^\(\.{1,3}\)/;
 
 /** Posix paths on every platform: consumers compare and slice them by "/". */
 function child(directory: string, name: string): string {
@@ -202,6 +205,16 @@ function scanTanstack(pagesDir: string): StyleScan {
 // ── Next.js App Router ──────────────────────────────────────────────────────
 
 function nextSegment(name: string, sourcePath: string): Segment {
+  if (name.startsWith("@")) {
+    throw new Error(
+      `[furin] ${sourcePath}: parallel routes are not supported. Render the slot's view from the layout.tsx or page.tsx of this folder.`
+    );
+  }
+  if (NEXT_INTERCEPTING.test(name)) {
+    throw new Error(
+      `[furin] ${sourcePath}: intercepting routes are not supported. Open the view as a modal from the page that links to it, for example behind a search param.`
+    );
+  }
   if (name.startsWith("(") && name.endsWith(")")) {
     return { raw: name, type: "group" };
   }
@@ -214,7 +227,12 @@ function nextSegment(name: string, sourcePath: string): Segment {
     const name_ = paramName(name.slice(1, -1), name, sourcePath);
     return { name: name_, optional: false, raw: `$${name_}`, type: "param" };
   }
-  return { raw: name, type: "static", value: name };
+  // `%5F` is the App Router's escape for a literal `_`; TanStack ids spell it `[_]`.
+  return {
+    raw: name.replaceAll(NEXT_UNDERSCORE, "[_]"),
+    type: "static",
+    value: name.replaceAll(NEXT_UNDERSCORE, "_"),
+  };
 }
 
 interface NextScanState {
@@ -223,11 +241,37 @@ interface NextScanState {
 }
 
 /** App Router boundary files, and the route method each one is declared with in Furin. */
-const NEXT_BOUNDARY_METHODS: { [file: string]: string } = {
-  error: ".error()",
-  loading: ".pending()",
-  "not-found": ".notFound()",
-};
+const NEXT_BOUNDARY_METHODS = new Map([
+  ["error", ".error()"],
+  ["loading", ".pending()"],
+  ["not-found", ".notFound()"],
+]);
+
+const METADATA_IMAGE =
+  "put the image in public/ (or serve it from Elysia) and link it from the page's head().";
+const ACCESS_FILE =
+  "check access in the route's loader, then redirect or throw and render the failure with .error().";
+const metadataRoute = (path: string): string =>
+  `serve it from your Elysia app, for example .get(${JSON.stringify(path)}, handler).`;
+
+/** Other App Router files Furin has no convention for, and what to use instead. */
+const NEXT_UNSUPPORTED_FILES = new Map([
+  ["apple-icon", METADATA_IMAGE],
+  ["default", "it only fills parallel-route slots, which Furin does not support: remove it."],
+  ["forbidden", ACCESS_FILE],
+  ["global-error", "declare .error() on the root layout (the top-level layout.tsx)."],
+  ["icon", METADATA_IMAGE],
+  ["manifest", metadataRoute("/manifest.webmanifest")],
+  ["opengraph-image", METADATA_IMAGE],
+  ["robots", metadataRoute("/robots.txt")],
+  ["sitemap", metadataRoute("/sitemap.xml")],
+  [
+    "template",
+    "use layout.tsx, and remountDeps in the page's .config() to reset state on navigation.",
+  ],
+  ["twitter-image", METADATA_IMAGE],
+  ["unauthorized", ACCESS_FILE],
+]);
 
 /** Records one App Router file: a page, a layout or the root layout. */
 function addNextFile(
@@ -241,11 +285,15 @@ function addNextFile(
       `[furin] ${sourcePath}: route handlers are not supported. Declare API routes on your Elysia app instead.`
     );
   }
-  const boundaryMethod = base === undefined ? undefined : NEXT_BOUNDARY_METHODS[base];
+  const boundaryMethod = base === undefined ? undefined : NEXT_BOUNDARY_METHODS.get(base);
   if (boundaryMethod !== undefined) {
     throw new Error(
       `[furin] ${sourcePath}: boundary files are not supported. Declare it with ${boundaryMethod} on the route of this folder (layout.tsx or page.tsx).`
     );
+  }
+  const equivalent = base === undefined ? undefined : NEXT_UNSUPPORTED_FILES.get(base);
+  if (equivalent !== undefined) {
+    throw new Error(`[furin] ${sourcePath}: ${base} files are not supported: ${equivalent}`);
   }
   if (base === "layout" && segments.at(-1)?.type === "splat") {
     throw new Error(
@@ -327,6 +375,18 @@ function assertSplatLast(candidate: Candidate): void {
   }
 }
 
+function assertUniqueParams(candidate: Candidate): void {
+  const seen = new Set<string>();
+  for (const { name } of routeParams(candidate.segments)) {
+    if (seen.has(name)) {
+      throw new Error(
+        `[furin] ${candidate.sourcePath}: the parameter ${JSON.stringify(name)} appears twice in its path. Rename one of them.`
+      );
+    }
+    seen.add(name);
+  }
+}
+
 /** Collision keys of a page: one per concrete variant, params renamed `:param`. */
 function patternKeys(pattern: string): string[] {
   const keys = expandOptionalSegments(pattern).map((variant) =>
@@ -368,6 +428,7 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
   const layouts = new Map<string, string>();
   const kinds = candidates.map((candidate, index): ManifestRoute["kind"] => {
     assertSplatLast(candidate);
+    assertUniqueParams(candidate);
     const key = keys[index] ?? "";
     const isLayout = !candidate.index && (candidate.forcedLayout || hasDescendant(key, candidate));
     if (!isLayout) {
