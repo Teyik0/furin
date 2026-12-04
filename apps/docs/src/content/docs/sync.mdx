@@ -801,7 +801,7 @@ The standalone `sqliteSyncAdapter`, `postgresSyncAdapter` and `redisSyncAdapter`
 
 After a commit, the notifier wakes connected browsers with the latest cursor. The client then reads ordered pages from the `/_furin/sync/changes` recovery endpoint, invalidates prefetched routes, and refreshes the active route when affected.
 
-A server-rendered document carries the journal cursor read before its loaders ran, so the first catch-up after a page load replays only the writes its snapshot may have missed. Without that cursor (a remote Sync, or a document rendered without loaders), the browser recovers from the start of the journal, which resets every live query once the journal is older than its retention.
+An SSR document carries the journal cursor read before its loaders ran, so the first catch-up after a page load replays only the writes its snapshot may have missed. Without that cursor (an SSG or ISR page, which the build may render against another journal; a remote Sync; or a document rendered without loaders), the browser recovers from the start of the journal, which resets every live query once the journal is older than its retention.
 
 Built-in adapters return the current principal's own changes as written. Another principal's change, an older entry without principal provenance, or any change of a custom adapter without that provenance never exposes its scopes:
 
