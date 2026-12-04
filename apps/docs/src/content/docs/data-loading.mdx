@@ -37,6 +37,8 @@ import { SQL } from "bun";
 export const db = new SQL();
 ```
 
+The reverse marker, `import "@teyik0/furin/client-only"`, guards a module that must only run in the browser, such as one that touches `window` at import time: a server or React Server Components build that imports it fails.
+
 ## Reading Data In Descendant Components
 
 Use `getRouteApi()` with a generated route pattern to read the active page's loader snapshot and validated params without passing them through every component:
