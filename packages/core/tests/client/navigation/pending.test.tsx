@@ -233,6 +233,27 @@ test("a pending screen shows only inside a layout already on screen", async () =
   }
 });
 
+test("entering a segment shows its pending screen inside the deepest layout on screen", async () => {
+  const app = await mountProducts(
+    [],
+    [{ depth: 1, pending: { component: () => <p>Orders pending</p>, minMs: 0, ms: 0 } }]
+  );
+  try {
+    await act(async () => {
+      app.router.navigate("/orders" as string);
+      await Bun.sleep(30);
+    });
+    expect(app.container.innerHTML).toBe("<section><p>Orders pending</p></section>");
+    await act(async () => {
+      app.respond("/orders");
+      await Bun.sleep(10);
+    });
+    expect(app.container.textContent).toBe("orders");
+  } finally {
+    await app.cleanup();
+  }
+});
+
 test("a layout's pending screen does not replace it during navigations inside it", async () => {
   const app = await mountProducts(
     [{ depth: 0, pending: { component: Skeleton, minMs: 0, ms: 0 } }],

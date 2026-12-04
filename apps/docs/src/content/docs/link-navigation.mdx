@@ -181,7 +181,7 @@ function Pagination() {
 }
 ```
 
-Updates merge with the current search object; the setter also accepts an updater function `(prev) => patch`. Pass `{ replace: true }` to avoid a new history entry, `{ resetScroll: false }` to preserve the current position, or `{ shallow: true }` to [skip the loaders](#search-changes-without-reloading). Setting a field back to its schema default removes it from the URL.
+Updates merge with the current search object; the setter also accepts an updater function `(prev) => patch`. The new search shows at once: every `useSearch()` reader returns it while the navigation loads (as `nuqs` does), so filter inputs stay responsive, and a second update made meanwhile builds on it. It becomes the committed search when the page commits, or reverts if the navigation fails. Pass `{ replace: true }` to avoid a new history entry, `{ resetScroll: false }` to preserve the current position, or `{ shallow: true }` to [skip the loaders](#search-changes-without-reloading). Setting a field back to its schema default removes it from the URL.
 
 The route argument autocompletes generated patterns (for example, `/products/:productId`). It must be a known route pattern or a path matching one, and it must identify the currently rendered route. A mismatch throws instead of reading or updating search state under the wrong route type.
 
@@ -244,17 +244,19 @@ export const route = defineRoute("/products")
   .page(ProductsPage);
 ```
 
-The chain is the same in both routing styles. The pending screen takes no props. It renders in place of the first segment that changes, inside the layouts the new page shares with the current one, so those layouts stay on screen. `.pending()` on a page or a layout renders in its parent layout, like `.error()`. Only the screen at the first changing segment is used: navigating between two children of a layout never replaces that layout with its own pending screen. Changing the search params of the current page shows the page's own pending screen.
+The chain is the same in both routing styles. The pending screen takes no props. It renders in place of the first segment that changes, inside the layouts the new page shares with the current one, so those layouts stay on screen. `.pending()` on a page or a layout renders in its parent layout, like `.error()`. Only the segments being entered count: the shallowest pending screen declared among them shows, inside the deepest layout already on screen. Navigating from `/products` to `/orders` therefore shows the orders page's `.pending()` even when the orders layout declares none, in the place of that layout, which is not on screen yet. A pending screen declared above the shared layouts never shows: navigating between two children of a layout never replaces that layout with its own pending screen. Changing the search params of the current page shows the page's own pending screen.
 
 The server never renders pending screens. `router.refresh()` and HMR refreshes keep the current page instead. A page already in the preload cache arrives at once, so its pending screen never shows; while a preload is still in flight, `ms` counts from the navigation start as usual. Use [`defer()`](/docs/defer) when only part of a page is slow: the rest renders at once and `<Await>` shows its own fallback.
 
 ## Scroll And History
 
-- New navigations use `history.pushState`; `replace` uses `replaceState`.
+- New navigations use `history.pushState`; `replace` uses `replaceState`. A navigation to the URL already in the address bar replaces its entry, so clicking the active link again does not add a Back step.
 - Back and forward restore saved positions.
 - A destination hash wins over top-of-page scrolling.
+- A link to a hash of the page on screen (`<Link hash>`, or a plain `<a href="#install">`) loads nothing: Furin pushes a keyed history entry and scrolls to the anchor. Back and forward between such entries restore their positions without a request, and a fragment entry the browser created itself (an edited address bar) is adopted the same way.
 - `resetScroll={false}` suppresses automatic scrolling.
 - [In-place commits](#search-changes-without-reloading) keep the scroll position unless `resetScroll` or a hash asks for a scroll.
 - Redirects preserve the server's canonical destination.
+- Screen readers hear each client navigation: a visually hidden `aria-live` region announces the new document title (else the first `<h1>`, else the path), as Next.js does. The first page load and commits that keep the title, such as a filter change, stay silent.
 
 If `<Link>` renders outside Furin's router provider, it remains functional and falls back to a normal document navigation.

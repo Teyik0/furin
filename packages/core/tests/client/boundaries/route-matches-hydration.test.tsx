@@ -11,6 +11,7 @@ import {
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
 import { findRouteFailure, Link, RouterProvider } from "../../../src/client/link.tsx";
 import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/types.ts";
+import { ROUTE_ANNOUNCER_ID } from "../../../src/client/router/use-route-announcer.ts";
 import { defineRootRoute, defineRoute } from "../../../src/define-route.ts";
 import { furin } from "../../../src/furin.ts";
 import {
@@ -385,6 +386,8 @@ describe("route matches", () => {
     expect(result.status).toBe(500);
     expect(result.serverBody).toContain('data-fallback="root-error"');
     expect(result.recoverable).toEqual([]);
+    // The route announcer is added after hydration; it is not part of the server document.
+    document.getElementById(ROUTE_ANNOUNCER_ID)?.remove();
     expect(document.body.innerHTML).toBe(result.serverBody);
   });
 });

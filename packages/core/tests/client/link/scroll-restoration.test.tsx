@@ -16,6 +16,7 @@ import {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const SCROLL_STORAGE_KEY = "__furin_scroll__";
+const PAGE_A_RE = /^\/page-a$/;
 
 function makePage(content: string, linkTo?: string): React.ComponentType<RuntimeData> {
   return () =>
@@ -70,6 +71,7 @@ describe("scroll restoration on browser back", () => {
   let originalScrollTo: typeof window.scrollTo;
   let scrollPositions: Array<{ top: number; behavior?: ScrollBehavior }> = [];
   let currentScrollY = 0;
+  let fetchCount = 0;
 
   beforeEach(() => {
     installDom();
@@ -114,7 +116,9 @@ describe("scroll restoration on browser back", () => {
     }) as typeof win.scrollTo;
 
     // Mock fetch to return valid NDJSON with loader data for `?_furin=data` requests
+    fetchCount = 0;
     globalThis.fetch = mock((input: RequestInfo | URL) => {
+      fetchCount += 1;
       const url = new URL(
         input.toString(),
         (globalThis as unknown as Window & typeof globalThis).location.origin
@@ -291,6 +295,85 @@ describe("scroll restoration on browser back", () => {
       await flushReactUpdates();
       expect(currentScrollY).toBe(300);
     } finally {
+      cleanup();
+    }
+  });
+
+  test("a same-page hash link scrolls to its anchor without a fetch, and back restores the scroll", async () => {
+    const win = globalThis as unknown as Window & typeof globalThis;
+    const Page = () =>
+      createElement(
+        "div",
+        null,
+        "Docs",
+        createElement(Link, { hash: "install", to: "/page-a" }, "Install"),
+        createElement("h2", { id: "install" }, "Install")
+      );
+    const route: ClientRoute = {
+      load: async () => ({ default: { _route: { layout: null } as never, component: Page } }),
+      pattern: "/page-a",
+      regex: PAGE_A_RE,
+    };
+    const scrolledInto: string[] = [];
+    const originalScrollIntoView = win.HTMLElement.prototype.scrollIntoView;
+    win.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolledInto.push(this.id);
+      currentScrollY = 900;
+    };
+    const { cleanup, container } = await renderRouter([route], "/page-a");
+    try {
+      const fetchesBefore = fetchCount;
+      currentScrollY = 40;
+      const link = container.querySelector('a[href="/page-a#install"]') as HTMLAnchorElement;
+      await dispatchReactEvent(link, new MouseEvent("click", { bubbles: true, cancelable: true }));
+      await flushReactUpdates();
+      expect(win.location.hash).toBe("#install");
+      expect(scrolledInto).toEqual(["install"]);
+      expect((win.history.state as { _furinKey?: string })._furinKey).toBeString();
+
+      await runHistoryUpdate(() => win.history.back());
+      await flushReactUpdates();
+      expect(win.location.hash).toBe("");
+      expect(currentScrollY).toBe(40);
+
+      await runHistoryUpdate(() => win.history.forward());
+      await flushReactUpdates();
+      expect(win.location.hash).toBe("#install");
+      expect(currentScrollY).toBe(900);
+      expect(fetchCount).toBe(fetchesBefore);
+    } finally {
+      win.HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+      cleanup();
+    }
+  });
+
+  test("a fragment entry the browser created is adopted in place, not refetched", async () => {
+    const win = globalThis as unknown as Window & typeof globalThis;
+    const routes = [makeRoute("/page-a", "Page A")];
+    const scrolledInto: string[] = [];
+    const originalScrollIntoView = win.HTMLElement.prototype.scrollIntoView;
+    win.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolledInto.push(this.id);
+    };
+    const { cleanup, container } = await renderRouter(routes, "/page-a");
+    try {
+      const target = document.createElement("h2");
+      target.id = "install";
+      container.append(target);
+      const fetchesBefore = fetchCount;
+      scrollPositions = [];
+      // A fragment navigation the browser made itself: its entry has no state.
+      await runHistoryUpdate(() => {
+        win.history.pushState(null, "", "/page-a#install");
+        win.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+      });
+      await flushReactUpdates();
+      expect(fetchCount).toBe(fetchesBefore);
+      expect(scrollPositions).toEqual([]);
+      expect(scrolledInto).toEqual(["install"]);
+      expect((win.history.state as { _furinKey?: string })._furinKey).toBeString();
+    } finally {
+      win.HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
       cleanup();
     }
   });

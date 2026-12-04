@@ -247,3 +247,47 @@ test("a navigation applies only the target route's stylesheets, once they load",
   await controller.navigate("/missing");
   expect(authApplied()).toBe(false);
 });
+
+test("a hash link to the committed page is not fetched", async () => {
+  const { controller, fetched } = createController(50);
+  await controller.navigate("/docs");
+  await controller.navigate("/docs#install");
+  expect(fetched).toEqual(["/docs"]);
+  expect(window.location.hash).toBe("#install");
+  expect(controller.getSnapshot().href).toBe("/docs");
+});
+
+test("navigating to the current URL replaces its history entry instead of stacking one", async () => {
+  const { controller } = createController(50);
+  controller.adoptHistoryEntry();
+  const before = history.length;
+  await controller.navigate("/docs");
+  await controller.navigate("/docs");
+  await controller.navigate("/docs");
+  expect(history.length - before).toBe(1);
+  expect(window.location.pathname).toBe("/docs");
+});
+
+test("a prefetched redirect does not take a cache slot from a reusable page", async () => {
+  const { controller, fetched } = createController(2);
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    maxCacheSize: 2,
+    resolvePending: () => Promise.resolve(undefined),
+    fetchPage: ({ href }) => {
+      fetched.push(href);
+      return Promise.resolve(
+        href === "/old"
+          ? { kind: "redirect", href: "/new" }
+          : { kind: "page", reusable: () => true, state: { data: { href }, match: null } }
+      );
+    },
+  });
+  controller.prefetch("/a", undefined);
+  controller.prefetch("/old", undefined);
+  await Bun.sleep(0);
+  controller.prefetch("/b", undefined);
+  await controller.navigate("/a");
+  expect(fetched).toEqual(["/a", "/old", "/b"]);
+});

@@ -49,9 +49,19 @@ import type {
 import { useFetchInterception } from "./use-fetch-interception.ts";
 import { useHistorySync } from "./use-history-sync.ts";
 import { useHmrRefresh } from "./use-hmr-refresh.ts";
+import { useRouteAnnouncer } from "./use-route-announcer.ts";
 import { useSyncStream } from "./use-sync-stream.ts";
 
 const EMPTY_SEARCH: SearchParamsInput = {};
+
+/** Where the store keeps a seed: a local read lives under this window's origin. */
+function seedReadUrl(seed: QuerySeed): string {
+  if (seed.local && typeof window !== "undefined") {
+    const original = new URL(seed.url);
+    return new URL(original.pathname + original.search, window.location.origin).href;
+  }
+  return seed.url;
+}
 
 /**
  * Root-owned boundary for the "no client route matched" 404 path. When an
@@ -66,6 +76,28 @@ function findRootBoundaries(routes: ClientRoute[]): ClientSegmentBoundary[] | un
       return [depth0];
     }
   }
+}
+
+/** The data of the queries at `urls`, as an external store whose snapshot changes only with it. */
+function subscribeSeeds(queries: QueryStore, urls: readonly string[]) {
+  let last: unknown[] = [];
+  return {
+    read: () => {
+      const next = urls.map((url) => queries.snapshot(url).data);
+      if (next.length !== last.length || next.some((data, index) => data !== last[index])) {
+        last = next;
+      }
+      return last;
+    },
+    subscribe: (listener: () => void) => {
+      const unsubscribes = urls.map((url) => queries.subscribe(url, listener));
+      return () => {
+        for (const unsubscribe of unsubscribes) {
+          unsubscribe();
+        }
+      };
+    },
+  };
 }
 
 export function RouterProvider({
@@ -202,11 +234,15 @@ export function RouterProvider({
   );
 
   useLayoutEffect(() => {
+    // The boot seeds were hydrated with the store; only deferred ones arrive later.
+    if (state.hydrateQueries === initialSnapshot.state.hydrateQueries) {
+      return;
+    }
     state.hydrateQueries?.(
       state.querySeeds ?? [],
       typeof window === "undefined" ? undefined : window.location.origin
     );
-  }, [state.hydrateQueries, state.querySeeds]);
+  }, [initialSnapshot, state.hydrateQueries, state.querySeeds]);
   const resolvedQueries = useRef(new WeakMap<Promise<unknown>, DeferredQueryValue>());
   const [deferredRevision, setDeferredRevision] = useState(0);
   useEffect(() => {
@@ -244,7 +280,14 @@ export function RouterProvider({
     };
   }, [currentHref, state.match, state.error, state.notFound]);
   useSyncExternalStore(optimisticRuntime.subscribe, optimisticRuntime.revision, () => 0);
-  const queryRevision = useSyncExternalStore(queries.subscribeAll, queries.revision, () => 0);
+  // Only the page's own seeded queries re-render the route tree, and only when their data changes.
+  // Joined, so seeds that deferred values append to the same array as they resolve resubscribe.
+  const seedUrls = (state.querySeeds ?? []).map(seedReadUrl).join("\n");
+  const seedStore = useMemo(
+    () => subscribeSeeds(queries, seedUrls === "" ? [] : seedUrls.split("\n")),
+    [queries, seedUrls]
+  );
+  const seedData = useSyncExternalStore(seedStore.subscribe, seedStore.read, seedStore.read);
   useEffect(() => registerOptimisticRuntime(optimisticRuntime), [optimisticRuntime]);
   const resolvedSearch = (state.data.query as SearchParamsInput | undefined) ?? EMPTY_SEARCH;
 
@@ -314,6 +357,7 @@ export function RouterProvider({
 
   useHmrRefresh(controller);
   useHistorySync(controller, navigation);
+  useRouteAnnouncer(currentHref);
 
   // Intercept clicks on native <a> tags so that internal links (including
   // those rendered by MDX, CMS content, or third-party components) participate
@@ -335,13 +379,7 @@ export function RouterProvider({
       if (anchor.closest("a[data-furin-link]")) {
         return;
       }
-      const logicalHref = shouldInterceptClick(
-        anchor,
-        e,
-        basePath,
-        window.location.origin,
-        window.location.pathname
-      );
+      const logicalHref = shouldInterceptClick(anchor, e, basePath, window.location.origin);
       if (logicalHref === null) {
         return;
       }
@@ -379,26 +417,18 @@ export function RouterProvider({
   });
 
   // The query store and resolved deferred promises are mutable sources outside
-  // React; queryRevision and deferredRevision are the keys that invalidate them.
+  // React; seedData and deferredRevision are the keys that invalidate them.
   const queryData = useMemo(
     () =>
       projectDeferredQueryData(
         state.data,
         state.querySeeds ?? [],
-        (seed) => {
-          if (seed.local && typeof window !== "undefined") {
-            const original = new URL(seed.url);
-            return queries.snapshot(
-              new URL(original.pathname + original.search, window.location.origin).href
-            ).data;
-          }
-          return queries.snapshot(seed.url).data;
-        },
+        (seed) => queries.snapshot(seedReadUrl(seed)).data,
         // biome-ignore lint/nursery/useReactCompiler: deferredRevision invalidates this read.
         resolvedQueries.current
       ),
     // biome-ignore lint/nursery/useReactCompiler: revisions intentionally key reads of external mutable sources.
-    [queries, state.data, state.querySeeds, queryRevision, deferredRevision]
+    [queries, state.data, state.querySeeds, seedData, deferredRevision]
   );
   const renderedData = optimisticRuntime.project(queryData, currentHref);
   const resetRoute = () => {
