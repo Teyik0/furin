@@ -5,6 +5,31 @@ interface SchemaObject {
   [key: string]: unknown;
 }
 
+/**
+ * A page redeclares every path param of its URL. A layout that declares one
+ * too must declare it the same way: production keeps the layout's value,
+ * development and the route types the page's.
+ */
+export function assertLayoutParamsMatch(routeChain: RuntimeRoute[], path: string): void {
+  const page = routeChain.at(-1)?.params;
+  if (!isTypeBoxObjectSchema(page)) {
+    return;
+  }
+  const pageProperties = page.properties as SchemaObject;
+  for (const layout of routeChain.slice(0, -1)) {
+    if (!isTypeBoxObjectSchema(layout.params)) {
+      continue;
+    }
+    for (const [name, schema] of Object.entries(layout.params.properties as SchemaObject)) {
+      if (name in pageProperties && !Bun.deepEquals(schema, pageProperties[name])) {
+        throw new Error(
+          `[furin] ${path}: the params schema declares ${JSON.stringify(name)} differently from ${layout.sourcePath ?? "its layout"}. Declare it with the layout's schema.`
+        );
+      }
+    }
+  }
+}
+
 const TOBJECT_STRUCTURAL_KEYS = new Set(["type", "properties", "required"]);
 const TYPEBOX_OPTIONAL = Symbol.for("TypeBox.Optional");
 export function mergeRouteSchemas(
