@@ -1,0 +1,29 @@
+packages/core/tests/client/boundaries/route-matches-hydration.test.tsx
+  s_3a6bc28ace37da::t_498adf24229742 389-390
+  s_3a6bc28ace37da::t_cacad5fbb9fa72 14
+packages/core/tests/client/link/route-announcer.test.tsx
+  s_3a6bc28ace37da::t_4616dc64055264 1-59
+packages/core/src/client/router/use-route-announcer.ts
+  s_3a6bc28ace37da::t_96ed6791f90f73 1-2,5-20,22-41
+  s_3a6bc28ace37da::t_498adf24229742 3-4,21
+apps/docs/src/content/docs/link-navigation.mdx
+  s_3a6bc28ace37da::t_fa3ffcb6863ef7 260
+packages/core/src/client/router/provider.tsx
+  s_3a6bc28ace37da::t_d0f3457652c947 52,360
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "834e62294779e9a2eb9797c3b638676ef01670ba",
+  "prompts": {},
+  "sessions": {
+    "s_3a6bc28ace37da": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62d36b02-2548-4104-a877-c12ad1c824ec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
