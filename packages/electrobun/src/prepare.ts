@@ -27,7 +27,8 @@ export function renderRuntime(
   nativeEntry: string | undefined,
   mode: DesktopPreparation["mode"]
 ): string {
-  return `import * as sdk from "./.hutch/devkit/api/sdks/main/index.ts";
+  // sdk.ts is the devkit's electrobun/main, resolved from its export map by prepareSdkResolution.
+  return `import * as sdk from "./sdk.ts";
 import { runStandardDesktopHost } from ${JSON.stringify(join(SOURCES, "standard-host.ts"))};
 
 await runStandardDesktopHost(sdk, ${JSON.stringify(mode)}${nativeEntry ? `, () => import(${JSON.stringify(nativeEntry)})` : ""});
