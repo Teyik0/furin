@@ -1,0 +1,21 @@
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_89de0f8c94cdf7::t_179e26b4fc8d9b 272,293-298
+packages/core/src/adapter/vercel.ts
+  s_89de0f8c94cdf7::t_51e5705ce01676 90-91,244,270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9a51f4da346a419d4c6143d9ba775e343e919df2",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
