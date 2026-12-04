@@ -175,3 +175,28 @@ export function warnParentDataCollisions(
     }
   }
 }
+
+/**
+ * A loader reads a context key (`status`, `headers`, a derived `user`, …) as
+ * the Elysia value even when an ancestor loader returned a field of that
+ * name. Fails instead of letting the loader run on the wrong value; an
+ * ancestor that passes the context value through unchanged is fine.
+ * `contextReads` holds what each segment read, root → page.
+ */
+export function assertNoShadowedParentFields(
+  chainResults: (RuntimeData | undefined)[],
+  contextReads: ReadonlyMap<string, unknown>[]
+): void {
+  for (const [index, reads] of contextReads.entries()) {
+    for (const [key, value] of reads) {
+      const owner = chainResults
+        .slice(0, index)
+        .findLast((result) => result !== undefined && Object.hasOwn(result, key));
+      if (owner !== undefined && !Object.is(owner[key], value)) {
+        throw new Error(
+          `[furin] A loader read "${key}" from the request context while an ancestor loader returns a field named "${key}". Context keys take precedence over parent loader fields: rename the ancestor's field.`
+        );
+      }
+    }
+  }
+}

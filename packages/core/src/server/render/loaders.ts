@@ -13,6 +13,7 @@ import type { ResolvedRoute } from "../router/types.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
 import {
+  assertNoShadowedParentFields,
   claimDeferredPromises,
   flattenSegments,
   NO_SEGMENT_DATA,
@@ -117,6 +118,7 @@ function createLoaderCtx(
   ctx: RuntimeData,
   producers: readonly ParentProducer[],
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
+  contextReads: Map<string, unknown>,
   onParentFieldAccess?: (key: string) => void
 ): RuntimeData {
   const cache = new Map<string, Promise<unknown>>();
@@ -138,7 +140,9 @@ function createLoaderCtx(
         Object.hasOwn(target, prop) ||
         (prop in target && !Object.hasOwn(Object.prototype, prop))
       ) {
-        return target[prop];
+        const value = target[prop];
+        contextReads.set(prop, value);
+        return value;
       }
       if (inheritedRequestFields && Object.hasOwn(inheritedRequestFields, prop)) {
         return inheritedRequestFields[prop];
@@ -170,7 +174,8 @@ function startSegmentLoader(
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
   ctxRecord: RuntimeData,
   publicCtxRecord: RuntimeData,
-  mixed: boolean
+  mixed: boolean,
+  contextReads: Map<string, unknown>
 ): Promise<RuntimeData> {
   const publicSegment = mixed && (segment.mode ?? route.mode) !== "ssr";
   const parentFieldsRead = new Set<string>();
@@ -178,6 +183,7 @@ function startSegmentLoader(
     publicSegment ? publicCtxRecord : ctxRecord,
     publicSegment ? publicProducers : producers,
     publicSegment ? undefined : inheritedRequestFields,
+    contextReads,
     publicSegment ? (key) => parentFieldsRead.add(key) : undefined
   );
   return observeLoader(
@@ -277,11 +283,16 @@ async function runLoadersInternal(
     let publicParentPromise: Promise<RuntimeData> = Promise.resolve({});
     const producers: ParentProducer[] = [];
     const publicProducers: ParentProducer[] = [];
+    // Context keys each loader read, root → page, to catch a parent field of
+    // the same name that the read shadowed.
+    const contextReads: Map<string, unknown>[] = [];
 
     let loaderIndex = 0;
     for (const [routeIndex, r] of route.routeChain.entries()) {
       const publicParent = publicParentPromise;
       const privateSegment = mixed && (r.mode ?? route.mode) === "ssr";
+      const reads = new Map<string, unknown>();
+      contextReads.push(reads);
 
       if (r.loader) {
         const index = loaderIndex;
@@ -297,7 +308,8 @@ async function runLoadersInternal(
           requestFields?.fieldsByLoader[routeIndex - 1],
           ctxRecord,
           publicCtxRecord,
-          mixed
+          mixed,
+          reads
         );
         loaderIndex += 1;
         loaderMap.set(r, loaderPromise);
@@ -320,6 +332,8 @@ async function runLoadersInternal(
     }
 
     // Page loader receives all route-chain fields as individual Promises.
+    const pageReads = new Map<string, unknown>();
+    contextReads.push(pageReads);
     const pagePromise: Promise<RuntimeData> = route.page.loader
       ? startSegmentLoader(
           route,
@@ -333,7 +347,8 @@ async function runLoadersInternal(
           requestFields?.fields,
           ctxRecord,
           publicCtxRecord,
-          mixed
+          mixed,
+          pageReads
         )
       : Promise.resolve({});
 
@@ -361,6 +376,7 @@ async function runLoadersInternal(
       ],
       requestKeysBySegment(route)
     );
+    assertNoShadowedParentFields(chainResults, contextReads);
     if (requestFields !== undefined) {
       Object.assign(
         allDeferred,

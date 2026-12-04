@@ -98,6 +98,8 @@ For SSR routes, `loader()` receives the Elysia context plus typed route values a
 | `log` | Request-scoped evlog logger |
 | ancestor fields | `Promise<T>` values from layout loaders |
 
+Context properties take precedence over ancestor fields of the same name. A layout loader that returns `status` or `headers`, or a name a parent plugin derives, cannot reach a descendant loader under that name: when a descendant loader reads it, the request fails with an error naming the field. Passing a context value through unchanged, as in `loader: ({ user }) => ({ user })`, is allowed.
+
 On SSG and ISR segments, `loader()` exposes only public route values (`params`, `query`, `path`, `log`, `redirect`, and public ancestor fields). Request-bound properties (`request`, `cookie`, `headers`, and `set`) are absent from its TypeScript context and throw if accessed dynamically, including in development. An SSR layout keeps its request context when it serves an SSG or ISR child; the child's public loader cannot access the layout's private fields, and the combined document is served without public caching.
 
 ## Params And Query
