@@ -1,0 +1,35 @@
+packages/core/src/server/router/dispatch.ts
+  s_1fce2af8afec41::t_17844a03066b8f 151-156,162,338,340-341
+  s_1fce2af8afec41::t_d869823202289b 5,119-124,301-306
+apps/docs/src/content/docs/data-loading.mdx
+  s_1fce2af8afec41::t_bde9b540cf65b9 86-88
+packages/core/tests/support/production-app.ts
+  s_1fce2af8afec41::t_44f7ab8a34cf05 4,97-98,102-109,165-166,176-177,232-233
+packages/core/src/furin.ts
+  s_1fce2af8afec41::t_d869823202289b 112-118
+  s_1fce2af8afec41::t_87fca4e222a8e5 4-8,32,57,251,286-288
+  s_1fce2af8afec41::t_6254b7b590eeeb 111
+apps/docs/src/content/docs/api-routes.mdx
+  s_1fce2af8afec41::t_7b18e9221e708e 87,89,91-114
+packages/core/src/define-route.ts
+  s_1fce2af8afec41::t_d869823202289b 31-37
+packages/core/tests/runtime/security/page-guard.test.tsx
+  s_1fce2af8afec41::t_e7e70e8285977e 1-3,5-29,39-110,177-178
+  s_1fce2af8afec41::t_44f7ab8a34cf05 4,30-38,111-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bf46c3c3c8f91161cfb12d1e15f16592819ca22",
+  "prompts": {},
+  "sessions": {
+    "s_1fce2af8afec41": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b3827c6-cb5a-479a-8e59-484f4babb61e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
