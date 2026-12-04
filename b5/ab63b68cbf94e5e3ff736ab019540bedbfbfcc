@@ -1,0 +1,58 @@
+packages/core/src/adapter/vercel/handler.ts
+  s_82a041469b9915::t_cee5b7a716c3ff 100-101,106
+  s_82a041469b9915::t_7ca9979b5c4c3d 102-105
+apps/docs/src/content/docs/caching.mdx
+  s_82a041469b9915::t_3ced11f8e5c72a 36
+apps/docs/src/content/docs/deployment.mdx
+  s_82a041469b9915::t_3ced11f8e5c72a 205
+packages/core/src/server/render/isr-shared-cache.ts
+  s_82a041469b9915::t_328cffac765eaf 19,39-44,50
+packages/core/src/server/cache/isr-ssg.ts
+  s_82a041469b9915::t_328cffac765eaf 13-14
+packages/core/src/server/render/isr-revalidation.ts
+  s_82a041469b9915::t_328cffac765eaf 215
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_82a041469b9915::t_53b1709308de51 167-174,177-178
+  s_82a041469b9915::t_07dffeeb89b4ae 175-176
+packages/core/tests/runtime/cache/page-cache-isr.test.ts
+  s_82a041469b9915::t_7ca9979b5c4c3d 546-552
+  s_82a041469b9915::t_62b6702f75d3ac 31,545,553-554
+  s_82a041469b9915::t_2701dde53f3c34 36,535-537
+  s_82a041469b9915::t_17b4ac6d10f343 513-534,538-544,555-559
+packages/core/src/server/cache/purger.ts
+  s_82a041469b9915::t_328cffac765eaf 5-15
+packages/core/src/server/router/plugin.ts
+  s_82a041469b9915::t_07dffeeb89b4ae 289-294
+  s_82a041469b9915::t_328cffac765eaf 452-455
+  s_82a041469b9915::t_82753b92320fab 337
+  s_82a041469b9915::t_ea557f6482954d 340-342
+  s_82a041469b9915::t_94a0b1a9f05861 7
+  s_82a041469b9915::t_7ca9979b5c4c3d 11
+packages/core/src/server/render/isr.ts
+  s_82a041469b9915::t_ea557f6482954d 64-65,67,84,371,422,434
+  s_82a041469b9915::t_328cffac765eaf 2,21,66,68-72,295,301
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_82a041469b9915::t_70c08e713d59a6 465
+  s_82a041469b9915::t_aa4b4f5c83cef5 482,484
+  s_82a041469b9915::t_0bf81fd75f9424 443,454-458,474-476,480-481,483
+  s_82a041469b9915::t_e055ce9690c7c6 10,438-442,444-448,477-479,485-521
+  s_82a041469b9915::t_cb6936dd21686e 449-453
+  s_82a041469b9915::t_0b5b15c03979d7 459-464,466-473
+  s_82a041469b9915::t_6c9dc7ceda0ea8 522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5ab63b68cbf94e5e3ff736ab019540bedbfbfcc",
+  "prompts": {},
+  "sessions": {
+    "s_82a041469b9915": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8faf6872-e3e5-4594-9e70-3053ed1edb6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
