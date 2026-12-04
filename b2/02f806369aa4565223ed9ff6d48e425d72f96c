@@ -1,0 +1,128 @@
+packages/core/tests/client/boundaries/route-matches-hydration.test.tsx
+  s_8847ab09be226b::t_32853c5057acda 46-47,141-142,172-173,177,179,192,195-197,208,333,356
+packages/core/src/plugin/route-manifest.ts
+  s_8847ab09be226b::t_bcd7511492108b 225-232,244-249,269,282-285,413
+packages/core/tests/fixtures/pages/group-boundaries/(outer)/(inner)/detail/page.tsx
+  s_8847ab09be226b::t_6f35fb8e8d5b64 5
+packages/core/src/client/route-element.tsx
+  s_8847ab09be226b::t_67ea8c61081360 36
+apps/docs/src/content/docs/link-navigation.mdx
+  s_8847ab09be226b::t_8d00d48e932c45 239,247
+packages/core/tests/rendering/errors/render-not-found.test.ts
+  s_8847ab09be226b::t_26317383aaa8d8 366
+packages/core/src/server/router/hmr.ts
+  s_8847ab09be226b::t_0a4f2d1c578ce2 311,313-314,316
+  s_8847ab09be226b::t_3516be3711671e 315
+packages/core/src/adapter/static.ts
+  s_8847ab09be226b::t_3516be3711671e 346
+packages/core/src/plugin/route-tree.ts
+  s_8847ab09be226b::t_bcd7511492108b 126,128
+packages/core/tests/client/boundaries/loader-fallback-hydration.test.tsx
+  s_8847ab09be226b::t_37f345f38533a2 52-53,88-89,99,102,104-107,120,124-127,188-189,204
+packages/core/tests/build/discovery-metadata.test.ts
+  s_8847ab09be226b::t_7086d0438af3fc 117-119,125,129-130,132-137,143,146-149,151
+apps/docs/src/content/docs/error-handling.mdx
+  s_8847ab09be226b::t_62ae6528d4ca0b 8,10-15,17,19,37,42-43,45,55-59,83,85-87,91-92,123-128,132,136,139,147-158
+packages/core/src/plugin/route-config.ts
+  s_8847ab09be226b::t_0b6474bcf51bc4 339
+apps/docs/src/lib/docs.ts
+  s_8847ab09be226b::t_62ae6528d4ca0b 88
+packages/core/src/server/router/discovery.ts
+  s_8847ab09be226b::t_0b74e3d41a5a62 204,261-262,286-291,316
+  s_8847ab09be226b::t_c688453ff1858a 79-80,98-103,124,325
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_67ea8c61081360 70
+packages/core/tests/rendering/ssr/isr-query-cache.test.tsx
+  s_8847ab09be226b::t_2ffef894d9c7ef 253-255
+packages/core/src/furin.ts
+  s_8847ab09be226b::t_67ea8c61081360 155
+CHANGELOG.md
+  s_8847ab09be226b::t_48cb5d85fe6313 9,11
+  s_8847ab09be226b::t_511e9bc3efb7d4 10
+apps/docs/src/content/docs/routing.mdx
+  s_8847ab09be226b::t_ec10da7641767d 5,34-35,82,109,263
+  s_8847ab09be226b::t_8d00d48e932c45 55
+packages/core/tests/build/hydrate/hydrate-entry.test.ts
+  s_8847ab09be226b::t_fc8bcc60494476 362-363,370,380,396,403,415-416,424,428-429,432,443
+packages/core/tests/routing/validation/route-config.test.ts
+  s_8847ab09be226b::t_884f6378b24c53 410,414,417-419,425
+packages/core/tests/client/boundaries/render-boundaries.test.tsx
+  s_8847ab09be226b::t_26317383aaa8d8 5
+packages/core/src/client/router/boundary-tree.tsx
+  s_8847ab09be226b::t_67ea8c61081360 16
+packages/core/tests/client/link/link-boundaries.test.tsx
+  s_8847ab09be226b::t_26317383aaa8d8 337,341,362
+packages/core/tests/client/link/link.test.tsx
+  s_8847ab09be226b::t_26317383aaa8d8 1028,1031
+packages/core/src/build/entry-template.ts
+  s_8847ab09be226b::t_3516be3711671e 101
+packages/core/src/shared/pending.ts
+  s_8847ab09be226b::t_67ea8c61081360 13
+packages/core/src/server/render/element.tsx
+  s_8847ab09be226b::t_67ea8c61081360 52
+packages/core/src/build/discovery-module.ts
+  s_8847ab09be226b::t_7086d0438af3fc 13,16
+packages/core/tests/fixtures/pages/group-boundaries/(outer)/(inner)/layout.tsx
+  s_8847ab09be226b::t_6f35fb8e8d5b64 1-12
+packages/core/tests/support/production-app.ts
+  s_8847ab09be226b::t_8de79f4699a2c5 33-56,61,127,133,137,170,187
+packages/core/tests/build/discovery-paths.test.ts
+  s_8847ab09be226b::t_7bc9e571f3a32f 18-22,27
+packages/core/tests/routing/discovery/route-manifest.test.ts
+  s_8847ab09be226b::t_6119f56d413f34 198-205
+packages/core/tests/fixtures/pages/route-groups/(admin)/layout.tsx
+  s_8847ab09be226b::t_e20b930ed24eae 6-7
+packages/core/tests/rendering/errors/render-error.test.ts
+  s_8847ab09be226b::t_26317383aaa8d8 72,100-101,124,147,175,198,208
+packages/core/src/adapter/package.ts
+  s_8847ab09be226b::t_3516be3711671e 112
+packages/core/tests/routing/cache/dev-route-module-cache.test.ts
+  s_8847ab09be226b::t_8de79f4699a2c5 16,50
+packages/core/src/server/router/types.ts
+  s_8847ab09be226b::t_c688453ff1858a 6-8,15-16,20,22,24,47
+packages/core/src/build/hydrate.ts
+  s_8847ab09be226b::t_3516be3711671e 114-115,126,129,132
+packages/core/tests/fixtures/pages/group-boundaries/(outer)/layout.tsx
+  s_8847ab09be226b::t_6f35fb8e8d5b64 1-7
+packages/core/tests/rendering/ssr/transport-lifecycle.test.tsx
+  s_8847ab09be226b::t_0b6474bcf51bc4 16
+  s_8847ab09be226b::t_ee9cab20f261d4 170-172,178
+packages/core/tests/routing/discovery/segment-boundaries.test.ts
+  s_8847ab09be226b::t_8f77da1f1f3aee 58-61,63-66,76,86-87,92,95-96
+  s_8847ab09be226b::t_463ecada700cf0 2-3,13,15-16,19-23,25-50,52
+apps/docs/src/content/docs/data-loading.mdx
+  s_8847ab09be226b::t_62ae6528d4ca0b 207
+packages/core/tests/rendering/errors/render-element-boundaries.test.tsx
+  s_8847ab09be226b::t_26317383aaa8d8 16,188
+packages/core/src/client/router/provider.tsx
+  s_8847ab09be226b::t_67ea8c61081360 59
+packages/core/tests/rendering/errors/route-boundaries.test.tsx
+  s_8847ab09be226b::t_0939f6bb009d3f 29,35,40,45,75-78
+  s_8847ab09be226b::t_4f1491593493c2 159,167-169,194-195
+  s_8847ab09be226b::t_592933559a2661 1-28,30-34,36-39,41-44,46-74,79-158,160-166,170-193,196-201
+packages/core/src/adapter/runtime-build.ts
+  s_8847ab09be226b::t_3516be3711671e 426
+  s_8847ab09be226b::t_c688453ff1858a 251,268
+packages/core/src/build/route-metadata.ts
+  s_8847ab09be226b::t_c688453ff1858a 34,39,87
+packages/core/tests/routing/discovery/route-groups.test.ts
+  s_8847ab09be226b::t_e20b930ed24eae 55-57
+packages/core/src/server/internal.ts
+  s_8847ab09be226b::t_c688453ff1858a 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b202f806369aa4565223ed9ff6d48e425d72f96c",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
