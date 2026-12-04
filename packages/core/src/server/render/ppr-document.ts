@@ -2,7 +2,7 @@ import type { Context } from "elysia";
 import { resume } from "react-dom/server.edge";
 import { prerender } from "react-dom/static.edge";
 import { fromCrossJSON, toCrossJSON } from "seroval";
-import type { SentRead } from "../../client/query-store.ts";
+import type { QueryStore, SentRead } from "../../client/query-store.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
 import { physicalPath } from "../../shared/prefix.ts";
 import { parseRouteFrameLines, serializeRouteFrames } from "../../shared/route-frame.ts";
@@ -223,12 +223,19 @@ export async function prerenderPprDocument(
 }
 
 /** An unreadable stored state only costs the browser its own GETs. */
-function storedReads(queries: string): SentRead[] {
+export function restoreStoredReads(store: QueryStore, stored: string): void {
   try {
-    const reads: unknown = fromCrossJSON(JSON.parse(queries), {});
-    return Array.isArray(reads) ? (reads as SentRead[]) : [];
+    const reads: unknown = fromCrossJSON(JSON.parse(stored), {});
+    if (Array.isArray(reads)) {
+      store.restoreSent(
+        reads.filter(
+          (read): read is SentRead =>
+            typeof read === "object" && read !== null && typeof read.url === "string"
+        )
+      );
+    }
   } catch {
-    return [];
+    // Restore nothing: the browser fetches these reads itself.
   }
 }
 
@@ -256,7 +263,7 @@ export async function resumePprDocument(
     return prepared;
   }
   if (artifact.state.queries !== undefined) {
-    prepared.queries.restoreSent(storedReads(artifact.state.queries));
+    restoreStoredReads(prepared.queries, artifact.state.queries);
   }
   const nonce = artifact.html === "" ? useRequestCspNonce(ctx.request) : undefined;
   const tree = withDocumentState(
