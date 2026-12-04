@@ -8,6 +8,12 @@ import { expandOptionalSegments } from "../shared/route-specificity.ts";
  */
 export type RouteStyle = "nextjs" | "tanstack";
 
+/** Each style's conventional pages directory: Next.js `app/`, TanStack Start `routes/`. */
+export const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
+  nextjs: "src/app",
+  tanstack: "src/routes",
+};
+
 export interface RouteInstanceSpec {
   pagesDir: string;
   prefix: string;
