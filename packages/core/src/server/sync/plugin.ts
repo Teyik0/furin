@@ -9,6 +9,7 @@ import { peekPendingInvalidations } from "../cache/invalidation.ts";
 import { getLogger } from "../context-logger.ts";
 import { ensureRequestScope } from "../instance.ts";
 import { IS_DEV } from "../runtime-env.ts";
+import { csrfBeforeHandle } from "../security/csrf.ts";
 import type {
   MutationLease,
   StoredResponse,
@@ -375,6 +376,10 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       mutation: (requestOwners.get(ctx.request) ?? owner).mutationFor(ctx) as SyncMutation<Adapter>,
       invalidate: requestInvalidate(ctx.request),
     }))
+    .onBeforeHandle(
+      "global",
+      csrfBeforeHandle(options.csrf, (request) => requestOwners.get(request) === owner)
+    )
     .onBeforeHandle("global", (context) => {
       if (
         requestOwners.get(context.request) === owner &&

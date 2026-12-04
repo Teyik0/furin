@@ -92,10 +92,24 @@ Only use this guard as an access boundary for registered SSR page routes. Root c
 
 ## Cookie-Authenticated Mutations And CSRF
 
-> [!WARNING]
-> Furin does not add CSRF protection to arbitrary Elysia routes. For mutations authenticated with cookies, install an Elysia-compatible CSRF plugin on the API instance before declaring those routes (see [Elysia's plugin overview](https://elysiajs.com/plugins/overview) for community options), and verify its compatibility with the Elysia version used by your app. CSRF protection does not grant access — authenticate and authorize each mutation.
+Furin's mutation helpers reject cross-site requests by default. `furinInvalidate()` and `furinSync()` (including `furin({ sync })`) answer `403` to an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, ...) that another site sends: the request passes when `Sec-Fetch-Site` is `same-origin` or `none`, or when its `Origin` names the host it was sent to (`X-Forwarded-Host`, then `Host`, so it holds behind a TLS-terminating proxy) or one of `allowedOrigins`. A request with neither header does not come from a browser (curl, a server, a test) and passes.
 
-Keep cross-origin webhooks and token-authenticated endpoints in separate plugins so their policies can differ. Use `HttpOnly`, `Secure`, and `SameSite=Lax` or `Strict` for session cookies, but do not rely on `SameSite` alone. Do not perform mutations with `GET`.
+Install `furinCsrf()` to protect your other cookie-authenticated Elysia routes the same way:
+
+```ts
+import { furinCsrf, furinInvalidate } from "@teyik0/furin";
+
+export const api = new Elysia({ prefix: "/api" })
+  // Every unsafe request reaching this server, except the filtered ones.
+  .use(furinCsrf({ filter: (request) => !new URL(request.url).pathname.startsWith("/api/webhooks") }))
+  .use(furinInvalidate({ csrf: { allowedOrigins: ["https://admin.example.com"] } }));
+```
+
+- `allowedOrigins` lists other sites allowed to send unsafe requests, such as the Furin app calling a Sync API served on another origin (`furinSync({ ..., csrf: { allowedOrigins: ["https://app.example.com"] } })`).
+- `filter` returns `false` for a request that skips the check, such as a signed webhook.
+- `csrf: false` turns the default check off on `furinInvalidate()` or `furinSync()`.
+
+CSRF protection does not grant access: authenticate and authorize each mutation. Keep cross-origin webhooks and token-authenticated endpoints in separate plugins so their policies can differ. Use `HttpOnly`, `Secure`, and `SameSite=Lax` or `Strict` for session cookies, but do not rely on `SameSite` alone. Do not perform mutations with `GET`.
 
 ## Typed Browser Client
 

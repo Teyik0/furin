@@ -874,6 +874,8 @@ For a well-formed request, every endpoint resolves the principal with `sync.prin
 .use(furinSyncStream(sync, { origins: ["https://dashboard.example.com"] }))
 ```
 
+Mutations are cross-site requests too: `furinSync()` refuses them (see [CSRF](/docs/api-routes#cookie-authenticated-mutations-and-csrf)) unless the API lists the app's origin, `furinSync({ ...sync, csrf: { allowedOrigins: ["https://dashboard.example.com"] } })`. A same-origin proxy needs neither list.
+
 The proxy must relay the request's cookies and abort signal, return the API response with its headers (`x-furin-query`, `x-furin-queries`, `x-furin-sync-session`) and stream its body without buffering. Returning `fetch(...)`, as above, does all four. A live query's identity is the API route's pattern, reported by that header, so the proxy's `/api` prefix does not affect invalidation.
 
 ### Transports

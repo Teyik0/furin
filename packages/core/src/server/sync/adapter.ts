@@ -133,6 +133,11 @@ export type SyncMutation<Adapter> = <T>(
 export interface SyncRuntimeOptions<Adapter extends SyncAdapter = SyncAdapter> {
   /** Factories run once during runtime composition, never during AOT or on a request. */
   adapter: Adapter | (() => Adapter);
+  /**
+   * Cross-site check of the mutation routes (see `furinCsrf()`). List the origins of the
+   * Furin apps that call a Sync API served on another origin; `false` turns it off.
+   */
+  csrf?: FurinCsrfOptions | false;
   notifier?: SyncNotifier;
   /** Authenticate the request and return its verified identity, including for journal recovery. */
   principal: (context: Context) => Promise<string> | string;
@@ -144,3 +149,4 @@ export interface SyncRuntimeOptions<Adapter extends SyncAdapter = SyncAdapter> {
 }
 
 import type { Context } from "elysia";
+import type { FurinCsrfOptions } from "../security/csrf.ts";
