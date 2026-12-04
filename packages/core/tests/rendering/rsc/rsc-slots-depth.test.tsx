@@ -13,7 +13,7 @@ function source(tree: ReactNode): CompositeComponentSource<{ children?: ReactNod
 
 test("fills a slot at the bottom of a deep server tree in linear time", () => {
   let tree: ReactNode = createElement(SLOT_MARKER, { args: [], name: "children" });
-  for (let depth = 0; depth < 3000; depth += 1) {
+  for (let depth = 0; depth < 1500; depth += 1) {
     tree = createElement("div", null, tree);
   }
   const src = source(tree);
@@ -24,6 +24,6 @@ test("fills a slot at the bottom of a deep server tree in linear time", () => {
   );
 
   expect(html).toContain("<b>client</b>");
-  // Quadratic slot detection took seconds at this depth; linear takes milliseconds.
-  expect(performance.now() - startedAt).toBeLessThan(1000);
+  // Quadratic slot detection takes seconds at this depth; linear takes milliseconds.
+  expect(performance.now() - startedAt).toBeLessThan(400);
 });
