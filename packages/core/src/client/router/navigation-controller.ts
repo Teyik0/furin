@@ -781,7 +781,9 @@ export class NavigationController {
     if (request.resetScroll ?? true) {
       this.#pendingScroll = { href: physical, type: "reset" };
     }
-    if (request.replace) {
+    // Navigating to the current URL replaces its entry rather than stacking a duplicate.
+    const { hash, pathname, search: query } = window.location;
+    if (request.replace || physical === pathname + query + hash) {
       history.replaceState(
         {
           ...historyStateObject(),

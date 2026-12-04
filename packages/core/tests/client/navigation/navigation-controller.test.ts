@@ -256,3 +256,14 @@ test("a hash link to the committed page is not fetched", async () => {
   expect(window.location.hash).toBe("#install");
   expect(controller.getSnapshot().href).toBe("/docs");
 });
+
+test("navigating to the current URL replaces its history entry instead of stacking one", async () => {
+  const { controller } = createController(50);
+  controller.adoptHistoryEntry();
+  const before = history.length;
+  await controller.navigate("/docs");
+  await controller.navigate("/docs");
+  await controller.navigate("/docs");
+  expect(history.length - before).toBe(1);
+  expect(window.location.pathname).toBe("/docs");
+});
