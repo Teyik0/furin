@@ -110,6 +110,8 @@ defineRoute(id)
 
 An SSR page cannot declare its own `requestLoader()`; use its `loader()` for request data. Shared layouts may still use `requestLoader()` so their private fields reach nested pages.
 
+A page answers `HEAD` with the status and headers of its `GET`, through the same Elysia hooks, so uptime monitors, link checkers and caches that probe with `HEAD` see the live page.
+
 ### Route config checks
 
 Furin never rewrites a route file that has content. When you create an empty route file, or one with only whitespace, the development server writes a starter route into it, with its [id](#route-ids) and the params of its dynamic segments.

@@ -1,7 +1,7 @@
 import { existsSync, type FSWatcher, readFileSync, statSync, watch } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
-import { type FurinNativeRouteContext, getFurinRenderer } from "../define-route.ts";
+import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
@@ -364,16 +364,7 @@ async function composableRouteApps(route: RouteFile): Promise<DevRoutesApps | un
   }
   return {
     app: module.route.elysia,
-    shell:
-      route.path === ""
-        ? new Elysia()
-        : new Elysia().get("/", (context) => {
-            const renderer = getFurinRenderer(context);
-            if (!renderer) {
-              throw new Error("[furin] No route renderer is registered.");
-            }
-            return renderer(context as unknown as FurinNativeRouteContext, route.path);
-          }),
+    shell: route.path === "" ? new Elysia() : registerShellPage(route.path),
   };
 }
 

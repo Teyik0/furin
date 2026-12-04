@@ -113,7 +113,7 @@ export function bindRuntimeRoutes(instance: FurinInstance, routes: RuntimeRoutes
 
 /** Whether a request targets a registered page in the specified Furin mount. */
 export function isFurinPageRequest(request: Request, prefix: string): boolean {
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     return false;
   }
   const { pathname } = new URL(request.url);
@@ -268,7 +268,7 @@ export function createRouteRenderer(
   const notFound = (context: FurinNativeRouteContext): Promise<unknown> => {
     const { request } = context;
     const matched =
-      request.method === "GET"
+      request.method === "GET" || request.method === "HEAD"
         ? matchRoute(toLogical(new URL(request.url).pathname, prefix))
         : null;
     if (matched && ports.routes.has(matched.route)) {

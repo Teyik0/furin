@@ -1,5 +1,5 @@
 import type { FileRoutes } from "@teyik0/furin/routes";
-import { type Context, Elysia, ValidationError } from "elysia";
+import { type AnyElysia, type Context, Elysia, ValidationError } from "elysia";
 import type { RequestLogger } from "evlog";
 import type { HeadOptions, RenderingMode } from "./client.ts";
 import { applySchemaDefaults, coerceRouteInput } from "./server/router/schemas.ts";
@@ -373,18 +373,37 @@ function renameSplatParam(context: { params: ElysiaPathParams | undefined }): vo
   }
 }
 
+/**
+ * A page answers HEAD with its GET hooks: Elysia has no HEAD fallback, and
+ * Bun drops a HEAD response's body. The route's type keeps GET only.
+ */
+function withHead<App extends AnyElysia>(app: App, route: FurinRouteKey, hooks: object): App {
+  (app as AnyElysia).head("", hooks as never, routeHandler(route) as never);
+  return app;
+}
+
 function registerPlain(route: FurinRouteKey) {
-  return new Elysia().get("", { transform: renameSplatParam }, routeHandler(route));
+  const hooks = { transform: renameSplatParam };
+  return withHead(new Elysia().get("", hooks, routeHandler(route)), route, hooks);
+}
+
+/** The development shell's schema-free page route (Elysia validates nothing). */
+export function registerShellPage(route: FurinRouteKey): AnyElysia {
+  return registerPlain(route);
 }
 
 function registerSchema<
   ParamsSchema extends FurinSchema,
   QuerySchema extends FurinSchema | undefined,
 >(route: FurinRouteKey, paramsSchema: ParamsSchema, querySchema: QuerySchema) {
-  return new Elysia().get(
-    "",
-    { params: paramsSchema, query: querySchema, transform: renameSplatParam },
-    routeHandler(route)
+  return withHead(
+    new Elysia().get(
+      "",
+      { params: paramsSchema, query: querySchema, transform: renameSplatParam },
+      routeHandler(route)
+    ),
+    route,
+    { params: paramsSchema, query: querySchema, transform: renameSplatParam }
   );
 }
 
@@ -392,10 +411,10 @@ function registerQuery<QuerySchema extends FurinSchema>(
   route: FurinRouteKey,
   querySchema: QuerySchema
 ) {
-  return new Elysia().get(
-    "",
-    { query: querySchema, transform: renameSplatParam },
-    routeHandler(route)
+  return withHead(
+    new Elysia().get("", { query: querySchema, transform: renameSplatParam }, routeHandler(route)),
+    route,
+    { query: querySchema, transform: renameSplatParam }
   );
 }
 
