@@ -450,6 +450,20 @@ export const route = defineRoute("/").loader(loadData).page(Page);`,
     expect(result.code).not.toContain("db.server");
   });
 
+  test("a page parameter shadowing a server import does not retain the import", () => {
+    const result = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+import { users } from "../schema.server";
+export const route = defineRoute("/")
+  .config({ mode: "ssr" })
+  .loader(async () => ({ users: [String(users.table)] }))
+  .page(({ users }) => <ul>{users.map((user) => <li key={user}>{user}</li>)}</ul>);`,
+      "route.jsx"
+    );
+    expect(result.code).not.toContain("schema.server");
+    expect(result.code).toContain("users.map(");
+  });
+
   test("keeps module bindings that were already unreferenced before stripping", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";

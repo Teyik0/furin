@@ -11,6 +11,7 @@ import type {
   VariableDeclarator,
 } from "yuku-parser";
 import { isNode } from "../shared/utils/ast-walk.ts";
+import { hasShadowingDeclaration } from "./binding-scope.ts";
 import {
   type EditedModule,
   isRemoved,
@@ -49,7 +50,7 @@ interface ModuleUnit {
 }
 
 interface ModuleReferences {
-  /** Every identifier name used outside import declarations. */
+  /** Every top-level binding name used outside import declarations. */
   names: Set<string>;
   units: ModuleUnit[];
 }
@@ -115,26 +116,33 @@ function excludeDeclaredIdentifiers(node: Node, excluded: Set<Node>): void {
   }
 }
 
-function collectReferences(
-  value: unknown,
-  removed: readonly SourceRange[],
-  excluded: Set<Node>,
-  references: Set<string>
-): void {
+/** What one reference walk reads and fills. */
+interface ReferenceWalk {
+  /** Scopes between the walk root and the current node. */
+  ancestors: Node[];
+  excluded: Set<Node>;
+  /** Top-level bindings: the only names DCE removes, so the only ones recorded. */
+  moduleNames: ReadonlySet<string>;
+  references: Set<string>;
+  removed: readonly SourceRange[];
+}
+
+function collectReferences(value: unknown, walk: ReferenceWalk): void {
   if (!value || typeof value !== "object") {
     return;
   }
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectReferences(item, removed, excluded, references);
+      collectReferences(item, walk);
     }
     return;
   }
+  const { ancestors, excluded, references } = walk;
   if (
     !isNode(value) ||
     excluded.has(value) ||
     TYPE_SCOPE_NODES.has(value.type) ||
-    isRemoved(value, removed)
+    isRemoved(value, walk.removed)
   ) {
     return;
   }
@@ -155,21 +163,61 @@ function collectReferences(
     excluded.add(node.typeAnnotation);
   }
   excludeDeclaredIdentifiers(node, excluded);
-  if (node.type === "Identifier" || node.type === "JSXIdentifier") {
+  // A local declaration shadowing a module binding is not a reference to it.
+  if (
+    (node.type === "Identifier" || node.type === "JSXIdentifier") &&
+    walk.moduleNames.has(node.name) &&
+    !references.has(node.name) &&
+    !hasShadowingDeclaration(node.name, ancestors)
+  ) {
     references.add(node.name);
   }
+  ancestors.push(node);
   for (const [key, child] of Object.entries(node)) {
     if (!WALK_SKIPPED_KEYS.has(key)) {
-      collectReferences(child, removed, excluded, references);
+      collectReferences(child, walk);
     }
   }
+  ancestors.pop();
 }
 
-/** Identifier names a node references outside `removed`, excluding property keys and types. */
-export function referencedNames(node: Node, removed: readonly SourceRange[]): Set<string> {
+function moduleBindingNames(program: Program): Set<string> {
+  const names = new Set<string>();
+  for (const statement of program.body) {
+    if (statement.type === "ImportDeclaration") {
+      for (const specifier of statement.specifiers) {
+        names.add(specifier.local.name);
+      }
+    }
+  }
+  for (const unit of moduleUnits(program)) {
+    for (const name of unit.names) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+function referencesOf(
+  node: Node,
+  removed: readonly SourceRange[],
+  moduleNames: ReadonlySet<string>
+): Set<string> {
   const references = new Set<string>();
-  collectReferences(node, removed, new Set(), references);
+  collectReferences(node, { ancestors: [], excluded: new Set(), moduleNames, references, removed });
   return references;
+}
+
+/**
+ * Top-level bindings of `program` a node references outside `removed`,
+ * excluding property keys, types and locally shadowed names.
+ */
+export function referencedNames(
+  program: Program,
+  node: Node,
+  removed: readonly SourceRange[]
+): Set<string> {
+  return referencesOf(node, removed, moduleBindingNames(program));
 }
 
 function collectPatternNames(node: Node | null, names: string[]): void {
@@ -226,9 +274,9 @@ function collectModuleReferences(
   removed: readonly SourceRange[]
 ): ModuleReferences {
   const names = new Set<string>();
+  const moduleNames = moduleBindingNames(program);
   const units = moduleUnits(program).map((unit) => {
-    const references = new Set<string>();
-    collectReferences(unit.node, removed, new Set(), references);
+    const references = referencesOf(unit.node, removed, moduleNames);
     for (const name of references) {
       names.add(name);
     }

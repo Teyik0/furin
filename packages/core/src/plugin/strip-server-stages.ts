@@ -75,7 +75,7 @@ function stripServerStage(
     // The policies as edited so far: an isomorphic chain in them is already selected.
     const retained = policies.map((policy) => source.slice(policy.start, policy.end));
     for (const policy of policies) {
-      for (const name of referencedNames(policy, removed)) {
+      for (const name of referencedNames(module.program, policy, removed)) {
         stripped.retained.add(name);
       }
     }
