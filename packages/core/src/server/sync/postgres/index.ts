@@ -19,6 +19,7 @@ import type { SyncSql, SyncSqlQuery } from "./sql.ts";
 
 const CHANGE_RETENTION = 1000;
 const LEASE_MS = 30_000;
+const PRUNE_INTERVAL = 100n;
 const MUTATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RECOVERY_RETRY_INITIAL_MS = 250;
 const RECOVERY_RETRY_MAX_MS = 32_000;
@@ -278,6 +279,11 @@ export class PostgresSyncAdapter implements SyncAdapter {
         ${principal}
       )
     `;
+    // Retention is a lower bound: readers reset from oldest_cursor, so pruning in batches
+    // keeps at most PRUNE_INTERVAL extra rows and spares each commit a DELETE.
+    if (BigInt(cursor) % PRUNE_INTERVAL !== 0n) {
+      return cursor;
+    }
     await tx`
       WITH removed AS (
         DELETE FROM furin_sync.changes

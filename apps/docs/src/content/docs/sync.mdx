@@ -944,6 +944,8 @@ const sync = {
 
 Use a direct PostgreSQL connection for the notifier's `LISTEN`; a transaction pooler may drop immediate notifications. Furin checks the durable cursor every 15 seconds to recover missed wake-ups. The adapter's SQL connection may use a pooler.
 
+Each journaled commit increments one row per namespace to allocate gap-free, ordered cursors, so commits in one namespace are serialized: a namespace sustains roughly one journaled commit per transaction round-trip. Split unrelated applications or tenants across namespaces when that ceiling matters. The journal keeps at least the last 1000 changes and is pruned in batches every 100 commits.
+
 ### Redis Notifier
 
 Redis is another option for immediate wake-ups across replicas:
