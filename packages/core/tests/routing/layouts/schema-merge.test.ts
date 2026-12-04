@@ -63,6 +63,20 @@ afterAll(() => __setDevMode(originalDevMode));
 // ── mergeRouteSchemas unit tests ─────────────────────────────────────────────
 
 describe("mergeRouteSchemas", () => {
+  test("merges a route chain once, and again when one of its schemas changes", () => {
+    const chain: RuntimeRoute[] = [
+      { __type: "FURIN_ROUTE", query: t.Object({ lang: t.String() }) },
+      { __type: "FURIN_ROUTE", query: t.Object({ page: t.Number() }) },
+    ];
+    const merged = mergeRouteSchemas(chain, "query");
+    expect(mergeRouteSchemas(chain, "query")).toBe(merged);
+
+    chain[1] = { __type: "FURIN_ROUTE", query: t.Object({ tab: t.String() }) };
+    const edited = mergeRouteSchemas(chain, "query") as unknown as { properties: object };
+    expect(edited).not.toBe(merged);
+    expect(Object.keys(edited.properties)).toEqual(["lang", "tab"]);
+  });
+
   test("returns undefined when no entry in chain has the key", () => {
     const chain: RuntimeRoute[] = [{ __type: "FURIN_ROUTE" }, { __type: "FURIN_ROUTE" }];
     expect(mergeRouteSchemas(chain, "query")).toBeUndefined();

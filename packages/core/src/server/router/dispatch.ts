@@ -209,13 +209,11 @@ export function createRequestScope(instance: FurinInstance): RequestWrap {
           markNavigationDataRequest();
         }
         const routes = runtimeRoutes.get(instance);
-        const pageRequest = page ?? request;
-        const { pathname } = new URL(pageRequest.url);
+        // Development only: production routes have no refresh.
         const refresh =
-          isNavigationDataRequest() &&
-          pageRequest.headers.get("x-furin-hmr-refresh") === "1" &&
-          isWithinPrefix(pathname, instance.prefix) &&
-          routes?.matches(pathname.slice(instance.prefix.length) || "/")
+          routes?.refresh &&
+          page?.headers.get("x-furin-hmr-refresh") === "1" &&
+          isRefreshablePage(routes, new URL(page.url).pathname, instance.prefix)
             ? routes.refresh
             : undefined;
         const dispatch = () =>
@@ -226,6 +224,10 @@ export function createRequestScope(instance: FurinInstance): RequestWrap {
             : fetch(request, ...rest);
         return refresh ? refresh().then(dispatch) : dispatch();
       });
+}
+
+function isRefreshablePage(routes: RuntimeRoutes, pathname: string, prefix: string): boolean {
+  return isWithinPrefix(pathname, prefix) && routes.matches(pathname.slice(prefix.length) || "/");
 }
 
 function listenerOrigin(context: FurinNativeRouteContext): string | undefined {

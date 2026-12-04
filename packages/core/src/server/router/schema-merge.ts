@@ -32,11 +32,41 @@ export function assertLayoutParamsMatch(routeChain: RuntimeRoute[], path: string
 
 const TOBJECT_STRUCTURAL_KEYS = new Set(["type", "properties", "required"]);
 const TYPEBOX_OPTIONAL = Symbol.for("TypeBox.Optional");
+interface MergedSchema {
+  schema: FurinSchema | undefined;
+  sources: unknown[];
+}
+
+/** A chain's merged schemas, kept while every source schema stays the same. */
+const mergedSchemas = {
+  params: new WeakMap<RuntimeRoute[], MergedSchema>(),
+  query: new WeakMap<RuntimeRoute[], MergedSchema>(),
+};
+
+/**
+ * Merges the `key` schemas of a route chain root to leaf (the child wins).
+ * A chain is merged once while its schemas stay the same, so the result
+ * keeps its identity across requests (and Elysia's per-schema caches hit).
+ */
 export function mergeRouteSchemas(
   routeChain: RuntimeRoute[],
   key: "params" | "query"
 ): FurinSchema | undefined {
-  const schemas = routeChain.flatMap((route) => (route[key] ? [route[key] as SchemaObject] : []));
+  const sources = routeChain.map((route) => route[key]);
+  const cached = mergedSchemas[key].get(routeChain);
+  if (
+    cached?.sources.every((source, index) => source === sources[index]) &&
+    cached.sources.length === sources.length
+  ) {
+    return cached.schema;
+  }
+  const schema = mergeSchemas(sources, key);
+  mergedSchemas[key].set(routeChain, { schema, sources });
+  return schema;
+}
+
+function mergeSchemas(sources: unknown[], key: "params" | "query"): FurinSchema | undefined {
+  const schemas = sources.flatMap((source) => (source ? [source as SchemaObject] : []));
 
   if (schemas.length === 0) {
     return;
