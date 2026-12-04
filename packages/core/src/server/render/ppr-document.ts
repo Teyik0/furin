@@ -11,7 +11,8 @@ import { getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
-import { resolvePath } from "./assemble.ts";
+import { withLoaderQueries } from "../sync/query-context.ts";
+import { buildQueryHandoffBlock, resolvePath } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import {
   hasMixedLoaderModes,
@@ -146,10 +147,7 @@ export async function prerenderPprDocument(
     root,
     basePath,
     false,
-    {
-      ...result,
-      deferredPromises: postponed,
-    },
+    withLoaderQueries({ ...result, deferredPromises: postponed }, result),
     searchRoutes
   );
   if (prepared instanceof Response) {
@@ -167,7 +165,13 @@ export async function prerenderPprDocument(
   }
   let renderError: unknown;
   const output = await prerender(
-    withDocumentState(prepared.element, prepared.assets, prepared.headData, undefined),
+    withDocumentState(
+      prepared.element,
+      prepared.assets,
+      prepared.headData,
+      undefined,
+      prepared.queries
+    ),
     {
       onError: (error) => {
         if (error !== reason) {
@@ -186,7 +190,7 @@ export async function prerenderPprDocument(
   const openDocument = html.slice(0, -DOCUMENT_END.length);
   const shell = injectAfterEntry(
     openDocument,
-    scripts.runtimeScripts,
+    scripts.runtimeScripts + buildQueryHandoffBlock(prepared.queries),
     openDocument.length,
     prepared.assets.entryModule !== undefined
   );
@@ -242,6 +246,7 @@ export async function resumePprDocument(
     prepared.assets,
     prepared.headData,
     undefined,
+    prepared.queries,
     nonce
   );
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
@@ -267,6 +272,13 @@ export async function resumePprDocument(
         const { value, done } = await reader.read();
         if (done) {
           break;
+        }
+        // Between React chunks: after the held tail of the previous one, before this one.
+        const handoffs = buildQueryHandoffBlock(prepared.queries);
+        if (handoffs !== "") {
+          await writer.write(tail);
+          await writer.write(encoder.encode(handoffs));
+          tail = new Uint8Array();
         }
         const bytes = new Uint8Array(tail.length + value.length);
         bytes.set(tail);

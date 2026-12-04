@@ -17,7 +17,12 @@ import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance } from "../instance.ts";
 import { resolveDocumentRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
-import { injectSyncRuntimeScript, resolvePath, streamToString } from "./assemble.ts";
+import {
+  injectSyncRuntimeScript,
+  resolvePath,
+  streamToString,
+  withQueryHandoffs,
+} from "./assemble.ts";
 import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { revalidateInBackground } from "./isr-revalidation.ts";
 import {
@@ -119,7 +124,7 @@ async function renderISRNon200(
   }
 
   await reactStream.allReady;
-  const html = await streamToString(reactStream);
+  const html = withQueryHandoffs(await streamToString(reactStream), prepared.queries);
   const generatedAt = Date.now();
 
   const renderMs = generatedAt - renderStart;
@@ -253,7 +258,7 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
       return { loaderResult, prepared, renderStart, type: "uncached" };
     }
     await stream.allReady;
-    const html = await streamToString(stream);
+    const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
     const generatedAt = Date.now();
     getLogger().set({
       furin: {

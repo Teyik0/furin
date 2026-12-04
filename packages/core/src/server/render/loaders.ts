@@ -384,11 +384,13 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
 }
 
 export function runLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, true, false));
+  return captureQueryReads(ctx, ctx.request.headers, () =>
+    runLoadersInternal(route, ctx, true, false)
+  );
 }
 
 export function runPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, false, false));
+  return captureQueryReads(ctx, undefined, () => runLoadersInternal(route, ctx, false, false));
 }
 
 export function hasSsrLoaderAncestor(route: ResolvedRoute): boolean {
@@ -408,7 +410,9 @@ export function hasMixedLoaderModes(route: ResolvedRoute): boolean {
 }
 
 export function runMixedLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, true, true));
+  return captureQueryReads(ctx, ctx.request.headers, () =>
+    runLoadersInternal(route, ctx, true, true)
+  );
 }
 
 export function runRouteLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
@@ -416,5 +420,5 @@ export function runRouteLoaders(route: ResolvedRoute, ctx: Context): Promise<Loa
 }
 
 export function runSegmentPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, false, true));
+  return captureQueryReads(ctx, undefined, () => runLoadersInternal(route, ctx, false, true));
 }

@@ -57,11 +57,14 @@ export async function pipeDocumentStream(
   beforeEntry: string,
   hasEntryModule: boolean,
   beforeBodyClose: () => Promise<void>,
-  documentFooter: () => string
+  documentFooter: () => string,
+  /** Written before each chunk: the reads its markup consumed while React rendered it. */
+  handoffScript: () => string
 ): Promise<void> {
   const decoder = new TextDecoder();
   let pending = "";
   let entryHandled = false;
+  let shellHandoffs = "";
   let deferredWrites: Promise<void> | undefined;
   for (;;) {
     // biome-ignore lint/performance/noAwaitInLoops: ReadableStream chunks must be consumed in order.
@@ -71,11 +74,12 @@ export async function pipeDocumentStream(
     }
     const chunk = decoder.decode(value, { stream: true });
     if (entryHandled) {
-      await writer.write(enc.encode(chunk));
+      await writer.write(enc.encode(handoffScript() + chunk));
       continue;
     }
 
     pending += chunk;
+    shellHandoffs += handoffScript();
     const scriptsEndIndex = scriptsMarkerEnd(pending);
     if (scriptsEndIndex !== undefined) {
       const entryMarker = pending.indexOf('data-furin-entry=""');
@@ -83,7 +87,7 @@ export async function pipeDocumentStream(
       const shellEnd = entryEnd === -1 ? scriptsEndIndex : entryEnd + "</script>".length;
       const shell = injectAfterEntry(
         pending.slice(0, shellEnd),
-        beforeEntry,
+        beforeEntry + shellHandoffs,
         shellEnd,
         hasEntryModule
       );
@@ -101,7 +105,9 @@ export async function pipeDocumentStream(
   }
   const finalChunk = decoder.decode();
   if (!entryHandled) {
-    await writer.write(enc.encode(pending + finalChunk + beforeEntry));
+    await writer.write(
+      enc.encode(pending + finalChunk + beforeEntry + shellHandoffs + handoffScript())
+    );
     await beforeBodyClose();
     await writer.write(enc.encode(documentFooter()));
     return;

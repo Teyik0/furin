@@ -193,7 +193,7 @@ async function loaderSeeds(api: ReturnType<typeof setup>["api"]): Promise<QueryS
 
 test("page 1 seeded by an SSR loader does not refetch on mount", async () => {
   const { api, container, queries, render, state } = setup(["a1", "a2", "a3"]);
-  queries.current = new QueryStore(window.location.origin);
+  queries.current = new QueryStore(window.location.origin, undefined);
   queries.current.hydrate(await loaderSeeds(api), window.location.origin);
   state.reads = [];
   await render("a");
@@ -203,7 +203,7 @@ test("page 1 seeded by an SSR loader does not refetch on mount", async () => {
 
 test("a loader seed for a loaded page renders at once", async () => {
   const { api, container, queries, render, settle, state } = setup(["a1", "a2", "a3"]);
-  const store = new QueryStore(window.location.origin);
+  const store = new QueryStore(window.location.origin, undefined);
   queries.current = store;
   store.hydrate(await loaderSeeds(api), window.location.origin);
   await render("a");

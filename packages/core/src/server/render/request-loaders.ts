@@ -186,6 +186,7 @@ export function withRequestLoaderData(
 ): Promise<Extract<LoaderResult, { type: "data" }>> {
   return captureQueryReads(
     ctx,
+    ctx.request.headers,
     async () => {
       const requestFields = runRequestLoaderFields(route, ctx);
       if (requestFields === undefined) {

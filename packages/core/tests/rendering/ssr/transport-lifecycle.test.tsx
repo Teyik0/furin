@@ -387,7 +387,7 @@ test("SSR query seeds preserve opaque variants without exposing credentials or a
   const seeds = data.__furinQueries as QuerySeed[];
   // Opaque identities preserve private bindings; credentials never enter these URLs.
   expect(new URL(seeds[0]?.url as string).hash).toStartWith("#furin-query:");
-  const browserQueries = new QueryStore(undefined);
+  const browserQueries = new QueryStore(undefined, undefined);
   browserQueries.hydrate(seeds, "https://browser.example");
   expect(browserQueries.snapshot("https://browser.example/person").data).toBeUndefined();
   expect(browserQueries.dehydrate()[0]?.url).not.toContain("confidential-test-token");

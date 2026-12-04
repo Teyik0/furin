@@ -1,4 +1,6 @@
+import { fromCrossJSON } from "seroval";
 import {
+  type QueryHandoff,
   type QueryIdentity,
   type QueryReadIdentity,
   type QuerySeed,
@@ -22,6 +24,8 @@ export interface ReadReference {
   application?: object;
   client: QueryStore;
   load: (options: unknown) => Promise<ReadResult>;
+  /** The GET's path under the client's base (`/products`), the same on server and browser. */
+  path: string;
   url: string;
 }
 
@@ -39,6 +43,8 @@ export interface QuerySnapshot {
 interface QueryEntry {
   base: unknown;
   client?: QueryStore;
+  /** A server-rendered `useQuery` read it: hand it off to the browser, once. */
+  handoff?: "consumed" | "sent";
   identity?: QueryReadIdentity;
   listeners: Set<() => void>;
   load?: () => Promise<ReadResult>;
@@ -60,6 +66,8 @@ interface QueryEnvironment {
   origin: string;
   store: QueryStore;
 }
+
+const PRIVATE_SNAPSHOT: QuerySnapshot = { data: undefined, error: null, isFetching: false };
 
 const SERVER_ENVIRONMENT = Symbol.for("furin.query.environment.v1");
 const environmentGlobal = globalThis as typeof globalThis & {
@@ -113,12 +121,20 @@ export class QueryStore {
   private readonly listeners = new Set<() => void>();
   private revisionValue = 0;
   private readonly projections = new Set<QueryProjection>();
+  /** Default-variant keys and their path under the client's base. */
+  private readonly paths = new Map<string, string>();
+  /** Reads handed off by the server, waiting for the first matching read of this browser. */
+  private readonly handoffs = new Map<string, QueryHandoff>();
+  private handoffSource: (() => QueryHandoff[]) | undefined;
   private session: string | undefined;
   private epoch = 0;
   private readonly origin: string | undefined;
+  private readonly pageHeaders: Headers | undefined;
 
-  constructor(origin: string | undefined) {
+  /** `pageHeaders`: the server page request's headers, for loader stores that may read them. */
+  constructor(origin: string | undefined, pageHeaders: Headers | undefined) {
     this.origin = origin;
+    this.pageHeaders = pageHeaders;
   }
 
   private key(url: string): string {
@@ -189,15 +205,30 @@ export class QueryStore {
     return value;
   }
 
+  /**
+   * Headers equal to the page request's are the browser's own (its cookie): the browser sends
+   * them with the same read, so they do not make it a different variant.
+   */
+  private withoutPageHeaders(value: unknown): unknown {
+    const { pageHeaders } = this;
+    if (!pageHeaders || value === null || typeof value !== "object" || Array.isArray(value)) {
+      return value;
+    }
+    const own = Object.entries(value).filter(([name, header]) => pageHeaders.get(name) !== header);
+    return own.length === 0 ? undefined : Object.fromEntries(own);
+  }
+
   /** Options affect cache identity without exposing credentials in URLs or cache keys. */
   readKey(reference: ReadReference, options: unknown): string {
     const url = readUrl(reference, options);
     const requestOptions = Object.fromEntries(
       Object.entries(options ?? {})
-        .filter(
-          ([option, value]) => option !== "query" && option !== "select" && value !== undefined
-        )
-        .map(([option, value]) => [option, option === "headers" ? this.headerValue(value) : value])
+        .filter(([option]) => option !== "query" && option !== "select")
+        .map(([option, value]) => [
+          option,
+          option === "headers" ? this.withoutPageHeaders(this.headerValue(value)) : value,
+        ])
+        .filter(([, value]) => value !== undefined)
     );
     const signature = JSON.stringify(this.optionValue(requestOptions));
     const existing = this.requests.find(
@@ -205,6 +236,10 @@ export class QueryStore {
         request.url === url && request.client === reference.client && request.options === signature
     );
     if (existing) {
+      // A seed hydrated after this read began (a resolved deferred field) still applies.
+      if (existing.key === url && this.handoffs.size > 0) {
+        this.adopt(url, reference.path + new URL(url).search, false);
+      }
       return existing.key;
     }
     const useUrl =
@@ -215,7 +250,70 @@ export class QueryStore {
     }
     const key = useUrl ? url : `${url}#furin-query:${this.requestScope}:${this.nextRequest}`;
     this.requests.push({ client: reference.client, options: signature, url, key });
+    if (useUrl) {
+      const path = reference.path + new URL(url).search;
+      this.paths.set(this.key(key), path);
+      this.adopt(key, path, true);
+    }
     return key;
+  }
+
+  /** A default-variant read starts from the server's handoff of the same path, without a GET. */
+  private adopt(url: string, path: string, readDocument: boolean): void {
+    if (readDocument && this.handoffSource && !this.handoffs.has(path)) {
+      this.receive(this.handoffSource());
+    }
+    const handoff = this.handoffs.get(path);
+    if (!handoff) {
+      return;
+    }
+    this.handoffs.delete(path);
+    if (handoff.identity) {
+      this.setSession(handoff.identity.session, url);
+    }
+    const entry = this.entry(url);
+    if (entry.base !== undefined) {
+      return;
+    }
+    entry.base = handoff.data;
+    entry.identity = handoff.identity;
+    entry.handoff = "sent";
+    entry.stale = false;
+    entry.version += 1;
+    entry.snapshot = { data: handoff.data, error: null, isFetching: false };
+  }
+
+  /** Queues server handoffs; each is adopted by the first read of its path. */
+  receive(handoffs: readonly QueryHandoff[]): void {
+    for (const handoff of handoffs) {
+      this.handoffs.set(handoff.path, handoff);
+    }
+  }
+
+  /** Where later handoffs arrive from: the document keeps streaming them after mount. */
+  receiveFrom(source: () => QueryHandoff[]): void {
+    this.handoffSource = source;
+  }
+
+  /** A server-rendered `useQuery` rendered this read: the browser will read it too. */
+  consume(url: string): void {
+    const key = this.key(url);
+    const entry = this.entries.get(key);
+    if (entry && entry.base !== undefined && entry.handoff === undefined && this.paths.has(key)) {
+      entry.handoff = "consumed";
+    }
+  }
+
+  /** Consumed reads not yet handed off, for the document to stream before the markup using them. */
+  drainHandoffs(): QueryHandoff[] {
+    return [...this.entries].flatMap(([key, entry]) => {
+      const path = this.paths.get(key);
+      if (entry.handoff !== "consumed" || path === undefined) {
+        return [];
+      }
+      entry.handoff = "sent";
+      return [{ data: entry.base, identity: entry.identity, path }];
+    });
   }
 
   private entry(url: string): QueryEntry {
@@ -300,6 +398,7 @@ export class QueryStore {
       );
       if (oldest) {
         this.entries.delete(oldest[0]);
+        this.paths.delete(oldest[0]);
         this.requests = this.requests.filter((request) => this.key(request.key) !== oldest[0]);
       }
     }
@@ -359,6 +458,7 @@ export class QueryStore {
   /** Fence in-flight responses without removing active observers or their loaders. */
   clear(preserveData?: boolean): void {
     this.epoch += 1;
+    this.handoffs.clear();
     if (!preserveData) {
       this.session = undefined;
     }
@@ -382,6 +482,8 @@ export class QueryStore {
       entry.listeners.clear();
     }
     this.entries.clear();
+    this.handoffs.clear();
+    this.paths.clear();
     this.requests = [];
     this.projections.clear();
     this.listeners.clear();
@@ -405,6 +507,14 @@ export class QueryStore {
 
   snapshot(url: string): QuerySnapshot {
     return this.entry(url).snapshot;
+  }
+
+  /**
+   * What server rendering and hydration see: only default variants, which the browser adopts.
+   * A variant with request-specific credentials stays private to the loader that read it.
+   */
+  serverSnapshot(url: string): QuerySnapshot {
+    return this.paths.has(this.key(url)) ? this.snapshot(url) : PRIVATE_SNAPSHOT;
   }
 
   subscribe(url: string, listener: () => void): () => void {
@@ -486,6 +596,15 @@ export class QueryStore {
   invalidate(identities: readonly QueryIdentity[]): boolean {
     const tags = new Set(identities.map(queryTag));
     let affected = false;
+    for (const [path, handoff] of this.handoffs) {
+      if (
+        handoff.identity
+          ? queryTags(handoff.identity).some((tag) => tags.has(tag))
+          : identities.length > 0
+      ) {
+        this.handoffs.delete(path);
+      }
+    }
     for (const [url, entry] of this.entries) {
       if (
         (entry.identity && queryTags(entry.identity).some((tag) => tags.has(tag))) ||
@@ -507,6 +626,7 @@ export class QueryStore {
   }
 
   invalidateAll(): void {
+    this.handoffs.clear();
     for (const [url, entry] of this.entries) {
       this.invalidateEntry(url, entry);
     }
@@ -552,7 +672,16 @@ export class QueryStore {
       if (!entry.identity || entry.base === undefined) {
         return [];
       }
-      return [{ url, data: entry.base, identity: entry.identity, local: entry.local }];
+      const path = this.paths.get(url);
+      return [
+        {
+          url,
+          data: entry.base,
+          identity: entry.identity,
+          local: entry.local,
+          ...(path === undefined ? {} : { path }),
+        },
+      ];
     });
   }
 
@@ -579,6 +708,7 @@ export class QueryStore {
     };
   }
 
+  /** `localOrigin`: the browser's origin, given only by browser stores. */
   hydrate(seeds: readonly QuerySeed[], localOrigin?: string): void {
     for (const seed of seeds) {
       // Dependency-only seeds carry no body: the loader output did not expose the whole response.
@@ -596,6 +726,32 @@ export class QueryStore {
         },
         this.epoch
       );
+      // The seed already travelled with the loader data: never hand it off twice.
+      const entry = this.entries.get(this.key(url));
+      if (entry) {
+        entry.handoff = "sent";
+      }
+      // Only a browser adopts by path; on the server, another base is another API.
+      if (localOrigin !== undefined && seed.path !== undefined) {
+        this.receive([{ data: seed.data, identity: seed.identity, path: seed.path }]);
+      }
     }
   }
+}
+
+const readBlocks = new WeakSet<Element>();
+
+/** The handoff blocks the document has streamed so far that no store has read yet. */
+function documentHandoffs(): QueryHandoff[] {
+  return [...document.querySelectorAll('script[type="application/json"][data-furin-queries]')]
+    .filter((block) => !readBlocks.has(block))
+    .flatMap((block) => {
+      readBlocks.add(block);
+      return fromCrossJSON(JSON.parse(block.textContent ?? "[]"), {}) as QueryHandoff[];
+    });
+}
+
+/** The browser store reads the document's handoff blocks, including ones streamed after mount. */
+export function receiveQueryHandoffs(store: QueryStore): void {
+  store.receiveFrom(documentHandoffs);
 }

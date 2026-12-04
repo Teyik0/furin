@@ -17,7 +17,7 @@ import { collectRouteChainFromRoute } from "../../shared/utils/index.ts";
 import { setBrowserSyncAuthentication } from "../browser-events.ts";
 import { DocumentProvider, useDocumentState } from "../document.tsx";
 import { QueryStoreContext } from "../query.tsx";
-import { QueryStore } from "../query-store.ts";
+import { QueryStore, receiveQueryHandoffs } from "../query-store.ts";
 import { resolveRouteElement } from "../route-element.tsx";
 import { createInvalidationRefresh } from "../sync-catch-up.ts";
 import { buildRouterTree } from "./boundary-tree.tsx";
@@ -85,12 +85,16 @@ export function RouterProvider({
   const initialDocumentState = useDocumentState();
   const [queries] = useState(() => {
     const store = new QueryStore(
-      typeof window === "undefined" ? undefined : window.location.origin
+      typeof window === "undefined" ? undefined : window.location.origin,
+      undefined
     );
     store.hydrate(
       (initialData.__furinQueries as QuerySeed[] | undefined) ?? [],
       typeof window === "undefined" ? undefined : window.location.origin
     );
+    if (typeof window !== "undefined") {
+      receiveQueryHandoffs(store);
+    }
     return store;
   });
   // Initial snapshot. Like a navigation response, the payload's matches are

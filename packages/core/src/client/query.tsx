@@ -20,6 +20,9 @@ export const QueryStoreContext = (contextGlobal[QUERY_CONTEXT] ??= createContext
 
 type LiveData<Result extends ReadResult> = NonNullable<Result["data"]>;
 
+const isClientSnapshot = (): boolean => false;
+const isServerSnapshot = (): boolean => true;
+
 export function useQuery<Result extends ReadResult, Selected = LiveData<Result>>(
   query: LiveQuery<Result>,
   options?: { select?: (data: LiveData<Result>) => Selected }
@@ -35,7 +38,9 @@ export function useQuery<Result extends ReadResult, Selected = LiveData<Result>>
     [store, url]
   );
   const snapshot = useCallback(() => store.snapshot(url), [store, url]);
-  const state = useSyncExternalStore(subscribe, snapshot, snapshot);
+  const serverSnapshot = useCallback(() => store.serverSnapshot(url), [store, url]);
+  const state = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  store.consume(url);
   useEffect(() => {
     store.fetch(url);
   }, [store, url]);
@@ -94,12 +99,16 @@ export function useInfiniteQuery<Result extends ReadResult>(
   );
   // The store revision changes on every publish, so it versions all pages at once.
   useSyncExternalStore(subscribe, store.revision, store.revision);
+  const rendersServerMarkup = useSyncExternalStore(subscribe, isClientSnapshot, isServerSnapshot);
   useEffect(() => {
     for (const url of key.split("\n")) {
       store.fetch(url);
     }
   }, [store, key]);
-  const snapshots = urls.map((url) => store.snapshot(url));
+  const snapshots = urls.map((url) => {
+    store.consume(url);
+    return rendersServerMarkup ? store.serverSnapshot(url) : store.snapshot(url);
+  });
   const pages: LiveData<Result>[] = [];
   for (const entry of snapshots) {
     if (entry.data === undefined) {
