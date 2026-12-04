@@ -185,7 +185,8 @@ Route modules receive a client transform before Bun bundles them. The transform:
 
 - removes server-only builder stages such as `loader`, `requestLoader`, `head`,
   `params`, `query`, and `staticParams`;
-- records the route component's hook-call signature;
+- records the route component's hook-call signature, including the hooks of
+  custom hooks declared in the same file;
 - wraps imported route components so they participate in React refresh; and
 - installs a self-accepting `import.meta.hot.accept()` callback.
 

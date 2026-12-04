@@ -498,6 +498,33 @@ export const route = defineRoute("/").loader(() => useServerValue()).page(Page);
     expect(result.code).not.toContain("useServerValue");
   });
 
+  test("a same-file custom hook contributes its own hooks to the component signature", () => {
+    const signature = (hookBody: string): string => {
+      const code = transformForClient(
+        `import { useEffect, useState } from "react";
+import { defineRoute } from "@teyik0/furin";
+function useCounter() { ${hookBody} }
+const useTwice = () => useCounter() + useCounter();
+function Page() {
+  const c = useTwice();
+  return <output>{c}</output>;
+}
+export const route = defineRoute("/").page(Page);`,
+        "route.tsx"
+      ).code;
+      return code.match(/hook-signature"\), \{\s+configurable: true,\s+value: (.+),/u)?.[1] ?? "";
+    };
+
+    const v1 = signature("const [a] = useState(0); return a;");
+    const v2 = signature(
+      "const [a] = useState(0); const [b] = useState(1); useEffect(() => {}); return a + b;"
+    );
+    expect(v1).toBe(
+      '["useTwice{c}[useCounter{}[useState{[a](0)}],useCounter{}[useState{[a](0)}]]"]'
+    );
+    expect(v2).not.toBe(v1);
+  });
+
   test("keeps the HMR data signature stable for component-only edits", () => {
     const transform = (componentMessage: string, loaderMessage: string) =>
       transformForClient(

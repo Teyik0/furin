@@ -1,5 +1,6 @@
 import { walk } from "yuku-ast";
 import type { CallExpression, Node, Program } from "yuku-parser";
+import { hasShadowingDeclaration } from "./binding-scope.ts";
 import { importedName, localName, unwrapped } from "./module-bindings.ts";
 
 const REACT_COMPONENT_WRAPPERS = new Set(["forwardRef", "memo"]);
@@ -194,14 +195,36 @@ function hookCallsiteSignature(
   return `${hookName}{${key}}`;
 }
 
-function collectFunctionHookSignature(code: string, component: Node): string[] {
+/**
+ * The hook call sites of `component`, with each same-file custom hook's own
+ * signature inlined (React Refresh's nested custom-hook keys): editing the
+ * hooks inside `useCounter` must remount, as it changes the hook count.
+ */
+function collectFunctionHookSignature(
+  code: string,
+  program: Program,
+  component: Node,
+  visiting: Set<Node>
+): string[] {
   const hooks: string[] = [];
   walk(component, {
     CallExpression(call, context) {
       const name = calledHookName(call);
-      if (name) {
-        hooks.push(hookCallsiteSignature(code, call, name, unwrapped(context.parent)));
+      if (!name) {
+        return;
       }
+      let signature = hookCallsiteSignature(code, call, name, unwrapped(context.parent));
+      const hook =
+        unwrapped(call.callee)?.type === "Identifier" &&
+        !hasShadowingDeclaration(name, context.ancestors())
+          ? localFunction(program, name)
+          : null;
+      if (hook && !visiting.has(hook)) {
+        visiting.add(hook);
+        signature += `[${collectFunctionHookSignature(code, program, hook, visiting).join(",")}]`;
+        visiting.delete(hook);
+      }
+      hooks.push(signature);
     },
     Function(node, context) {
       if (node !== component) {
@@ -226,7 +249,12 @@ export function collectClientHookSignature(
     collectReactWrapperBindings(program)
   );
   if (wrappedComponent) {
-    return collectFunctionHookSignature(code, wrappedComponent);
+    return collectFunctionHookSignature(
+      code,
+      program,
+      wrappedComponent,
+      new Set([wrappedComponent])
+    );
   }
   if (componentExpression.type !== "Identifier") {
     if (importedMemberBinding(program, componentExpression)) {
@@ -236,11 +264,16 @@ export function collectClientHookSignature(
         start: componentExpression.start,
       };
     }
-    return collectFunctionHookSignature(code, componentExpression);
+    return collectFunctionHookSignature(
+      code,
+      program,
+      componentExpression,
+      new Set([componentExpression])
+    );
   }
   const component = localFunction(program, componentExpression.name);
   if (component) {
-    return collectFunctionHookSignature(code, component);
+    return collectFunctionHookSignature(code, program, component, new Set([component]));
   }
   return isImportedBinding(program, componentExpression.name)
     ? {
