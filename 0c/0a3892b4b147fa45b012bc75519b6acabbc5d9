@@ -1,0 +1,29 @@
+packages/core/tests/architecture/server-import-cycles.test.ts
+  s_89de0f8c94cdf7::t_de227695587865 1-5,8,11-14,16-22,25-42,46-60
+  s_89de0f8c94cdf7::t_35885e438af5d4 9-10,23
+  s_89de0f8c94cdf7::t_83510b0fea07ee 43-45
+  s_89de0f8c94cdf7::t_0b5cb59bf5efe4 7,15
+  s_89de0f8c94cdf7::t_a983a2616157e9 6,24
+packages/core/src/server/devtools/instrumentation.ts
+  s_89de0f8c94cdf7::t_1b7959774c0a8b 3
+packages/core/src/server/dev/runtime.ts
+  s_89de0f8c94cdf7::t_1b7959774c0a8b 8
+packages/core/src/server/devtools/plugin.ts
+  s_89de0f8c94cdf7::t_1b7959774c0a8b 21,129-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0c0a3892b4b147fa45b012bc75519b6acabbc5d9",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
