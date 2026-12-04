@@ -10,17 +10,20 @@ import type { BrowserEventSubscription } from "./types.ts";
 
 export const HEARTBEAT_INTERVAL_MS = 30_000;
 const SSE_CONNECTION_LIFETIME_MS = 60_000;
-const MAX_BROWSER_EVENT_CONNECTIONS = 100;
+const MAX_DEVELOPMENT_CONNECTIONS = 100;
 const MAX_BROWSER_EVENT_CONNECTIONS_PER_PEER = 10;
 const SSE_ENCODER = new TextEncoder();
 
-/** Bounds connections globally and per peer so one client cannot take the whole capacity. */
-export function createConnectionCapacity() {
+/**
+ * Bounds connections per peer so one client cannot take the whole capacity. Only the
+ * development channel has a global bound: production serves every signed-in tab.
+ */
+export function createConnectionCapacity(development: boolean) {
   const peers = new Map<string, number>();
   let total = 0;
   return {
     full: (key: string): boolean =>
-      total >= MAX_BROWSER_EVENT_CONNECTIONS ||
+      (development && total >= MAX_DEVELOPMENT_CONNECTIONS) ||
       (peers.get(key) ?? 0) >= MAX_BROWSER_EVENT_CONNECTIONS_PER_PEER,
     acquire(key: string): () => void {
       total += 1;
@@ -63,7 +66,7 @@ export function createSyncEventStreamHandler(
   sync: FurinSyncOptions,
   development: boolean
 ): (context: Context) => Promise<Response> {
-  const capacity = createConnectionCapacity();
+  const capacity = createConnectionCapacity(development);
   return async (context) => {
     const { request } = context;
     const principal = await verifiedSyncPrincipal(sync, context);

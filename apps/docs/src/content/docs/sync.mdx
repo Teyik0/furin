@@ -807,7 +807,7 @@ Bursts of commits are coalesced: each server process wakes its browsers at most 
 
 The wake-up transport is best-effort. Correctness comes from the durable adapter journal and cursor catch-up, so a missed browser event or notifier outage delays discovery but does not lose committed changes.
 
-On Bun servers, sync, development diagnostics, and DevTools share one versioned `/_furin/events` WebSocket per page. The Vercel adapter streams sync notifications over Server-Sent Events through its HTTP handler. The browser reconnects when the event stream closes and catches up through the journal. Use the `furinSync` Eden plugin and the router rather than either internal endpoint.
+On Bun servers, sync, development diagnostics, and DevTools share one versioned `/_furin/events` WebSocket per page. The Vercel adapter streams sync notifications over Server-Sent Events through its HTTP handler. The browser reconnects when the event stream closes, with a jittered exponential backoff, and catches up through the journal. Each principal holds at most 10 event connections per server process (its 11th tab keeps retrying until one closes); production sets no other limit. Use the `furinSync` Eden plugin and the router rather than either internal endpoint.
 With [`sync: { remote }`](#separate-api), the browser reads notifications and changes from the API instead; development diagnostics and DevTools keep this app's own `/_furin/events` connection.
 
 ## Separate API

@@ -1046,3 +1046,33 @@ test("a production socket opens behind a TLS-terminating proxy and refuses anoth
     await app.stop();
   }
 });
+
+test("production SSE serves more than 100 principals and still caps each one", async () => {
+  const app = new Elysia().use(
+    createSseBrowserEventsPlugin({
+      development: false,
+      sync: { adapter, notifier, principal: userPrincipal },
+    })
+  );
+  const connections = await Promise.all(
+    Array.from({ length: 101 }, (_, index) =>
+      app.handle(new Request(`http://localhost/_furin/events?user=user-${index}`))
+    )
+  );
+  const late = connections.pop()?.body?.getReader();
+  try {
+    expect(new TextDecoder().decode((await late?.read())?.value)).toBe(": connected\n\n");
+    connections.push(
+      ...(await Promise.all(
+        Array.from({ length: 9 }, () =>
+          app.handle(new Request("http://localhost/_furin/events?user=user-0"))
+        )
+      ))
+    );
+    const overflow = await app.handle(new Request("http://localhost/_furin/events?user=user-0"));
+    expect(await overflow.text()).toBe("retry: 5000\n\n");
+  } finally {
+    await late?.cancel();
+    await Promise.all(connections.map((response) => response.body?.cancel()));
+  }
+});

@@ -118,9 +118,9 @@ export function createRemoteSyncClientPlugin({
 
 export function createBrowserEventsPlugin(options: BrowserEventsPluginOptions): AnyElysia {
   const connections = new Map<string, ConnectionState>();
-  const capacity = createConnectionCapacity();
-  const peers = new WeakMap<Request, BrowserEventPeer>();
   const { development, remote, sources = [], sync } = options;
+  const capacity = createConnectionCapacity(development);
+  const peers = new WeakMap<Request, BrowserEventPeer>();
   if (sync) {
     prepareSyncRuntime(sync, development);
   }
