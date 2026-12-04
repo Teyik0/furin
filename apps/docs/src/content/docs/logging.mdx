@@ -142,7 +142,7 @@ import { defineConfig } from "@teyik0/furin/config";
 export default defineConfig({ clientLogging: true });
 ```
 
-In development, passing `clientLogging: true` to `furin()` is enough; in production, that option enables the ingest endpoint but the browser bundle includes the drain only when the build configuration sets it. The generated browser entry initializes `evlog/http`, batches events to the instance's `/_furin/ingest` endpoint, and re-emits them nested under a `browser` field with `service: "furin:browser"`, so browser input cannot overwrite server fields such as `status`, `path` or `user`.
+In development, passing `clientLogging: true` to `furin()` is enough; in production, that option enables the ingest endpoint but the browser bundle includes the drain only when the build configuration sets it. The generated browser entry initializes `evlog/http`, batches events to the instance's `/_furin/ingest` endpoint, and re-emits each batch as one wide event whose `browser.events` lists the browser events in order, with `service: "furin:browser"`, so browser input cannot overwrite server fields such as `status`, `path` or `user`, nor merge into another browser event.
 
 Furin automatically records navigation and refresh failures. Application browser code can use evlog's client-safe logger:
 
@@ -152,6 +152,6 @@ import { log } from "evlog";
 log.info({ action: "search_submitted", queryLength: query.length });
 ```
 
-The ingest endpoint limits a request to 64 KiB and at most 100 entries. It accepts only event-shaped batches and strips `__proto__`, `constructor` and `prototype` keys at every depth before adding them to the server event.
+The ingest endpoint accepts only `application/json` bodies (another site must then pass a CORS preflight) and refuses requests from another site with `403`, like [`furinCsrf()`](/docs/api-routes#cookie-authenticated-mutations-and-csrf). It is not authenticated or rate-limited: any non-browser client can post events, so rate-limit `/_furin/ingest` at your proxy if drain volume matters. It limits a request to 64 KiB and at most 100 entries. It accepts only event-shaped batches and strips `__proto__`, `constructor` and `prototype` keys at every depth before adding them to the server event.
 
 Client logging adds browser code and HTTP traffic, so enable it deliberately and apply the same redaction/data-minimization policy as server logs.

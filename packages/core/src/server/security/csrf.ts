@@ -10,7 +10,8 @@ export interface FurinCsrfOptions {
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function createCsrfCheck(
+/** The check of `furinCsrf()` as a function: a `403` response for a cross-site unsafe request. */
+export function createCsrfCheck(
   options: FurinCsrfOptions | undefined
 ): (request: Request) => Response | undefined {
   const allowedOrigins = new Set(options?.allowedOrigins);
