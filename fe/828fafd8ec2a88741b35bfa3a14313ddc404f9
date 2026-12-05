@@ -1,0 +1,122 @@
+packages/core/src/adapter/static.ts
+  s_8847ab09be226b::t_b6b441a3c11550 15,262-264,399,504
+apps/docs/src/content/docs/getting-started.mdx
+  s_8847ab09be226b::t_b6b441a3c11550 54
+packages/core/src/build/elysia-aot-worker.ts
+  s_8847ab09be226b::t_b6b441a3c11550 11,118,120
+packages/core/tests/dev/refresh/manifest-scans.integration.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 1-30,34-38,40-43,46-53,55-58
+  s_8847ab09be226b::t_b59579b223d4bf 31-33,39,44-45,54
+packages/core/src/build/discover-mounts.ts
+  s_8847ab09be226b::t_b6b441a3c11550 2-3,5-8,10-11,16-112,114-117,123-126
+packages/core/src/adapter/runtime-build.ts
+  s_8847ab09be226b::t_b6b441a3c11550 13,367-368,387,395-396
+packages/core/src/build/elysia-aot.ts
+  s_8847ab09be226b::t_b6b441a3c11550 238
+packages/core/tests/build/adapters/bundle-prerender.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 118-133
+packages/core/tests/dev/hmr/dev-error-overlay.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 41-46
+packages/core/src/config.ts
+  s_8847ab09be226b::t_b6b441a3c11550 113-125
+apps/docs/src/content/docs/cli.mdx
+  s_8847ab09be226b::t_b6b441a3c11550 18,21,26,106,112-116
+  s_8847ab09be226b::t_4ba7e8cd22bcfc 117
+packages/core/src/adapter/server-bundle.ts
+  s_8847ab09be226b::t_b6b441a3c11550 4-5,85,102
+packages/core/tests/runtime/production-server.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 17-46
+packages/core/src/rsc/build/discover.ts
+  s_8847ab09be226b::t_b6b441a3c11550 154-173
+packages/core/src/adapter/prerender.ts
+  s_8847ab09be226b::t_b6b441a3c11550 39-41,43-44,46,49-51,53,56-57,60,68-70,92-94,107-109
+packages/core/src/cli/index.ts
+  s_8847ab09be226b::t_b6b441a3c11550 267
+apps/docs/src/content/docs/plugins.mdx
+  s_8847ab09be226b::t_b6b441a3c11550 3,8-10,37,75-94,97
+apps/docs/src/content/docs/deployment.mdx
+  s_8847ab09be226b::t_b6b441a3c11550 300-301,395
+packages/core/src/adapter/build.ts
+  s_8847ab09be226b::t_b6b441a3c11550 16-22,201-211,215
+packages/core/src/furin.ts
+  s_8847ab09be226b::t_b6b441a3c11550 9
+packages/core/src/build/shared.ts
+  s_8847ab09be226b::t_b6b441a3c11550 4,16-24
+  s_8847ab09be226b::t_dd458b399f1444 25
+packages/core/src/plugin/route-manifest.ts
+  s_8847ab09be226b::t_b6b441a3c11550 1,13-18,500,503-505,507-508,517-521,523,528-529
+packages/core/src/build/discovery-plugins.ts
+  s_8847ab09be226b::t_b6b441a3c11550 3,31
+apps/docs/src/components/root-layout.tsx
+  s_8847ab09be226b::t_b6b441a3c11550 11,13
+packages/core/src/adapter/package.ts
+  s_8847ab09be226b::t_b6b441a3c11550 3,42,48-52,54-56,69
+packages/core/src/server/dev/runtime.ts
+  s_8847ab09be226b::t_597144ea5c739d 404
+  s_8847ab09be226b::t_b6b441a3c11550 1,9,110-130,147,211,220-240,254-269,283-287,292-293,297,299
+packages/core/src/server/devtools/plugin.ts
+  s_8847ab09be226b::t_b6b441a3c11550 22,130-151
+packages/core/src/server/production-server.ts
+  s_8847ab09be226b::t_b6b441a3c11550 9-12,14-15,26-27,86,91,97,147-148,150-151,160-161,163-164
+packages/core/tests/architecture/server-import-cycles.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 1-60
+packages/core/src/server/router/dispatch.ts
+  s_8847ab09be226b::t_3356446e233575 293-297
+  s_8847ab09be226b::t_b6b441a3c11550 83-84,337-341
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 273,294-299
+packages/core/tests/build/devtools-production-isolation.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 21-28,73-74
+packages/core/tests/build/route-typegen.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 4,31-51
+  s_8847ab09be226b::t_70ee25168b74c3 52-55
+packages/core/tests/dev/config/config-plugins.integration.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 1-67
+packages/core/src/plugin/dev-routes.ts
+  s_8847ab09be226b::t_597144ea5c739d 8,133
+packages/core/src/server/router/hmr.ts
+  s_8847ab09be226b::t_b6b441a3c11550 130-131,139,502,507,519-520
+packages/core/tests/cli/dev.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 329-428
+packages/core/src/adapter/vercel.ts
+  s_8847ab09be226b::t_b6b441a3c11550 21,91-92,245,271,354,363-366,376-389,545
+packages/core/src/server/dev/plugin.ts
+  s_8847ab09be226b::t_b6b441a3c11550 126-128,130-133
+packages/core/src/cli/dev.ts
+  s_8847ab09be226b::t_b6b441a3c11550 38-44,48-53,65-66,68,80-81
+packages/core/src/server/devtools/instrumentation.ts
+  s_8847ab09be226b::t_b6b441a3c11550 3
+packages/core/tests/build/adapters/adapter-static.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 175-187
+  s_8847ab09be226b::t_a3a199b0dcc25c 174
+packages/core/src/cli/config.ts
+  s_8847ab09be226b::t_b6b441a3c11550 6-12,137
+packages/core/tests/dev/hmr/dev-diagnostics.integration.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 234-243
+apps/docs/src/content/docs/configuration.mdx
+  s_8847ab09be226b::t_b6b441a3c11550 93
+packages/core/src/build/types.ts
+  s_8847ab09be226b::t_b6b441a3c11550 2,33,124
+packages/core/src/cli/dev-worker.ts
+  s_8847ab09be226b::t_b6b441a3c11550 22,25,60-61,95-100
+packages/core/tests/build/plugin-registration.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 118-157
+packages/core/tests/dev/hmr/dev-client-boundaries.integration.test.ts
+  s_8847ab09be226b::t_b6b441a3c11550 1-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe828fafd8ec2a88741b35bfa3a14313ddc404f9",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
