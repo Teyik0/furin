@@ -261,7 +261,7 @@ test("a deleted page finishes an in-flight load from its last transformed source
 test("development loads Furin's own sources as published, outside the app's import graph", async () => {
   const proc = await runProcess(
     [
-      "bun",
+      process.execPath,
       "-e",
       `
 import { expect } from "bun:test";
