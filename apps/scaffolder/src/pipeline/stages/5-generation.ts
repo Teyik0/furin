@@ -50,6 +50,7 @@ interface PackageJsonContent {
     dev: string;
     fix: string;
     start: string;
+    test: string;
     tscheck: string;
   };
   type: "module";
@@ -70,7 +71,8 @@ function buildPackageJson(ctx: PipelineContext): string {
       dev: "bun --hot src/server.ts",
       fix: "ultracite fix",
       start: "./.furin/build/bun/server",
-      tscheck: "tsc --noEmit",
+      test: "bun test",
+      tscheck: "bun check",
     },
     type: "module",
     version: "0.1.0",

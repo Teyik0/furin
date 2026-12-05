@@ -312,6 +312,23 @@ describe("furinInvalidate()", () => {
     expect(response.headers.has("x-furin-sync")).toBe(false);
   });
 
+  test("a mutation reaching hundreds of paths reports one bounded invalidation", async () => {
+    for (let index = 0; index < 400; index += 1) {
+      autoInvalidateRegistry.registerLoaderTags(`/posts/post-number-${index}`, ["posts"]);
+    }
+    const app = new Elysia().use(furinInvalidate()).post("/posts", ({ invalidate }) => {
+      invalidate({ tags: ["posts"] });
+      return { ok: true };
+    });
+
+    const response = await app.handle(new Request("http://localhost/posts", { method: "POST" }));
+
+    expect(response.headers.get("x-furin-revalidate")).toBe("/:layout");
+    for (let index = 0; index < 400; index += 1) {
+      autoInvalidateRegistry.unregisterPath(`/posts/post-number-${index}`);
+    }
+  });
+
   test("a standalone app reports each request's own invalidations", async () => {
     const app = new Elysia()
       .use(furinInvalidate())

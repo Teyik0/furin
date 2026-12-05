@@ -137,3 +137,9 @@ bun --hot src/server.ts
 ```
 
 This is what `bun run dev` runs in generated projects. Route discovery, `furin-env.d.ts` generation, React Fast Refresh, server re-imports, diagnostics, and DevTools are activated by `furin()` itself, so both workflows get them. `furin dev` adds entry resolution from the config, a `--port` override, a fallback listener for entries that only default-export their app, and desktop mode selection. In desktop projects, the [desktop preload](/docs/desktop/installation#initialize) registered in `bunfig.toml` hands direct `bun --hot` off to `furin dev`.
+
+## Programmatic Builds And Internal Entry Points
+
+`@teyik0/furin/build` exports `buildApp(options)`, the function `furin build` calls; it takes the resolved build options instead of command-line flags. Its other exports, `buildClient()` and `writeRouteTypes()`, are building blocks of that build whose signatures follow Furin's internals and can change in any release.
+
+`@teyik0/furin/internal` is not a public API. The entries Furin generates import it by package name, so it stays exported, but its exports can change in any release: do not import it from application code.

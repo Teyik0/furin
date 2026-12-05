@@ -4,6 +4,9 @@ export const ROUTE_STYLES_ID = "__FURIN_STYLES__";
 /** A `media` no device matches: the stylesheet loads but does not apply. */
 const INACTIVE_MEDIA = "not all";
 
+/** How long a navigation waits for its stylesheets; a slower one applies when it arrives. */
+const STYLES_TIMEOUT_MS = 3000;
+
 /** Stylesheets linked by a navigation that have not loaded or failed yet. */
 const loading = new Map<string, Promise<void>>();
 
@@ -28,8 +31,8 @@ function linkStylesheet(href: string): Promise<void> {
 
 /**
  * Loads the stylesheets of the route `pattern` (none for `undefined`) without
- * applying them to the page on screen, and resolves (once they load or fail)
- * with the switch to call when the route commits: it applies them and turns
+ * applying them to the page on screen, and resolves (once they load or fail,
+ * or after `STYLES_TIMEOUT_MS`) with the switch to call when the route commits: it applies them and turns
  * off every other route's stylesheet, so route CSS never outlives its route.
  */
 export async function prepareRouteStyles(pattern: string | undefined): Promise<() => void> {
@@ -43,9 +46,12 @@ export async function prepareRouteStyles(pattern: string | undefined): Promise<(
       (link) => routeHrefs.has(link.getAttribute("href") ?? "")
     );
   const linked = new Set(routeLinks().map((link) => link.getAttribute("href")));
-  await Promise.all(
-    [...targetHrefs].map((href) => (linked.has(href) ? loading.get(href) : linkStylesheet(href)))
-  );
+  await Promise.race([
+    Promise.all(
+      [...targetHrefs].map((href) => (linked.has(href) ? loading.get(href) : linkStylesheet(href)))
+    ),
+    new Promise((resolve) => setTimeout(resolve, STYLES_TIMEOUT_MS)),
+  ]);
   return () => {
     for (const link of routeLinks()) {
       if (targetHrefs.has(link.getAttribute("href") ?? "")) {

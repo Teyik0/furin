@@ -43,6 +43,7 @@ import {
 import { bindSyncValidation } from "./server/sync/validation.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
+import { toPosixPath } from "./shared/utils/index.ts";
 
 // biome-ignore lint/suspicious/noEmptyInterface: intentionally augmentable via furin-env.d.ts
 export interface FurinCacheTags {}
@@ -69,6 +70,7 @@ export {
 export type { FurinLoggerOptions } from "./server/logging/ingest-plugin.ts";
 export { isFurinPageRequest } from "./server/router/dispatch.ts";
 export { type FurinCspOptions, furinCsp } from "./server/security/csp.ts";
+export { type FurinCsrfOptions, furinCsrf } from "./server/security/csrf.ts";
 
 // Read the parent's generics through Elysia's `~` carriers: inferring them from
 // the invariant class collapses function-valued macros to `never`. Scope has
@@ -266,7 +268,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   const paramPagesDir = resolve(cwd, pagesDir ?? DEFAULT_PAGES_DIRS[style]);
   const ctx = getCompileContext(paramPagesDir, prefix);
   const resolvedPagesDir = ctx?.rootPath ? dirname(ctx.rootPath) : paramPagesDir;
-  const normalizedPagesDir = resolvedPagesDir.replaceAll("\\", "/");
+  const normalizedPagesDir = toPosixPath(resolvedPagesDir);
 
   // All per-app runtime state (build ID, caches, template, sync path) hangs
   // off this object; the plugin's closures bind requests to it.
@@ -340,7 +342,8 @@ async function createFurinApp(options: FurinOptions): Promise<{
       localSync
         ? (await import("./server/sync/stream.ts")).createRuntimeSyncChangesPlugin(
             localSync,
-            development
+            development,
+            instance
           )
         : new Elysia()
     )
@@ -419,7 +422,11 @@ export { HeadContent, Scripts } from "./client/document.tsx";
 export type { RouteStyle } from "./plugin/route-manifest.ts";
 export type { Register } from "./routes.ts";
 export type { InvalidationInput, InvalidationRule } from "./server/auto-invalidate/index.ts";
-export { furinInvalidate, revalidateTag } from "./server/auto-invalidate/index.ts";
+export {
+  type FurinInvalidateOptions,
+  furinInvalidate,
+  revalidateTag,
+} from "./server/auto-invalidate/index.ts";
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
 export {

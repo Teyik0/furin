@@ -1,4 +1,5 @@
 import type { RedisClient } from "bun";
+import { assertRedisNamespace, runRedisScript } from "../../redis-script.ts";
 import type {
   BeginMutationInput,
   BeginMutationResult,
@@ -9,11 +10,18 @@ import type {
   ReadChangesInput,
   StoredResponse,
   SyncAdapter,
-  SyncChange,
   SyncInvalidation,
   SyncNotifier,
   SyncSubscription,
 } from "../adapter.ts";
+import {
+  CHANGE_RETENTION,
+  changePage,
+  LEASE_MS,
+  MUTATION_TTL_MS,
+  mutationDigest,
+  resetPage,
+} from "../journal-common.ts";
 import { journalChange, principalHash, registerPrincipalJournal } from "../principal-journal.ts";
 import {
   ABORT_MUTATION_SCRIPT,
@@ -23,9 +31,6 @@ import {
   RENEW_MUTATION_SCRIPT,
 } from "./scripts.ts";
 
-const CHANGE_RETENTION = 1000;
-const LEASE_MS = 30_000;
-const MUTATION_TTL_MS = 24 * 60 * 60 * 1000;
 const REDIS_STREAM_CURSOR_PATTERN = /^\d+-\d+$/;
 
 export interface RedisSyncOptions {
@@ -45,21 +50,6 @@ interface MutationDocument {
   leaseUntil?: number;
   response?: SerializedResponse | string;
   state: "in-progress" | "succeeded";
-}
-
-function assertNamespace(namespace: string): void {
-  if (namespace.length === 0) {
-    throw new Error("[furin-sync-redis] namespace must not be empty.");
-  }
-  if (!namespace.isWellFormed()) {
-    throw new Error("[furin-sync-redis] namespace must contain valid Unicode.");
-  }
-}
-
-function mutationDigest(input: Pick<MutationLease, "key" | "principal">): string {
-  return new Bun.CryptoHasher("sha256")
-    .update(`${input.principal.length}:${input.principal}${input.key}`)
-    .digest("hex");
 }
 
 function arrayResult(value: unknown, operation: string): unknown[] {
@@ -160,7 +150,7 @@ export class RedisSyncAdapter implements SyncAdapter {
   private readonly prefix: string;
 
   constructor(options: RedisSyncOptions) {
-    assertNamespace(options.namespace);
+    assertRedisNamespace(options.namespace, "furin-sync-redis");
     this.client = options.client;
     this.prefix = `furin:sync:{${encodeURIComponent(options.namespace)}}`;
     registerPrincipalJournal(this);
@@ -169,15 +159,12 @@ export class RedisSyncAdapter implements SyncAdapter {
   async beginMutation(input: BeginMutationInput): Promise<BeginMutationResult> {
     const id = crypto.randomUUID();
     const result = arrayResult(
-      await this.client.send("EVAL", [
+      await runRedisScript(
+        this.client,
         BEGIN_MUTATION_SCRIPT,
-        "1",
-        this.mutationKey(input),
-        input.fingerprint,
-        id,
-        String(LEASE_MS),
-        String(MUTATION_TTL_MS),
-      ]),
+        [this.mutationKey(input)],
+        [input.fingerprint, id, String(LEASE_MS), String(MUTATION_TTL_MS)]
+      ),
       "begin mutation"
     );
     const kind = stringResult(result[0], "begin mutation kind");
@@ -201,14 +188,12 @@ export class RedisSyncAdapter implements SyncAdapter {
   }
 
   async renewMutation(lease: MutationLease): Promise<"lost" | "renewed"> {
-    const result = await this.client.send("EVAL", [
+    const result = await runRedisScript(
+      this.client,
       RENEW_MUTATION_SCRIPT,
-      "1",
-      this.mutationKey(lease),
-      lease.id,
-      String(lease.leaseMs),
-      String(MUTATION_TTL_MS),
-    ]);
+      [this.mutationKey(lease)],
+      [lease.id, String(lease.leaseMs), String(MUTATION_TTL_MS)]
+    );
     if (result === "lost" || result === "renewed") {
       return result;
     }
@@ -217,19 +202,19 @@ export class RedisSyncAdapter implements SyncAdapter {
 
   async completeMutation(input: CompleteMutationInput): Promise<CompleteMutationResult> {
     const result = arrayResult(
-      await this.client.send("EVAL", [
+      await runRedisScript(
+        this.client,
         COMPLETE_MUTATION_SCRIPT,
-        "3",
-        this.mutationKey(input.lease),
-        this.streamKey,
-        this.trimmedKey,
-        input.lease.id,
-        JSON.stringify(serializeResponse(input.response)),
-        JSON.stringify(input.invalidations),
-        String(MUTATION_TTL_MS),
-        String(CHANGE_RETENTION),
-        principalHash(this, input.lease.principal),
-      ]),
+        [this.mutationKey(input.lease), this.streamKey, this.trimmedKey],
+        [
+          input.lease.id,
+          JSON.stringify(serializeResponse(input.response)),
+          JSON.stringify(input.invalidations),
+          String(MUTATION_TTL_MS),
+          String(CHANGE_RETENTION),
+          principalHash(this, input.lease.principal),
+        ]
+      ),
       "complete mutation"
     );
     const kind = stringResult(result[0], "complete mutation kind");
@@ -248,21 +233,22 @@ export class RedisSyncAdapter implements SyncAdapter {
     principal?: string
   ): Promise<string> {
     return stringResult(
-      await this.client.send("EVAL", [
+      await runRedisScript(
+        this.client,
         APPEND_INVALIDATIONS_SCRIPT,
-        "2",
-        this.streamKey,
-        this.trimmedKey,
-        JSON.stringify(invalidations),
-        String(CHANGE_RETENTION),
-        principal === undefined ? "" : principalHash(this, principal),
-      ]),
+        [this.streamKey, this.trimmedKey],
+        [
+          JSON.stringify(invalidations),
+          String(CHANGE_RETENTION),
+          principal === undefined ? "" : principalHash(this, principal),
+        ]
+      ),
       "append invalidations cursor"
     );
   }
 
   async abortMutation(lease: MutationLease): Promise<void> {
-    await this.client.send("EVAL", [ABORT_MUTATION_SCRIPT, "1", this.mutationKey(lease), lease.id]);
+    await runRedisScript(this.client, ABORT_MUTATION_SCRIPT, [this.mutationKey(lease)], [lease.id]);
   }
 
   async currentCursor(): Promise<string> {
@@ -280,14 +266,14 @@ export class RedisSyncAdapter implements SyncAdapter {
     try {
       compareStreamIds(input.after, "0-0");
     } catch {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
+      return resetPage(currentCursor);
     }
     if (compareStreamIds(input.after, currentCursor) > 0) {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
+      return resetPage(currentCursor);
     }
     const trimmed = await this.client.get(this.trimmedKey);
     if (trimmed !== null && compareStreamIds(input.after, trimmed) < 0) {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
+      return resetPage(currentCursor);
     }
     const entries = streamEntries(
       await this.client.send("XRANGE", [
@@ -300,29 +286,15 @@ export class RedisSyncAdapter implements SyncAdapter {
     );
     const latestTrimmed = await this.client.get(this.trimmedKey);
     if (latestTrimmed !== null && compareStreamIds(input.after, latestTrimmed) < 0) {
-      return {
-        changes: [],
-        cursor: await this.currentCursor(),
-        hasMore: false,
-        reset: true,
-      };
+      return resetPage(await this.currentCursor());
     }
-    const hasMore = entries.length > input.limit;
-    const changes: SyncChange[] = entries.slice(0, input.limit).map(([cursor, raw, hash]) =>
-      journalChange(
-        {
-          cursor,
-          invalidations: JSON.parse(raw) as SyncInvalidation[],
-        },
-        hash
+    return changePage(
+      input.after,
+      input.limit,
+      entries.map(([cursor, raw, hash]) =>
+        journalChange({ cursor, invalidations: JSON.parse(raw) as SyncInvalidation[] }, hash)
       )
     );
-    return {
-      changes,
-      cursor: changes.at(-1)?.cursor ?? input.after,
-      hasMore,
-      reset: false,
-    };
   }
 
   private mutationKey(input: Pick<MutationLease, "key" | "principal">): string {
@@ -343,7 +315,7 @@ export class RedisSyncNotifier implements SyncNotifier {
   private readonly client: RedisClient;
 
   constructor(options: RedisSyncOptions) {
-    assertNamespace(options.namespace);
+    assertRedisNamespace(options.namespace, "furin-sync-redis");
     this.client = options.client;
     this.channel = `furin:sync:${options.namespace}:notify`;
   }

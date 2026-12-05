@@ -457,6 +457,40 @@ describe("useSearch setter", () => {
     }
   });
 
+  test("shows the requested search at once while its navigation loads", async () => {
+    const pending = Promise.withResolvers<void>();
+    const navigate = mock<RouterContextValue["navigate"]>(() => pending.promise);
+    let setSearch!: ReturnType<typeof useSearch<"/products">>[1];
+
+    function Page(): React.ReactElement {
+      const [search, set] = useSearch("/products");
+      setSearch = set;
+      return createElement("output", null, String(search.page));
+    }
+
+    const rendered = await renderWithRouter(
+      createElement(Page),
+      makeRouterContext({ currentHref: "/products?page=1", navigate, search: { page: 1 } })
+    );
+
+    try {
+      const navigations: Promise<void>[] = [];
+      await act(() => {
+        navigations.push(setSearch((prev) => ({ page: Number(prev.page) + 1 })));
+        navigations.push(setSearch((prev) => ({ page: Number(prev.page) + 1 })));
+      });
+      expect(rendered.container.textContent).toBe("3");
+      expect(navigate).toHaveBeenLastCalledWith("/products?page=3", { search: { page: 3 } });
+      await act(async () => {
+        pending.reject(new Error("offline"));
+        await Promise.allSettled(navigations);
+      });
+      expect(rendered.container.textContent).toBe("1");
+    } finally {
+      await rendered.cleanup();
+    }
+  });
+
   test("omits default-equivalent values from the navigated URL", async () => {
     const navigate = mock<RouterContextValue["navigate"]>(() => Promise.resolve());
 

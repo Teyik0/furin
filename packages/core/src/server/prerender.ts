@@ -3,7 +3,7 @@ import type { SsgCacheEntry } from "./cache/index.ts";
 import { allInstances, type FurinInstance, withInstance } from "./instance.ts";
 import { hasRequestLoader } from "./render/request-loaders.ts";
 import { prerenderSSG } from "./render/ssg.ts";
-import { expandStaticPaths, hasStaticParams } from "./render/static-params.ts";
+import { expandStaticPaths, hasStaticParams, renderStaticPaths } from "./render/static-params.ts";
 import { buildRouteMatcher, resolveDocumentMode } from "./router/patterns.ts";
 import { createSearchRouteMetadata } from "./router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./router/types.ts";
@@ -75,24 +75,25 @@ export async function renderSsgSnapshot(
   root: RootLayout,
   origin: string
 ): Promise<SsgSnapshot> {
-  const snapshot: SsgSnapshot = {};
   const searchRoutes = createSearchRouteMetadata(routes);
-  const matchRoute = buildRouteMatcher(routes);
-
-  for (const route of routes) {
-    if (
-      resolveDocumentMode(route) !== "ssg" ||
-      !hasStaticParams(route) ||
-      hasRequestLoader(route)
-    ) {
-      continue;
-    }
-    const paths = await expandStaticPaths(route, matchRoute, origin);
-    for (const { params, path } of paths ?? []) {
-      const result = await prerenderSSG(route, params, root, origin, undefined, searchRoutes);
-      if (!(result instanceof Response)) {
-        snapshot[path] = result;
-      }
+  const targets = routes.filter(
+    (route) =>
+      resolveDocumentMode(route) === "ssg" && hasStaticParams(route) && !hasRequestLoader(route)
+  );
+  const { paramsFailures, rendered } = await renderStaticPaths(
+    targets,
+    buildRouteMatcher(routes),
+    origin,
+    async (route, { params, path }) =>
+      [path, await prerenderSSG(route, params, root, origin, undefined, searchRoutes)] as const
+  );
+  if (paramsFailures[0] !== undefined) {
+    throw paramsFailures[0].error;
+  }
+  const snapshot: SsgSnapshot = {};
+  for (const [path, result] of rendered) {
+    if (!(result instanceof Response)) {
+      snapshot[path] = result;
     }
   }
   return snapshot;

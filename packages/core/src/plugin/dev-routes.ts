@@ -4,10 +4,11 @@ import { type AnyElysia, Elysia } from "elysia";
 import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
 import {
   buildRouteTree,
-  instanceKey,
+  instanceId,
   type RouteFile,
   type RouteInstanceSpec,
   type RouteTreeNode,
@@ -55,7 +56,7 @@ interface DevRouteTopologyWatcherState extends DevRouteTopologyWatcherOptions {
 function routeTopologySource(instance: RouteInstanceSpec): string {
   const pagesDir = resolve(instance.pagesDir);
   const paths = routeSnapshotSourcePaths(instance).map((path) =>
-    relative(pagesDir, path).replaceAll("\\", "/")
+    toPosixPath(relative(pagesDir, path))
   );
   return `${JSON.stringify(paths)}\n`;
 }
@@ -98,7 +99,7 @@ function changedSignaturePaths(previous: string, next: string): string[] {
   const nextEntries = entries(next);
   return [...new Set([...previousEntries.keys(), ...nextEntries.keys()])]
     .filter((path) => previousEntries.get(path) !== nextEntries.get(path))
-    .map((path) => path.replaceAll("\\", "/"));
+    .map((path) => toPosixPath(path));
 }
 
 function devRouteTopologyWatchers(): Map<RouteInstanceSpec, DevRouteTopologyWatcherState> {
@@ -217,9 +218,7 @@ function replaceSourceWatchers(state: DevRouteTopologyWatcherState): void {
       state.dirty = true;
       if (filename !== null) {
         // Route snapshots, the dev graph and loader caches key sources by POSIX path.
-        watcherChangedSources(state).add(
-          resolve(directory, String(filename)).replaceAll("\\", "/")
-        );
+        watcherChangedSources(state).add(toPosixPath(resolve(directory, String(filename))));
       }
       reportChangedSourceError(state, directory, filename);
       scheduleRouteTopologyRefresh(state, DEV_ROUTE_RECONCILE_DELAY_MS);
@@ -401,8 +400,7 @@ async function composeRuntimeNode(node: RouteTreeNode): Promise<DevRoutesApps> {
 async function composeRuntimeInstance(instance: RouteInstanceSpec): Promise<DevRoutesApps> {
   const { registerDevPagePlugin } = await import("../server/dev-page-plugin.ts");
   registerDevPagePlugin();
-  const instanceId = Bun.hash(instanceKey(instance)).toString(16);
-  return composeRuntimeNode(buildRouteTree(instance, instanceId));
+  return composeRuntimeNode(buildRouteTree(instance, instanceId(instance)));
 }
 
 /**

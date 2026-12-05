@@ -7,6 +7,8 @@ interface SyncChangePayload {
   cursor: string;
   invalidations: readonly (string | SyncInvalidation)[];
   queries?: readonly QueryIdentity[];
+  /** Another principal's query invalidations, matched against the tokens of served reads. */
+  tokens?: readonly string[];
 }
 
 export interface SyncChangePagePayload {
@@ -21,6 +23,7 @@ interface SyncCatchUpOptions {
   onInvalidations: (invalidations: readonly string[]) => void;
   onQueries?: (identities: readonly QueryIdentity[]) => void;
   onReset?: () => void;
+  onTokens?: (tokens: readonly string[]) => void;
 }
 
 const LAYOUT_SUFFIX_RE = /:layout$/;
@@ -164,6 +167,9 @@ export function createSyncCatchUp(options: SyncCatchUpOptions): SyncCatchUp {
     options.onInvalidations(paths);
     if (queries.length > 0) {
       options.onQueries?.(queries);
+    }
+    if (change.tokens && change.tokens.length > 0) {
+      options.onTokens?.(change.tokens);
     }
   };
 

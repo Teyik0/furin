@@ -75,7 +75,7 @@ function hydrateEntry(
   clientLogging: boolean,
   modulePathKey: (path: string) => string
 ): string {
-  const rootDirectory = rootLayout.replaceAll("\\", "/").split("/").slice(0, -1).join("/");
+  const rootDirectory = toPosixPath(rootLayout).split("/").slice(0, -1).join("/");
   const getBoundaryIdent = (idents: Map<string, string>, filePath: string | undefined) => {
     if (!filePath) {
       return;
@@ -97,7 +97,7 @@ function hydrateEntry(
   );
 
   for (const route of clientRoutes) {
-    const resolvedPage = route.path.replace(/\\/g, "/");
+    const resolvedPage = toPosixPath(route.path);
     const regexPattern = buildRouteRegex(route.pattern).regex.source;
     const searchDefaults = routeBuildInfo(route).searchDefaults;
     const boundaryIdents = new Map<string, string>();
@@ -107,7 +107,7 @@ function hydrateEntry(
       .map((entry) => entry.sourcePath as string);
     activeHotComponentKeys.add(`page:${modulePathKey(resolvedPage)}`);
     for (const layoutPath of layoutPaths) {
-      activeHotComponentKeys.add(`layout:${modulePathKey(layoutPath.replace(/\\/g, "/"))}`);
+      activeHotComponentKeys.add(`layout:${modulePathKey(toPosixPath(layoutPath))}`);
     }
     const layoutIdents = layoutPaths.map((_, index) => `__furin_layout_${index}`);
 
@@ -131,7 +131,7 @@ function hydrateEntry(
       if (pendingIdent) {
         parts.push(`pending: ${pendingIdent}.route.pending`);
       }
-      if (seg.depth === 0 && seg.path.replaceAll("\\", "/") !== rootDirectory) {
+      if (seg.depth === 0 && toPosixPath(seg.path) !== rootDirectory) {
         parts.push("isRoot: false");
       }
       boundaryLiterals.push(`{ ${parts.join(", ")} }`);
@@ -139,15 +139,15 @@ function hydrateEntry(
 
     const lazyImports = [
       `import(${JSON.stringify(resolvedPage)})`,
-      ...layoutPaths.map((filePath) => `import(${JSON.stringify(filePath.replace(/\\/g, "/"))})`),
-      ...[...boundaryIdents.keys()].map((filePath) => `import(${JSON.stringify(filePath.replace(/\\/g, "/"))})`),
+      ...layoutPaths.map((filePath) => `import(${JSON.stringify(toPosixPath(filePath))})`),
+      ...[...boundaryIdents.keys()].map((filePath) => `import(${JSON.stringify(toPosixPath(filePath))})`),
     ];
     const importIdents = ["__furin_page", ...layoutIdents, ...boundaryIdents.values()];
     const layoutAssignments = layoutPaths
       .map((filePath, index) => {
         const ident = layoutIdents[index];
         const componentKey = JSON.stringify(
-          `layout:${modulePathKey(filePath.replace(/\\/g, "/"))}`
+          `layout:${modulePathKey(toPosixPath(filePath))}`
         );
         return `const __furin_layout_route_${index} = ${ident}.route; __furin_parent = { __type: "FURIN_ROUTE", layout: hotComponent(${componentKey}, __furin_layout_route_${index}.component), parent: __furin_parent };`;
       })
@@ -167,48 +167,25 @@ function hydrateEntry(
     );
   }
 
-  // basePath stripping: when deployed to a sub-path (e.g. /furin), strip the
-  // prefix before route matching so patterns like /docs/routing still work.
-  const basePathLiteral = JSON.stringify(basePath);
-  // Strip basePath only when it matches on a path boundary (prevents "/furin" from
-  // matching "/furinity/foo"). The boundary holds when the pathname ends exactly
-  // at the prefix length OR the next character is "/".
-  // Route regexes accept the same trailing slash as native Elysia routes.
-  // Preserve catch-all tails, including the empty tail in "/docs/".
-  const pathnameExpr = `(() => { const p = window.location.pathname; const b = __furinBasePath; return (b && p.startsWith(b) && (p.length === b.length || p[b.length] === "/")) ? p.slice(b.length) || "/" : p; })()`;
+  // Client-side HTTP draining is opt-in (config `clientLogging`): without it the
+  // entry imports no evlog module and the runtime logs nothing.
+  const loggingSetup = clientLogging
+    ? `import { initLogger, log } from "evlog";
+import { createHttpLogDrain } from "evlog/http";
 
-  // Log drain endpoint: prepend basePath so the request goes to the correct origin path.
-  const logEndpoint = `__furinBasePath + "/_furin/ingest"`;
-
-  // Client-side HTTP draining is opt-in (config `clientLogging`). When disabled
-  // we emit neither the hydrate-entry evlog imports nor initLogger, and define a
-  // no-op `log` shim so the hydration body's log.* calls stay valid.
-  const loggingImports = clientLogging
-    ? 'import { initLogger, log } from "evlog";\nimport { createHttpLogDrain } from "evlog/http";\n'
+initLogger({ drain: createHttpLogDrain({ drain: { endpoint: ${JSON.stringify(`${basePath}/_furin/ingest`)} } }) });
+`
     : "";
-  const loggerSetup = clientLogging
-    ? `initLogger({ drain: createHttpLogDrain({ drain: { endpoint: ${logEndpoint} } }) });`
-    : "const log = { error() {}, info() {} };";
 
-  // RouterProvider receives basePath so navigate() / Link push physical paths.
-  const routerProviderDefaults = `\n      autoRefresh: true,\n      basePath: __furinBasePath,\n      defaultPreload: "intent",\n      defaultPreloadDelay: 50,\n      defaultPreloadStaleTime: 30000,\n      prefetchCacheSize: 50,\n      syncPath,\n      syncUrl,`;
+  const resolvedRootLayout = toPosixPath(rootLayout);
+  const rootComponentKey = `root:${modulePathKey(resolvedRootLayout)}`;
+  activeHotComponentKeys.add(rootComponentKey);
 
-  const resolvedRootLayout = rootLayout.replace(/\\/g, "/");
-  const rootComponentKey = JSON.stringify(`root:${modulePathKey(resolvedRootLayout)}`);
-  activeHotComponentKeys.add(`root:${modulePathKey(resolvedRootLayout)}`);
-  const activeHotComponentKeysLiteral = JSON.stringify([...activeHotComponentKeys]);
-
-  return `import { hydrateRoot } from "react-dom/client";
-import { createElement, type ReactNode } from "react";
-${loggingImports}import { DocumentProvider, type DocumentState, type HotComponentRegistry, reconcileHotComponentRegistry, updateHotComponent } from "@teyik0/furin/client";
-import { RouterProvider } from "@teyik0/furin/link";
-import { findRouteFailure, fromCrossJSON, parseDeferredNdjson } from "@teyik0/furin/link";
-import type { SerovalNode } from "seroval";
+  // `import.meta.hot` belongs to the module it appears in, so the HMR wiring
+  // stays here; everything else lives in the type-checked hydration runtime.
+  return `import { devHydration, hydrateApp } from "@teyik0/furin/client";
 import { route as __furin_root_route } from ${JSON.stringify(resolvedRootLayout)};
-
-const __furinBasePath = ${basePathLiteral};
-${loggerSetup}
-
+${loggingSetup}
 if (import.meta.hot) {
   import.meta.hot.on("bun:beforeUpdate", () => {
     window.dispatchEvent(new Event("furin:hmr-before-update"));
@@ -232,267 +209,16 @@ if (import.meta.hot) {
   }
 }
 
-const hotComponentRegistry = ((window as unknown as {
-  __FURIN_HOT_COMPONENTS__?: HotComponentRegistry;
-}).__FURIN_HOT_COMPONENTS__ ??= new Map());
-reconcileHotComponentRegistry(hotComponentRegistry, new Set(${activeHotComponentKeysLiteral}));
-const hotComponent = <Props,>(key: string, component: (props: Props) => ReactNode) =>
-  import.meta.hot ? updateHotComponent(hotComponentRegistry, key, component) : component;
-const __furin_root_component = hotComponent(${rootComponentKey}, __furin_root_route.component);
-const root = {
-  ...__furin_root_route,
-  component: __furin_root_component,
-  layout: __furin_root_component,
-};
-
-const routes = [
+hydrateApp({
+  activeHotKeys: ${JSON.stringify([...activeHotComponentKeys])},
+  basePath: ${JSON.stringify(basePath)},
+  dev: import.meta.hot ? devHydration : undefined,
+  log: ${clientLogging ? "log" : "undefined"},
+  rootKey: ${JSON.stringify(rootComponentKey)},
+  rootRoute: __furin_root_route,
+  routes: (root, hotComponent) => [
 ${routeEntries.join(",\n")}
-];
-
-const pathname = ${pathnameExpr};
-const _match = routes.find((r) => r.regex.test(pathname));
-
-// Parse the server-embedded loader payload up front. It carries:
-//   - normal loader props under arbitrary keys,
-//   - __furinMatches, one match per route segment. A failed match carries the
-//     error digest when SSR caught an error, or the not-found payload when the
-//     server rendered the catch-all not-found (direct load to an unknown URL,
-//     emitted by renderRootNotFound) OR a matched loader threw notFound(). The
-//     latter still has a _match; the former does not — so the two cases fork
-//     on _match below.
-const dataEl = document.getElementById("__FURIN_DATA__");
-const frameTemplate = document.getElementById("__FURIN_ROUTE_FRAMES__") as HTMLTemplateElement | null;
-let loaderData = dataEl ? JSON.parse(dataEl.textContent || "{}") : {};
-const syncEl = document.getElementById("__FURIN_SYNC__");
-const syncConfig = syncEl ? JSON.parse(syncEl.textContent || "{}") : {};
-const syncPath = typeof syncConfig.path === "string" ? syncConfig.path : undefined;
-const syncUrl = typeof syncConfig.url === "string" ? syncConfig.url : undefined;
-const headEl = document.getElementById("__FURIN_HEAD__");
-const routeStylesEl = document.getElementById("__FURIN_STYLES__");
-const head = headEl ? JSON.parse(headEl.textContent || "{}") : {};
-const entryEl = document.querySelector("script[data-furin-entry][src]") as HTMLScriptElement | null;
-const frameworkModules = Array.from(
-  document.querySelectorAll("script[data-furin-framework-module][src]")
-).map((script) => script.getAttribute("src") ?? "").filter(Boolean);
-const buildId = document.querySelector('meta[name="furin-build-id"]')?.getAttribute("content") ?? undefined;
-const faviconHref = document.querySelector('link[rel="icon"]')?.getAttribute("href") ?? undefined;
-const documentState: DocumentState = {
-  assets: {
-    buildId,
-    entryModule: entryEl?.getAttribute("src") ?? undefined,
-    extensionErrorFilterScript: document.querySelector("[data-furin-extension-error-filter]")?.textContent ?? undefined,
-    faviconHref,
-    frameworkModules,
-    routeStyles: routeStylesEl ? JSON.parse(routeStylesEl.textContent || "{}") : undefined,
-    staticMode: document.querySelector('meta[name="furin-mode"][content="static"]') !== null,
-    stylesheets: Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
-      .map((link) => link.getAttribute("href") ?? "")
-      .filter(Boolean),
-  },
-  dataJson: dataEl?.textContent ?? undefined,
-  head,
-  nonce: entryEl?.nonce || undefined,
-  routeFrames: frameTemplate?.hasAttribute("data-furin-document-state")
-    ? (frameTemplate.content.textContent ?? "")
-    : undefined,
-  syncJson: syncEl?.textContent ?? undefined,
-};
-
-// ── Deferred data hydration ─────────────────────────────────────────────────
-// window.__FURIN_DEFERRED__ is injected by the server when a loader returns
-// defer(). It carries:
-//   - _chunks: raw CrossJSON chunks keyed by field name (from late <script> tags)
-// We deserialise each chunk with fromCrossJSON and create a Promise so <Await>
-// components receive a proper resolved Promise instead of the raw CrossJSON node.
-// Sync loader fields live exclusively in __FURIN_DATA__ (read above).
-interface FurinDeferredRegistry {
-  _chunks: Record<string, { a: 0 | 1; v: SerovalNode }>;
-  _deferredKeys: string[];
-  _resolvers: Record<string, {
-    promise: Promise<unknown>;
-    reject: (reason: unknown) => void;
-    resolve: (value: unknown) => void;
-  }>;
-  getPromise: (key: string) => Promise<unknown>;
-  reject: (key: string, chunk: SerovalNode) => void;
-  resolve: (key: string, chunk: SerovalNode) => void;
-}
-interface FurinRouteFrameStream {
-  stream: (initial: string) => ReadableStream<Uint8Array>;
-}
-const __deferred = (window as unknown as { __FURIN_DEFERRED__?: FurinDeferredRegistry })
-  .__FURIN_DEFERRED__;
-const deferredData: Record<string, Promise<unknown>> = {};
-if (__deferred && __deferred._chunks) {
-  // Patch resolve/reject so any chunks that arrive AFTER this entry has run
-  // settle immediately. The previous version stored late chunks in _chunks
-  // when no resolver was registered yet, but the drain loop below only runs
-  // ONCE at hydrate time — so any chunk landing after the drain would stay
-  // orphaned and the corresponding Await would hang forever. Eagerly creating
-  // the resolver via getPromise() fixes the race.
-  __deferred.resolve = (key: string, chunk: SerovalNode) => {
-    __deferred.getPromise(key);
-    __deferred._resolvers[key].resolve(fromCrossJSON(chunk, {}));
-  };
-  __deferred.reject = (key: string, chunk: SerovalNode) => {
-    __deferred.getPromise(key);
-    __deferred._resolvers[key].reject(fromCrossJSON(chunk, {}));
-  };
-    for (const key of Object.keys(__deferred._chunks)) {
-      const entry = __deferred._chunks[key] as { a: 0 | 1; v: SerovalNode };
-      const p = __deferred.getPromise(key) as Promise<unknown>;
-      const resolver = __deferred._resolvers[key];
-      const value = fromCrossJSON(entry.v, {});
-      if (entry.a === 0) {
-        resolver.resolve(value);
-      } else {
-        resolver.reject(value);
-      }
-      deferredData[key] = p;
-    }
-    for (const key of __deferred._deferredKeys ?? []) {
-      if (!(key in deferredData)) {
-        deferredData[key] = __deferred.getPromise(key) as Promise<unknown>;
-      }
-    }
-    // Keys that have a resolver (getPromise was called by <Await>) but no
-    // chunk yet (the late <script> hasn't arrived) still need a Promise entry
-    // so the hydration data record is complete.
-    for (const key of Object.keys(__deferred._resolvers ?? {})) {
-      if (!(key in deferredData)) {
-        deferredData[key] = __deferred.getPromise(key) as Promise<unknown>;
-      }
-    }
-  }
-// Eagerly load only the current page module for initial hydration.
-// All other pages are loaded on demand when the user navigates to them.
-// Wrapped in an async IIFE to avoid top-level await, which causes Bun's HTML
-// bundler to misidentify which chunk to reference as the entry in index.html.
-(async () => {
-  if (frameTemplate) {
-    const payload = frameTemplate.content.textContent || "";
-    const routeFrameStream = (window as unknown as { __FURIN_ROUTE_FRAME_STREAM__?: FurinRouteFrameStream })
-      .__FURIN_ROUTE_FRAME_STREAM__;
-    const parsed = await parseDeferredNdjson(
-      routeFrameStream ? routeFrameStream.stream(payload) : new Blob([payload]).stream(),
-      undefined
-    );
-    loaderData = { ...parsed.syncData, ...parsed.deferredPromises };
-  }
-  let app;
-  const failure = findRouteFailure(loaderData);
-  if (_match) {
-    const _mod = await _match.load();
-    const match = {
-      ..._match,
-      component: _mod.default.component,
-      pageRoute: _mod.default._route,
-      segmentBoundaries: _mod.segmentBoundaries ?? _match.segmentBoundaries,
-    };
-
-    app = createElement(RouterProvider, {
-      routes,
-      root,
-      initialMatch: match,
-      initialData: { ...loaderData, ...deferredData },
-      initialDigest: failure?.status === "error" ? failure.error.digest : undefined,${routerProviderDefaults}
-    } as any);
-  } else if (failure?.status === "notFound") {
-    // Direct load to an unknown URL. The server sent the root not-found UI
-    // already rendered into the DOM. Mount RouterProvider with a null match
-    // so the provider boots into its not-found branch, hydrating that exact
-    // tree INSIDE a live RouterContext. Without this, Links in the 404 UI
-    // (e.g. the default screen's "Go Home" button) hit the useRouter()
-    // fallback that does a full window.location assignment — a jarring reload.
-    app = createElement(RouterProvider, {
-      routes,
-      root,
-      initialMatch: null,
-      initialData: loaderData,
-      initialDigest: undefined,${routerProviderDefaults}
-    } as any);
-  } else {
-    // A removed active route has no match in the new development manifest.
-    // Reload its document so the server can render the current 404 response.
-    if (import.meta.hot && (window as unknown as { __FURIN_ROOT__?: unknown }).__FURIN_ROOT__) {
-      window.location.reload();
-      return;
-    }
-    // No match and no 404 signal — either the client bundle is out of sync
-    // with the server (stale deploy) or the server returned something we
-    // don't know how to hydrate. Bail loudly; the page stays static.
-    log.error({ action: "hydrate_no_match", pathname });
-    if (import.meta.hot) throw new Error(\`[furin] No client route matches \${pathname}; the page stays static.\`);
-    return;
-  }
-  app = createElement(DocumentProvider, { value: documentState }, app);
-
-  if (import.meta.hot) {
-    // Dev mode — preserve root across HMR using a window global.
-    // window is the only object that survives Bun's module re-evaluation.
-    // biome-ignore lint/suspicious/noExplicitAny: dev-only HMR global
-    const existingRoot = (window as any).__FURIN_ROOT__;
-    const hmrWindow = window as unknown as {
-      __FURIN_HMR_UPDATE__?: (
-        sourcePath: string,
-        component: (props: never) => ReactNode,
-        dataChanged: boolean
-      ) => Promise<void>;
-    };
-    hmrWindow.__FURIN_HMR_UPDATE__ = async (sourcePath, component, dataChanged) => {
-      const commitComponent = () => {
-        const componentKeySuffix = ":" + sourcePath;
-        for (const key of hotComponentRegistry.keys()) {
-          if (key.endsWith(componentKeySuffix)) {
-            updateHotComponent(hotComponentRegistry, key, component);
-          }
-        }
-      };
-      const refresh = (window as unknown as {
-        __FURIN_HMR_REFRESH__?: (
-          beforeCommit: (() => void) | undefined,
-          dataChanged: boolean
-        ) => Promise<void>;
-      }).__FURIN_HMR_REFRESH__;
-      if (refresh) {
-        await refresh(commitComponent, dataChanged);
-        return;
-      }
-      window.location.reload();
-    };
-    if (existingRoot) {
-      // The initialData embedded in the DOM is stale (from the original SSR).
-      // Prepare fresh loader data, then publish it with the new module in the
-      // same React commit. If the router effect is not installed yet, reconcile
-      // the module directly; this branch only occurs during initial boot.
-      const hmrRefresh = (window as unknown as {
-        __FURIN_HMR_REFRESH__?: (
-          beforeCommit: (() => void) | undefined,
-          dataChanged: boolean
-        ) => Promise<void>;
-      }).__FURIN_HMR_REFRESH__;
-      if (hmrRefresh) {
-        await hmrRefresh(() => existingRoot.render(app), true);
-      } else {
-        existingRoot.render(app);
-      }
-    } else {
-      // First load — the root layout owns the server-rendered document.
-      const root = hydrateRoot(document, app);
-      // biome-ignore lint/suspicious/noExplicitAny: dev-only HMR global
-      (window as any).__FURIN_ROOT__ = root;
-    }
-  } else {
-    hydrateRoot(document, app);
-  }
-
-  log.info({ action: "hydrate_complete", pathname });
-})().catch((err: unknown) => {
-  log.error({ action: "hydrate_failed", pathname, error: String(err) });
-  if (import.meta.hot) console.error("[furin] Hydration failed:", err);
-  window.dispatchEvent(
-    new CustomEvent("furin:client-error", { detail: { error: err, phase: "hydrate" } })
-  );
+  ],
 });
 `;
 }

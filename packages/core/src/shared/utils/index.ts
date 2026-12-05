@@ -1,6 +1,11 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: polling helpers intentionally await each retry before the next attempt
 import type { RuntimeRoute } from "../../client/internal/runtime-types.ts";
 
+/** Normalizes Windows separators so path comparisons and generated specifiers are stable. */
+export function toPosixPath(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 export function collectRouteChainFromRoute(route: RuntimeRoute): RuntimeRoute[] {
   const chain: RuntimeRoute[] = [];
   let current: RuntimeRoute | undefined = route;

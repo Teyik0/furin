@@ -55,7 +55,7 @@ new Elysia()
 
 ### Principal Secret
 
-Furin sends a hash of the principal to the browser (the `session` of identified reads, used to drop a previous user's cached data) and stores it in the journal's `principal_hash`. Without a secret this is plain SHA-256, so an email or sequential ID can be recovered by hashing guesses. Set `secret` to key it with HMAC-SHA256:
+Furin sends a hash of the principal to the browser (the `session` of identified reads, used to drop a previous user's cached data) and stores it in the journal's `principal_hash`. It also sends keyed tokens of each read's identity (see [Browser Catch-Up](#browser-catch-up)). Without a secret both are plain SHA-256, so an email, a sequential ID or a query scope can be recovered by hashing guesses. Set `secret` to key them with HMAC-SHA256:
 
 ```ts
 export const sync = {
@@ -67,7 +67,7 @@ export const sync = {
 
 - The secret must be at least 32 characters; shorter values throw at startup. Never prefix the variable with `FURIN_PUBLIC_`.
 - Use the same secret on every node. Browsers compare `session` values across responses, and a node with another secret looks like a different user and clears that browser's queries.
-- Setting or rotating the secret is safe. Journal entries hashed with the previous value no longer match, so recovery takes the full-refresh path described in [Browser Catch-Up](#browser-catch-up), and browsers refetch their queries once.
+- Setting or rotating the secret is safe. Journal entries hashed with the previous value read as another principal's, and tokens served before the change no longer match, so browsers refetch their queries once (a full page load serves new tokens).
 - Production logs a warning once per adapter when `secret` is missing.
 
 Like `BETTER_AUTH_SECRET` or Auth.js's `AUTH_SECRET`, it is a server-only key that must match across instances. You can reuse your authentication library's secret, but a dedicated one can be rotated on its own.
@@ -169,7 +169,7 @@ Set `idempotent: false` for routes whose request or response cannot be replayed 
 .post("/uploads", { idempotent: false }, uploadFile)
 ```
 
-Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so other browsers refresh all their live reads rather than only the affected ones. Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects.
+Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so every browser, including the caller's other tabs, receives them as another principal's change (below). Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects. A public mutation under the plugin, such as `/login`, also needs `idempotent: false`: an idempotent mutation resolves `sync.principal` before its handler and fails for a signed-out caller. A signed-out GET is served normally but is not a live query.
 
 ## Identify Reads By URL
 
@@ -550,7 +550,7 @@ optimistic(cache) {
 }
 ```
 
-Furin does not normalize entities or execute relational live queries. Tags remain the lower-level mechanism for non-Eden reads and writes outside the mutation plugin. Shared public page caches only store a render after its discovered query dependencies were covered by its cache lease; the first dependency-discovery render may be served with `no-store`.
+Furin does not normalize entities or execute relational live queries. Tags remain the lower-level mechanism for non-Eden reads and writes outside the mutation plugin. Shared public page caches store a render on its first pass, indexed under the query dependencies it discovered; the store is rejected if one of those dependencies was invalidated while the render ran.
 
 ### Route Snapshot Targets
 
@@ -801,13 +801,20 @@ The standalone `sqliteSyncAdapter`, `postgresSyncAdapter` and `redisSyncAdapter`
 
 After a commit, the notifier wakes connected browsers with the latest cursor. The client then reads ordered pages from the `/_furin/sync/changes` recovery endpoint, invalidates prefetched routes, and refreshes the active route when affected.
 
-Built-in adapters return paginated changes attributable to the current principal. If recovery crosses another principal's changes, older entries without principal provenance, or a custom adapter without that provenance, Furin invalidates all cached queries and prefetched routes instead of exposing journal scopes. With `autoRefresh: true`, it also reloads the active route's loaders; with `autoRefresh: false`, they refresh on the next navigation or an explicit router refresh.
+An SSR document carries the journal cursor read before its loaders ran, so the first catch-up after a page load replays only the writes its snapshot may have missed. Without that cursor (an SSG or ISR page, which the build may render against another journal; a remote Sync; or a document rendered without loaders), the browser recovers from the start of the journal, which resets every live query once the journal is older than its retention.
+
+Built-in adapters return the current principal's own changes as written. Another principal's change, an older entry without principal provenance, or any change of a custom adapter without that provenance never exposes its scopes:
+
+- Its query tags become keyed tokens (`HMAC(secret, tag)`). Every identified read (`x-furin-query`) carries the tokens of its own identity, so a browser refetches only the live queries, and refreshes only the loaders, whose tokens match. It learns nothing about identities it was never served.
+- Its page paths and plain cache tags become one root-layout invalidation: prefetched routes expire, and with `autoRefresh: true` the active route's loaders reload (with `autoRefresh: false`, on the next navigation or an explicit router refresh).
+
+A tab still sees when someone in its namespace writes, through the cursor. Give each tenant its own `namespace` when tenants must not observe each other's write activity.
 
 Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.
 
 The wake-up transport is best-effort. Correctness comes from the durable adapter journal and cursor catch-up, so a missed browser event or notifier outage delays discovery but does not lose committed changes.
 
-On Bun servers, sync, development diagnostics, and DevTools share one versioned `/_furin/events` WebSocket per page. The Vercel adapter streams sync notifications over Server-Sent Events through its HTTP handler. The browser reconnects when the event stream closes and catches up through the journal. Use the `furinSync` Eden plugin and the router rather than either internal endpoint.
+On Bun servers, sync, development diagnostics, and DevTools share one versioned `/_furin/events` WebSocket per page. The Vercel adapter streams sync notifications over Server-Sent Events through its HTTP handler. The browser reconnects when the event stream closes, with a jittered exponential backoff, and catches up through the journal. Each principal holds at most 10 event connections per server process (its 11th tab keeps retrying until one closes); production sets no other limit. Use the `furinSync` Eden plugin and the router rather than either internal endpoint.
 With [`sync: { remote }`](#separate-api), the browser reads notifications and changes from the API instead; development diagnostics and DevTools keep this app's own `/_furin/events` connection.
 
 ## Separate API
@@ -874,6 +881,8 @@ For a well-formed request, every endpoint resolves the principal with `sync.prin
 .use(furinSyncStream(sync, { origins: ["https://dashboard.example.com"] }))
 ```
 
+Mutations are cross-site requests too: `furinSync()` refuses them (see [CSRF](/docs/api-routes#cookie-authenticated-mutations-and-csrf)) unless the API lists the app's origin, `furinSync({ ...sync, csrf: { allowedOrigins: ["https://dashboard.example.com"] } })`. A same-origin proxy needs neither list.
+
 The proxy must relay the request's cookies and abort signal, return the API response with its headers (`x-furin-query`, `x-furin-queries`, `x-furin-sync-session`) and stream its body without buffering. Returning `fetch(...)`, as above, does all four. A live query's identity is the API route's pattern, reported by that header, so the proxy's `/api` prefix does not affect invalidation.
 
 ### Transports
@@ -934,6 +943,8 @@ const sync = {
 ```
 
 Use a direct PostgreSQL connection for the notifier's `LISTEN`; a transaction pooler may drop immediate notifications. Furin checks the durable cursor every 15 seconds to recover missed wake-ups. The adapter's SQL connection may use a pooler.
+
+Each journaled commit increments one row per namespace to allocate gap-free, ordered cursors, so commits in one namespace are serialized: a namespace sustains roughly one journaled commit per transaction round-trip. Split unrelated applications or tenants across namespaces when that ceiling matters. The journal keeps at least the last 1000 changes and is pruned in batches every 100 commits.
 
 ### Redis Notifier
 

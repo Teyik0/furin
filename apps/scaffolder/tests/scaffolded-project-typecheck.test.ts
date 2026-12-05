@@ -118,5 +118,20 @@ describe("generated projects", () => {
       expect(`${stdout}${stderr}`).toBe("");
       expect(exitCode).toBe(0);
     }, 60_000);
+
+    it(`passes its own tests in the untouched ${templateId} template in the ${routeStyle} style`, async () => {
+      const targetDir = await generateProject(templateId, routeStyle);
+      const child = Bun.spawn([process.execPath, "test"], {
+        cwd: targetDir,
+        stderr: "pipe",
+        stdout: "pipe",
+      });
+      const [exitCode, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      expect(exitCode, `${stdout}${stderr}`).toBe(0);
+    }, 60_000);
   }
 });

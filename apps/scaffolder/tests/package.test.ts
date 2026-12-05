@@ -68,6 +68,7 @@ test.skipIf(process.env.FURIN_SCAFFOLDER_RELEASE_SMOKE !== "1").each([
       await run(project, ["install"]);
       await run(project, ["run", "build"]);
       await run(project, ["run", "tscheck"]);
+      await run(project, ["run", "test"]);
       expect(await Bun.file(join(project, ".furin/build/bun/server")).exists()).toBe(true);
     } finally {
       await rm(root, { recursive: true, force: true });

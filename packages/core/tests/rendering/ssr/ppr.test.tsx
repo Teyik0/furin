@@ -1258,7 +1258,7 @@ describe.serial("partial prerendering", () => {
     expect(publicCalls).toBe(2);
   });
 
-  test("shared PPR query discovery stores an artifact on the next render", async () => {
+  test("shared PPR stores an artifact on its first render with the query tags it discovered", async () => {
     let reads = 0;
     const identity = { id: "catalog", scope: {}, session: "public" };
     const api = treaty(
@@ -1280,10 +1280,10 @@ describe.serial("partial prerendering", () => {
       await (await request()).text();
       await (await request()).text();
       await (await request()).text();
-      expect(reads).toBe(2);
+      expect(reads).toBe(1);
       await cache.invalidate({ kind: "tags", scope: "", tags: [queryTag(identity)] });
       await (await request()).text();
-      expect(reads).toBe(3);
+      expect(reads).toBe(2);
     } finally {
       clearPprRouteCache(instance);
       getAutoInvalidateRegistry(instance).unregisterPath("/account");

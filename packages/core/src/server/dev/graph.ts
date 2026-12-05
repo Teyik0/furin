@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import { currentInstance, type FurinInstance } from "../instance.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../lang-detect.ts";
 import type { RouteRenderer } from "../router/dispatch.ts";
@@ -67,7 +68,7 @@ type DevModuleImporter<Module> = (specifier: string) => Promise<Module>;
 const EVENT_LIMIT = 100;
 
 function normalizeModulePath(path: string): string {
-  return path.replaceAll("\\", "/");
+  return toPosixPath(path);
 }
 
 export function resolveDevSourceImports(

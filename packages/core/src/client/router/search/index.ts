@@ -126,10 +126,10 @@ export function useSearch<To extends SearchRouteTo, TSelected>(
       const pathname = pathnameFromLogicalHref(snapshot.currentHref);
       const searchDefaults = findSearchDefaultsForRouteTarget(pathname, snapshot.searchRoutes);
       const href = buildHref(pathname, merged, undefined, searchDefaults);
-      return snapshot.navigate(href, {
-        ...opts,
-        search: resolveTargetSearch(pathname, merged, snapshot.searchRoutes),
-      });
+      const target = resolveTargetSearch(pathname, merged, snapshot.searchRoutes) ?? merged;
+      // Shown at once, and read by the next update, while the navigation loads.
+      const settle = store.setPending(target);
+      return snapshot.navigate(href, { ...opts, search: target }).finally(settle);
     },
     [from, store]
   );

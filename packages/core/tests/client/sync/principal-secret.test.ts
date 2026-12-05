@@ -82,13 +82,15 @@ test("the journal stores the keyed hash and recovers the writer's own changes", 
   expect(await changes.json()).toMatchObject({ changes: [{ cursor: "1" }], reset: false });
 });
 
-test("journal rows hashed before the secret was configured fall back to a reset", async () => {
+test("journal rows hashed before the secret was configured are read as another principal's", async () => {
   const database = memoryDatabase();
   expect((await write(syncApp(database, undefined), "before")).status).toBe(200);
   const changes = await syncApp(database, SECRET).handle(
     new Request("http://localhost/_furin/sync/changes?after=0")
   );
-  expect(await changes.json()).toEqual({ changes: [], cursor: "1", hasMore: false, reset: true });
+  const page = await changes.json();
+  expect(page).toMatchObject({ cursor: "1", hasMore: false, reset: false });
+  expect(page.changes[0].tokens).toHaveLength(1);
 });
 
 test("rejects secrets shorter than 32 characters", () => {

@@ -9,6 +9,7 @@ import {
   type BrowserEventEnvelope,
 } from "../../shared/browser-events.ts";
 import { forbiddenDevelopmentRequest } from "../dev/request-security.ts";
+import { isRequestOrigin } from "../security/request-origin.ts";
 import type { FurinSyncOptions, RemoteSyncEndpoint } from "../sync/config.ts";
 import { createSyncConnectionLifetime, verifiedSyncPrincipal } from "../sync/connection.ts";
 import { prepareSyncRuntime } from "../sync/runtime.ts";
@@ -77,7 +78,7 @@ function forbiddenBrowserRequest(
     return forbiddenDevelopmentRequest(request, server ?? null);
   }
   const origin = request.headers.get("origin");
-  if (origin !== null && origin !== new URL(request.url).origin) {
+  if (origin !== null && !isRequestOrigin(request, origin)) {
     return new Response("Forbidden", { status: 403 });
   }
 }
@@ -117,9 +118,9 @@ export function createRemoteSyncClientPlugin({
 
 export function createBrowserEventsPlugin(options: BrowserEventsPluginOptions): AnyElysia {
   const connections = new Map<string, ConnectionState>();
-  const capacity = createConnectionCapacity();
-  const peers = new WeakMap<Request, BrowserEventPeer>();
   const { development, remote, sources = [], sync } = options;
+  const capacity = createConnectionCapacity(development);
+  const peers = new WeakMap<Request, BrowserEventPeer>();
   if (sync) {
     prepareSyncRuntime(sync, development);
   }

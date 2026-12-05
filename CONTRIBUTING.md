@@ -27,6 +27,7 @@ bun run fix        # Auto-fix lint issues
 The monorepo is structured as:
 
 - `packages/core/` — the Furin framework
+- `packages/electrobun/` — Electrobun desktop integration (`@teyik0/furin-electrobun`)
 - `apps/docs/` — documentation site
 - `apps/scaffolder/` — `bun create furin` CLI
 - `examples/` — example applications
@@ -41,6 +42,8 @@ bun run fix && bun run test && bun run tscheck
 
 Unverified pull requests will not be reviewed until the checks are green.
 
+Every pull request runs the `Vercel framework benchmark` CI job, which builds
+the benchmark fixtures locally and enforces budgets against the base revision.
 The live Vercel comparison deploys real fixtures, so it only runs on pull
 requests labelled `benchmark`. When the core suite gains or loses slow test
 files, refresh the shard balance from `packages/core`:

@@ -31,22 +31,22 @@ test("bootstrap credentials never pass through prior application hooks or wrappe
     }
     expect(bootstrap.status).toBe(303);
     expect(bootstrap.headers.get("location")).toBe(`${backend.origin}/`);
-    expect(new URL(backend.url).origin).not.toBe(backend.origin);
+    // Redeemed on the app origin, ahead of every application hook and wrapper.
+    expect(new URL(backend.url).origin).toBe(backend.origin);
     expect(new URL(backend.url).pathname).not.toContain(cookie.slice(cookie.indexOf("=") + 1));
     expect(hookPaths).toEqual([]);
     expect(wrapPaths).toEqual([]);
-    expect(bootstrap.headers.get("referrer-policy")).toBe("origin");
+    expect(bootstrap.headers.get("referrer-policy")).toBe("no-referrer");
     const navigation = {
       cookie,
-      referer: `${backend.bootstrapOrigin}/`,
-      "sec-fetch-site": "same-site",
+      "sec-fetch-site": "none",
       "sec-fetch-mode": "navigate",
       "sec-fetch-dest": "document",
     };
     const denied: { [key: string]: string }[] = [
       { cookie, referer: "http://127.0.0.1:1/page" },
       { cookie, "sec-fetch-site": "same-site" },
-      { ...navigation, referer: backend.url },
+      { ...navigation, "sec-fetch-site": "same-site", referer: "http://127.0.0.1:1/" },
     ];
     const responses = await Promise.all(
       denied.map((headers) => fetch(backend.origin, { headers }))
@@ -54,7 +54,6 @@ test("bootstrap credentials never pass through prior application hooks or wrappe
     for (const response of responses) {
       expect(response.status).toBe(403);
     }
-    expect((await fetch(`${backend.origin}/api`, { headers: navigation })).status).toBe(403);
     expect(hookPaths).toEqual([]);
     expect(wrapPaths).toEqual([]);
     expect(bodyCalls).toBe(0);
@@ -63,7 +62,6 @@ test("bootstrap credentials never pass through prior application hooks or wrappe
     expect(wrapPaths).toEqual(["/"]);
     expect(await (await fetch(backend.origin, { headers: navigation })).text()).toBe("app");
     expect((await fetch(backend.url, { redirect: "manual" })).status).toBe(410);
-    expect((await fetch(new URL("/", backend.url))).status).toBe(410);
     expect((await fetch(`${backend.origin}/`)).status).toBe(403);
   } finally {
     await backend.stop();
@@ -132,7 +130,7 @@ test("instance cookies coexist on loopback without authenticating another backen
   }
 });
 
-test("spent bootstrap remains bound while cleanup drains and both listeners close on shutdown", async () => {
+test("a quitting backend refuses bootstrap tokens and closes its listener", async () => {
   const data = await mkdtemp(join(tmpdir(), "furin-bootstrap-drain-"));
   const entered = Promise.withResolvers<void>();
   const cleanup = Promise.withResolvers<void>();
@@ -150,13 +148,14 @@ test("spent bootstrap remains bound while cleanup drains and both listeners clos
     "build"
   );
   try {
+    const fresh = backend.createWindowUrl("/");
     expect((await fetch(backend.url, { redirect: "manual" })).status).toBe(303);
     const stopped = backend.stop();
     await entered.promise;
-    expect((await fetch(backend.url, { redirect: "manual" })).status).toBe(410);
+    expect(() => backend.createWindowUrl("/")).toThrow("stopped");
     cleanup.resolve();
     await stopped;
-    await expect(fetch(backend.url)).rejects.toThrow();
+    await expect(fetch(fresh)).rejects.toThrow();
     await expect(fetch(backend.origin)).rejects.toThrow();
   } finally {
     cleanup.resolve();

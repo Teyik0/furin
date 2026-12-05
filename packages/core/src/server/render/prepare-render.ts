@@ -21,6 +21,7 @@ import {
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
 import { generateIndexHtml } from "./shell.ts";
@@ -165,6 +166,11 @@ export async function prepareRender(
   const assets = withRouteAssets(await resolveDocumentAssets(ctx), route.pattern);
 
   let { syncData } = loaderResult;
+  if (route.mode !== "ssr" && SYNC_CURSOR_KEY in syncData) {
+    // A cached document can be rendered by the build, against another Sync journal.
+    const { [SYNC_CURSOR_KEY]: _cursor, ...uncached } = syncData;
+    syncData = uncached;
+  }
   let headData: HeadOptions | undefined;
   let status = 200;
   let errorDigest: string | undefined;

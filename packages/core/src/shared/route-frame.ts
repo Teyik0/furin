@@ -31,8 +31,7 @@ export type RouteFrame =
   | { type: "defer-reject"; key: string; value: SerovalNode }
   | { type: "rsc-start"; id: string; kind: RscSourceKind }
   | { type: "rsc-chunk"; id: string; value: string }
-  | { type: "rsc-end"; id: string }
-  | { type: "rsc-error"; id: string; digest: string };
+  | { type: "rsc-end"; id: string };
 
 interface CollectedRscSource {
   bytes: Uint8Array;
@@ -419,8 +418,6 @@ export async function parseRouteFrameLines(
       sources.set(frame.id, restoreRscSource(source.kind, bytes));
       pending.delete(frame.id);
       tryResolveDeferredRscValues();
-    } else if (frame.type === "rsc-error") {
-      throw new Error(`[furin] RSC stream failed (${frame.digest})`);
     } else if (frame.type === "defer-resolve") {
       if (frame.queries && dataValue && typeof dataValue === "object") {
         const data = dataValue as { __furinQueries?: QuerySeed[] };

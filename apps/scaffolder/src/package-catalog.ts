@@ -3,7 +3,6 @@ import catalog from "./generated/package-catalog.json";
 export interface PackageCatalog {
   "@biomejs/biome": string;
   "@radix-ui/react-slot": string;
-  "@teyik0/furin": string;
   "@types/bun": string;
   "@types/react": string;
   "@types/react-dom": string;

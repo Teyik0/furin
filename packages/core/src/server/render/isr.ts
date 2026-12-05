@@ -1,4 +1,5 @@
 import type { Context } from "elysia";
+import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
 import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
@@ -9,9 +10,17 @@ import {
   setISRCacheIfGenerationUnchanged,
 } from "../cache/isr.ts";
 import type { ISRCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  pageCacheIdentityKey,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
+import { cacheTagHeader } from "../cache/purger.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
+import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
 import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance } from "../instance.ts";
@@ -52,6 +61,15 @@ function isrEtag(buildId: string | undefined, generatedAt: number): string | nul
   return buildId ? `"${buildId}:${generatedAt}"` : null;
 }
 
+/** `Cache-Tag` of an ISR document or navigation payload: its path and the tags its render read. */
+function isrCacheTag(request: ISRRequest, entry: ISRCacheEntry): string {
+  const { ctx, route } = request;
+  return cacheTagHeader(
+    physicalPath(currentInstance().prefix, resolvePath(route.pattern, ctx.params ?? {})),
+    entry.tags ?? route.tags ?? []
+  );
+}
+
 /**
  * Serves a document from an existing ISR cache entry, honouring ETag
  * conditional requests.
@@ -63,6 +81,7 @@ function serveISRDocumentHit(
 ): string | undefined {
   const { buildId, ctx, revalidate, route } = request;
   const etag = isrEtag(buildId, cached.generatedAt);
+  ctx.set.headers["cache-tag"] = isrCacheTag(request, cached);
   if (etag && ctx.request.headers.get("if-none-match") === etag) {
     ctx.set.status = 304;
     ctx.set.headers.etag = etag;
@@ -165,7 +184,11 @@ interface ISRCacheMissInput {
   sharedAvailable: boolean;
 }
 
-async function storeRenderedISR(input: ISRCacheMissInput, entry: ISRCacheEntry): Promise<boolean> {
+async function storeRenderedISR(
+  input: ISRCacheMissInput,
+  entry: ISRCacheEntry,
+  discoveredTags: readonly string[]
+): Promise<boolean> {
   if (input.pageCache !== undefined && input.pageCacheLease !== null && input.sharedAvailable) {
     try {
       return (
@@ -175,7 +198,7 @@ async function storeRenderedISR(input: ISRCacheMissInput, entry: ISRCacheEntry):
             payload: serializeISRPayload(entry),
             revalidate: input.revalidate,
           },
-          identity: input.pageCacheIdentity,
+          identity: withRenderedTags(input.pageCacheIdentity, discoveredTags),
           lease: input.pageCacheLease,
         })) === "stored"
       );
@@ -223,6 +246,12 @@ type ISRMissOutcome =
  * answer with an error document or the raw loader result.
  */
 async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
+  // In memory, `revalidateTag` reaches a render in flight only through the registry.
+  const pendingTagsOwner =
+    input.cacheGeneration === undefined ? undefined : `render:isr-pending:${crypto.randomUUID()}`;
+  if (pendingTagsOwner !== undefined) {
+    autoInvalidateRegistry.registerLoaderTags(input.cacheKey, input.route.tags, pendingTagsOwner);
+  }
   try {
     const renderStart = Date.now();
     const loaderResult = await (hasMixedLoaderModes(input.route)
@@ -263,18 +292,15 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
         route: input.route.pattern,
       },
     });
+    const discoveredTags = queryTagsFromData(syncData);
     const entry: ISRCacheEntry = {
       generatedAt,
       html,
       ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
       revalidate: input.revalidate,
+      tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
     };
-    const discoveredTags = queryTagsFromData(syncData);
-    const identityTags = new Set(input.pageCacheIdentity.tags);
-    const cacheStored =
-      input.pageCache !== undefined && discoveredTags.some((tag) => !identityTags.has(tag))
-        ? false
-        : await storeRenderedISR(input, entry);
+    const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
     if (cacheStored && input.pageCache === undefined) {
       autoInvalidateRegistry.registerLoaderTags(
         input.cacheKey,
@@ -284,6 +310,9 @@ async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutc
     }
     return { cacheStored, entry, headers, loaderResult, type: "rendered" };
   } finally {
+    if (pendingTagsOwner !== undefined) {
+      autoInvalidateRegistry.unregisterPath(input.cacheKey, pendingTagsOwner);
+    }
     await releaseISRRenderLocks(input);
   }
 }
@@ -339,6 +368,7 @@ function serveISRDocumentMiss(
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
   ctx.set.headers["cache-control"] =
     externalPrerender || outcome.cacheStored ? isrCacheControl(true, revalidate) : "no-store";
+  ctx.set.headers["cache-tag"] = isrCacheTag(request, outcome.entry);
   const etag = isrEtag(buildId, outcome.entry.generatedAt);
   if (etag) {
     ctx.set.headers.etag = etag;
@@ -389,7 +419,7 @@ export function handleISRData(
       });
       return {
         cacheControl: isrCacheControl(isFresh, request.revalidate),
-        headers: {},
+        headers: { "cache-tag": isrCacheTag(request, cached) },
         ndjson: cached.ndjson,
         type: "payload",
       };
@@ -401,7 +431,7 @@ export function handleISRData(
               request.externalPrerender || outcome.cacheStored
                 ? isrCacheControl(true, request.revalidate)
                 : undefined,
-            headers: outcome.headers,
+            headers: { ...outcome.headers, "cache-tag": isrCacheTag(request, outcome.entry) },
             ndjson: outcome.entry.ndjson,
             type: "payload",
           }
@@ -443,53 +473,66 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     return responder.hit(entry, isFresh);
   };
 
-  const lookup = await lookupISRCache(
-    pageCache,
-    pageCacheIdentity,
-    cacheKey,
-    externalPrerender,
-    revalidate
-  );
-  const { cached, sharedAvailable: initialSharedAvailable } = lookup;
-  if (cached !== undefined) {
-    return serveHit(cached);
-  }
-
-  let pageCacheLease: PageCacheLease | null = null;
-  let sharedAvailable = initialSharedAvailable;
-  if (pageCache !== undefined && sharedAvailable) {
-    const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
-    ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
-  }
-  if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
-    const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
-    const {
-      cached: concurrentCached,
-      lease: concurrentLease,
-      sharedAvailable: concurrentAvailable,
-    } = concurrent;
-    sharedAvailable = concurrentAvailable;
-    pageCacheLease = concurrentLease;
-    if (concurrentCached !== undefined) {
-      return serveHit(concurrentCached);
+  const renderMiss = async (initialSharedAvailable: boolean): Promise<T> => {
+    let pageCacheLease: PageCacheLease | null = null;
+    let sharedAvailable = initialSharedAvailable;
+    if (pageCache !== undefined && sharedAvailable) {
+      const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
+      ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
     }
+    if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
+      const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
+      const {
+        cached: concurrentCached,
+        lease: concurrentLease,
+        sharedAvailable: concurrentAvailable,
+      } = concurrent;
+      sharedAvailable = concurrentAvailable;
+      pageCacheLease = concurrentLease;
+      if (concurrentCached !== undefined) {
+        return serveHit(concurrentCached);
+      }
+    }
+    const cacheGeneration =
+      externalPrerender || pageCache !== undefined
+        ? undefined
+        : captureISRCacheGeneration(cacheKey);
+    const outcome = await renderISRCacheMiss({
+      buildId,
+      cacheGeneration,
+      cacheKey,
+      ctx: canonical.ctx,
+      externalPrerender,
+      pageCache,
+      pageCacheIdentity,
+      pageCacheLease,
+      revalidate,
+      root,
+      route,
+      searchRoutes,
+      sharedAvailable,
+    });
+    return responder.miss(outcome);
+  };
+  const lookupCache = () =>
+    lookupISRCache(pageCache, pageCacheIdentity, cacheKey, externalPrerender, revalidate);
+
+  const lookup = await lookupCache();
+  if (lookup.cached !== undefined) {
+    return serveHit(lookup.cached);
   }
-  const cacheGeneration =
-    externalPrerender || pageCache !== undefined ? undefined : captureISRCacheGeneration(cacheKey);
-  const outcome = await renderISRCacheMiss({
-    buildId,
-    cacheGeneration,
-    cacheKey,
-    ctx: canonical.ctx,
-    externalPrerender,
-    pageCache,
-    pageCacheIdentity,
-    pageCacheLease,
-    revalidate,
-    root,
-    route,
-    searchRoutes,
-    sharedAvailable,
-  });
-  return responder.miss(outcome);
+  if (externalPrerender) {
+    return renderMiss(lookup.sharedAvailable);
+  }
+  const renderKey = pageCacheIdentityKey(pageCacheIdentity);
+  const leader = runningRender(renderKey);
+  if (leader === undefined) {
+    return trackRender(renderKey, renderMiss(lookup.sharedAvailable));
+  }
+  // Another request of this process is rendering this page: serve what it stored.
+  await leader.catch(() => undefined);
+  const settled = await lookupCache();
+  return settled.cached === undefined
+    ? renderMiss(settled.sharedAvailable)
+    : serveHit(settled.cached);
 }

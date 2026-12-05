@@ -286,6 +286,46 @@ test("a public segment cache does not retain concurrent request GET data", async
   }
 });
 
+test("concurrent cold requests share one public segment load", async () => {
+  let publicLoads = 0;
+  const route = {
+    mode: "ssr",
+    path: "/shared-segment.tsx",
+    pattern: "/shared-segment",
+    routeChain: [],
+    page: {
+      mode: "isr",
+      revalidate: 3600,
+      loader: async () => {
+        publicLoads += 1;
+        await Bun.sleep(20);
+        return { title: "Public" };
+      },
+    },
+  } as unknown as ResolvedRoute;
+  const context = () =>
+    ({
+      request: new Request("http://localhost/shared-segment"),
+      path: "/shared-segment",
+      params: {},
+      query: {},
+      set: { headers: {} },
+    }) as unknown as Context;
+  try {
+    __setDevMode(false);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => runMixedLoaders(route, context()))
+    );
+    expect(publicLoads).toBe(1);
+    for (const result of results) {
+      expect(result.type === "data" && result.syncData.title).toBe("Public");
+    }
+  } finally {
+    __setDevMode(true);
+    clearMixedPublicCache();
+  }
+});
+
 test("PPR request GET dependencies and prop bindings stream before unrelated private fields settle", async () => {
   const fast = Promise.withResolvers<void>();
   const slow = Promise.withResolvers<string>();

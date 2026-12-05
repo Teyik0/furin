@@ -19,7 +19,7 @@ export interface TemplateBackedManifestFile {
   /** Destination path relative to project root, e.g. "package.json" */
   dest: string;
   kind: TemplateFileKind;
-  /** Path relative to templates/ dir, e.g. "simple/src/server.ts.ejs" */
+  /** Path relative to templates/ dir, e.g. "shared/src/server.ts.ejs" */
   src: string;
   /** Only generated for this routing style; generated for both when absent. */
   style?: RouteStyle;

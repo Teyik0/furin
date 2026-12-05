@@ -34,6 +34,11 @@ export interface ResolvedLayout {
 export interface ResolvedRoute {
   /** Layouts wrapping the page, shallow → deep, the root excluded. */
   layouts: ResolvedLayout[];
+  /**
+   * Public field names each routeChain loader may return, inferred by the
+   * production build (`null`: no finite key set). Absent in development.
+   */
+  loaderKeysByLoader?: (string[] | null)[];
   mode: "ssr" | "ssg" | "isr";
   page: RuntimePage;
   path: string;

@@ -4,10 +4,11 @@ import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import { toLogical } from "../../client/router/link-utils.ts";
 import type { HeadOptions } from "../../client.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
-import { isWithinPrefix } from "../../shared/prefix.ts";
+import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { containsRscSource, isRouteFrameLine } from "../../shared/route-frame.ts";
 import { failRouteMatches, loaderFailureIndex } from "../../shared/route-matches.ts";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
+import { cacheTagHeader } from "../cache/purger.ts";
 import {
   currentInstrumentationRequest,
   emitPayloadSerialized,
@@ -285,7 +286,12 @@ async function readSSGRouteData(
   }
   return {
     cacheControl: cacheStored ? navigationDataCacheControl(route) : undefined,
-    headers: {},
+    headers: {
+      "cache-tag": cacheTagHeader(
+        physicalPath(currentInstance().prefix, resolvePath(route.pattern, ctx.params ?? {})),
+        entry.tags ?? []
+      ),
+    },
     ndjson: entry.ndjson,
     type: "payload",
   };
@@ -328,9 +334,12 @@ function cachedRouteDataResponse(
   );
   if (payload.cacheControl === undefined) {
     headers.set("cache-control", "private, no-store");
+    headers.delete("cache-tag");
   } else {
     headers.set("cache-control", payload.cacheControl);
-    headers.set("cache-tag", new URL(requestUrl).pathname);
+    if (!headers.has("cache-tag")) {
+      headers.set("cache-tag", new URL(requestUrl).pathname);
+    }
   }
   return new Response(payload.ndjson, { headers });
 }
@@ -454,7 +463,10 @@ async function handleSSGRequest(
   if (etag) {
     ctx.set.headers.etag = etag;
   }
-  ctx.set.headers["cache-tag"] = resolvedPath;
+  ctx.set.headers["cache-tag"] = cacheTagHeader(
+    physicalPath(currentInstance().prefix, resolvedPath),
+    entry.tags ?? []
+  );
   return injectSyncRuntimeScript(entry.html);
 }
 

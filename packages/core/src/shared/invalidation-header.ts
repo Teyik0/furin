@@ -32,7 +32,16 @@ export function isInvalidatedPath(urlPath: string, path: string, type: "page" | 
   return urlPath === path || urlPath.startsWith(prefix);
 }
 
-/** Entries have already escaped their paths separately from the type marker. */
+/** Proxies reject responses whose headers outgrow a 4-8 KB buffer, after the mutation ran. */
+const MAX_INVALIDATION_HEADER_LENGTH = 2048;
+
+/**
+ * Entries have already escaped their paths separately from the type marker.
+ * Past the size bound the header invalidates everything (`/` as a layout).
+ */
 export function serializeInvalidationPaths(paths: readonly string[]): string {
-  return paths.join(",");
+  const serialized = paths.join(",");
+  return serialized.length > MAX_INVALIDATION_HEADER_LENGTH
+    ? encodeInvalidationEntry("/", "layout")
+    : serialized;
 }

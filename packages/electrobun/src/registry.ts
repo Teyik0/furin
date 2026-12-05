@@ -76,6 +76,7 @@ export function getDesktopState(app: object): DesktopState | undefined {
 export function activateDesktopApp(
   app: object,
   guard: DesktopGuard,
+  webBootstrap: NonNullable<DesktopEntry["webBootstrap"]>,
   mode: DesktopMode
 ): Promise<() => void> {
   const state = roots.get(app);
@@ -85,6 +86,7 @@ export function activateDesktopApp(
     );
   }
   state.guard = guard;
+  state.webBootstrap = webBootstrap;
   return state.validate(mode);
 }
 

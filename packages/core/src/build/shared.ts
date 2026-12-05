@@ -3,6 +3,7 @@ import { dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type BuildRouteInput, routeBuildInfo } from "./route-metadata.ts";
 import type { BuildRouteManifestEntry } from "./types";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 // import.meta.dir/path/url are inlined at bundle time to the OUTPUT file's
 // location — so relative paths break when bundled. import.meta.resolve() is a
@@ -17,9 +18,8 @@ export function ensureDir(path: string): void {
   }
 }
 
-export function toPosixPath(path: string): string {
-  return path.replace(/\\/g, "/");
-}
+// biome-ignore lint/performance/noBarrelFile: keeps the build modules' existing import path
+export { toPosixPath } from "../shared/utils/index.ts";
 
 /** Writes a Bun build metafile (`furin build --analyze`) and logs where it went. */
 export function writeBuildMetafile(path: string, metafile: Bun.BuildMetafile, label: string): void {

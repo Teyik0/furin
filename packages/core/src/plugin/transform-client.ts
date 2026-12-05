@@ -1,7 +1,11 @@
 import { detectLangFromPath } from "../server/lang-detect.ts";
 import { pruneOrphanedCode } from "./dead-code-elimination.ts";
 import { createHmrDataSignature } from "./hmr-data-signature.ts";
-import { collectClientHookSignature, unusedIdentifier } from "./hmr-hook-signature.ts";
+import {
+  collectClientHookSignature,
+  IMPORTED_HOOK_MARKER,
+  unusedIdentifier,
+} from "./hmr-hook-signature.ts";
 import { parseModule } from "./module-transform.ts";
 import {
   analyzeRouteChains,
@@ -27,7 +31,15 @@ export function getHmrDataSignature(code: string, filename: string): string {
   return createHmrDataSignature(code, program, chains.serverStages, filename);
 }
 
-export function transformForClient(code: string, filename: string): TransformResult {
+/**
+ * `dev` also installs the HMR boundary of route modules; a production `build`
+ * would only ship it dead, after fingerprinting the route's server imports.
+ */
+export function transformForClient(
+  code: string,
+  filename: string,
+  mode: "dev" | "build"
+): TransformResult {
   const lang = detectLangFromPath(filename);
   if (lang === "dts") {
     return { code, removedServerCode: false };
@@ -42,14 +54,16 @@ export function transformForClient(code: string, filename: string): TransformRes
   const routeBindings = collectDefineRouteBindings(program);
   assertCompleteRouteChains(program, routeBindings, filename);
   const chains = analyzeRouteChains(program, routeBindings);
-  const stripped: StrippedCode = { configBindings: new Set(), retained: new Set() };
+  const stripped: StrippedCode = { retained: new Set() };
   const removedRouteCode = removeChainedServerCalls(module, routeBindings, chains, stripped);
   const removedServerCode = clientModules || isomorphic || removedRouteCode;
   if (removedServerCode) {
-    pruneOrphanedCode(module, stripped.configBindings, stripped.retained);
+    pruneOrphanedCode(module, stripped.retained, "drop");
   }
   let hookSignature =
-    routeBindings.size > 0 ? collectClientHookSignature(code, program, chains.component) : null;
+    mode === "dev" && routeBindings.size > 0
+      ? collectClientHookSignature(code, program, chains.component)
+      : null;
   if (hookSignature && typeof hookSignature === "object" && !Array.isArray(hookSignature)) {
     const createElementBinding = unusedIdentifier(program, "__furinCreateElement");
     // On the first line: an added line would shift every stack frame of the module.
@@ -63,13 +77,30 @@ export function transformForClient(code: string, filename: string): TransformRes
   }
   if (routeBindings.size > 0 && hookSignature !== null) {
     const hmrDataSignature = createHmrDataSignature(code, program, chains.serverStages, filename);
-    const signatureValue = Array.isArray(hookSignature)
+    const importedHooks =
+      Array.isArray(hookSignature) &&
+      hookSignature.some((hook) => hook.includes(IMPORTED_HOOK_MARKER));
+    let signatureValue = Array.isArray(hookSignature)
       ? JSON.stringify(hookSignature)
       : 'route.component[Symbol.for("furin.hmr.hook-signature")] ?? [String(route.component)]';
+    if (importedHooks) {
+      signatureValue += '.concat("imports#" + import.meta.hot.data.furinHookGeneration)';
+    }
     source.append(`
 if (import.meta.hot && route?.component) {
   const previousDataSignature = ${JSON.stringify(hmrDataSignature)};
-  const previousSourceSignature = ${JSON.stringify(Bun.hash(code).toString(16))};
+  const previousSourceSignature = ${JSON.stringify(Bun.hash(code).toString(16))};${
+    importedHooks
+      ? `
+  // Bun re-evaluates an unchanged route when one of its imports changes, maybe
+  // the hooks of an imported custom hook: remount, and keep that across edits.
+  import.meta.hot.data.furinHookGeneration ??= 0;
+  if (import.meta.hot.data.furinSourceSignature === previousSourceSignature) {
+    import.meta.hot.data.furinHookGeneration += 1;
+  }
+  import.meta.hot.data.furinSourceSignature = previousSourceSignature;`
+      : ""
+  }
   Object.defineProperty(route, Symbol.for(${JSON.stringify(HMR_SOURCE_SIGNATURE)}), {
     configurable: true,
     value: previousSourceSignature,

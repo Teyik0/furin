@@ -119,13 +119,9 @@ export function HeadContent(): ReactNode {
         </script>
       ))}
       {state.head?.styles?.map(({ children, type }) => (
-        <style
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: HeadOptions styles are an explicit raw HTML API.
-          dangerouslySetInnerHTML={{ __html: children }}
-          key={descriptorKey({ children, type })}
-          nonce={state.nonce}
-          type={type}
-        />
+        <style key={descriptorKey({ children, type })} nonce={state.nonce} type={type}>
+          {children}
+        </style>
       ))}
     </>
   );
