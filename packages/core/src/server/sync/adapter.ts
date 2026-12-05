@@ -62,7 +62,8 @@ export interface SyncAdapter {
   abortMutation: (lease: MutationLease) => Promise<void>;
   /**
    * Journals invalidations no mutation lease owns (`invalidateSync()`, `idempotent: false`
-   * routes) and returns their cursor. Without explicit provenance, readers reset.
+   * routes) and returns their cursor. Without explicit provenance, every reader receives them
+   * as another principal's change: query tags as tokens, other targets as a root-layout refresh.
    */
   appendInvalidations: (
     invalidations: readonly SyncInvalidation[],
