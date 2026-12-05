@@ -23,8 +23,9 @@ export default {
       },
       {
         // Eden callbacks run in declaration order; Vercel fallbacks update shared
-        // prerender specs in route order. Parallel execution would change semantics.
-        files: ["src/client/sync.ts", "src/adapter/vercel.ts"],
+        // prerender specs in route order; config plugins register in declaration
+        // order. Parallel execution would change semantics.
+        files: ["src/client/sync.ts", "src/adapter/vercel.ts", "src/server/dev/runtime.ts"],
         rules: ["react-doctor/async-await-in-loop"],
       },
       {

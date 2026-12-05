@@ -305,9 +305,12 @@ jobs:
           typebox_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog.typebox)' "$GITHUB_WORKSPACE/package.json")"
           react_types_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog["@types/react"])' "$GITHUB_WORKSPACE/package.json")"
           react_dom_types_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog["@types/react-dom"])' "$GITHUB_WORKSPACE/package.json")"
+          # An optional peer of Furin: the app that uses the Vercel adapter installs it.
+          vercel_functions_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.peerDependencies["@vercel/functions"])' "$GITHUB_WORKSPACE/packages/core/package.json")"
           cd apps/furin
           bun pm pkg set \
             "dependencies.@teyik0/furin=$FURIN_HEAD_TARBALL" \
+            "dependencies.@vercel/functions=$vercel_functions_version" \
             "dependencies.elysia=$elysia_version" \
             "dependencies.evlog=$evlog_version" \
             "dependencies.exact-mirror=$exact_mirror_version" \
@@ -354,9 +357,12 @@ jobs:
           react_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog.react)' "$RUNNER_TEMP/furin-benchmark-base/package.json")"
           react_types_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog["@types/react"])' "$RUNNER_TEMP/furin-benchmark-base/package.json")"
           react_dom_types_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.catalog["@types/react-dom"])' "$RUNNER_TEMP/furin-benchmark-base/package.json")"
+          # A dependency of Furin before it became an optional peer.
+          vercel_functions_version="$(bun -e 'const pkg = await Bun.file(process.argv.at(-1)).json(); console.log(pkg.peerDependencies?.["@vercel/functions"] ?? pkg.dependencies["@vercel/functions"])' "$RUNNER_TEMP/furin-benchmark-base/packages/core/package.json")"
           cd apps/furin
           bun pm pkg set \
             "dependencies.@teyik0/furin=$furin_tarball" \
+            "dependencies.@vercel/functions=$vercel_functions_version" \
             "dependencies.elysia=$base_elysia_version" \
             "dependencies.react=$react_version" \
             "dependencies.react-dom=$react_version" \
