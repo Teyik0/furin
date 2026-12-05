@@ -1396,6 +1396,25 @@ describe.serial("partial prerendering", () => {
     expect(state.path).toBe("/account?view=alpha");
   });
 
+  test("a platform prerender encodes a comma of its path in the cache tag", async () => {
+    const route = defineRoute("/")
+      .config({ mode: "isr", revalidate: 60 })
+      .requestLoader(() => ({ user: "alice" }))
+      .loader(() => ({ catalog: 1 }))
+      .page(({ catalog }) => <main>{catalog}</main>);
+    const { app } = await mountProductionApp({
+      buildId: "build-1",
+      pages: [{ pattern: "/tags/rock,roll", requestKeys: ["user"], route }],
+      root: rootTerminal,
+    });
+
+    const response = await app.handle(
+      markExternalPrerenderRequest(new Request("http://localhost/tags/rock,roll"))
+    );
+
+    expect(response.headers.get("cache-tag")).toBe("/tags/rock%2Croll");
+  });
+
   test("external prerender bypasses shared and local PPR artifacts", async () => {
     let publicCalls = 0;
     const route = defineRoute("/")

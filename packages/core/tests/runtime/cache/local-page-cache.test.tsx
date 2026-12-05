@@ -142,6 +142,46 @@ test("concurrent cold ISR requests share one render", async () => {
   }
 });
 
+test("a request waits for a hung concurrent render no longer than the render lease", async () => {
+  const hung = Promise.withResolvers<{ value: string }>();
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60 })
+    .loader(() => {
+      loaderCalls += 1;
+      return loaderCalls === 1 ? hung.promise : { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const originalSetTimeout = globalThis.setTimeout;
+  const leaseTimers: (() => void)[] = [];
+  globalThis.setTimeout = ((callback: () => void, delay?: number) => {
+    if (delay === 30_000) {
+      leaseTimers.push(callback);
+    }
+    return originalSetTimeout(callback, delay);
+  }) as typeof setTimeout;
+  try {
+    const leader = app.handle(new Request("http://localhost/catalog"));
+    await Bun.sleep(10);
+    const follower = app.handle(new Request("http://localhost/catalog"));
+    await Bun.sleep(10);
+    for (const fire of leaseTimers) {
+      fire();
+    }
+    const settled = await Promise.race([
+      follower.then((response) => response.text()),
+      Bun.sleep(1000).then(() => "still waiting"),
+    ]);
+    expect(settled).toContain("rendered");
+    hung.resolve({ value: "late" });
+    await leader;
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    hung.resolve({ value: "late" });
+  }
+});
+
 test("concurrent cold SSG requests share one render", async () => {
   let loaderCalls = 0;
   const terminal = defineRoute("/terminal")

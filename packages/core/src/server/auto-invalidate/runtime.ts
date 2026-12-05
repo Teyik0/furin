@@ -41,10 +41,12 @@ export function appendPendingInvalidationHeader(set: Context["set"]): string[] {
 
   const headerName = "x-furin-revalidate";
   const existing = set.headers[headerName];
-  set.headers[headerName] =
+  // Entries escape their commas; the size bound applies to the whole header.
+  const entries =
     typeof existing === "string" && existing.length > 0
-      ? `${existing},${serializeInvalidationPaths(pending)}`
-      : serializeInvalidationPaths(pending);
+      ? new Set([...existing.split(","), ...pending])
+      : pending;
+  set.headers[headerName] = serializeInvalidationPaths([...entries]);
   return pending;
 }
 

@@ -24,10 +24,10 @@ const BREAKER_OPEN_MS = 5000;
 function guardPageCache(adapter: PageCacheAdapter): PageCacheAdapter {
   let failures = 0;
   let openUntil = 0;
-  const run = async <T>(operation: () => Promise<T>, onLate?: (value: T) => void): Promise<T> => {
-    if (failures >= BREAKER_THRESHOLD && Date.now() < openUntil) {
-      throw new Error("[furin] page cache skipped after repeated failures");
-    }
+  const bounded = async <T>(
+    operation: () => Promise<T>,
+    onLate?: (value: T) => void
+  ): Promise<T> => {
     const pending = operation();
     let timedOut = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -54,6 +54,10 @@ function guardPageCache(adapter: PageCacheAdapter): PageCacheAdapter {
       clearTimeout(timer);
     }
   };
+  const run = <T>(operation: () => Promise<T>, onLate?: (value: T) => void): Promise<T> =>
+    failures >= BREAKER_THRESHOLD && Date.now() < openUntil
+      ? Promise.reject(new Error("[furin] page cache skipped after repeated failures"))
+      : bounded(operation, onLate);
   return {
     acquire: (input) =>
       run(
@@ -68,7 +72,8 @@ function guardPageCache(adapter: PageCacheAdapter): PageCacheAdapter {
     commit: (input) => run(() => adapter.commit(input)),
     invalidate: (input) => adapter.invalidate(input),
     read: (identity) => run(() => adapter.read(identity)),
-    release: (input) => run(() => adapter.release(input)),
+    // A held lease blocks every replica's render until it expires: release even when open.
+    release: (input) => bounded(() => adapter.release(input)),
   };
 }
 

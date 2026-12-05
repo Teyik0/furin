@@ -131,3 +131,22 @@ test("a build script that never finishes fails the build instead of hanging it",
   await expect(run).rejects.toThrow("[furin] Hung script: timed out after 0.3s");
   expect(performance.now() - started).toBeLessThan(5000);
 });
+
+test("a build script killed from outside is not reported as a timeout", async () => {
+  const app = createTmpApp("cli-app");
+  tmpApps.push(app);
+  const { runBundleScript } = await import("../../../src/adapter/prerender.ts");
+  const run = runBundleScript(
+    () => 'process.kill(process.pid, "SIGKILL");',
+    app.path,
+    "[furin] Killed script",
+    {},
+    60_000
+  );
+  const error = await run.then(
+    () => undefined,
+    (reason: unknown) => reason
+  );
+  expect(String(error)).toContain("[furin] Killed script");
+  expect(String(error)).not.toContain("timed out");
+});

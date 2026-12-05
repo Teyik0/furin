@@ -505,10 +505,6 @@ function writeFunctionConfig(serverFunctionDir: string, regions: VercelRegion[] 
   );
 }
 
-/**
- * Vercel Build Output API v3 in `.vercel/output`: CDN assets, one Bun
- * Function, and Prerender Functions that own SSG, ISR and PPR caching.
- */
 /** `@vercel/functions` is an optional peer: only the Vercel handler imports it. */
 function assertVercelFunctionsInstalled(): void {
   try {
@@ -521,6 +517,10 @@ function assertVercelFunctionsInstalled(): void {
   }
 }
 
+/**
+ * Vercel Build Output API v3 in `.vercel/output`: CDN assets, one Bun
+ * Function, and Prerender Functions that own SSG, ISR and PPR caching.
+ */
 export function vercel(options: VercelAdapterOptions): FurinAdapter {
   assertRegions(options.regions);
   assertVercelFunctionsInstalled();
