@@ -1,0 +1,41 @@
+packages/core/src/server/prerender.ts
+  s_0c2519e102b880::t_8c372771d7d849 6-11,27,53,57-61
+packages/core/src/server/render/static-params.ts
+  s_0c2519e102b880::t_8c372771d7d849 10-11,177,180-201,205,212,215,241,250-266,272-274
+  s_0c2519e102b880::t_345d90f145e0ad 178,216,218-219,221,267-271
+  s_0c2519e102b880::t_f9009ed60f492f 179,275
+examples/weather/tests/sitemap.test.ts
+  s_0c2519e102b880::t_b129b019f819eb 2,7,13-18,23
+  s_0c2519e102b880::t_8ca1bc8db05507 1,3-6,8-12,19-22,24,26
+  s_0c2519e102b880::t_37f4d637b21862 25
+examples/weather/src/server.ts
+  s_0c2519e102b880::t_8490dd371b69cf 1,10-14,16-17,19-23
+  s_0c2519e102b880::t_b129b019f819eb 8-9,15,18,24
+packages/core/tests/runtime/plugin/known-page-paths.test.tsx
+  s_0c2519e102b880::t_3cfa58b7ea268c 1,104-108,113
+  s_0c2519e102b880::t_37f4d637b21862 141
+  s_0c2519e102b880::t_574469919a0d74 2-103,109-112,114-140,142-145
+packages/core/src/furin.ts
+  s_0c2519e102b880::t_576f77b22d690a 71-75
+packages/core/src/server/router/dispatch.ts
+  s_0c2519e102b880::t_576f77b22d690a 12,24,29,109-110,158-194,440-441
+apps/docs/src/content/docs/head-seo.mdx
+  s_0c2519e102b880::t_30bff847605b7d 102-132
+  s_0c2519e102b880::t_b129b019f819eb 133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1d12c4b69999fc4b49b5cb5b4d31d12b9cd048e4",
+  "prompts": {},
+  "sessions": {
+    "s_0c2519e102b880": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8061af03-47a9-4819-a10f-f526623a1924",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
