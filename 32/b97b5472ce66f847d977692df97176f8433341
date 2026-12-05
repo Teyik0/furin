@@ -1,0 +1,25 @@
+packages/core/src/server/dev/runtime.ts
+  s_89de0f8c94cdf7::t_6e5895990aaacc 226
+  s_89de0f8c94cdf7::t_71e6c005a7fa66 1,210,219-225,227-239,253-268,283-284
+  s_89de0f8c94cdf7::t_de2b7c3336a360 285-287,292-293,297,299
+packages/core/src/rsc/build/discover.ts
+  s_89de0f8c94cdf7::t_f4de0426f6e77d 153-172
+packages/core/tests/dev/hmr/dev-client-boundaries.integration.test.ts
+  s_89de0f8c94cdf7::t_b4dad7b9199df0 1-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "32b97b5472ce66f847d977692df97176f8433341",
+  "prompts": {},
+  "sessions": {
+    "s_89de0f8c94cdf7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81cd9a32-bb31-4766-9daa-f7632f51f957",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
