@@ -1,0 +1,31 @@
+examples/weather/tests/production-build.test.ts
+  s_006f42a1c7d47d::t_d15ec810739c7f 1-34
+examples/weather/tests/city-error.test.tsx
+  s_006f42a1c7d47d::t_02e2af9e62cb9e 1-36
+examples/weather/src/app/weather/[city]/page.tsx
+  s_006f42a1c7d47d::t_d235a60f9e2538 1,4,17,21-25,30-34
+examples/weather/tests/city-boundaries.test.ts
+  s_006f42a1c7d47d::t_436dfda8146b57 24
+  s_006f42a1c7d47d::t_ae7e2cdc3c25bd 1-6,8-10,14-16,18-23,25-29,31-35
+  s_006f42a1c7d47d::t_d15ec810739c7f 7,11-13,17,30
+examples/weather/package.json
+  s_006f42a1c7d47d::t_d15ec810739c7f 13
+examples/weather/src/components/city-boundaries.tsx
+  s_006f42a1c7d47d::t_d235a60f9e2538 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6acb218e7f2f9c849842e30c1800158209444c08",
+  "prompts": {},
+  "sessions": {
+    "s_006f42a1c7d47d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c2e6829-dcfa-411e-a399-a623ae0d5c52",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
