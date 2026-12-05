@@ -33,7 +33,7 @@ export interface RouteElementInput {
   page: { component: ElementType; pattern: string } | undefined;
   /** Client navigations only: renders in place of everything below the layout at `depth`. */
   pending?: { component: ElementType; depth: number } | undefined;
-  /** Passed to the rendered `error.tsx`. */
+  /** Passed to the rendered `.error()` component. */
   reset: () => void;
   /** The root directory's own conventions, used when the root segment failed. */
   rootBoundary: RootBoundary | undefined;
@@ -50,6 +50,31 @@ function decodeRouteMatches(data: RuntimeData): RouteMatch[] {
         }
       : match
   );
+}
+
+function segmentProps(matches: readonly RouteMatch[], context: RuntimeData): RuntimeData[] {
+  const props: RuntimeData[] = [];
+  let inherited: RuntimeData = {};
+  for (const match of matches) {
+    if (match.status !== "success") {
+      break;
+    }
+    inherited = { ...inherited, ...match.loaderData };
+    props.push({ ...inherited, ...context });
+  }
+  return props;
+}
+
+/**
+ * What each layout that loaded receives, root first: its own loader data
+ * merged over its ancestors', plus `params`, `path` and `query`.
+ */
+export function routeSegmentProps(data: RuntimeData): RuntimeData[] {
+  return segmentProps(decodeRouteMatches(data), {
+    params: data.params,
+    path: data.path,
+    query: data.query,
+  });
 }
 
 /**
@@ -131,15 +156,7 @@ export function resolveRouteElement(input: RouteElementInput): ReactNode {
   const { boundaries, chain, data, page } = input;
   const matches = decodeRouteMatches(data);
   const context = { params: data.params, path: data.path, query: data.query };
-  const props: RuntimeData[] = [];
-  let inherited: RuntimeData = {};
-  for (const match of matches) {
-    if (match.status !== "success") {
-      break;
-    }
-    inherited = { ...inherited, ...match.loaderData };
-    props.push({ ...inherited, ...context });
-  }
+  const props = segmentProps(matches, context);
 
   const { pending } = input;
   const index = matches.findIndex((match) => match.status !== "success");

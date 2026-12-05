@@ -33,7 +33,7 @@ Browsers revalidate cached HTML, while a shared cache may use `s-maxage`. When `
 > [!WARNING]
 > In a multi-replica deployment, every replica must use `redisPageCache()` against the same Redis endpoint with one stable namespace. A replica with a local-only cache can repopulate the CDN with stale HTML after your purger cleared it.
 
-SSG and ISR responses also expose `Cache-Tag` with the concrete resolved path. This is metadata for an upstream cache; it does not make an arbitrary CDN purge itself.
+SSG and ISR documents and their navigation payloads also expose `Cache-Tag`: the physical request path (mount prefix included), then the route's `tags` and the query tags the render read through `.get.live()` or Sync, comma-separated, with commas inside a tag encoded as `%2C`. A CDN that indexes this header can be purged by path from `cachePurger` or by tag from `cacheTagPurger`. This is metadata for an upstream cache; it does not make an arbitrary CDN purge itself.
 
 ## ISR Lifecycle
 
@@ -104,7 +104,8 @@ if (redisUrl === undefined) {
   throw new Error("REDIS_URL is required in a multi-replica deployment");
 }
 
-const client = new RedisClient(redisUrl);
+// Fail fast while Redis is unreachable instead of queueing commands.
+const client = new RedisClient(redisUrl, { connectionTimeout: 1000, enableOfflineQueue: false });
 const pageCache = redisPageCache({
   client,
   namespace: "storefront:production",
@@ -115,7 +116,9 @@ new Elysia()
   .listen(3000);
 ```
 
-`RedisClient` connects lazily. The application owns it and should close it during graceful shutdown. Furin does not create a second Redis connection or close the supplied client.
+`RedisClient` connects lazily. The application owns it and should close it during graceful shutdown. Furin does not create a second Redis connection or close the supplied client. When a command fails on a disconnected client, Furin calls `client.connect()`, so the cache recovers once Redis is back even after the client used up its own reconnection attempts.
+
+Pass `enableOfflineQueue: false` and a short `connectionTimeout`: with Bun's defaults, a command issued while Redis is down waits in the offline queue through every reconnection attempt (about 30 seconds) before failing.
 
 Committed artifacts are retained for seven days by default. Set `retentionMs` on `redisPageCache()` to change that window. Furin expires entry keys, prunes expired path/tag index members, and keeps fencing metadata for an additional day so rolling deployments cannot revive stale renders.
 
@@ -130,7 +133,7 @@ new Elysia()
 
 Build IDs isolate rendered artifacts during rolling deployments, while invalidation versions deliberately span build IDs. An older replica therefore cannot publish a render that started before a mutation. Do not add the build ID to the Redis namespace; doing so would split invalidation state between releases.
 
-Redis coordinates both invalidation fencing and ISR regeneration leases. A cache outage degrades page rendering to a fresh `no-store` response rather than caching an uncoordinated result.
+Redis coordinates both invalidation fencing and ISR regeneration leases. A cache outage degrades page rendering to a fresh `no-store` response rather than caching an uncoordinated result. A request waits at most 250 ms for each read, lease, or write; after three consecutive failures, requests skip the cache for five seconds before trying again. `revalidatePath()` and `revalidateTag()` are not bounded: they wait for Redis and throw if it fails, so a mutation never reports an invalidation that did not happen.
 
 Furin uses Bun's native Redis client and Redis Lua scripts. Use Redis 7.2 or later. Bun's Redis client currently expects a direct Redis endpoint and does not support Redis Cluster or Sentinel discovery; a managed service can still be used through a compatible direct or proxy endpoint.
 
@@ -144,7 +147,7 @@ Furin uses Bun's native Redis client and Redis Lua scripts. Use Redis 7.2 or lat
 | `revalidateTag()` | Every artifact carrying one of the tags becomes invalid |
 | Rolling deployment | Artifacts remain build-specific; invalidation state remains shared |
 | Render finishes after invalidation | Its conditional commit is rejected, so stale HTML cannot be republished |
-| Redis read, write, or lease fails during rendering | Furin renders fresh and responds with `no-store` |
+| Redis read, write, or lease fails or takes over 250 ms during rendering | Furin renders fresh and responds with `no-store` |
 
 The adapter is the source of truth; Redis Pub/Sub is not required. Notifications alone would be insufficient because a disconnected or restarting replica could miss an invalidation.
 
@@ -215,6 +218,8 @@ Furin mutation helpers add a response header such as:
 ```text
 X-Furin-Revalidate: /blog/hello,/blog:layout
 ```
+
+When the list would exceed 2 KB (a tag covering hundreds of pages), the header becomes `/:layout`, which evicts every prefetched route: proxies with a 4-8 KB header buffer would otherwise reject the response after the mutation already ran.
 
 The generated router observes same-page browser `fetch()` responses, evicts matching prefetch entries, and refreshes the active route when it is affected. `applyRevalidateHeader()` is exported from `@teyik0/furin/link` for a custom integration, but application code normally does not need to call it.
 

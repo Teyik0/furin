@@ -1,24 +1,20 @@
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CompileContext, CompileContextAdapter } from "../server/internal.ts";
 import type { ClientPreloadManifest } from "./preload-manifest.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
-// `src/furin.ts` (or `dist/furin.js`), so we strip two path segments to reach
-// the package root.
+// `src/furin.ts` (Bun runs the published sources), so we strip two path
+// segments to reach the package root.
 const _pkgRoot = dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin"))));
-const _pkgSrcDirRaw = existsSync(join(_pkgRoot, "src", "furin.ts"))
-  ? join(_pkgRoot, "src")
-  : join(_pkgRoot, "dist");
-// Normalize to forward slashes so endsWith checks and template paths work on Windows.
-const _pkgSrcDir = _pkgSrcDirRaw.replace(/\\/g, "/");
-const _ext = _pkgSrcDir.endsWith("/src") ? ".ts" : ".js";
-const INTERNAL_MODULE_PATH = `${_pkgSrcDir}/server/internal${_ext}`;
-const RUNTIME_ENV_MODULE_PATH = `${_pkgSrcDir}/server/runtime-env${_ext}`;
-const STATIC_EXPORT_MODULE_PATH = `${_pkgSrcDir}/server/static-export${_ext}`;
-const SERVER_ENTRY_MODULE_PATH = `${_pkgSrcDir}/server/server-entry${_ext}`;
+// Normalize to forward slashes so template paths work on Windows.
+const _pkgSrcDir = toPosixPath(join(_pkgRoot, "src"));
+const INTERNAL_MODULE_PATH = `${_pkgSrcDir}/server/internal.ts`;
+const RUNTIME_ENV_MODULE_PATH = `${_pkgSrcDir}/server/runtime-env.ts`;
+const STATIC_EXPORT_MODULE_PATH = `${_pkgSrcDir}/server/static-export.ts`;
+const SERVER_ENTRY_MODULE_PATH = `${_pkgSrcDir}/server/server-entry.ts`;
 /** Sidecar holding the SSG documents the production bundle rendered at build time. */
 export const PRERENDER_SNAPSHOT_FILE = "furin-prerender.json";
 
@@ -39,7 +35,6 @@ export interface EntryAppContext {
   prefix?: string;
   /** Chunk URLs to modulepreload, produced by the client build. */
   preloadManifest?: ClientPreloadManifest;
-  rootConventions?: { errorPath?: string; notFoundPath?: string };
   rootPath: string;
   routeMetadata?: CompileContext["routeMetadata"];
   routes: Array<{ mode: "ssr" | "ssg" | "isr"; path: string; pattern: string }>;
@@ -66,8 +61,9 @@ export interface EntryTemplateOptions {
    */
   mode?: "app" | "boot" | "register" | "static";
   /**
-   * Seed each context's SSG cache from the build-time prerender snapshot,
-   * a JSON sidecar next to the emitted bundle.
+   * Seed each context from the build-time prerender snapshot, a JSON sidecar
+   * next to the emitted bundle: its SSG cache, when Furin caches pages, and
+   * the `staticParams()` values the build resolved.
    */
   prerenderSnapshot: boolean;
   /**
@@ -92,32 +88,6 @@ export interface BuildEntryOptions {
   serverEntry?: string;
 }
 
-function collectConventionPaths(
-  rootConventions: EntryAppContext["rootConventions"],
-  routeMetadata: EntryAppContext["routeMetadata"]
-): string[] {
-  const paths: string[] = [];
-  if (rootConventions?.errorPath) {
-    paths.push(rootConventions.errorPath);
-  }
-  if (rootConventions?.notFoundPath) {
-    paths.push(rootConventions.notFoundPath);
-  }
-  if (routeMetadata) {
-    for (const meta of Object.values(routeMetadata)) {
-      for (const seg of meta.segmentBoundaries) {
-        if (seg.errorPath) {
-          paths.push(seg.errorPath);
-        }
-        if (seg.notFoundPath) {
-          paths.push(seg.notFoundPath);
-        }
-      }
-    }
-  }
-  return [...new Set(paths)];
-}
-
 /** Emits one app's module imports + `__setCompileContext({...})` call. */
 function buildAppContextBlock(
   app: EntryAppContext,
@@ -125,18 +95,13 @@ function buildAppContextBlock(
   prerenderSnapshot: boolean
 ): { contextLines: string[]; importLines: string[] } {
   const allModulePaths = [
-    ...new Set([
-      app.rootPath,
-      ...app.routes.map((r) => r.path),
-      ...(app.modulePaths ?? []),
-      ...collectConventionPaths(app.rootConventions, app.routeMetadata),
-    ]),
+    ...new Set([app.rootPath, ...app.routes.map((r) => r.path), ...(app.modulePaths ?? [])]),
   ];
   const importLines: string[] = [];
   const moduleEntries: string[] = [];
 
   for (let i = 0; i < allModulePaths.length; i++) {
-    const absPath = (allModulePaths[i] as string).replace(/\\/g, "/");
+    const absPath = toPosixPath(allModulePaths[i] as string);
     const varName = `${varPrefix}mod${i}`;
     importLines.push(`import * as ${varName} from ${JSON.stringify(absPath)};`);
     moduleEntries.push(`  ${JSON.stringify(absPath)}: ${varName},`);
@@ -150,19 +115,19 @@ function buildAppContextBlock(
 
   const routeEntries = app.routes.map(
     (r) =>
-      `    { pattern: ${JSON.stringify(r.pattern)}, path: ${JSON.stringify(r.path.replace(/\\/g, "/"))}, mode: ${JSON.stringify(r.mode)} },`
+      `    { pattern: ${JSON.stringify(r.pattern)}, path: ${JSON.stringify(toPosixPath(r.path))}, mode: ${JSON.stringify(r.mode)} },`
   );
 
-  const rootConventionsLine = app.rootConventions
-    ? `  rootConventions: ${JSON.stringify(app.rootConventions)},`
-    : "";
   const routeMetadataLine = app.routeMetadata
     ? `  routeMetadata: ${JSON.stringify(app.routeMetadata)},`
     : "";
   const adapterLine = app.adapter === undefined ? "" : `  adapter: ${JSON.stringify(app.adapter)},`;
-  const ssgCacheLine = prerenderSnapshot
-    ? `  ssgCache: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}],`
-    : "";
+  const snapshotLines = prerenderSnapshot
+    ? [
+        `  ssgCache: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}]?.ssg,`,
+        `  staticParams: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}]?.staticParams,`,
+      ]
+    : [];
   const preloadManifestLine = app.preloadManifest
     ? `  preloadManifest: ${JSON.stringify(app.preloadManifest)},`
     : "";
@@ -175,9 +140,8 @@ function buildAppContextBlock(
     `  clientLogging: ${JSON.stringify(app.clientLogging ?? false)},`,
     adapterLine,
     `  prefix: ${JSON.stringify(app.prefix ?? "")},`,
-    `  rootPath: ${JSON.stringify(app.rootPath.replace(/\\/g, "/"))},`,
+    `  rootPath: ${JSON.stringify(toPosixPath(app.rootPath))},`,
     app.nativeRoutes ? `  nativeRoutes: ${nativeRoutesVar},` : "",
-    rootConventionsLine,
     "  modules: {",
     ...moduleEntries,
     "  },",
@@ -185,7 +149,7 @@ function buildAppContextBlock(
     ...routeEntries,
     "  ],",
     routeMetadataLine,
-    ssgCacheLine,
+    ...snapshotLines,
     preloadManifestLine,
     templateHtmlLine,
     ...(app.extraContext ?? []),
@@ -240,7 +204,7 @@ export function buildEntrySource(options: EntryTemplateOptions): string {
     "",
     ...(serverEntry && mode === "boot"
       ? [
-          `const __serverModule = await import(${JSON.stringify(serverEntry.replace(/\\/g, "/"))});`,
+          `const __serverModule = await import(${JSON.stringify(toPosixPath(serverEntry))});`,
           "if (typeof __serverModule.startServer === \"function\") {",
           "  await __serverModule.startServer();",
           "} else {",
@@ -260,7 +224,7 @@ export function buildEntrySource(options: EntryTemplateOptions): string {
         ]
       : serverEntry && mode === "app"
         ? [
-            `const __serverModule = await loadServerEntry(() => import(${JSON.stringify(serverEntry.replace(/\\/g, "/"))}));`,
+            `const __serverModule = await loadServerEntry(() => import(${JSON.stringify(toPosixPath(serverEntry))}));`,
             "export const app = __serverModule.default;",
             "export const port = __serverModule.port;",
             "export const idleTimeout = __serverModule.idleTimeout;",

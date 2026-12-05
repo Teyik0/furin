@@ -12,6 +12,8 @@ import { collectSearchDefaults, type SearchParamsInput } from "../shared/search-
 interface RouteBuildInfo {
   documentMode: ResolvedRoute["mode"];
   documentRevalidate: number | undefined;
+  /** `false` when the page declares `config({ dynamicParams: false })`. */
+  dynamicParams: boolean;
   hasLayout: boolean;
   hasRequestLoader: boolean;
   hasStaticParams: boolean;
@@ -25,18 +27,25 @@ interface RouteBuildInfo {
 export interface BuildRoute
   extends Pick<
     ResolvedRoute,
-    "layouts" | "mode" | "path" | "pattern" | "requestKeys" | "requestKeysByLoader" | "tags"
+    | "layouts"
+    | "loaderKeysByLoader"
+    | "mode"
+    | "path"
+    | "pattern"
+    | "requestKeys"
+    | "requestKeysByLoader"
+    | "tags"
   > {
   build: RouteBuildInfo;
   routeChain: { layout: boolean; sourcePath?: string }[];
   segmentBoundaries: Pick<
     SegmentBoundary,
-    "depth" | "path" | "errorPath" | "fromRoute" | "notFoundPath" | "pendingPath"
+    "depth" | "path" | "errorPath" | "notFoundPath" | "pendingPath"
   >[];
 }
 
 export type BuildRouteInput = BuildRoute | ResolvedRoute;
-export type BuildRoot = Pick<RootLayout, "path" | "errorPath" | "notFoundPath"> & {
+export type BuildRoot = Pick<RootLayout, "path"> & {
   hasRequestLoader: boolean;
 };
 
@@ -58,6 +67,7 @@ export function routeBuildInfo(route: BuildRouteInput): RouteBuildInfo {
   return {
     documentMode: resolveDocumentMode({ ...route, routeChain: chain }),
     documentRevalidate: resolveDocumentRevalidate({ ...route, routeChain: chain }),
+    dynamicParams: route.page.dynamicParams !== false,
     hasLayout: chain.some((entry) => !!entry.layout),
     hasRequestLoader: chain.some((entry) => entry.requestLoader !== undefined),
     hasStaticParams:
@@ -74,6 +84,7 @@ export function buildRouteMetadata(route: ResolvedRoute): BuildRoute {
   return {
     build: routeBuildInfo(route),
     layouts: route.layouts,
+    loaderKeysByLoader: route.loaderKeysByLoader,
     mode: route.mode,
     path: route.path,
     pattern: route.pattern,
@@ -84,11 +95,10 @@ export function buildRouteMetadata(route: ResolvedRoute): BuildRoute {
       sourcePath: entry.sourcePath,
     })),
     segmentBoundaries: route.segmentBoundaries.map(
-      ({ depth, path, errorPath, fromRoute, notFoundPath, pendingPath }) => ({
+      ({ depth, path, errorPath, notFoundPath, pendingPath }) => ({
         depth,
         path,
         errorPath,
-        ...(fromRoute ? { fromRoute } : {}),
         notFoundPath,
         pendingPath,
       })

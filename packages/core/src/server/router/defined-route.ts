@@ -4,10 +4,12 @@ import type { ErrorComponent } from "../../shared/error.ts";
 import type { NotFoundComponent } from "../../shared/not-found.ts";
 import type { RemountDependency } from "../../shared/page-key.ts";
 import type { RoutePending } from "../../shared/pending.ts";
+import type { RootLayout } from "./types.ts";
 
 interface DefinedRouteTerminal {
   __type: "FURIN_ROUTE";
   component: (...args: never[]) => React.ReactNode;
+  dynamicParams?: boolean;
   elysia: object;
   errorComponent?: ErrorComponent;
   head?: (...args: never[]) => HeadOptions;
@@ -22,6 +24,7 @@ interface DefinedRouteTerminal {
   requestLoader?: (...args: never[]) => unknown;
   revalidate?: number;
   schemas?: { params?: unknown; query?: unknown };
+  staleTime?: number;
   staticParams?: (context: never) => Promise<readonly unknown[]> | readonly unknown[];
   tags?: readonly string[];
 }
@@ -52,6 +55,7 @@ export function adaptDefinedLayout(
   return {
     __type: "FURIN_ROUTE",
     errorComponent: route.errorComponent,
+    head: route.head as RuntimeRoute["head"],
     layout: component,
     loader: route.loader as RuntimeRoute["loader"],
     mode: route.mode,
@@ -63,6 +67,7 @@ export function adaptDefinedLayout(
     requestLoader: route.requestLoader as RuntimeRoute["requestLoader"],
     revalidate: route.revalidate,
     sourcePath,
+    staleTime: route.staleTime,
     staticParams: route.staticParams as RuntimeRoute["staticParams"],
     tags: copyTags(route.tags),
   };
@@ -83,6 +88,7 @@ export function adaptDefinedPage(route: DefinedRouteTerminal, parent: RuntimeRou
       requestLoader: route.requestLoader as RuntimeRoute["requestLoader"],
     },
     component,
+    dynamicParams: route.dynamicParams,
     errorComponent: route.errorComponent,
     head,
     loader: route.loader as RuntimePage["loader"],
@@ -93,4 +99,53 @@ export function adaptDefinedPage(route: DefinedRouteTerminal, parent: RuntimeRou
     staticParams: route.staticParams as RuntimePage["staticParams"],
     tags: copyTags(route.tags),
   };
+}
+
+/** The root layout from the root route file's `route` export. */
+export function adaptRootLayout(route: DefinedRouteTerminal, path: string): RootLayout {
+  const rootRoute = adaptDefinedLayout(route, undefined, path);
+  return {
+    error: rootRoute.errorComponent,
+    notFound: rootRoute.notFoundComponent,
+    path,
+    route: rootRoute,
+  };
+}
+
+export function invalidNestedLayoutError(layoutPath: string): Error {
+  return new Error(
+    `[furin] ${layoutPath}: a layout file must export \`route = defineRoute(id).config({ mode }).layout(({ children }) => ...)\`, with the file's id. For example, in board/route.tsx:
+  export const route = defineRoute("/board")
+    .config({ mode: "ssr" })
+    .layout(({ children }) => <section>{children}</section>);`
+  );
+}
+
+/** A layout wrapping a page: its file and the file's `route` export. */
+export interface RouteChainLayout {
+  path: string;
+  route: unknown;
+}
+
+/**
+ * The page with its route chain, `parent` → `layouts` (shallow → deep) → the
+ * page, from each file's `route` export. The one builder of route chains, for
+ * production, the page scan and development requests. `undefined` when `page`
+ * is not a `.page()` route.
+ */
+export function buildRouteChain(
+  parent: RuntimeRoute,
+  layouts: readonly RouteChainLayout[],
+  page: unknown
+): RuntimePage | undefined {
+  if (!isDefinedRouteTerminal(page) || typeof page.page !== "function") {
+    return;
+  }
+  const layoutParent = layouts.reduce((current, { path, route }) => {
+    if (!isDefinedRouteTerminal(route) || typeof route.layout !== "function") {
+      throw invalidNestedLayoutError(path);
+    }
+    return adaptDefinedLayout(route, current, path);
+  }, parent);
+  return adaptDefinedPage(page, layoutParent);
 }

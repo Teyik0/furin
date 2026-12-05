@@ -1,19 +1,129 @@
 import { readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { Node } from "yuku-parser";
 import { frameworkSourceModule } from "../adapter/runtime-build.ts";
+import { DEFAULT_PAGES_DIRS } from "../plugin/route-manifest.ts";
+import { importedName, localName, unwrapped } from "../plugin/module-bindings.ts";
+import { normalizePrefix } from "../server/instance.ts";
+import { detectLangFromPath } from "../server/lang-detect.ts";
 import type { FurinRegistration } from "../server/registrations.ts";
+import { parseSource } from "../shared/parser.ts";
+import { walkAST } from "../shared/utils/ast-walk.ts";
 import { toPosixPath } from "./shared.ts";
 
 const DISCOVERY_PROCESS = frameworkSourceModule("build/discover-mounts-process.ts");
 
+function isImportMetaDir(node: Node): boolean {
+  return (
+    node.type === "MemberExpression" &&
+    !node.computed &&
+    node.object.type === "MetaProperty" &&
+    node.object.meta.name === "import" &&
+    node.property.type === "Identifier" &&
+    (node.property.name === "dir" || node.property.name === "dirname")
+  );
+}
+
+/** A string literal, or a template whose only expression is `import.meta.dir`. */
+function literalString(node: Node | null, entryDir: string): string | undefined {
+  const value = unwrapped(node);
+  if (value?.type === "Literal") {
+    return typeof value.value === "string" ? value.value : undefined;
+  }
+  if (value?.type !== "TemplateLiteral") {
+    return;
+  }
+  let result = "";
+  for (const [index, quasi] of value.quasis.entries()) {
+    result += quasi.value.cooked ?? "";
+    const expression = value.expressions[index];
+    if (expression) {
+      if (!isImportMetaDir(expression)) {
+        return;
+      }
+      result += entryDir;
+    }
+  }
+  return result;
+}
+
+/** One `furin({ ... })` call's mount, when its pagesDir, prefix and style are literals. */
+function literalMount(call: Node, entryDir: string): FurinRegistration | undefined {
+  const options = call.type === "CallExpression" ? unwrapped(call.arguments[0]) : null;
+  if (options?.type !== "ObjectExpression") {
+    return;
+  }
+  const values = new Map<string, string | undefined>();
+  for (const property of options.properties) {
+    if (property.type !== "Property" || property.computed) {
+      return; // A spread can carry any option.
+    }
+    const key = property.key.type === "Identifier" ? property.key.name : undefined;
+    if (key === "pagesDir" || key === "prefix" || key === "style") {
+      values.set(key, literalString(property.value, entryDir));
+      if (values.get(key) === undefined) {
+        return;
+      }
+    }
+  }
+  const style = values.get("style");
+  if (style !== "nextjs" && style !== "tanstack") {
+    return;
+  }
+  return {
+    pagesDir: values.get("pagesDir") ?? DEFAULT_PAGES_DIRS[style],
+    prefix: normalizePrefix(values.get("prefix")),
+    style,
+  };
+}
+
 /**
- * The `furin()` mounts the server entry registers when evaluated. It runs in
- * a child process, so application code never loads into the build process.
+ * The entry's own `furin()` mounts read from its source, or `undefined` when
+ * one is not literal (or none is written there) and only evaluation can tell.
+ */
+function literalFurinMounts(serverEntry: string): FurinRegistration[] | undefined {
+  const { program } = parseSource(readFileSync(serverEntry, "utf8"), detectLangFromPath(serverEntry));
+  const furinNames = new Set<string>();
+  for (const statement of program.body) {
+    if (statement.type === "ImportDeclaration" && statement.source.value === "@teyik0/furin") {
+      for (const specifier of statement.specifiers) {
+        if (importedName(specifier) === "furin") {
+          furinNames.add(localName(specifier));
+        }
+      }
+    }
+  }
+  const calls: Node[] = [];
+  walkAST(program, (node) => {
+    if (
+      node.type === "CallExpression" &&
+      node.callee.type === "Identifier" &&
+      furinNames.has(node.callee.name)
+    ) {
+      calls.push(node);
+    }
+  });
+  const entryDir = dirname(serverEntry);
+  const mounts = calls.map((call) => literalMount(call, entryDir));
+  return mounts.length > 0 && mounts.every((mount) => mount !== undefined)
+    ? (mounts as FurinRegistration[])
+    : undefined;
+}
+
+/**
+ * The `furin()` mounts the server entry declares. Literal calls are read from
+ * its source, so typegen needs none of the app's runtime env; otherwise the
+ * entry is evaluated in a child process, so application code never loads
+ * into the build process.
  */
 export async function discoverFurinMounts(
   serverEntry: string,
   rootDir: string
 ): Promise<FurinRegistration[]> {
+  const literal = literalFurinMounts(serverEntry);
+  if (literal) {
+    return literal;
+  }
   const resultPath = join(rootDir, ".furin", "build", `mounts-${crypto.randomUUID()}.json`);
   const child = Bun.spawn([process.execPath, DISCOVERY_PROCESS, serverEntry, resultPath], {
     cwd: rootDir,

@@ -184,6 +184,12 @@ declare module "@teyik0/furin/routes" {
       parent: typeof import("./src/pages/docs/route").route;
       pathParams: {};
     };
+    "/docs/migrating": {
+      kind: "page";
+      pattern: "/docs/migrating";
+      parent: typeof import("./src/pages/docs/route").route;
+      pathParams: {};
+    };
     "/docs/multi-instance": {
       kind: "page";
       pattern: "/docs/multi-instance";
@@ -211,6 +217,12 @@ declare module "@teyik0/furin/routes" {
     "/docs/sync": {
       kind: "page";
       pattern: "/docs/sync";
+      parent: typeof import("./src/pages/docs/route").route;
+      pathParams: {};
+    };
+    "/docs/testing": {
+      kind: "page";
+      pattern: "/docs/testing";
       parent: typeof import("./src/pages/docs/route").route;
       pathParams: {};
     };
@@ -248,10 +260,12 @@ declare module "@teyik0/furin/routes" {
     "/docs/layouts": typeof import("./src/pages/docs/layouts").route;
     "/docs/link-navigation": typeof import("./src/pages/docs/link-navigation").route;
     "/docs/logging": typeof import("./src/pages/docs/logging").route;
+    "/docs/migrating": typeof import("./src/pages/docs/migrating").route;
     "/docs/multi-instance": typeof import("./src/pages/docs/multi-instance").route;
     "/docs/plugins": typeof import("./src/pages/docs/plugins").route;
     "/docs/rendering": typeof import("./src/pages/docs/rendering").route;
     "/docs/routing": typeof import("./src/pages/docs/routing").route;
     "/docs/sync": typeof import("./src/pages/docs/sync").route;
+    "/docs/testing": typeof import("./src/pages/docs/testing").route;
   }
 }

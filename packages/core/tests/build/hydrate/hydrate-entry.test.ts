@@ -1,9 +1,7 @@
 /**
- * Unit tests for generateHydrateEntry basePath behaviour.
- *
- * These are pure-function tests — no React, no DOM, no file I/O.
- * The function just returns a string, so assertions are simple
- * substring checks on the generated source code.
+ * Tests of the generated hydration entry: its imports, its client route table
+ * and its `import.meta.hot` wiring. The fixed hydration code it calls is
+ * covered by tests/client/hydration/hydrate-app.test.tsx.
  */
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +10,6 @@ import { buildClient } from "../../../src/build/client.ts";
 import { generateHydrateEntry } from "../../../src/build/hydrate.ts";
 import { scanPages } from "../../../src/server/router/discovery.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
-import { buildRouteMatcher } from "../../../src/server/router/patterns.ts";
 import { createTmpApp } from "../../support/app-fixtures.ts";
 import { runProcess } from "../../support/process.ts";
 
@@ -33,27 +30,8 @@ function makeRoute(pattern: string, filePath: string): ResolvedRoute {
 const ROUTES = [makeRoute("/", "/app/src/pages/index.tsx")];
 const ROOT = "/app/src/pages/root.tsx";
 
-function hydratePathname(code: string, pathname: string): string {
-  const declaration = code.match(/^const __furinBasePath = .*;$/m)?.[0] ?? "";
-  const expression = code.match(/^const pathname = (.*);$/m)?.[1];
-  const readPathname = new Function("window", `${declaration}\nreturn ${expression};`);
-  return readPathname({ location: { pathname } });
-}
-
-// Biome's useTopLevelRegex: hoist Slice 10 regexes so repeated test runs
-// don't reconstruct them inside the callback.
-const INITIAL_DIGEST_BOUND_RE = /initialDigest:\s*failure\?\.status === "error" \? failure\.error\.digest/;
-const LOADER_DIGEST_CHAIN_RE = /findRouteFailure\(loaderData\)/;
-const INITIAL_DIGEST_PROP_RE = /initialDigest:/;
-
-// ── B12: no basePath — generated code is unchanged ───────────────────────────
 
 describe("generateHydrateEntry", () => {
-  test("hydrates a catch-all route whose tail is empty without changing its pathname", () => {
-    const code = generateHydrateEntry([makeRoute("/docs/*", "/app/pages/docs/[...rest].tsx")], ROOT, "", false);
-    const path = hydratePathname(code, "/docs/");
-    expect(buildRouteMatcher([{ pattern: "/docs/*" }])(path)?.params).toEqual({ _splat: "" });
-  });
   test("generates valid source for quoted route filenames and patterns", () => {
     const code = generateHydrateEntry([
       { ...makeRoute('/say"hi', '/app/pages/say"hi.tsx'),
@@ -68,43 +46,12 @@ describe("generateHydrateEntry", () => {
     expect(code).toContain("loaderDeps: __furin_page_route.loaderDeps");
   });
 
-  test("hydrates the document owned by the root layout", () => {
+  test("imports the hydration runtime via package specifier so client links share one RouterContext", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-
-    expect(code).toContain("hydrateRoot(document, app)");
-    expect(code).not.toContain('document.getElementById("root")');
-    expect(code).not.toContain("createRoot(");
-  });
-
-  test("restores only the framework client entry from the document", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-
-    expect(code).toContain('document.querySelector("script[data-furin-entry][src]")');
-    expect(code).not.toContain('document.querySelector("script[type=module][src]")');
-  });
-
-  test("imports RouterProvider via package specifier so client links share one RouterContext", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain('import { RouterProvider } from "@teyik0/furin/link";');
-    expect(code).not.toContain("/packages/core/src/client/link.tsx");
-  });
-
-  test("B12: without basePath — uses window.location.pathname directly", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain("window.location.pathname");
-    expect(code).toContain('const __furinBasePath = "";');
-  });
-
-  test("B12b: without basePath — log drain endpoint is the bare path", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", true);
-    expect(code).toContain('endpoint: __furinBasePath + "/_furin/ingest"');
-    expect(code).toContain('const __furinBasePath = "";');
-  });
-
-  test("B12c: without basePath — RouterProvider has basePath: ''", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain('basePath: __furinBasePath');
-    expect(code).toContain('const __furinBasePath = "";');
+    expect(code).toContain('import { devHydration, hydrateApp } from "@teyik0/furin/client";');
+    expect(code).toContain("dev: import.meta.hot ? devHydration : undefined");
+    expect(code).toContain('import { hydrateRoot } from "react-dom/client";');
+    expect(code).not.toContain("/packages/core/src/client/");
   });
 
   test("emits query defaults into client route metadata", () => {
@@ -154,8 +101,7 @@ describe("generateHydrateEntry", () => {
     expect(code).not.toContain('from "evlog"');
     expect(code).not.toContain('from "evlog/http"');
     expect(code).not.toContain("initLogger(");
-    // log.* calls in the hydration body still need a binding — a no-op shim.
-    expect(code).toContain("const log = { error() {}, info() {} };");
+    expect(code).toContain("log: undefined,");
   });
 
   test("clientLogging on — injects evlog imports and initLogger", () => {
@@ -163,35 +109,10 @@ describe("generateHydrateEntry", () => {
     expect(code).toContain('import { initLogger, log } from "evlog";');
     expect(code).toContain('import { createHttpLogDrain } from "evlog/http";');
     expect(code).toContain("initLogger(");
-    expect(code).not.toContain("const log = { error() {}, info() {} };");
+    expect(code).toContain("log: log,");
   });
 
   // ── B13: with basePath — stripping logic injected ────────────────────────────
-
-  test("B13: with basePath='/furin' — code strips prefix before route matching", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false);
-    expect(code).toContain('const __furinBasePath = "/furin";');
-    expect(code).toContain('const b = __furinBasePath');
-    expect(code).toContain("startsWith(b)");
-    expect(code).toContain("p.slice(b.length)");
-  });
-
-  test("B13b: with basePath — falls back to '/' when pathname equals basePath exactly", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false);
-    // e.g. "window.location.pathname.slice(...) || '/'"
-    expect(code).toContain('|| "/"');
-  });
-
-  test("B13c: matches a trailing slash after stripping the base path", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false);
-    const path = hydratePathname(code, "/furin/docs/routing/");
-    expect(buildRouteMatcher([{ pattern: "/docs/routing" }])(path)).not.toBeNull();
-  });
-
-  test("B13d: without basePath — preserves the native route's trailing slash", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(hydratePathname(code, "/docs/routing/")).toBe("/docs/routing/");
-  });
 
   test("route regexes escape static regex metacharacters", () => {
     const code = generateHydrateEntry(
@@ -227,26 +148,19 @@ describe("generateHydrateEntry", () => {
     );
   });
 
-  test("B13c: with basePath — log drain endpoint is prefixed", () => {
+  test("with basePath — log drain endpoint is prefixed", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "/furin", true);
-    // endpoint should be basePath + "/_furin/ingest"
-    expect(code).toContain('"/furin"');
-    expect(code).toContain('"/_furin/ingest"');
+    expect(code).toContain('endpoint: "/furin/_furin/ingest"');
   });
 
-  // ── B14: basePath passed to RouterProvider ────────────────────────────────────
+  test("without basePath — log drain endpoint is the bare path", () => {
+    const code = generateHydrateEntry(ROUTES, ROOT, "", true);
+    expect(code).toContain('endpoint: "/_furin/ingest"');
+  });
 
-  test("B14: with basePath — RouterProvider receives basePath prop", () => {
+  test("hands the base path to the hydration runtime", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false);
-    expect(code).toContain('basePath: __furinBasePath');
-    expect(code).toContain('const __furinBasePath = "/furin";');
-  });
-
-  test("B14b: different basePath value is correctly injected", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/my-app", false);
-    expect(code).toContain('basePath: __furinBasePath');
-    expect(code).toContain('const __furinBasePath = "/my-app";');
-    expect(code).toContain("startsWith(b)");
+    expect(code).toContain('basePath: "/furin",');
   });
 
   test("client bundle keeps shared router contexts when a page imports Link", async () => {
@@ -309,9 +223,9 @@ describe("generateHydrateEntry", () => {
       }
       const bundleText = chunks.join("\n");
 
-      // Router, router store + search, two document contexts, and two initializers
-      // each for query and route snapshots, shared by Symbol.for across public bundles.
-      expect((bundleText.match(/createContext\(null\)/g) ?? []).length).toBe(9);
+      // Search and one document context, plus the Symbol.for-shared initializers
+      // for the router and router store (two each), query and route snapshots.
+      expect((bundleText.match(/createContext\(null\)/g) ?? []).length).toBe(8);
     } finally {
       rmSync(tmpRoot, { force: true, recursive: true });
     }
@@ -333,7 +247,6 @@ function makeRouteWithBoundaries(
   boundaries: Array<{
     depth: number;
     errorPath?: string;
-    fromRoute?: true;
     notFoundPath?: string;
     pendingPath?: string;
   }>
@@ -351,7 +264,6 @@ function makeRouteWithBoundaries(
       notFound: b.notFoundPath ? () => null : undefined,
       notFoundPath: b.notFoundPath,
       pendingPath: b.pendingPath,
-      ...(b.fromRoute ? { fromRoute: b.fromRoute } : {}),
       path: (b.errorPath ?? b.notFoundPath ?? filePath).split("/").slice(0, -1).join("/"),
     })),
   } as ResolvedRoute;
@@ -361,17 +273,15 @@ function makeRouteWithBoundaries(
 // of the hot path; declaring them at module scope also makes the intent (what
 // the hydrate output is expected to look like) clearer.
 const STATIC_BOUNDARY_IMPORT_RE = /import __furin_bnd_\d+ from/;
-const ERROR_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/error\.tsx"\)/;
-const NOT_FOUND_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/blog\/not-found\.tsx"\)/;
+const ERROR_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/layout\.tsx"\)/;
+const NOT_FOUND_LAZY_IMPORT_RE = /import\("\/app\/src\/pages\/blog\/layout\.tsx"\)/;
 const ERROR_BOUNDARY_DEPTH0_RE =
   /segmentBoundaries:\s*\[\s*\{\s*depth:\s*0,\s*error:\s*__furin_bnd_\d+/;
 const NOT_FOUND_BOUNDARY_DEPTH1_RE =
   /segmentBoundaries:\s*\[\s*\{\s*depth:\s*1,\s*notFound:\s*__furin_bnd_\d+/;
-const LOADING_BOUNDARY_RE =
-  /\{\s*depth:\s*1,\s*pending:\s*\{\s*component:\s*(__furin_bnd_\d+)\.default,\s*minMs:\s*\1\.pendingMinMs,\s*ms:\s*\1\.pendingMs\s*\}\s*\}/;
 const ROUTE_PENDING_BOUNDARY_RE = /\{\s*depth:\s*1,\s*pending:\s*__furin_bnd_\d+\.route\.pending\s*\}/;
 const ERROR_AND_NOT_FOUND_BOUNDARY_RE =
-  /\{\s*depth:\s*0,\s*error:\s*__furin_bnd_\d+\.default,\s*notFound:\s*__furin_bnd_\d+\.default\s*\}/;
+  /\{\s*depth:\s*0,\s*error:\s*(__furin_bnd_\d+)\.route\.errorComponent,\s*notFound:\s*\1\.route\.notFoundComponent\s*\}/;
 
 describe("generateHydrateEntry — boundary chain emission", () => {
   test("no segmentBoundaries → no `segmentBoundaries:` field in the emitted route", () => {
@@ -381,7 +291,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
   });
 
   test("route with error boundary at depth 0 → lazy import + segmentBoundaries field", () => {
-    const errorPath = "/app/src/pages/error.tsx";
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
     ];
@@ -397,14 +307,14 @@ describe("generateHydrateEntry — boundary chain emission", () => {
 
   test("a group boundary at root chain depth does not own the root fallback", () => {
     const route = makeRouteWithBoundaries("/page", "/app/src/pages/(outer)/page.tsx", [
-      { depth: 0, errorPath: "/app/src/pages/(outer)/error.tsx" },
+      { depth: 0, errorPath: "/app/src/pages/(outer)/layout.tsx" },
     ]);
     const code = generateHydrateEntry([route], ROOT, "", false);
     expect(code).toContain("isRoot: false");
   });
 
   test("route with notFound boundary at middle depth → lazy import + field", () => {
-    const notFoundPath = "/app/src/pages/blog/not-found.tsx";
+    const notFoundPath = "/app/src/pages/blog/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/blog/:slug", "/app/src/pages/blog/$slug.tsx", [
         { depth: 1, notFoundPath },
@@ -416,8 +326,8 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     expect(code).toMatch(NOT_FOUND_BOUNDARY_DEPTH1_RE);
   });
 
-  test("same convention file shared across two routes → emitted as lazy import once per route", () => {
-    const errorPath = "/app/src/pages/error.tsx";
+  test("a boundary shared by two routes → emitted as lazy import once per route", () => {
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
       makeRouteWithBoundaries("/about", "/app/src/pages/about.tsx", [{ depth: 0, errorPath }]),
@@ -425,77 +335,30 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     const code = generateHydrateEntry(routes, ROOT, "", false);
 
     expect(code).not.toMatch(STATIC_BOUNDARY_IMPORT_RE);
-    const lazyMatches = code.match(/import\("\/app\/src\/pages\/error\.tsx"\)/g);
+    const lazyMatches = code.match(/import\("\/app\/src\/pages\/layout\.tsx"\)/g);
     expect(lazyMatches?.length ?? 0).toBe(2);
   });
 
-  test("error + notFound at the same depth → both idents in one boundary entry", () => {
-    const errorPath = "/app/src/pages/error.tsx";
-    const notFoundPath = "/app/src/pages/not-found.tsx";
+  test("error + notFound declared by one route → one boundary entry reading both", () => {
+    const errorPath = "/app/src/pages/layout.tsx";
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [
-        { depth: 0, errorPath, notFoundPath },
+        { depth: 0, errorPath, notFoundPath: errorPath },
       ]),
     ];
     const code = generateHydrateEntry(routes, ROOT, "", false);
     expect(code).toMatch(ERROR_AND_NOT_FOUND_BOUNDARY_RE);
   });
 
-  test("a loading.tsx boundary → lazy import + pending from its exports", () => {
-    const pendingPath = "/app/src/pages/blog/loading.tsx";
-    const routes = [
-      makeRouteWithBoundaries("/blog/:slug", "/app/src/pages/blog/[slug]/page.tsx", [
-        { depth: 1, pendingPath },
-      ]),
-    ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
-    expect(code).toContain('import("/app/src/pages/blog/loading.tsx")');
-    expect(code).toMatch(LOADING_BOUNDARY_RE);
-  });
-
   test("a route's .pending() → pending read from its route export", () => {
     const pagePath = "/app/src/pages/blog/$slug.tsx";
     const routes = [
       makeRouteWithBoundaries("/blog/:slug", pagePath, [
-        { depth: 1, fromRoute: true, pendingPath: pagePath },
+        { depth: 1, pendingPath: pagePath },
       ]),
     ];
     const code = generateHydrateEntry(routes, ROOT, "", false);
     expect(code).toMatch(ROUTE_PENDING_BOUNDARY_RE);
-  });
-});
-
-// ── Slice 10 — Digest rehydration ─────────────────────────────────────────────
-//
-// The server embeds the failed route match (with its digest) in the initial HTML
-// whenever the loader or shell-render threw. The hydrate entry must forward
-// that id onto RouterProvider as `initialDigest`, which in turn passes it to
-// the root FurinErrorBoundary. That way, any client-side error that bubbles
-// up to the root safety-net displays the SAME digest the server already
-// logged — so a user-reported "Error ID: abc123" can be correlated with a
-// server log entry.
-
-describe("generateHydrateEntry — digest rehydration (Slice 10)", () => {
-  test("reads the failed route match off the parsed loader data", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    // The generated code must *extract* the digest from loaderData before
-    // passing it to RouterProvider. We tolerate minor formatting (optional
-    // chaining, intermediate vars) but the chain must be present somewhere.
-    expect(code).toMatch(LOADER_DIGEST_CHAIN_RE);
-  });
-
-  test("passes initialDigest prop onto RouterProvider", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    // The prop is emitted as `initialDigest:` in the RouterProvider props
-    // object literal (alongside routes, root, initialMatch, initialData).
-    expect(code).toMatch(INITIAL_DIGEST_PROP_RE);
-  });
-
-  test("the initialDigest value is DERIVED from loader data (not a hardcoded string)", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    // Guard against a regression where someone hardcodes `initialDigest: ""`
-    // or similar — the value must be a JS expression referencing loaderData.
-    expect(code).toMatch(INITIAL_DIGEST_BOUND_RE);
   });
 });
 
@@ -510,63 +373,10 @@ describe("generateHydrateEntry — HMR hardening", () => {
   test("keeps page and root component identities stable across hot updates", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "", false);
 
-    expect(code).toContain("updateHotComponent } from \"@teyik0/furin/client\";");
     expect(code).toContain('hotComponent("page:/app/src/pages/index.tsx"');
-    expect(code).toContain('hotComponent("root:/app/src/pages/root.tsx"');
-    expect(code).toContain("hmrWindow.__FURIN_HMR_UPDATE__");
-    expect(code).toContain("reconcileHotComponentRegistry(hotComponentRegistry, new Set(");
-  });
-
-  test("uses window.__FURIN_ROOT__ as the HMR root persistence mechanism", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain("(window as any).__FURIN_ROOT__");
-  });
-
-  test("reads window.__FURIN_ROOT__ before deciding to hydrate or reconcile", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain("const existingRoot = (window as any).__FURIN_ROOT__;");
-  });
-
-  test("stores the React root in window.__FURIN_ROOT__ after initial mount", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain("(window as any).__FURIN_ROOT__ = root;");
-  });
-
-  test("reconciles (not hydrates) when the root already exists", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    // When existingRoot is truthy: existingRoot.render(app) — no hydrateRoot call
-    expect(code).toContain("if (existingRoot) {");
-    expect(code).toContain("existingRoot.render(app);");
-  });
-
-  test("triggers a loader-data refresh via __FURIN_HMR_REFRESH__ on HMR", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-    expect(code).toContain("__FURIN_HMR_REFRESH__");
-    expect(code).toContain("await refresh(commitComponent, dataChanged);");
-    expect(code).toContain("await hmrRefresh(() => existingRoot.render(app), true);");
-    expect(code).not.toContain("requestAnimationFrame(() => hmrRefresh());");
-  });
-
-  test("commits a component-only update without refreshing loader data", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-
-    expect(code).toContain("await refresh(commitComponent, dataChanged);");
-  });
-
-  test("forwards hydration failures to the development overlay", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-
+    expect(code).toContain('rootKey: "root:/app/src/pages/root.tsx"');
     expect(code).toContain(
-      'new CustomEvent("furin:client-error", { detail: { error: err, phase: "hydrate" } })'
-    );
-  });
-
-  test("prints hydration failures, including an unmatched route, in development", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
-
-    expect(code).toContain('if (import.meta.hot) console.error("[furin] Hydration failed:", err);');
-    expect(code).toContain(
-      "if (import.meta.hot) throw new Error(`[furin] No client route matches ${pathname}"
+      'activeHotKeys: ["page:/app/src/pages/index.tsx","root:/app/src/pages/root.tsx"]'
     );
   });
 

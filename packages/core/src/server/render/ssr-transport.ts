@@ -41,13 +41,80 @@ export function injectAfterEntry(
   return html.slice(0, insertionIndex) + injection + html.slice(insertionIndex);
 }
 
-function scriptsMarkerEnd(html: string): number | undefined {
-  const markerIndex = html.indexOf('data-furin-scripts=""');
-  if (markerIndex === -1) {
+export const DOCUMENT_END = "</body></html>";
+const DOCUMENT_END_BYTES = new TextEncoder().encode(DOCUMENT_END);
+const SCRIPT_CLOSE = "</script>";
+
+/** What a deferred chunk is written through. */
+type ChunkWriter = Pick<WritableStreamDefaultWriter<Uint8Array>, "write">;
+
+/**
+ * Passes a React document stream through as bytes while holding back its last
+ * bytes, so the caller can write deferred chunks before `</body></html>`.
+ */
+export function holdDocumentEnd(writer: WritableStreamDefaultWriter<Uint8Array>): {
+  /** Writes the held bytes unless they are the document end; resolves with the end to write last. */
+  finish: () => Promise<string>;
+  /**
+   * Writes a chunk of the caller's after everything React wrote and before a
+   * held document end. A `renderToReadableStream` read ends where a React
+   * flush ends (Bun hands a direct stream's bytes over on `flush()` only), so
+   * that point is between two elements.
+   */
+  insert: (chunk: Uint8Array) => Promise<void>;
+  write: (chunk: Uint8Array) => Promise<void>;
+} {
+  let held = new Uint8Array();
+  const holdsDocumentEnd = () =>
+    held.length === DOCUMENT_END_BYTES.length &&
+    held.every((byte, index) => byte === DOCUMENT_END_BYTES[index]);
+  // Every method updates `held` and queues its writes before it first awaits:
+  // a React chunk and a deferred chunk then never interleave.
+  const release = (): Promise<void> => {
+    if (held.length === 0 || holdsDocumentEnd()) {
+      return Promise.resolve();
+    }
+    const tail = held;
+    held = new Uint8Array();
+    return writer.write(tail);
+  };
+  return {
+    async finish() {
+      await release();
+      return holdsDocumentEnd() ? DOCUMENT_END : "";
+    },
+    async insert(chunk) {
+      await Promise.all([release(), writer.write(chunk)]);
+    },
+    async write(chunk) {
+      const bytes = new Uint8Array(held.length + chunk.length);
+      bytes.set(held);
+      bytes.set(chunk, held.length);
+      const split = Math.max(0, bytes.length - DOCUMENT_END_BYTES.length);
+      held = bytes.slice(split);
+      if (split > 0) {
+        await writer.write(bytes.subarray(0, split));
+      }
+    },
+  };
+}
+
+/**
+ * Byte offset just after the hydration entry script (or, without an entry
+ * module, after the `<Scripts />` marker), once the shell holds it.
+ */
+function shellEnd(shell: Buffer, hasEntryModule: boolean): number | undefined {
+  const scriptsMarker = shell.indexOf('data-furin-scripts=""');
+  const scriptsEnd = scriptsMarker === -1 ? -1 : shell.indexOf(SCRIPT_CLOSE, scriptsMarker);
+  if (scriptsEnd === -1) {
     return;
   }
-  const closeIndex = html.indexOf("</script>", markerIndex);
-  return closeIndex === -1 ? undefined : closeIndex + "</script>".length;
+  const entryMarker = shell.indexOf('data-furin-entry=""');
+  const entryEnd = entryMarker === -1 ? -1 : shell.indexOf(SCRIPT_CLOSE, entryMarker);
+  if (entryEnd !== -1) {
+    return entryEnd + SCRIPT_CLOSE.length;
+  }
+  return hasEntryModule || entryMarker !== -1 ? undefined : scriptsEnd + SCRIPT_CLOSE.length;
 }
 
 /**
@@ -101,63 +168,46 @@ export async function pipeDocumentStream(
   enc: TextEncoder,
   beforeEntry: string,
   hasEntryModule: boolean,
-  beforeBodyClose: () => Promise<void>,
-  documentFooter: () => string,
+  beforeBodyClose: (body: ChunkWriter) => Promise<void>,
   /** Written before each React flush: the reads its markup consumed while React rendered it. */
   handoffScript: () => string
 ): Promise<void> {
-  const decoder = new TextDecoder();
-  let pending = "";
-  let entryHandled = false;
+  const body = holdDocumentEnd(writer);
+  let shell = Buffer.alloc(0);
   let shellHandoffs = "";
   let deferredWrites: Promise<void> | undefined;
-  for await (const value of reactFlushes(reader)) {
-    const chunk = decoder.decode(value, { stream: true });
-    if (entryHandled) {
-      await writer.write(enc.encode(handoffScript() + chunk));
+  for await (const flush of reactFlushes(reader)) {
+    if (deferredWrites !== undefined) {
+      const handoff = handoffScript();
+      if (handoff !== "") {
+        await body.insert(enc.encode(handoff));
+      }
+      await body.write(flush);
       continue;
     }
-
-    pending += chunk;
+    shell = Buffer.concat([shell, flush]);
     shellHandoffs += handoffScript();
-    const scriptsEndIndex = scriptsMarkerEnd(pending);
-    if (scriptsEndIndex !== undefined) {
-      const entryMarker = pending.indexOf('data-furin-entry=""');
-      const entryEnd = entryMarker === -1 ? -1 : pending.indexOf("</script>", entryMarker);
-      const shellEnd = entryEnd === -1 ? scriptsEndIndex : entryEnd + "</script>".length;
-      const shell = injectAfterEntry(
-        pending.slice(0, shellEnd),
-        beforeEntry + shellHandoffs,
-        shellEnd,
-        hasEntryModule
-      );
-      if (shell === undefined) {
-        continue;
-      }
-      await writer.write(enc.encode(shell));
-      const tail = pending.slice(shellEnd);
-      pending = "";
-      entryHandled = true;
-      deferredWrites = beforeBodyClose();
-      deferredWrites.catch(() => undefined);
-      await writer.write(enc.encode(tail));
+    const end = shellEnd(shell, hasEntryModule);
+    if (end === undefined) {
+      continue;
     }
+    await writer.write(shell.subarray(0, end));
+    await writer.write(enc.encode(beforeEntry + shellHandoffs));
+    deferredWrites = beforeBodyClose({ write: body.insert });
+    deferredWrites.catch(() => undefined);
+    await body.write(shell.subarray(end));
   }
-  const finalChunk = decoder.decode();
-  if (!entryHandled) {
-    await writer.write(
-      enc.encode(pending + finalChunk + beforeEntry + shellHandoffs + handoffScript())
-    );
-    await beforeBodyClose();
-    await writer.write(enc.encode(documentFooter()));
+  if (deferredWrites === undefined) {
+    await body.write(shell);
+    const documentEnd = await body.finish();
+    await writer.write(enc.encode(beforeEntry + shellHandoffs + handoffScript()));
+    await beforeBodyClose(writer);
+    await writer.write(enc.encode(documentEnd));
     return;
   }
-
-  if (finalChunk.length > 0) {
-    await writer.write(enc.encode(finalChunk));
-  }
+  const documentEnd = await body.finish();
   await deferredWrites;
-  await writer.write(enc.encode(documentFooter()));
+  await writer.write(enc.encode(documentEnd));
 }
 
 export function buildSsrTransportScripts(
@@ -188,7 +238,7 @@ export function buildSsrTransportScripts(
 }
 
 async function writeDeferredSsrChunk(
-  writer: WritableStreamDefaultWriter<Uint8Array>,
+  writer: ChunkWriter,
   enc: TextEncoder,
   key: string,
   promise: Promise<unknown>,
@@ -214,7 +264,7 @@ async function writeDeferredSsrChunk(
 }
 
 export async function writeDeferredSsrChunks(
-  writer: WritableStreamDefaultWriter<Uint8Array>,
+  writer: ChunkWriter,
   enc: TextEncoder,
   deferredPromises: Record<string, Promise<unknown>>,
   usesRouteFrames: boolean,

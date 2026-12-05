@@ -19,6 +19,7 @@ import type {
   DiscoveryPluginRequest,
   DiscoveryPluginResponse,
 } from "./discovery-plugins.ts";
+import { annotateLoaderKeys } from "./request-keys.ts";
 import { buildRouteMetadata, rootHasRequestLoader } from "./route-metadata.ts";
 
 const { apps, hooks, resultPath } = JSON.parse(process.argv[2] as string) as {
@@ -135,13 +136,12 @@ const discovered: DiscoveredApp[] = [];
 process.env.ELYSIA_AOT_BUILD = "1";
 for (const spec of apps) {
   const { root, routes } = await scanPages(spec);
+  await annotateLoaderKeys(routes);
   discovered.push({
     ...spec,
     routeRegistry: await snapshotRouteRegistry(spec),
     root: {
       path: root.path,
-      errorPath: root.errorPath,
-      notFoundPath: root.notFoundPath,
       hasRequestLoader: rootHasRequestLoader(root),
     },
     routes: routes.map(buildRouteMetadata),

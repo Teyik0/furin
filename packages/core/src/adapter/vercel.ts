@@ -10,6 +10,7 @@ import {
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runBunBuild } from "../build/bun-build.ts";
+import { PRERENDER_SNAPSHOT_FILE } from "../build/entry-template.ts";
 import { ensureDir, toPosixPath } from "../build/shared.ts";
 import type { VercelTargetBuildManifest } from "../build/types.ts";
 import {
@@ -18,6 +19,7 @@ import {
   routePatternRegexSource,
 } from "../server/router/patterns.ts";
 import { physicalPath } from "../shared/prefix.ts";
+import { BUNDLE_SCRIPT_TIMEOUT_MS, runBundleScript } from "./prerender.ts";
 import { frameworkSourceModule } from "./runtime-build.ts";
 import type { AdapterApp, AdapterBuildOutput, AdapterRoute, FurinAdapter } from "./types.ts";
 import { ISR_PATH_PARAM, VERCEL_DATA_FILE, type VercelRuntimeData } from "./vercel/data.ts";
@@ -87,6 +89,8 @@ interface PrerenderConfig {
   };
   initialStatus?: number;
   passQuery: true;
+  /** Groups a route's prerendered paths in Vercel observability. */
+  sourcePath: string;
 }
 
 interface PrerenderSpec {
@@ -215,6 +219,16 @@ function pprChain(
     : undefined;
 }
 
+/**
+ * A dynamic route limited to its build-time paths (`dynamicParams: false`)
+ * gets no pattern Prerender Function: Vercel documents no cache rule for a
+ * Prerender Function's 404, while the CDN never caches the Bun Function's
+ * `no-store` 404. Its known paths keep their exact Prerender Functions.
+ */
+function rendersOnlyKnownPaths(route: AdapterRoute): boolean {
+  return !route.dynamicParams && DYNAMIC_SEGMENT_RE.test(route.pattern);
+}
+
 function createPrerenderSpecs(
   apps: AdapterApp[],
   pprResumeKey: string
@@ -225,7 +239,7 @@ function createPrerenderSpecs(
 
   for (const app of apps) {
     for (const route of app.routes) {
-      if (route.mode === "ssr") {
+      if (route.mode === "ssr" || rendersOnlyKnownPaths(route)) {
         continue;
       }
       const physicalPattern = physicalPath(app.prefix, route.pattern);
@@ -239,6 +253,7 @@ function createPrerenderSpecs(
           expiration: expirationFor(route),
           passQuery: true,
           chain: pprChain(route, functionName, pprResumeKey),
+          sourcePath: physicalPattern,
         },
         exact: !DYNAMIC_SEGMENT_RE.test(route.pattern),
         functionName,
@@ -260,10 +275,11 @@ function createPrerenderSpecs(
         const functionName = functionNameForPath(path, route.mode, names);
         spec = {
           config: {
-            allowQuery: spec.config.allowQuery,
+            allowQuery: prerenderAllowQuery(route),
             chain: pprChain(route, functionName, pprResumeKey),
             expiration: expirationFor(route),
             passQuery: true,
+            sourcePath: physicalPath(app.prefix, route.pattern),
           },
           exact: true,
           functionName,
@@ -346,18 +362,19 @@ async function addPrerenderFallback(
 async function buildProductionFallbacks(
   jobs: FallbackJob[],
   functionsDir: string,
-  rootDir: string,
-  buildRoot: string
+  rootDir: string
 ): Promise<void> {
   if (jobs.length === 0) {
     return;
   }
-  const resultPath = join(buildRoot, `vercel-prerender-${crypto.randomUUID()}.json`);
   const requests = jobs.map(
     ({ path, spec }) =>
       `http://localhost/${spec.functionName}?${ISR_PATH_PARAM}=${encodeURIComponent(path)}`
   );
-  const script = `
+  const results = await runBundleScript<
+    { body: string; headers: { [name: string]: string }; status: number }[]
+  >(
+    (resultPath) => `
 const handler = (await import(${JSON.stringify(pathToFileURL(join(functionsDir, "__server.func/index.js")).href)})).default;
 const results = [];
 for (const [index, url] of ${JSON.stringify(requests)}.entries()) {
@@ -367,38 +384,20 @@ for (const [index, url] of ${JSON.stringify(requests)}.entries()) {
 }
 await Bun.write(${JSON.stringify(resultPath)}, JSON.stringify(results));
 process.exit(0);
-`;
-  const child = Bun.spawn([process.execPath, "-e", script], {
-    cwd: rootDir,
-    env: { ...process.env, RUNTIME_CACHE_DISABLE_BUILD_CACHE: "true" },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  try {
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    if (exitCode !== 0) {
-      throw new Error(`[furin] Production prerender failed:\n${stderr}\n${stdout}`);
-    }
-    const results = JSON.parse(readFileSync(resultPath, "utf8")) as {
-      body: string;
-      headers: { [name: string]: string };
-      status: number;
-    }[];
-    for (const [index, job] of jobs.entries()) {
-      const result = results[index] as (typeof results)[number];
-      // biome-ignore lint/performance/noAwaitInLoops: consume and write each fallback in route order.
-      await addPrerenderFallback(
-        job,
-        new Response(result.body, { headers: result.headers, status: result.status }),
-        functionsDir
-      );
-    }
-  } finally {
-    rmSync(resultPath, { force: true });
+`,
+    rootDir,
+    "[furin] Production prerender failed",
+    { RUNTIME_CACHE_DISABLE_BUILD_CACHE: "true" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
+  );
+  for (const [index, job] of jobs.entries()) {
+    const result = results[index] as (typeof results)[number];
+    // biome-ignore lint/performance/noAwaitInLoops: consume and write each fallback in route order.
+    await addPrerenderFallback(
+      job,
+      new Response(result.body, { headers: result.headers, status: result.status }),
+      functionsDir
+    );
   }
 }
 
@@ -465,7 +464,7 @@ function buildOutputConfig(apps: AdapterApp[], specs: PrerenderSpec[]): VercelBu
     })),
     ...apps.flatMap((app) =>
       app.routes
-        .filter((route) => route.mode === "ssr")
+        .filter((route) => route.mode === "ssr" || rendersOnlyKnownPaths(route))
         .map((route) => ({
           dest: "/__server",
           pattern: physicalPath(app.prefix, route.pattern),
@@ -506,12 +505,25 @@ function writeFunctionConfig(serverFunctionDir: string, regions: VercelRegion[] 
   );
 }
 
+/** `@vercel/functions` is an optional peer: only the Vercel handler imports it. */
+function assertVercelFunctionsInstalled(): void {
+  try {
+    Bun.resolveSync("@vercel/functions", dirname(HANDLER_MODULE));
+  } catch (error) {
+    throw new Error(
+      "[furin] The Vercel adapter needs @vercel/functions. Install it with `bun add @vercel/functions`.",
+      { cause: error }
+    );
+  }
+}
+
 /**
  * Vercel Build Output API v3 in `.vercel/output`: CDN assets, one Bun
  * Function, and Prerender Functions that own SSG, ISR and PPR caching.
  */
 export function vercel(options: VercelAdapterOptions): FurinAdapter {
   assertRegions(options.regions);
+  assertVercelFunctionsInstalled();
   return {
     capabilities: { assets: "platform", publicCache: "platform", websocket: false },
     name: "vercel",
@@ -525,7 +537,7 @@ export function vercel(options: VercelAdapterOptions): FurinAdapter {
       ensureDir(staticDir);
       ensureDir(serverFunctionDir);
 
-      for (const file of [...server.files, "server-codec.js"]) {
+      for (const file of [...server.files, "server-codec.js", PRERENDER_SNAPSHOT_FILE]) {
         cpSync(join(server.dir, file), join(serverFunctionDir, file));
       }
       copyStaticAssets(output, staticDir);
@@ -541,7 +553,7 @@ export function vercel(options: VercelAdapterOptions): FurinAdapter {
         `${JSON.stringify(runtimeData(apps, specs, pprResumeKey, serverBundleBytes))}\n`
       );
       await buildBootstrap(serverFunctionDir);
-      await buildProductionFallbacks(jobs, functionsDir, rootDir, output.buildRoot);
+      await buildProductionFallbacks(jobs, functionsDir, rootDir);
 
       writeFunctionConfig(serverFunctionDir, options.regions);
       for (const spec of specs) {

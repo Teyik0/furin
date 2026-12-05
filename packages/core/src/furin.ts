@@ -1,8 +1,12 @@
 import { dirname, resolve } from "node:path";
 import { type AnyElysia, Elysia, NotFound } from "elysia";
 import type { RequestLogger } from "evlog";
-import { FURIN_RENDER_DECORATOR, type FurinNativeRouteContext } from "./define-route.ts";
-import type { RouteStyle } from "./plugin/route-manifest.ts";
+import {
+  FURIN_RENDER_DECORATOR,
+  type FurinNativeRouteContext,
+  type FurinPageGuard,
+} from "./define-route.ts";
+import { DEFAULT_PAGES_DIRS, type RouteStyle } from "./plugin/route-manifest.ts";
 import { consumePendingInvalidations } from "./server/cache/invalidation.ts";
 import type { PageCacheAdapter } from "./server/cache/page-cache.ts";
 import { setPageCacheAdapter } from "./server/cache/page-cache-state.ts";
@@ -25,6 +29,7 @@ import { createProdRuntime } from "./server/prod/runtime.ts";
 import { recordFurinRegistration } from "./server/registrations.ts";
 import { createNotFoundHandling } from "./server/render/not-found-plugin.ts";
 import {
+  bindPageGuard,
   createRequestScope,
   dispatchNativeRoute,
   renderNotFound,
@@ -38,6 +43,7 @@ import {
 import { bindSyncValidation } from "./server/sync/validation.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
+import { toPosixPath } from "./shared/utils/index.ts";
 
 // biome-ignore lint/suspicious/noEmptyInterface: intentionally augmentable via furin-env.d.ts
 export interface FurinCacheTags {}
@@ -49,6 +55,7 @@ export {
   type DefineRouteConfig,
   defineRootRoute,
   defineRoute,
+  type FurinPageGuard,
   type RequestLoaderContext,
   type RouteLoaderData,
   type RouteParams,
@@ -61,8 +68,13 @@ export {
   type ServerIsomorphicFn,
 } from "./isomorphic.ts";
 export type { FurinLoggerOptions } from "./server/logging/ingest-plugin.ts";
-export { isFurinPageRequest } from "./server/router/dispatch.ts";
+export {
+  isFurinPageRequest,
+  type KnownPagePath,
+  knownPagePaths,
+} from "./server/router/dispatch.ts";
 export { type FurinCspOptions, furinCsp } from "./server/security/csp.ts";
+export { type FurinCsrfOptions, furinCsrf } from "./server/security/csrf.ts";
 
 // Read the parent's generics through Elysia's `~` carriers: inferring them from
 // the invariant class collapses function-valued macros to `never`. Scope has
@@ -94,14 +106,16 @@ type FurinApplication<App extends AnyElysia> =
       >
     : never;
 
-/** Each style's conventional pages directory: Next.js `app/`, TanStack Start `routes/`. */
-const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
-  nextjs: "src/app",
-  tanstack: "src/routes",
-};
-
 /** Options for the {@link furin} plugin. */
 export interface FurinOptions {
+  /**
+   * Page guard: runs before every page document and SPA navigation data
+   * request of this mount (root catch-all pages and HEAD included), before
+   * any loader and before the page cache. Return a value (`redirect()`,
+   * `status()`) to answer the request instead. Furin's assets and endpoints
+   * never run it.
+   */
+  beforeHandle?: FurinPageGuard;
   /**
    * CDN purge hook for this app. Receives the physical (prefixed) paths that
    * `revalidatePath()` and `revalidateTag()` invalidate. Takes precedence over
@@ -152,7 +166,7 @@ export interface FurinOptions {
   prefix?: string;
   /**
    * File-routing convention of `pagesDir`: `"nextjs"` (App Router: `layout.tsx`,
-   * `page.tsx`, `[id]`, `error.tsx`) or `"tanstack"` (TanStack Start:
+   * `page.tsx`, `[id]`, `(group)`) or `"tanstack"` (TanStack Start:
    * `__root.tsx`, `route.tsx`, `$id`, flat `a.$b.tsx`). Both key
    * `defineRoute(id)` with TanStack Start ids.
    */
@@ -234,6 +248,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   instance: FurinInstance;
 }> {
   const {
+    beforeHandle,
     cachePurger,
     cacheTagPurger,
     clientDir,
@@ -251,7 +266,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   const paramPagesDir = resolve(cwd, pagesDir ?? DEFAULT_PAGES_DIRS[style]);
   const ctx = getCompileContext(paramPagesDir, prefix);
   const resolvedPagesDir = ctx?.rootPath ? dirname(ctx.rootPath) : paramPagesDir;
-  const normalizedPagesDir = resolvedPagesDir.replaceAll("\\", "/");
+  const normalizedPagesDir = toPosixPath(resolvedPagesDir);
 
   // All per-app runtime state (build ID, caches, template, sync path) hangs
   // off this object; the plugin's closures bind requests to it.
@@ -268,6 +283,9 @@ async function createFurinApp(options: FurinOptions): Promise<{
   setInstanceCachePurger(instance, cachePurger);
   setInstanceCacheTagPurger(instance, cacheTagPurger);
   registerInstance(instance);
+  if (beforeHandle) {
+    bindPageGuard(instance, beforeHandle);
+  }
 
   const { development } = instance;
   const modeOptions: ModeOptions = {
@@ -322,7 +340,8 @@ async function createFurinApp(options: FurinOptions): Promise<{
       localSync
         ? (await import("./server/sync/stream.ts")).createRuntimeSyncChangesPlugin(
             localSync,
-            development
+            development,
+            instance
           )
         : new Elysia()
     )
@@ -401,7 +420,11 @@ export { HeadContent, Scripts } from "./client/document.tsx";
 export type { RouteStyle } from "./plugin/route-manifest.ts";
 export type { Register } from "./routes.ts";
 export type { InvalidationInput, InvalidationRule } from "./server/auto-invalidate/index.ts";
-export { furinInvalidate, revalidateTag } from "./server/auto-invalidate/index.ts";
+export {
+  type FurinInvalidateOptions,
+  furinInvalidate,
+  revalidateTag,
+} from "./server/auto-invalidate/index.ts";
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
 export {

@@ -13,7 +13,7 @@ import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { Await } from "../../../src/shared/await.tsx";
 import { defer } from "../../../src/shared/defer.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
-import { type NotFoundProps, notFound } from "../../../src/shared/not-found.ts";
+import { notFound } from "../../../src/shared/not-found.ts";
 import { findRouteFailure } from "../../../src/shared/route-matches.ts";
 import type { QuerySeed } from "../../../src/shared/sync-query.ts";
 import { collectRouteChainFromRoute } from "../../../src/shared/utils/index.ts";
@@ -167,18 +167,15 @@ test.each([404, 503])(
         }
         throw new Response("Resource unavailable", { status });
       })
+      // Declared on the page, so they render inside the nested layout.
+      .error(() => <p>Library unavailable</p>)
+      .notFound(({ error }) => <p>Library: {error.message}</p>)
       .page(() => <p>Resource</p>);
     const { app } = await mountProductionApp({
       buildId: "test",
       pages: [
         {
-          // Declared beside the nested layout, so they render inside that layout.
-          layout: {
-            error: () => <p>Library unavailable</p>,
-            notFound: ({ error }: NotFoundProps) => <p>Library: {error.message}</p>,
-            route: libraryLayout,
-            segment: "library",
-          },
+          layout: { route: libraryLayout, segment: "library" },
           pattern: "/missing",
           route: definition,
         },

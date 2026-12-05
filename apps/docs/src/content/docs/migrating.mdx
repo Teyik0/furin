@@ -1,0 +1,193 @@
+# Migrating
+
+Furin reads both the Next.js App Router layout and the TanStack Start layout of a pages tree, but only the file layout carries over. Every route file exports a `route` built by `defineRoute(id)`, or by `defineRootRoute()` for the root document, and the HTTP side of the app is Elysia. This page lists the differences that surprise people, then the manual steps to upgrade an app written for Furin 0.8 or an early 0.9 alpha.
+
+## Coming From Next.js
+
+Use `style: "nextjs"`. `page.tsx`, `layout.tsx`, `[id]`, `[...slug]`, `[[...slug]]`, `(group)` and `_private/` folders keep their meaning; see [File-Based Routing](/docs/routing#nextjs-style).
+
+### A page is a route chain
+
+A page or layout does not default-export a component. It exports `route`, and the segment exports become stages of the chain:
+
+| Next.js | Furin |
+|---|---|
+| `export default function Page()` | `.page(Component)` |
+| `export default function Layout({ children })` | `.layout(Component)` |
+| `export const revalidate`, `dynamic` | `.config({ mode: "ssr" \| "ssg" \| "isr", revalidate })` |
+| `generateStaticParams()` | `.staticParams()` |
+| `export const dynamicParams = false` | `.config({ dynamicParams: false })` on an SSG or ISR page |
+| `generateMetadata()`, `metadata` | `.head()` on the root layout, layouts and pages, merged from the root to the page |
+| Data fetched in an async Server Component | `.loader()`, server-only, its result passed as props |
+| `params`, `searchParams` props | Validated `params` and `query` from TypeBox or Standard Schema schemas in `config()` |
+| `redirect()`, `notFound()` from `next/navigation` | `throw redirect(url)` from the loader context, `notFound()` from `@teyik0/furin` |
+
+The city page of the weather example shows most of them. Its `defineRoute()` id is in the TanStack Start format even though the app uses the Next.js style (see [route ids](#route-ids-are-tanstack-start-ids)):
+
+```tsx
+// examples/weather/src/app/weather/[city]/page.tsx
+export const route = defineRoute("/weather/$city/")
+  .config({
+    mode: "isr",
+    params: t.Object({ city: t.String({ minLength: 1 }) }),
+    revalidate: 300,
+  })
+  .staticParams(() =>
+    POPULAR_CITIES.filter(({ slug }) => slug !== "paris").map(({ slug }) => ({ city: slug }))
+  )
+  .loader(async ({ log, params, redirect }) => {
+    if (params.city.toLocaleLowerCase("en") === "paris") {
+      throw redirect("/");
+    }
+    const page = await loadWeatherPage(cityNameFromSlug(params.city), log);
+    if (page.weather === null) {
+      notFound({ message: `No forecast for "${page.city}".` });
+    }
+    return page;
+  })
+  .head(({ city }) => ({
+    meta: [{ title: `Weather in ${city}` }],
+  }))
+  // Rendered inside the root layout, which stays on screen.
+  .error(CityError)
+  .notFound(CityNotFound)
+  // Client navigations only: shown when Open-Meteo takes longer than 200 ms.
+  .pending(CityPending, { ms: 200 })
+  .page(({ city, error, params, weather }) => (
+    <WeatherPage activeCitySlug={params.city} city={city} error={error} weather={weather} />
+  ));
+```
+
+### Boundaries are route methods
+
+`error.tsx`, `not-found.tsx` and `loading.tsx` are not conventions. The route scan fails on them, naming the method that replaces each one:
+
+```text
+[furin] src/app/blog/loading.tsx: boundary files are not supported. Declare it with .pending() on the route of this folder (layout.tsx or page.tsx).
+```
+
+Declare `.error()`, `.notFound()` and `.pending()` on the page or layout route instead. A boundary renders in place of its route, inside the parent layout: to keep a folder's layout on screen when one of its pages fails, which is what a folder's `error.tsx` does in Next.js, declare the boundary on the page. The full mapping is in [Error Handling](/docs/error-handling#boundary-files-are-not-conventions).
+
+### `.pending()` is not `loading.tsx`
+
+In Next.js, `loading.tsx` is a Suspense fallback that the server also streams on the first document load. A Furin `.pending()` screen only shows during a client navigation that takes longer than its `ms` (1000 ms by default), and the server never renders it: the first document load waits for the loaders. This matches TanStack Router's `pendingComponent`, not Next.js.
+
+For a skeleton on the first load, return the slow part of the data through [`defer()`](/docs/defer) and render it in `<Suspense>`: the server streams the fallback in the first chunk, then the value. The two can be combined on one page.
+
+`.pending()`, from the weather example: the whole city page waits for Open-Meteo, and a navigation slower than 200 ms shows a skeleton in its place:
+
+```tsx
+// examples/weather/src/app/weather/[city]/page.tsx
+export const route = defineRoute("/weather/$city/")
+  // ...
+  .pending(CityPending, { ms: 200 })
+  .page(({ city, error, params, weather }) => (
+    <WeatherPage activeCitySlug={params.city} city={city} error={error} weather={weather} />
+  ));
+```
+
+`defer()` and `<Suspense>`, from the task-manager example: the board renders at once, on the first load too, and the statistics stream in behind their own skeleton:
+
+```tsx
+// examples/task-manager/src/routes/board/$boardId/index.tsx
+export const route = defineRoute("/board/$boardId/")
+  .config({ mode: "ssr", params: t.Object({ boardId: t.String() }) })
+  .loader(async ({ params: { boardId } }) => {
+    // ...
+    return defer({
+      board: data.board,
+      initialCards: data.cards,
+      initialStats, // a promise
+      renderedAt: new Date().toLocaleTimeString("en-US", { /* ... */ }),
+    });
+  })
+  .page(({ board: { name }, initialCards, initialStats, renderedAt, params: { boardId } }) => (
+    <div className="flex h-screen flex-col">
+      {/* header */}
+      <Suspense fallback={<StatsBarSkeleton />}>
+        <Await errorElement={<StatsBarUnavailable />} resolve={initialStats}>
+          {(resolvedInitialStats) => <StatsBar cards={initialCards} stats={resolvedInitialStats} />}
+        </Await>
+      </Suspense>
+      {/* board */}
+    </div>
+  ));
+```
+
+| | `.pending()` | `defer()` + `<Suspense>` |
+|---|---|---|
+| First document load | Not rendered: the page waits for its loaders | Fallback streamed in the first chunk |
+| Client navigation | Shown after `ms`, for at least `minMs` | Fallback shown until the promise settles |
+| Covers | The whole route segment | One deferred field |
+| Rendering modes | All | `ssr` only |
+
+### Rejected conventions
+
+The scan also rejects the App Router files and folders Furin has no equivalent for. Each error names what to use:
+
+| App Router | Use instead (from the error message) |
+|---|---|
+| `route.ts` | Declare API routes on your Elysia app ([API Routes](/docs/api-routes)) |
+| `@slot` folders | Render the slot's view from the `layout.tsx` or `page.tsx` of this folder |
+| `(.)`, `(..)`, `(...)` folders | Open the view as a modal from the page that links to it, for example behind a search param |
+| `default.tsx` | It only fills parallel-route slots, which Furin does not support: remove it |
+| `template.tsx` | `layout.tsx`, and `remountDeps` in the page's `.config()` to reset state on navigation |
+| `global-error.tsx` | `.error()` on the root layout (the top-level `layout.tsx`) |
+| `forbidden.tsx`, `unauthorized.tsx` | Check access in the route's loader, then redirect or throw and render the failure with `.error()` |
+| `sitemap.ts`, `robots.ts`, `manifest.ts` | Serve it from your Elysia app, for example `.get("/sitemap.xml", handler)`; [`knownPagePaths()`](/docs/head-seo#sitemap-and-robots) lists the page URLs |
+| `opengraph-image`, `twitter-image`, `icon`, `apple-icon` | Put the image in `public/` (or serve it from Elysia) and link it from a `head()` |
+
+Server Actions have no equivalent either: a mutation is an Elysia route called through [Eden](/docs/api-routes#typed-browser-client). `furinInvalidate()` and [Furin Sync](/docs/sync) refresh the affected pages after it, and both refuse cross-site requests by default.
+
+### Route ids are TanStack Start ids
+
+`defineRoute(id)` takes a TanStack Start id in both styles: `app/blog/[slug]/page.tsx` is `"/blog/$slug/"`, `app/blog/layout.tsx` is `"/blog"`, and a catch-all `app/docs/[...slug]/page.tsx` is `"/docs/$"`, read as `params._splat`. Create a route file empty and the development server writes the starter route with its id. See [Route Ids](/docs/routing#route-ids).
+
+A catch-all `[...slug]` also serves its bare parent path (`/docs`) with an empty `_splat`, unless a `page.tsx` in the parent folder claims it.
+
+### Loaders run in parallel
+
+The loaders of a layout and of the pages below it start together, and a page loader receives each layout field as a promise. A layout loader that redirects signed-out users is therefore not a guard on its own: the response is the redirect, but the page loader has already started. Guard pages with `furin({ beforeHandle })` or an Elysia `beforeHandle` hook around the mount: both run before any loader for document requests and client navigations, as described in [Middleware, Guards, And Scope](/docs/api-routes#middleware-guards-and-scope). Or check access in each loader that reads private data. Next.js gives [the same advice](https://nextjs.org/docs/app/guides/authentication#layouts-and-auth-checks) about auth checks in layouts.
+
+### Metadata
+
+`head()` is declared on the root layout, on layouts and on pages, and returns `meta`, `links`, `scripts` and `styles` descriptors. Furin merges them from the root to the page: the deepest segment wins the title, a `meta` key and singleton links such as `canonical` and icons, and scripts and styles are concatenated. There is no `title.template`, and a child replaces an inherited tag but cannot remove it. See [Head & SEO](/docs/head-seo).
+
+## Coming From TanStack Start
+
+Use `style: "tanstack"`. `__root.tsx`, `index.tsx`, `route.tsx`, `$id`, `$`, `{-$lang}`, flat `a.$b.tsx` files, pathless `_layout.tsx` files, `posts_` un-nesting and `-private` files keep their meaning, and route ids are the same, so a `createFileRoute("/posts/$postId")` path becomes `defineRoute("/posts/$postId")`. The scan rejects `.lazy` route files, `{$name}` params and params with a prefix or suffix (`post-{$id}`).
+
+| TanStack Start | Furin |
+|---|---|
+| `createFileRoute(id)({ ... })` | `defineRoute(id).config({ ... })` and stages |
+| `createRootRoute()` | `defineRootRoute()` |
+| `loader` (isomorphic) | `.loader()`, server-only |
+| `validateSearch` | `query` schema in `config()` |
+| `loaderDeps` | `loaderDeps` in `config()` |
+| `pendingComponent`, `pendingMs`, `pendingMinMs` | `.pending(Component, { ms, minMs })`, same defaults (1000 ms and 500 ms) |
+| `errorComponent`, `notFoundComponent` | `.error()`, `.notFound()` |
+| `head` on any route | `.head()` on any route, merged from the root to the page with the same `title` and `meta` rules |
+| `beforeLoad` redirect | `furin({ beforeHandle })` or an Elysia `beforeHandle` guard, or a redirect thrown from the loader |
+| Router context | Elysia `derive` and `decorate` values, typed on the SSR loader context once the app is [registered](/docs/data-loading#typed-application-context) |
+| `createServerFn()` | An Elysia route, called through [Eden](/docs/api-routes#typed-browser-client) |
+| `ssr: false`, SPA mode | No equivalent: every route renders on the server |
+| Per-route `staleTime` | `config({ staleTime })` on SSR layouts and the root: a client navigation keeps their data instead of running the loader again. Pages always reload; `preloadStaleTime` on `<Link>` covers prefetches |
+
+What changes most:
+
+- **Loaders are server-only.** They never run in the browser: a client navigation fetches the page URL with `?_furin=data` and the server runs the loaders. Code that relied on a loader running on the client, such as `ensureQueryData` with a client cache, moves to components or to [Sync live queries](/docs/sync).
+- **Guards are HTTP hooks.** Loaders of a route chain run in parallel, so there is no serial `beforeLoad` stage. `furin({ beforeHandle })` and Elysia `beforeHandle` guards run before the loaders for both document requests and client navigations.
+- **Boundaries are route methods**, as in TanStack Start, and the same in both styles. `error.tsx` and `not-found.tsx` are ordinary routes (`/error`, `/not-found`) in this style.
+
+## Upgrading From 0.8 And Early 0.9
+
+[`furin migrate --style nextjs|tanstack`](/docs/cli#furin-migrate) does steps 3 and 4 for a 0.8 pages directory: it renames the route files, rewrites the `defineRoute` ids and the relative imports the moves broke, and lists what it left for you. Run it with `--dry-run` first. The other steps are manual. The development server and `furin build` also report each route file whose id is missing or stale with the exact `defineRoute(...)` call to write, and they never rewrite a file that has content.
+
+1. **Elysia 2 release candidate.** Since 0.9.0-alpha.0, Furin requires `elysia@2.0.0-rc.1` and `@elysia/eden@2.0.0-rc.1`. Update them together.
+2. **Choose a routing style.** `furin({ style })` is required: `"nextjs"` or `"tanstack"`. `furin.config.ts` `apps` entries need `style` too, and `furin build --pagesDir` needs `--style`. The default `pagesDir` is `src/app` (`nextjs`) or `src/routes` (`tanstack`) instead of `src/pages`: pass `pagesDir: "./src/pages"` to keep the old directory.
+3. **Rename `root.tsx` and `_route.tsx`.** The Furin convention is removed. With `tanstack`, rename `root.tsx` to `__root.tsx` and each `_route.tsx` to `route.tsx`. With `nextjs`, rename `root.tsx` to the top-level `layout.tsx`, each `_route.tsx` to `layout.tsx`, and move each page into its own folder: `about.tsx` becomes `about/page.tsx` and `index.tsx` becomes `page.tsx`.
+4. **Rewrite the ids.** Ids are TanStack Start ids in both styles. A layout loses `/_route` (`"/blog/_route"` becomes `"/blog"`), an index page ends with a slash (`"/blog/"`), dynamic segments are `$name` (`"/personnes/[id]"` becomes `"/personnes/$id"`, or `"/personnes/$id/"` for a Next.js `personnes/[id]/page.tsx`), and a catch-all is `$`, read as `params._splat` instead of `params["*"]`.
+5. **Move `_`-prefixed colocated files.** With `tanstack`, a `_name.tsx` file is a pathless layout, so a component or helper kept next to the pages as `_tree.tsx` becomes a route. Rename it with a `-` prefix (`-tree.tsx`) or move it into a `-components/` folder. With `nextjs`, only `page` and `layout` files are routes, so colocated files need no prefix.
+6. **Turn boundary files into route methods.** `error.tsx`, `not-found.tsx` and `loading.tsx` are no longer conventions in any style: declare `.error()`, `.notFound()` and `.pending()` on the route instead. With `nextjs`, the scan fails on these files. With `tanstack`, it does not: they become ordinary pages served at `/error`, `/not-found` and `/loading`, so remove them.
+
+Then run `furin typegen` (or start the development server) to regenerate `furin-env.d.ts`, and fix the remaining type errors from the route config checks.

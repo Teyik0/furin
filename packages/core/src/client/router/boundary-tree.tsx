@@ -13,7 +13,7 @@ import type { RootBoundaryOptions, RouterContextValue } from "./types.ts";
  *   </RouterContext.Provider>
  *
  * `RouterContext.Provider` is the OUTERMOST element so that a root-level
- * `error.tsx` rendered by the boundary can still call `useRouter()` / render
+ * `.error()` component rendered by the boundary can still call `useRouter()` / render
  * `<Link>` (the context is in scope above the boundary).
  *
  * @internal Exported for unit testing only.

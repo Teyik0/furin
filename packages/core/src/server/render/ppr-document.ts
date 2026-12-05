@@ -3,13 +3,11 @@ import { resume } from "react-dom/server.edge";
 import { prerender } from "react-dom/static.edge";
 import { fromCrossJSON, toCrossJSON } from "seroval";
 import type { QueryStore, SentRead } from "../../client/query-store.ts";
-import { computeErrorDigest } from "../../shared/digest.ts";
 import { physicalPath } from "../../shared/prefix.ts";
 import { parseRouteFrameLines, serializeRouteFrames } from "../../shared/route-frame.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
-import { getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
@@ -24,20 +22,26 @@ import {
 } from "./loaders.ts";
 import { isPprResumeState, type PprResumeState } from "./ppr-request.ts";
 import { assertDeferredModeAllowed, prepareRender } from "./prepare-render.ts";
+import { reportRenderError } from "./react-stream.ts";
 import { withRequestLoaderData } from "./request-loaders.ts";
 import {
   buildSsrTransportScripts,
+  DOCUMENT_END,
+  holdDocumentEnd,
   injectAfterEntry,
   reactFlushes,
   writeDeferredSsrChunks,
 } from "./ssr-transport.ts";
 
-const DOCUMENT_END = "</body></html>";
-
 /** Shell and resume state are one cache value; neither is updated independently. */
 export interface PprArtifact {
   cachedAt: number;
   html: string;
+  /**
+   * `state.data` decoded when the artifact was read and validated from a
+   * shared cache, so its request does not decode it again. Never stored.
+   */
+  publicResult?: Extract<LoaderResult, { type: "data" }>;
   state: PprResumeState;
   tags?: string[];
 }
@@ -243,10 +247,10 @@ export async function resumePprDocument(
   route: ResolvedRoute,
   ctx: Context,
   root: RootLayout,
-  artifact: Pick<PprArtifact, "html" | "state">,
+  artifact: Pick<PprArtifact, "html" | "publicResult" | "state">,
   searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<Response> {
-  const publicResult = await pprPublicResult(artifact.state);
+  const publicResult = artifact.publicResult ?? (await pprPublicResult(artifact.state));
   const actual = route.routeChain.some((entry) => entry.requestLoader)
     ? await withRequestLoaderData(route, ctx, publicResult)
     : publicResult;
@@ -283,34 +287,20 @@ export async function resumePprDocument(
     if (artifact.state.postponed !== null) {
       const stream = await resume(tree, structuredClone(artifact.state.postponed), {
         nonce,
-        onError: (error) => {
-          getLogger().error(error instanceof Error ? error : new Error(String(error)));
-          return computeErrorDigest(error);
-        },
+        onError: (error) => reportRenderError(error, ctx.request.signal),
         signal: ctx.request.signal,
       });
       reader = stream.getReader();
-      const end = encoder.encode(DOCUMENT_END);
-      let tail = new Uint8Array();
+      const body = holdDocumentEnd(writer);
       for await (const value of reactFlushes(reader)) {
-        // Between React flushes: after the held tail of the previous one, before this one.
+        // Between React flushes: after everything React wrote, before this flush.
         const handoffs = buildQueryHandoffBlock(prepared.queries);
         if (handoffs !== "") {
-          await writer.write(tail);
-          await writer.write(encoder.encode(handoffs));
-          tail = new Uint8Array();
+          await body.insert(encoder.encode(handoffs));
         }
-        const bytes = new Uint8Array(tail.length + value.length);
-        bytes.set(tail);
-        bytes.set(value, tail.length);
-        const split = Math.max(0, bytes.length - end.length);
-        // Hold only the document suffix as bytes, without splitting UTF-16 surrogate pairs.
-        await writer.write(bytes.subarray(0, split));
-        tail = bytes.slice(split);
+        await body.write(value);
       }
-      if (tail.length !== end.length || !tail.every((byte, index) => byte === end[index])) {
-        await writer.write(tail);
-      }
+      await body.finish();
       reader.releaseLock();
       reader = undefined;
     }

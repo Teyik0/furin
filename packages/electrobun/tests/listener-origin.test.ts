@@ -53,7 +53,7 @@ test.each(
     );
     expect(new URL(backend.origin).hostname).toBe(destination);
     expect(listenerUrl?.port).toBe(new URL(backend.origin).port);
-    expect(new URL(backend.bootstrapOrigin).hostname).toBe(destination);
+    expect(new URL(backend.url).origin).toBe(backend.origin);
     expect((await fetch(backend.origin)).status).toBe(403);
     const bootstrap = await fetch(backend.url, { redirect: "manual" });
     expect(bootstrap.status).toBe(303);
@@ -64,8 +64,7 @@ test.each(
         await fetch(backend.origin, {
           headers: {
             cookie: backend.cookie,
-            referer: `${backend.bootstrapOrigin}/`,
-            "sec-fetch-site": "same-site",
+            "sec-fetch-site": "none",
             "sec-fetch-mode": "navigate",
             "sec-fetch-dest": "document",
           },

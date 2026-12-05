@@ -5,7 +5,12 @@ import { toLogical } from "../../client/router/link-utils.ts";
 import { bindQueryData } from "../../shared/query-bindings.ts";
 import { mergeQuerySeeds, type QuerySeed, queryTags } from "../../shared/sync-query.ts";
 import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
-import { currentInstance, instanceSlot } from "../instance.ts";
+import {
+  currentInstance,
+  type FurinInstance,
+  instanceSlot,
+  isNavigationDataRequest,
+} from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 
 interface QueryContext {
@@ -21,6 +26,52 @@ const contexts = (contextGlobal[QUERY_CONTEXT] ??= new AsyncLocalStorage<QueryCo
 setServerQueryEnvironment(() => contexts.getStore());
 const trackedQueryPaths = instanceSlot(() => new Set<string>());
 const deferredQueries = new WeakMap<Promise<unknown>, QuerySeed[]>();
+const cursorReaders = instanceSlot<{
+  inFlight: Promise<string | undefined> | undefined;
+  read: (() => Promise<string>) | undefined;
+}>(() => ({ inFlight: undefined, read: undefined }));
+const snapshotCursors = new WeakMap<Request, Promise<string | undefined>>();
+/** How long a document waits for the cursor before it renders without one. */
+const CURSOR_READ_TIMEOUT_MS = 2000;
+/** Loader-data key of the journal cursor read before a document's loaders ran. */
+export const SYNC_CURSOR_KEY = "__furinSyncCursor";
+
+/** Lets documents of `instance` carry the cursor of its local Sync journal. */
+export function bindSyncSnapshotCursor(instance: FurinInstance, read: () => Promise<string>): void {
+  cursorReaders(instance).read = read;
+}
+
+/**
+ * Read once per document request, before any of its loaders: every write it misses is
+ * replayed by the browser's catch-up. Navigation data does not reseed the browser.
+ */
+function snapshotCursor(request: Request): Promise<string | undefined> | undefined {
+  const readers = cursorReaders(currentInstance());
+  const { read } = readers;
+  if (read === undefined || isNavigationDataRequest()) {
+    return;
+  }
+  let cursor = snapshotCursors.get(request);
+  if (!cursor) {
+    // Documents share a read still in flight: its cursor is never newer than what their
+    // loaders see, and a hung adapter holds one read, not one per request.
+    readers.inFlight ??= read()
+      .catch(() => undefined)
+      .finally(() => {
+        readers.inFlight = undefined;
+      });
+    // A failed or hung read only costs the browser a replay from zero.
+    let timer: Timer | undefined;
+    cursor = Promise.race([
+      readers.inFlight,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, CURSOR_READ_TIMEOUT_MS, undefined);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    snapshotCursors.set(request, cursor);
+  }
+  return cursor;
+}
 const resultStores = new WeakMap<LoaderResult, QueryStore>();
 
 /**
@@ -55,6 +106,24 @@ function transportableSeeds(seeds: readonly QuerySeed[]): QuerySeed[] {
 
 export function deferredQuerySeeds(promise: Promise<unknown>): QuerySeed[] | undefined {
   return deferredQueries.get(promise);
+}
+
+/** Runs `run`, calling `onRead` for each Sync query it reads; the enclosing capture still sees them. */
+export function observeQueryReads<Result>(run: () => Result, onRead: () => void): Result {
+  const context = contexts.getStore();
+  if (!context) {
+    return run();
+  }
+  return contexts.run(
+    {
+      ...context,
+      onRead: () => {
+        onRead();
+        context.onRead();
+      },
+    },
+    run
+  );
 }
 
 /** The store the loaders filled: the document renders `useQuery` from the same reads. */
@@ -112,7 +181,13 @@ export function captureQueryReads<Result extends LoaderResult>(
     }
   };
   return contexts.run({ origin, store, onRead }, async () => {
+    // Without Sync, loaders start in the same tick.
+    const pending = snapshotCursor(ctx.request);
+    const cursor = pending && (await pending);
     const result = { ...(await run()) };
+    if (cursor !== undefined && "syncData" in result) {
+      result.syncData = { ...result.syncData, [SYNC_CURSOR_KEY]: cursor };
+    }
     resultStores.set(result, store);
     const seeds = store.dehydrate();
     if (result.type === "data" && seeds.length > 0) {

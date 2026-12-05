@@ -131,6 +131,52 @@ await furin({
 });
 ```
 
+## Tracing
+
+When `@opentelemetry/api` is installed, Furin records each loader, document render and ISR page-cache read as an OpenTelemetry span of the active tracer. Spans nest under the request span of [`@elysia/opentelemetry`](https://elysiajs.com/patterns/opentelemetry), so a slow page shows where its time went:
+
+```sh
+bun add @elysia/opentelemetry @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-proto
+```
+
+```ts
+import { opentelemetry } from "@elysia/opentelemetry";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-node";
+import { Elysia } from "elysia";
+import { furin } from "@teyik0/furin";
+
+new Elysia()
+  .use(
+    opentelemetry({
+      serviceName: "my-app",
+      spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())],
+    })
+  )
+  .use(await furin({ style: "tanstack" }))
+  .listen(3000);
+```
+
+```text
+GET /blog/:slug
+└─ Handle
+   └─ furin.render /blog/:slug        furin.mode=ssr
+      ├─ furin.loader layout:0
+      └─ furin.loader page
+```
+
+| Span | Recorded for | Attributes |
+|---|---|---|
+| `furin.render <route>` | An SSR document until its shell is sent; an ISR or SSG document rendered on a cache miss, a prerender or a regeneration | `furin.route`, `furin.mode` |
+| `furin.loader <loader>` | Each `loader` (`layout:<n>`, `page`) and `requestLoader` (`request:<n>`), including navigation data requests | `furin.route`, `furin.loader` |
+| `furin.page_cache.read <route>` | An ISR page-cache lookup | `furin.route`, `furin.mode`, `furin.cache` (`hit`, `stale` or `miss`) |
+| `furin.isr.revalidate <route>` | The background regeneration of a stale ISR page, in its own trace with a link to the request that served the stale page | `furin.route`, `furin.mode` |
+
+- `<route>` is the route pattern, never the requested URL, so span names stay low-cardinality.
+- An error thrown by a loader is recorded on its span (an exception event, `ERROR` status and `error.type`) and then handled as before. `redirect()` and `notFound()` are control flow and leave the span successful.
+- A loader span ends when the loader returns: the promises of a `defer()` result stream afterwards, outside the span.
+- Install `@opentelemetry/api` as a direct dependency (`^1.9.0`) so Furin resolves it next to your SDK. Without it, Furin records nothing and costs one check per span; with it but without a registered tracer provider, the spans are no-ops.
+
 ## Browser Logging
 
 Enable the browser HTTP drain in the build configuration for production bundles:
@@ -142,7 +188,7 @@ import { defineConfig } from "@teyik0/furin/config";
 export default defineConfig({ clientLogging: true });
 ```
 
-In development, passing `clientLogging: true` to `furin()` is enough; in production, that option enables the ingest endpoint but the browser bundle includes the drain only when the build configuration sets it. The generated browser entry initializes `evlog/http`, batches events to the instance's `/_furin/ingest` endpoint, and re-emits them nested under a `browser` field with `service: "furin:browser"`, so browser input cannot overwrite server fields such as `status`, `path` or `user`.
+In development, passing `clientLogging: true` to `furin()` is enough; in production, that option enables the ingest endpoint but the browser bundle includes the drain only when the build configuration sets it. The generated browser entry initializes `evlog/http`, batches events to the instance's `/_furin/ingest` endpoint, and re-emits each batch as one wide event whose `browser.events` lists the browser events in order, with `service: "furin:browser"`, so browser input cannot overwrite server fields such as `status`, `path` or `user`, nor merge into another browser event.
 
 Furin automatically records navigation and refresh failures. Application browser code can use evlog's client-safe logger:
 
@@ -152,6 +198,6 @@ import { log } from "evlog";
 log.info({ action: "search_submitted", queryLength: query.length });
 ```
 
-The ingest endpoint limits a request to 64 KiB and at most 100 entries. It accepts only event-shaped batches and strips `__proto__`, `constructor` and `prototype` keys at every depth before adding them to the server event.
+The ingest endpoint accepts only `application/json` bodies (another site must then pass a CORS preflight) and refuses requests from another site with `403`, like [`furinCsrf()`](/docs/api-routes#cookie-authenticated-mutations-and-csrf). It is not authenticated or rate-limited: any non-browser client can post events, so rate-limit `/_furin/ingest` at your proxy if drain volume matters. It limits a request to 64 KiB and at most 100 entries. It accepts only event-shaped batches and strips `__proto__`, `constructor` and `prototype` keys at every depth before adding them to the server event.
 
 Client logging adds browser code and HTTP traffic, so enable it deliberately and apply the same redaction/data-minimization policy as server logs.

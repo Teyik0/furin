@@ -2,12 +2,13 @@
 // and of compiled executables. It owns the listener; the application module
 // stays listener-free so the build can evaluate it.
 import app, { idleTimeout, onShutdown, port, startServer } from "furin:app";
+import { elysiaConfig } from "../../server/elysia-internals.ts";
 import { startProductionServer } from "../../server/production-server.ts";
 
 if (typeof startServer === "function") {
   await startServer();
 } else if (app && typeof app.listen === "function" && !app.server) {
-  const declaredPort = app["~config"]?.serve?.port ?? (typeof port === "number" ? port : 3000);
+  const declaredPort = elysiaConfig(app)?.serve?.port ?? (typeof port === "number" ? port : 3000);
   const serverPort = Number(process.env.PORT ?? declaredPort);
   const { server } = startProductionServer({ app, idleTimeout, onShutdown, port: serverPort });
   console.log(`[furin] Server running at http://localhost:${server.port}`);

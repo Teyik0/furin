@@ -41,10 +41,12 @@ export function appendPendingInvalidationHeader(set: Context["set"]): string[] {
 
   const headerName = "x-furin-revalidate";
   const existing = set.headers[headerName];
-  set.headers[headerName] =
+  // Entries escape their commas; the size bound applies to the whole header.
+  const entries =
     typeof existing === "string" && existing.length > 0
-      ? `${existing},${serializeInvalidationPaths(pending)}`
-      : serializeInvalidationPaths(pending);
+      ? new Set([...existing.split(","), ...pending])
+      : pending;
+  set.headers[headerName] = serializeInvalidationPaths([...entries]);
   return pending;
 }
 
@@ -55,7 +57,6 @@ async function invalidateTagsForInstance(
   let deleted = false;
   const purgedPaths = new Set<string>();
   const logicalPurgedPaths = new Set<string>();
-  const sharedInvalidations: Promise<{ invalidated: boolean; paths: readonly string[] }>[] = [];
   const pageCache = getPageCacheAdapter(instance);
   const sharedResult =
     pageCache === undefined
@@ -72,26 +73,13 @@ async function invalidateTagsForInstance(
     ...getAutoInvalidateRegistry(instance).pathsForTags(tagList),
     ...(sharedResult?.paths ?? []),
   ]);
-  const tags = new Set(tagList);
   // Registry paths are LOGICAL (unprefixed); the CDN caches the PHYSICAL
   // request URL, so prefix each with the instance's mount prefix before
   // queueing it for purge — otherwise a mounted app's `/admin/x` stays stale.
   for (const path of taggedPaths) {
     const logicalPath = pathWithoutSearch(path);
-    const registered = getAutoInvalidateRegistry(instance)
-      .tagsForPath(path)
-      .some((tag) => tags.has(tag));
+    // Shared entries carry every tag their render read: the tag invalidation above reached them.
     const result = revalidatePathForInstance(instance, logicalPath, "page", false);
-    if (pageCache !== undefined && registered) {
-      sharedInvalidations.push(
-        pageCache.invalidate({
-          kind: "path",
-          scope: instance.prefix,
-          path: logicalPath,
-          type: "page",
-        })
-      );
-    }
     deleted = result.deleted || deleted;
     purgedPaths.add(physicalPath(instance.prefix, logicalPath));
     logicalPurgedPaths.add(logicalPath);
@@ -100,8 +88,6 @@ async function invalidateTagsForInstance(
       logicalPurgedPaths.add(purged);
     }
   }
-  const pathResults = await Promise.all(sharedInvalidations);
-  deleted = pathResults.some((result) => result.invalidated) || deleted;
   if (instance.development) {
     withInstance(instance, () => {
       const request = currentInstrumentationRequest();

@@ -366,3 +366,35 @@ test.skipIf(!url)(
     }
   }
 );
+
+test("a Prisma adapter reports the journal tables its database is missing", async () => {
+  const client = {
+    $queryRawUnsafe: <Rows>() => Promise.resolve([{ missing: "furin_sync.mutations" }] as Rows),
+    $transaction: () => Promise.reject(new Error("unused")),
+  };
+
+  await expect(prismaSyncAdapter({ client, namespace: "readiness" }).assertReady()).rejects.toThrow(
+    "Missing, or not readable and writable by the current role: furin_sync.mutations."
+  );
+});
+
+test.skipIf(!url).each(["drizzle", "prisma"] as const)(
+  "%s reports a migrated journal as ready",
+  async (orm) => {
+    const sql = new SQL(url ?? "");
+    await sql.unsafe(migration);
+    const client =
+      orm === "prisma"
+        ? new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+        : undefined;
+    const adapter = client
+      ? prismaSyncAdapter({ client, namespace: "readiness" })
+      : drizzleSyncAdapter({ db: drizzle({ client: sql }), namespace: "readiness" });
+    try {
+      expect(await adapter.assertReady()).toBeUndefined();
+    } finally {
+      await client?.$disconnect();
+      await sql.close();
+    }
+  }
+);

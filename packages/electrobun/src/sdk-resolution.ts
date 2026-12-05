@@ -1,9 +1,7 @@
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path";
 import packageManifest from "../package.json" with { type: "json" };
 
 const SUPPORTED_ELECTROBUN = packageManifest.peerDependencies.electrobun;
-/** The module the generated bootstrap imports; it must be the SDK's public electrobun/main. */
-const MAIN_EXPORT = "./api/sdks/main/index.ts";
 
 /**
  * Resolves the installed Electrobun launcher once. Its version selects the paired runtime, so the
@@ -30,7 +28,10 @@ export async function resolveSdk(root: string): Promise<{ launcher: string; vers
   throw new Error(`Install the desktop SDK with bun add -d electrobun@${SUPPORTED_ELECTROBUN}.`);
 }
 
-/** Read Hutch's exact SDK exports; never resolve them through the npm launcher. */
+/**
+ * Read Hutch's exact SDK exports; never resolve them through the npm launcher. The generated
+ * bootstrap imports `sdk.ts`, which re-exports whatever module the export map names.
+ */
 export async function prepareSdkResolution(
   generated: string
 ): Promise<{ [specifier: string]: string }> {
@@ -40,9 +41,10 @@ export async function prepareSdkResolution(
     return {};
   }
   const { exports }: { exports: { [subpath: string]: string } } = await manifest.json();
-  if (exports["./main"] !== MAIN_EXPORT) {
+  const sdkMain = exports["./main"];
+  if (!sdkMain) {
     throw new Error(
-      `Electrobun devkit no longer exposes electrobun/main at ${MAIN_EXPORT}; Furin supports electrobun ${SUPPORTED_ELECTROBUN}.`
+      `Electrobun devkit no longer exposes electrobun/main; Furin supports electrobun ${SUPPORTED_ELECTROBUN}.`
     );
   }
   const api = join(devkit, "api");
@@ -61,6 +63,13 @@ export async function prepareSdkResolution(
       }
       return [subpath === "." ? "electrobun" : `electrobun/${subpath.slice(2)}`, path];
     })
+  );
+  const main = JSON.stringify(
+    `./${relative(generated, resolve(devkit, sdkMain)).split(win32.sep).join(posix.sep)}`
+  );
+  await Bun.write(
+    join(generated, "sdk.ts"),
+    `export * from ${main};\nexport { default } from ${main};\n`
   );
   // TypeScript 7 removed baseUrl, which the Electrobun 2.0 devkit tsconfig still sets.
   // Derive only exact paths from the SDK export map, preserving application options.

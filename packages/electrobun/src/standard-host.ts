@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { BrowserWindow } from "electrobun/main";
 import type { RPCWithTransport } from "electrobun/main/rpc";
 import { createAssociations } from "./associations";
+import { isBootstrapUrl } from "./bootstrap";
 import type {
   DesktopHost,
   DesktopIdentity,
@@ -79,13 +80,9 @@ function openEvent(url: URL): OpenEvent {
     : { type: "url", url: url.href };
 }
 
-function openBrowserUrl(
-  sdk: DesktopSdk,
-  destination: string,
-  bootstrapOrigin: string
-): OpenBrowserResult {
+function openBrowserUrl(sdk: DesktopSdk, destination: string, origin: string): OpenBrowserResult {
   const url = getBrowserUrl(destination, undefined);
-  if (!url || new URL(url).origin === bootstrapOrigin) {
+  if (!url || (new URL(url).origin === origin && isBootstrapUrl(new URL(url)))) {
     return { ok: false, reason: "invalid-url" };
   }
   try {
@@ -98,34 +95,27 @@ function openBrowserUrl(
 async function resolveOptions(
   sdk: DesktopSdk,
   identity: DesktopIdentity,
-  supplied: StandardHostOptions | undefined,
+  mode: DesktopMode,
   development: Awaited<ReturnType<typeof getDesktopDevelopment>>
 ): Promise<StandardHostOptions> {
-  const restartDirectory = process.env.FURIN_RESTART_DATA_DIR;
-  delete process.env.FURIN_RESTART_DATA_DIR;
-  if (supplied) {
-    return { ...supplied, dataDir: restartDirectory ?? supplied.dataDir };
-  }
   const config: DesktopConfig =
     development?.config ?? (await Bun.file(join(dirname(Bun.main), "furin-host.json")).json());
   const root = development?.root ?? dirname(Bun.main);
-  const mode = development ? "dev" : "build";
   return {
     config,
     root,
     mode,
     dataDir:
-      restartDirectory ??
       development?.dataDir ??
       (config.dataDir === undefined
         ? defaultDesktopDataDir(sdk.Utils.paths.appData, config.app.identifier, identity.channel)
         : await resolveDesktopDataDir(config.dataDir, { root, mode, channel: identity.channel })),
     load: () => import(pathToFileURL(join(dirname(Bun.main), "../furin/app.js")).href),
-    testScript: process.env.FURIN_NATIVE_TEST_SCRIPT
-      ? await Bun.file(
-          resolve(development?.root ?? process.cwd(), process.env.FURIN_NATIVE_TEST_SCRIPT)
-        ).text()
-      : undefined,
+    // Development only: a packaged app never takes code from its launch environment.
+    testScript:
+      development && process.env.FURIN_NATIVE_TEST_SCRIPT
+        ? await Bun.file(resolve(development.root, process.env.FURIN_NATIVE_TEST_SCRIPT)).text()
+        : undefined,
   };
 }
 
@@ -179,11 +169,14 @@ function installWindowSession(sdk: DesktopSdk, active: DesktopBackend): void {
   }
 }
 
-/** Composition of the public SDK, not a second native runtime or updater. */
+/**
+ * Composition of the public SDK, not a second native runtime or updater.
+ * `launch` is the generated bootstrap's literal mode, or explicit options.
+ */
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Startup coordinates the single SDK/controller owner and its failure cleanup in one scope.
 export async function runStandardDesktopHost(
   sdk: DesktopSdk,
-  supplied?: StandardHostOptions,
+  launch: DesktopMode | StandardHostOptions,
   loadNativeEntry?: () => Promise<unknown>
 ): Promise<DesktopHost | undefined> {
   const queued: OpenEvent[] = [];
@@ -312,7 +305,7 @@ export async function runStandardDesktopHost(
         result =
           message.command === "available"
             ? { ok: true }
-            : openBrowserUrl(sdk, message.url, active.bootstrapOrigin);
+            : openBrowserUrl(sdk, message.url, active.origin);
       }
       created.webview.executeJavascript(
         `window.dispatchEvent(new CustomEvent(${JSON.stringify(DESKTOP_RESPONSE)}, {detail: ${JSON.stringify({ id: message.id, result })}}));`
@@ -408,7 +401,8 @@ export async function runStandardDesktopHost(
       open(destination) {
         const active = requireBackend();
         // A system browser cannot receive a natively installed TLS window session.
-        return !active.session && sdk.Utils.openExternal(active.createWindowUrl(destination));
+        // Its own session: the window's credential never leaves the webview.
+        return !active.session && sdk.Utils.openExternal(active.createBrowserUrl(destination));
       },
     },
     associations: {
@@ -505,7 +499,7 @@ export async function runStandardDesktopHost(
               launcher,
               cwd: dirname(launcher),
               pids,
-              env: { ...process.env, FURIN_RESTART_DATA_DIR: options.dataDir },
+              env: process.env,
             },
             join(dirname(Bun.main), "native-restart.js")
           );
@@ -665,8 +659,11 @@ export async function runStandardDesktopHost(
   try {
     // SDK metadata resolves relative to native launch CWD and caches its result.
     identity = await sdk.Updater.getLocalInfo();
-    development = await getDesktopDevelopment();
-    options = await resolveOptions(sdk, identity, supplied, development);
+    const mode = typeof launch === "string" ? launch : launch.mode;
+    // Like Electron fuses: a build never reads the development channel from its environment.
+    development = mode === "dev" ? await getDesktopDevelopment() : undefined;
+    options =
+      typeof launch === "string" ? await resolveOptions(sdk, identity, mode, development) : launch;
     const { config } = options;
     lifetime.signal.throwIfAborted();
     if (identity.identifier !== config.app.identifier) {

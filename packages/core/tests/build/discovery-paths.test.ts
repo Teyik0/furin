@@ -15,17 +15,16 @@ test("route metadata isolation escapes directory regex characters", () => {
   expect(filter.test("/app test/pages/index.tsx")).toBe(false);
 });
 
-test.each(["error", "not-found"])(
-  "discovery isolates %s boundary resources with either path separator",
-  (boundary) => {
-    const source =
-      "import { api } from './api'; export default function ErrorPage(){ return api.read(); }";
-    const paths = [`D:/app/pages/${boundary}.tsx`, `D:\\app\\pages\\${boundary}.tsx`];
+test.each([".error", ".notFound", ".pending"])(
+  "discovery isolates what a %s() component imports with either path separator",
+  (method) => {
+    const source = `import { defineRoute } from "@teyik0/furin"; import { api } from './api'; export const route = defineRoute("/").config({ mode: "ssr" })${method}(() => api.read()).page(() => null);`;
+    const paths = ["D:/app/pages/index.tsx", "D:\\app\\pages\\index.tsx"];
     for (const path of paths) {
       const result = discoveryModule(source, path, "tsx");
       expect(result).not.toContain("./api");
       expect(result).not.toContain("api.read()");
-      expect(result).toContain("return null");
+      expect(result).toContain(`${method}(() => undefined)`);
     }
   }
 );

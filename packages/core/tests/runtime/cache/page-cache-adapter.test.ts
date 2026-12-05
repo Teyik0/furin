@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import {
   createMemoryPageCache,
   type PageCacheIdentity,
+  waitForPageCacheEntry,
+  withRenderedTags,
 } from "../../../src/server/cache/page-cache.ts";
 
 const identity: PageCacheIdentity = {
@@ -152,4 +154,57 @@ test("path invalidation crosses build IDs without sharing their artifacts", asyn
 
   expect(await cache.read(identity)).toBeNull();
   expect(await cache.read(nextBuildIdentity)).toBeNull();
+});
+
+test("a commit indexes the tags its render discovered", async () => {
+  const cache = createMemoryPageCache();
+  const lease = await cache.acquire({ identity, leaseMs: 30_000 });
+  if (lease === null) {
+    throw new Error("Expected the render lease");
+  }
+  expect(
+    await cache.commit({
+      entry: { cachedAt: 1, payload: "fresh", revalidate: 60 },
+      identity: withRenderedTags(identity, ["query:cards"]),
+      lease,
+    })
+  ).toBe("stored");
+  expect((await cache.read(identity))?.payload).toBe("fresh");
+
+  await cache.invalidate({ kind: "tags", scope: "shop", tags: ["query:cards"] });
+
+  expect(await cache.read(identity)).toBeNull();
+});
+
+test("a discovered tag invalidated during the render supersedes the commit", async () => {
+  const cache = createMemoryPageCache();
+  const lease = await cache.acquire({ identity, leaseMs: 30_000 });
+  if (lease === null) {
+    throw new Error("Expected the render lease");
+  }
+  await cache.invalidate({ kind: "tags", scope: "shop", tags: ["query:cards"] });
+
+  expect(
+    await cache.commit({
+      entry: { cachedAt: 1, payload: "stale", revalidate: 60 },
+      identity: withRenderedTags(identity, ["query:cards"]),
+      lease,
+    })
+  ).toBe("superseded");
+  expect(await cache.read(identity)).toBeNull();
+});
+
+test("waiting for another replica's render backs off instead of polling every 10ms", async () => {
+  const cache = createMemoryPageCache();
+  let reads = 0;
+  const counted = {
+    ...cache,
+    read: (target: PageCacheIdentity) => {
+      reads += 1;
+      return cache.read(target);
+    },
+  };
+
+  expect(await waitForPageCacheEntry(counted, identity, 1000)).toBeNull();
+  expect(reads).toBeLessThan(15);
 });

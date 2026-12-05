@@ -1,7 +1,7 @@
 import { log } from "evlog";
 import { useEffect } from "react";
 import type { BrowserEventFor } from "../../shared/browser-events.ts";
-import { queryTag, queryTags } from "../../shared/sync-query.ts";
+import { type QuerySeed, queryTag, queryTags } from "../../shared/sync-query.ts";
 import { setBrowserSyncAuthentication, subscribeBrowserEvent } from "../browser-events.ts";
 import type { QueryStore } from "../query-store.ts";
 import {
@@ -29,12 +29,22 @@ export function useSyncStream(options: {
   controller: NavigationController;
   invalidationRefresh: InvalidationRefresh;
   queries: QueryStore;
+  /** Cursor read before the server ran this page's loaders: a safe lower bound to recover from. */
+  syncCursor: string | undefined;
   syncPath: string | undefined;
   /** A remote Sync API's base URL, used as is and read with its cookies. */
   syncUrl: string | undefined;
 }): void {
-  const { autoRefresh, basePath, controller, invalidationRefresh, queries, syncPath, syncUrl } =
-    options;
+  const {
+    autoRefresh,
+    basePath,
+    controller,
+    invalidationRefresh,
+    queries,
+    syncCursor,
+    syncPath,
+    syncUrl,
+  } = options;
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     if (!(syncPath || syncUrl !== undefined) || typeof window === "undefined") {
@@ -83,6 +93,13 @@ export function useSyncStream(options: {
         }
       }
     };
+    const refreshSeeds = (matches: (seed: QuerySeed) => boolean) => {
+      const affected = (snapshot: RouterState) => snapshot.querySeeds?.some(matches) === true;
+      controller.invalidateQueries(affected);
+      if (autoRefresh && affected(controller.getSnapshot().state)) {
+        invalidationRefresh.run();
+      }
+    };
     const createRecovery = () =>
       createSyncCatchUp({
         fetchPage: async (after) => {
@@ -114,17 +131,18 @@ export function useSyncStream(options: {
         onQueries: (identities) => {
           queries.invalidate(identities);
           const tags = new Set(identities.map(queryTag));
-          const affected = (snapshot: RouterState) =>
-            snapshot.querySeeds?.some((seed) =>
-              queryTags(seed.identity).some((tag) => tags.has(tag))
-            ) === true;
-          controller.invalidateQueries(affected);
-          if (autoRefresh && affected(controller.getSnapshot().state)) {
-            invalidationRefresh.run();
-          }
+          refreshSeeds((seed) => queryTags(seed.identity).some((tag) => tags.has(tag)));
+        },
+        onTokens: (tokens) => {
+          queries.invalidateTokens(tokens);
+          const keys = new Set(tokens);
+          refreshSeeds((seed) => seed.identity.tokens?.some((token) => keys.has(token)) === true);
         },
       });
     let catchUp = createRecovery();
+    if (syncCursor !== undefined) {
+      catchUp.seed(syncCursor);
+    }
     const recover = () => {
       if (disposed) {
         return;
@@ -159,8 +177,8 @@ export function useSyncStream(options: {
         log.warn({ action: "sync_invalid_event", event: "browser-events.sync" });
         return;
       }
-      // Notifications do not prove the rendered snapshot includes earlier writes.
-      // Recover from zero first; only successful HTTP recovery advances the cursor.
+      // Notifications do not prove the rendered snapshot includes earlier writes: recover from
+      // the snapshot's cursor (zero without one); only successful HTTP recovery advances it.
       recover();
     };
     const connect = () => {
@@ -180,5 +198,14 @@ export function useSyncStream(options: {
       catchUp.close();
       unsubscribe?.();
     };
-  }, [syncPath, syncUrl, basePath, invalidationRefresh, autoRefresh, queries, controller]);
+  }, [
+    syncCursor,
+    syncPath,
+    syncUrl,
+    basePath,
+    invalidationRefresh,
+    autoRefresh,
+    queries,
+    controller,
+  ]);
 }

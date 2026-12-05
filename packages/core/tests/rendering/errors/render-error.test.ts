@@ -69,7 +69,7 @@ describe("renderToHTML — error handling", () => {
     ["a string", "plain string boom", "plain string boom"],
     ["a non-Error object", { secret: "leaked-payload" }, "leaked-payload"],
   ])(
-    "falls back to the built-in 500 component with a digest and no leaked payload when the loader throws %s without error.tsx",
+    "falls back to the built-in 500 component with a digest and no leaked payload when the loader throws %s without .error()",
     async (_kind, thrown, payload) => {
       const routeWithError = createTestRoute({
         component: () => createElement("div", { "data-testid": "with-loader" }, "With loader"),
@@ -97,8 +97,8 @@ describe("renderToHTML — error handling", () => {
   );
 
   // A shell failure cannot be attributed to a segment, so it renders the root
-  // error.tsx in the minimal document — the same tree the client hydrates.
-  test("renderSSR returns 500 with the root error.tsx when shell render throws", async () => {
+  // .error() in the minimal document — the same tree the client hydrates.
+  test("renderSSR returns 500 with the root .error() when shell render throws", async () => {
     const routeWithShellError = createTestRoute({
       component: () => {
         throw new Error("shell-boom");
@@ -121,7 +121,7 @@ describe("renderToHTML — error handling", () => {
     expect(body).not.toContain("Blog error");
   });
 
-  test("renderSSR falls back to built-in 500 when shell render throws and no error.tsx exists", async () => {
+  test("renderSSR falls back to built-in 500 when shell render throws and no .error() exists", async () => {
     const routeWithShellError = createTestRoute({
       component: () => {
         throw new Error("shell-boom");
@@ -144,7 +144,7 @@ describe("renderToHTML — error handling", () => {
     expect(body).toContain("An unexpected error occurred.");
   });
 
-  test("renderSSR falls back to built-in 500 when user's error.tsx itself throws during shell recovery", async () => {
+  test("renderSSR falls back to built-in 500 when user's .error() itself throws during shell recovery", async () => {
     const routeWithDoubleFailure = createTestRoute({
       component: () => {
         throw new Error("primary-boom");
@@ -172,7 +172,7 @@ describe("renderToHTML — error handling", () => {
     expect(body).toContain("An unexpected error occurred.");
   });
 
-  // ── thrown Response → error.tsx ─────────────────────────────────────────────
+  // ── thrown Response → .error() ─────────────────────────────────────────────
   test("renderSSR returns the Response status when loader throws a non-redirect Response", async () => {
     const routeWithUnauthorized = createTestRoute({
       component: () => createElement("div", { "data-testid": "blog-index" }, "Blog"),
@@ -195,7 +195,7 @@ describe("renderToHTML — error handling", () => {
     // behaviour. The thrown Response.status is the source of truth.
     expect(response.status).toBe(401);
     const body = await response.text();
-    expect(body).toContain("Blog error"); // segment-level error.tsx renders
+    expect(body).toContain("Blog error"); // segment-level .error() renders
   });
 
   test.each<[string, unknown, string[]]>([
@@ -205,7 +205,7 @@ describe("renderToHTML — error handling", () => {
       ["status=403", "msg=nope"],
     ],
     ["status 500 for a plain Error (regression)", new Error("boom"), ["status=500"]],
-  ])("error.tsx receives %s via error props", async (_case, thrown, expected) => {
+  ])(".error() receives %s via error props", async (_case, thrown, expected) => {
     const ErrorWithStatus = ({
       error,
     }: {

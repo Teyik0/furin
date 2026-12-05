@@ -29,6 +29,8 @@ export interface RuntimeRoute {
   __type: "FURIN_ROUTE";
   /** TanStack style: `.error()` of the route. */
   errorComponent?: ErrorComponent;
+  /** Server only: the layout's `head()`, merged under its descendants' heads. */
+  head?: (ctx: RuntimeData) => HeadOptions;
   layout?: React.FC<RuntimeData & { children: React.ReactNode }>;
   loader?: (ctx: RuntimeData) => Awaitable<RuntimeData>;
   /** Page-only: the part of the validated query its loaders read. */
@@ -45,6 +47,8 @@ export interface RuntimeRoute {
   requestLoader?: (ctx: RequestLoaderContext) => Awaitable<object>;
   revalidate?: number;
   sourcePath?: string;
+  /** SSR layouts: how long (ms) a client navigation may keep the data they loaded. */
+  staleTime?: number;
   staticParams?: RuntimeStaticParams;
   tags?: string[];
 }
@@ -53,6 +57,8 @@ export interface RuntimePage {
   __type: "FURIN_PAGE";
   _route: RuntimeRoute;
   component: React.FC<RuntimeData>;
+  /** `config({ dynamicParams: false })`: only `staticParams()` paths render. */
+  dynamicParams?: boolean;
   errorComponent?: ErrorComponent;
   head?: (ctx: RuntimeData) => HeadOptions;
   loader?: (ctx: RuntimeData) => Awaitable<RuntimeData>;

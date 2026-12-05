@@ -22,6 +22,7 @@ local tag_lease_keys = {}
 for index = 5, #KEYS do table.insert(tag_lease_keys, KEYS[index]) end
 local lease = {
   tagLeaseKeys = tag_lease_keys,
+  seq = tonumber(redis.call('HGET', KEYS[3], '#seq') or '0'),
   expiresAt = now + tonumber(ARGV[2]),
   fence = fence,
   fields = fields,
@@ -50,15 +51,36 @@ local now = tonumber(now_parts[1]) * 1000 + math.floor(tonumber(now_parts[2]) / 
 if lease.id ~= ARGV[1] or lease.fence ~= tonumber(ARGV[2]) or lease.expiresAt <= now then
   return 'superseded'
 end
+local function supersede()
+  redis.call('DEL', KEYS[1])
+  if lease.indexMember then redis.call('ZREM', KEYS[5], lease.indexMember) end
+  for _, key in ipairs(lease.tagLeaseKeys or {}) do redis.call('ZREM', key, lease.indexMember) end
+  return 'superseded'
+end
+local known = {}
 for index, field in ipairs(lease.fields) do
+  known[field] = true
   local current = tonumber(redis.call('HGET', KEYS[3], field) or '0')
-  if current ~= lease.values[index] then
-    redis.call('DEL', KEYS[1])
-    if lease.indexMember then redis.call('ZREM', KEYS[5], lease.indexMember) end
-    for _, key in ipairs(lease.tagLeaseKeys or {}) do redis.call('ZREM', key, lease.indexMember) end
-    return 'superseded'
+  if current ~= lease.values[index] then return supersede() end
+end
+local fields = {}
+local values = {}
+for index, field in ipairs(lease.fields) do
+  table.insert(fields, field)
+  table.insert(values, lease.values[index])
+end
+-- Tags the render discovered after acquire: reject one invalidated since then.
+for _, field in ipairs(cjson.decode(ARGV[7])) do
+  if not known[field] then
+    known[field] = true
+    if tonumber(redis.call('HGET', KEYS[3], 'seq:' .. field) or '0') > (lease.seq or 0) then
+      return supersede()
+    end
+    table.insert(fields, field)
+    table.insert(values, tonumber(redis.call('HGET', KEYS[3], field) or '0'))
   end
 end
+local document = string.sub(ARGV[3], 1, -2) .. ',"fields":' .. cjson.encode(fields) .. ',"values":' .. cjson.encode(values) .. '}'
 local previous_raw = redis.call('GET', KEYS[2])
 if previous_raw then
   local previous = cjson.decode(previous_raw)
@@ -67,10 +89,13 @@ if previous_raw then
     for _, tag_key in ipairs(previous.tagKeys) do
       redis.call('ZREM', tag_key, previous.indexMember)
     end
+    for _, path_key in ipairs(previous.pathKeys or {}) do
+      redis.call('ZREM', path_key, previous.indexMember)
+    end
   end
 end
 local expires_at = now + tonumber(ARGV[5])
-redis.call('SET', KEYS[2], ARGV[3], 'PX', ARGV[5])
+redis.call('SET', KEYS[2], document, 'PX', ARGV[5])
 redis.call('ZREMRANGEBYSCORE', KEYS[4], '-inf', now)
 redis.call('ZADD', KEYS[4], expires_at, ARGV[4])
 redis.call('PEXPIRE', KEYS[4], ARGV[6])
@@ -99,6 +124,9 @@ for index, field in ipairs(value.fields) do
       for _, tag_key in ipairs(value.tagKeys) do
         redis.call('ZREM', tag_key, value.indexMember)
       end
+      for _, path_key in ipairs(value.pathKeys or {}) do
+        redis.call('ZREM', path_key, value.indexMember)
+      end
     end
     return nil
   end
@@ -118,52 +146,37 @@ end
 return 0
 `;
 
+// KEYS[4] indexes exactly the entries the invalidation reaches: the page's own
+// path index, the layout's prefix index, or every entry of the scope for '/'.
 export const INVALIDATE_PAGE_CACHE_PATH_SCRIPT = `
 redis.call('HINCRBY', KEYS[1], ARGV[1], 1)
 redis.call('PEXPIRE', KEYS[1], ARGV[4])
 local now_parts = redis.call('TIME')
 local now = tonumber(now_parts[1]) * 1000 + math.floor(tonumber(now_parts[2]) / 1000)
-local function matching_members(key)
-  redis.call('ZREMRANGEBYSCORE', key, '-inf', now)
-  if ARGV[3] == 'layout' and ARGV[2] == '/' then
-    return redis.call('ZRANGE', key, 0, -1)
-  end
-  local needle = key == KEYS[2] and ARGV[5] or ARGV[6]
-  local members = {}
-  local offset = 0
-  repeat
-    local batch = redis.call('ZRANGE', key, offset, offset + 999)
-    for _, member in ipairs(batch) do
-      if string.find(member, needle, 1, true) then
-        table.insert(members, member)
-      end
-    end
-    offset = offset + #batch
-  until #batch < 1000
-  return members
-end
-local members = matching_members(KEYS[2])
 local seen = {}
 local affected = {}
 local function matches_path(path)
   if path == ARGV[2] then return true end
   return ARGV[3] == 'layout' and (ARGV[2] == '/' or string.sub(path, 1, string.len(ARGV[2]) + 1) == ARGV[2] .. '/')
 end
-for _, member in ipairs(members) do
+redis.call('ZREMRANGEBYSCORE', KEYS[4], '-inf', now)
+for _, member in ipairs(redis.call('ZRANGE', KEYS[4], 0, -1)) do
   local index = cjson.decode(member)
-  if matches_path(index.path) then
-    redis.call('DEL', index.entryKey)
-    redis.call('ZREM', index.pathsKey, member)
-    for _, tag_key in ipairs(index.tagKeys) do
-      redis.call('ZREM', tag_key, member)
-    end
-    if not seen[index.path] then
-      seen[index.path] = true
-      table.insert(affected, index.path)
-    end
+  redis.call('DEL', index.entryKey)
+  redis.call('ZREM', index.pathsKey, member)
+  for _, tag_key in ipairs(index.tagKeys) do
+    redis.call('ZREM', tag_key, member)
+  end
+  for _, path_key in ipairs(index.pathKeys or {}) do
+    redis.call('ZREM', path_key, member)
+  end
+  if not seen[index.path] then
+    seen[index.path] = true
+    table.insert(affected, index.path)
   end
 end
-for _, member in ipairs(matching_members(KEYS[3])) do
+redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', now)
+for _, member in ipairs(redis.call('ZRANGE', KEYS[3], 0, -1)) do
   local lease = cjson.decode(member)
   if matches_path(lease.path) and not seen[lease.path] then
     seen[lease.path] = true
@@ -175,8 +188,10 @@ return affected
 
 export const INVALIDATE_PAGE_CACHE_TAGS_SCRIPT = `
 local tags = cjson.decode(ARGV[1])
+local seq = redis.call('HINCRBY', KEYS[1], '#seq', 1)
 for _, tag in ipairs(tags) do
   redis.call('HINCRBY', KEYS[1], 'tag:' .. tag, 1)
+  redis.call('HSET', KEYS[1], 'seq:tag:' .. tag, seq)
 end
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 local now_parts = redis.call('TIME')
@@ -195,6 +210,9 @@ for key_index = 4, 3 + #tags do
       redis.call('ZREM', index.pathsKey, member)
       for _, tag_key in ipairs(index.tagKeys) do
         redis.call('ZREM', tag_key, member)
+      end
+      for _, path_key in ipairs(index.pathKeys or {}) do
+        redis.call('ZREM', path_key, member)
       end
       if not seen_paths[index.path] then
         seen_paths[index.path] = true

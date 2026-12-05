@@ -351,3 +351,37 @@ test("requests a reset when retained history no longer covers the cursor", async
     reset: true,
   });
 });
+
+test("assertReady() rejects an unmigrated database and names the call that migrates it", async () => {
+  const unmigrated = new Database(":memory:");
+  try {
+    await expect(
+      sqliteSyncAdapter({ database: unmigrated, namespace: "readiness" }).assertReady()
+    ).rejects.toThrow(
+      "[furin-sync-sqlite] The Sync journal is not ready (no such table: furin_sync_mutations). Call migrateSqliteSync(database) from @teyik0/furin/sync/sqlite before serving requests, on a database opened read-write."
+    );
+    migrateSqliteSync(unmigrated);
+    expect(
+      await sqliteSyncAdapter({ database: unmigrated, namespace: "readiness" }).assertReady()
+    ).toBeUndefined();
+  } finally {
+    unmigrated.close();
+  }
+});
+
+test("assertReady() rejects a journal opened read-only", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "furin-sqlite-readonly-"));
+  const file = join(directory, "sync.sqlite");
+  const writable = new Database(file);
+  migrateSqliteSync(writable);
+  writable.close();
+  const readonly = new Database(file, { readonly: true });
+  try {
+    await expect(
+      sqliteSyncAdapter({ database: readonly, namespace: "readiness" }).assertReady()
+    ).rejects.toThrow("(attempt to write a readonly database)");
+  } finally {
+    readonly.close();
+    rmSync(directory, { force: true, recursive: true });
+  }
+});

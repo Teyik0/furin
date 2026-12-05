@@ -45,7 +45,7 @@ test("package builds prerender SSG pages with the built package", async () => {
   const snapshot = await Bun.file(
     join(app.path, ".furin/build/package/furin-prerender.json")
   ).json();
-  expect(snapshot[""]["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
+  expect(snapshot[""].ssg["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
 }, 60_000);
 
 test("static exports render SSG pages in production mode with a production bundle outside the build process", async () => {
@@ -98,7 +98,7 @@ test("Bun builds prerender SSG pages with the production bundle and the server s
   }
 
   const snapshot = await Bun.file(join(app.path, ".furin/build/bun/furin-prerender.json")).json();
-  expect(snapshot[""]["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
+  expect(snapshot[""].ssg["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
   expect(getProductionTemplate()).toBeNull();
   expect(ssgRouteCache().size).toBe(0);
 
@@ -115,3 +115,38 @@ test("Bun builds prerender SSG pages with the production bundle and the server s
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toContain("during-<!-- -->build");
 }, 60_000);
+
+test("a build script that never finishes fails the build instead of hanging it", async () => {
+  const app = createTmpApp("cli-app");
+  tmpApps.push(app);
+  const { runBundleScript } = await import("../../../src/adapter/prerender.ts");
+  const started = performance.now();
+  const run = runBundleScript(
+    () => "setInterval(() => {}, 1000);",
+    app.path,
+    "[furin] Hung script",
+    {},
+    300
+  );
+  await expect(run).rejects.toThrow("[furin] Hung script: timed out after 0.3s");
+  expect(performance.now() - started).toBeLessThan(5000);
+});
+
+test("a build script killed from outside is not reported as a timeout", async () => {
+  const app = createTmpApp("cli-app");
+  tmpApps.push(app);
+  const { runBundleScript } = await import("../../../src/adapter/prerender.ts");
+  const run = runBundleScript(
+    () => 'process.kill(process.pid, "SIGKILL");',
+    app.path,
+    "[furin] Killed script",
+    {},
+    60_000
+  );
+  const error = await run.then(
+    () => undefined,
+    (reason: unknown) => reason
+  );
+  expect(String(error)).toContain("[furin] Killed script");
+  expect(String(error)).not.toContain("timed out");
+});

@@ -23,11 +23,15 @@ export interface DesktopPreparation {
   serverEntry: string;
 }
 
-export function renderRuntime(nativeEntry: string | undefined): string {
-  return `import * as sdk from "./.hutch/devkit/api/sdks/main/index.ts";
+export function renderRuntime(
+  nativeEntry: string | undefined,
+  mode: DesktopPreparation["mode"]
+): string {
+  // sdk.ts is the devkit's electrobun/main, resolved from its export map by prepareSdkResolution.
+  return `import * as sdk from "./sdk.ts";
 import { runStandardDesktopHost } from ${JSON.stringify(join(SOURCES, "standard-host.ts"))};
 
-await runStandardDesktopHost(sdk${nativeEntry ? `, undefined, () => import(${JSON.stringify(nativeEntry)})` : ""});
+await runStandardDesktopHost(sdk, ${JSON.stringify(mode)}${nativeEntry ? `, () => import(${JSON.stringify(nativeEntry)})` : ""});
 `;
 }
 
@@ -72,6 +76,10 @@ export async function prepareDesktop(
     await Bun.file(join(SOURCES, "runtime.ts")).text()
   );
   await writeFile(
+    join(generated, "bootstrap.ts"),
+    await Bun.file(join(SOURCES, "bootstrap.ts")).text()
+  );
+  await writeFile(
     join(generated, "desktop-bridge.ts"),
     await Bun.file(join(SOURCES, "desktop-bridge.ts")).text()
   );
@@ -86,7 +94,7 @@ export async function prepareDesktop(
   const nativeEntry = config.build?.bun?.entrypoint
     ? `./${relative(generated, resolve(options.root, config.build.bun.entrypoint)).split(win32.sep).join(posix.sep)}`
     : undefined;
-  await writeFile(join(generated, "main.ts"), renderRuntime(nativeEntry));
+  await writeFile(join(generated, "main.ts"), renderRuntime(nativeEntry, options.mode));
   await writeFile(join(generated, "native-env.d.ts"), renderNativeTypes(nativeEntry));
   const helper = await Bun.build({
     entrypoints: [join(SOURCES, "native-open.ts")],

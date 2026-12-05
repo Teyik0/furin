@@ -10,7 +10,7 @@ import {
   rootHasRequestLoader,
   routeBuildInfo,
 } from "../build/route-metadata.ts";
-import { toPosixPath } from "../build/shared.ts";
+import { pluginsForPhase, toPosixPath } from "../build/shared.ts";
 import type { BuildAppOptions } from "../build/types.ts";
 import type { RouteInstanceSpec } from "../plugin/route-manifest.ts";
 import type { RouteRegistrySnapshot } from "../plugin/route-registry.ts";
@@ -18,27 +18,16 @@ import { composableRouteModuleSpecifier } from "../plugin/route-registry.ts";
 import { routeSourcePaths } from "../plugin/route-tree.ts";
 import { generateProdIndexHtml } from "../server/render/shell.ts";
 import type { RootLayout } from "../server/router/types.ts";
-import { clientDirNameForPrefix } from "../shared/prefix.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
-// `src/furin.ts` (or `dist/furin.js`), so we strip two path segments to reach
-// the package root.
+// `src/furin.ts` (Bun runs the published sources), so we strip two path
+// segments to reach the package root.
 const _pkgRoot = dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin"))));
-const _pkgSrcDir = existsSync(join(_pkgRoot, "src", "furin.ts"))
-  ? join(_pkgRoot, "src")
-  : join(_pkgRoot, "dist");
-// The published package always ships `src/` (see package.json "files"), and the
-// "bun" export condition resolves to the TypeScript sources, so the fingerprint
-// inputs are always the `.ts` files. Some of these inputs (e.g. entry-template)
-// are never emitted to `dist/` as `.js`, so detecting the extension off the dist
-// copy would point at files that don't exist and silently weaken the build ID.
+const _pkgSrcDir = join(_pkgRoot, "src");
 const _ext = ".ts";
 
-/**
- * Typed runtime modules are bundled from the TypeScript sources the package
- * always ships, also when this module runs from `dist/`.
- */
+/** Typed runtime modules are bundled from the TypeScript sources the package ships. */
 export function frameworkSourceModule(path: string): string {
   return join(_pkgRoot, "src", path);
 }
@@ -138,25 +127,6 @@ export async function createBuildFingerprint(
   if (serverEntry) {
     fingerprintPaths.add(serverEntry);
   }
-  if (root.errorPath) {
-    fingerprintPaths.add(root.errorPath);
-  }
-  if (root.notFoundPath) {
-    fingerprintPaths.add(root.notFoundPath);
-  }
-  for (const route of routes) {
-    for (const segment of route.segmentBoundaries) {
-      if (segment.errorPath) {
-        fingerprintPaths.add(segment.errorPath);
-      }
-      if (segment.notFoundPath) {
-        fingerprintPaths.add(segment.notFoundPath);
-      }
-      if (segment.pendingPath) {
-        fingerprintPaths.add(segment.pendingPath);
-      }
-    }
-  }
   const sources = new Map<string, string>();
   const visit = async (inputPath: string): Promise<void> => {
     const path = existsSync(inputPath) ? realpathSync(inputPath) : inputPath;
@@ -232,6 +202,7 @@ export async function createBuildFingerprint(
         pattern: route.pattern,
         requestKeys: route.requestKeys?.toSorted(),
         requestKeysByLoader: route.requestKeysByLoader?.map((keys) => keys.toSorted()),
+        loaderKeysByLoader: route.loaderKeysByLoader?.map((keys) => keys?.toSorted() ?? null),
       })
     )
     .sort(compareCodeUnits);
@@ -267,25 +238,17 @@ function stableFingerprintPath(path: string, projectRoot: string): string {
   return `external/${toPosixPath(projectPath)}`;
 }
 
-export function buildCompileMetadata(root: BuildRoot | RootLayout, routes: BuildRouteInput[]) {
-  const rootConventions =
-    root.errorPath || root.notFoundPath
-      ? {
-          errorPath: root.errorPath ? toPosixPath(root.errorPath) : undefined,
-          notFoundPath: root.notFoundPath ? toPosixPath(root.notFoundPath) : undefined,
-        }
-      : undefined;
-
+export function buildCompileMetadata(routes: BuildRouteInput[]) {
   const routeMetadata: NonNullable<EntryAppContext["routeMetadata"]> = {};
   for (const route of routes) {
     routeMetadata[toPosixPath(route.path)] = {
       layouts: route.layouts.map((layout) => ({ ...layout, path: toPosixPath(layout.path) })),
+      loaderKeysByLoader: route.loaderKeysByLoader,
       requestKeys: route.requestKeys,
       requestKeysByLoader: route.requestKeysByLoader,
       segmentBoundaries: route.segmentBoundaries.map((boundary) => ({
         depth: boundary.depth,
         errorPath: boundary.errorPath ? toPosixPath(boundary.errorPath) : undefined,
-        ...(boundary.fromRoute ? { fromRoute: boundary.fromRoute } : {}),
         notFoundPath: boundary.notFoundPath ? toPosixPath(boundary.notFoundPath) : undefined,
         path: toPosixPath(boundary.path),
         pendingPath: boundary.pendingPath ? toPosixPath(boundary.pendingPath) : undefined,
@@ -293,7 +256,7 @@ export function buildCompileMetadata(root: BuildRoot | RootLayout, routes: Build
     };
   }
 
-  return { rootConventions, routeMetadata };
+  return routeMetadata;
 }
 
 /** One mounted app's build input (root + routes scanned from its pagesDir). */
@@ -401,11 +364,11 @@ export async function buildRuntimeApp(
   targetDir: string,
   serverEntry: string | null,
   options: BuildAppOptions,
-  targetName: string
+  targetName: string,
+  clientDirName: string
 ): Promise<RuntimeAppBuild> {
   const { prefix, root, routes } = app;
   const modulePaths = routeSourcePaths(app);
-  const clientDirName = clientDirNameForPrefix(prefix);
   const label = prefix === "" ? "root app" : `app "${prefix}"`;
 
   const { entryChunk, cssChunks, entryStyles, preloadManifest, routeStyles } = await buildClient(
@@ -421,7 +384,7 @@ export async function buildRuntimeApp(
       outDir: targetDir,
       pages: { pagesDir: app.pagesDir, style: app.style },
       routeRegistry: app.routeRegistry,
-      plugins: options.plugins,
+      plugins: pluginsForPhase(options.plugins, "client"),
       preloadRouteChunks: options.preload?.routeChunks,
       publicPath: `${prefix}/_client/`,
       reactCompiler: options.reactCompiler,
@@ -429,6 +392,8 @@ export async function buildRuntimeApp(
     }
   );
 
+  // Hashing only the client chunks would keep the old build ID across
+  // SSR-only changes (page/loader code that never reaches the client bundle).
   const buildFingerprint = await createBuildFingerprint(
     `${prefix}\n${entryChunk}`,
     cssChunks,
@@ -451,7 +416,7 @@ export async function buildRuntimeApp(
   );
   writeFileSync(join(clientDir, "index.html"), indexHtml);
 
-  const { rootConventions, routeMetadata } = buildCompileMetadata(root, routes);
+  const routeMetadata = buildCompileMetadata(routes);
   console.log(`[furin] Built ${label} (buildId ${buildId})`);
 
   return {
@@ -464,7 +429,6 @@ export async function buildRuntimeApp(
       nativeRoutes: composableRouteModuleSpecifier(app),
       prefix,
       preloadManifest,
-      rootConventions,
       rootPath: root.path,
       routeMetadata,
       routes: routes.map((route) => ({

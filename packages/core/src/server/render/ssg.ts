@@ -2,20 +2,27 @@
 import type { Context } from "elysia";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryFromTag } from "../../shared/sync-query.ts";
-import { mapWithConcurrency } from "../../shared/utils/index.ts";
 import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
 import type { SsgCacheEntry } from "../cache/isr-ssg.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
-import { waitForPageCacheEntry } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  pageCacheIdentityKey,
+  waitForPageCacheEntry,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
+import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getSSGCache, setSSGCache, ssgRouteCache } from "../cache/ssg.ts";
 import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
-import { resolveDocumentMode } from "../router/patterns.ts";
+import { buildRouteMatcher, resolveDocumentMode } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { withSpan } from "../tracing.ts";
 import { resolvePath } from "./assemble.ts";
 import { renderForPath } from "./buffered-render.ts";
-import { hasStaticParams, resolveStaticParams } from "./static-params.ts";
+import { hasStaticParams, renderStaticPaths } from "./static-params.ts";
 
 export async function prerenderRoute(
   route: ResolvedRoute,
@@ -27,16 +34,21 @@ export async function prerenderRoute(
   searchRoutes: SearchRouteMetadata[] | undefined,
   requestContext?: Context
 ): Promise<SsgCacheEntry | Response> {
-  const renderResult = await renderForPath(
-    route,
-    params,
-    root,
-    origin,
-    mode,
-    basePath,
-    searchRoutes,
-    undefined,
-    requestContext
+  const renderResult = await withSpan(
+    `furin.render ${route.pattern}`,
+    { "furin.mode": mode, "furin.route": route.pattern },
+    () =>
+      renderForPath(
+        route,
+        params,
+        root,
+        origin,
+        mode,
+        basePath,
+        searchRoutes,
+        undefined,
+        requestContext
+      )
   );
   if (renderResult instanceof Response) {
     return renderResult;
@@ -150,16 +162,12 @@ async function renderAndStoreSharedSsg(
     if (entry instanceof Response || entry.status !== 200 || lease === null) {
       return { cacheStored: false, entry };
     }
-    const identityTags = new Set(input.identity.tags);
-    if ((entry.tags ?? []).some((tag) => !identityTags.has(tag))) {
-      return { cacheStored: false, entry };
-    }
     let cacheStored = false;
     try {
       cacheStored =
         (await input.pageCache.commit({
           entry: { cachedAt: entry.cachedAt, payload: JSON.stringify(entry), revalidate: null },
-          identity: input.identity,
+          identity: withRenderedTags(input.identity, entry.tags ?? []),
           lease,
         })) === "stored";
     } catch {
@@ -223,10 +231,6 @@ export async function prerenderRuntimeSSG(
   searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<RuntimeSsgResult> {
   const pageCache = getPageCacheAdapter();
-  if (pageCache === undefined) {
-    return prerenderLocalSSG(route, params, root, origin, undefined, searchRoutes);
-  }
-
   const resolvedPath = resolvePath(route.pattern, params);
   const identity: PageCacheIdentity = {
     buildId,
@@ -240,7 +244,18 @@ export async function prerenderRuntimeSSG(
   };
   const renderFresh = () =>
     prerenderRoute(route, params, root, origin, "ssg", undefined, searchRoutes);
-  return await resolveSharedSsg({ identity, pageCache, renderFresh });
+  const resolve = () =>
+    pageCache === undefined
+      ? prerenderLocalSSG(route, params, root, origin, undefined, searchRoutes)
+      : resolveSharedSsg({ identity, pageCache, renderFresh });
+  const renderKey = pageCacheIdentityKey(identity);
+  const leader = runningRender(renderKey);
+  if (leader === undefined) {
+    return await trackRender(renderKey, resolve());
+  }
+  // Another request of this process is rendering this page: resolve from what it stored.
+  await leader.catch(() => undefined);
+  return await resolve();
 }
 
 /**
@@ -261,12 +276,10 @@ function logSsgError(furin: SsgFailureLog, error: unknown): void {
   logger.emit();
 }
 
-/** Maximum number of concurrent `prerenderSSG` calls during SSG warm-up. */
-const SSG_WARM_CONCURRENCY = 4;
-
 /**
  * Pre-renders all SSG routes that declare `staticParams` and populates the
- * in-memory cache before the first real request arrives.
+ * in-memory cache before the first real request arrives. A path that another
+ * route owns (e.g. `/blog/new` next to `/blog/:slug`) is left to that route.
  */
 export async function warmSSGCache(
   routes: ResolvedRoute[],
@@ -285,50 +298,26 @@ export async function warmSSGCache(
   });
   warmupLogger.emit();
 
-  type StaticParamsResult =
-    | { error: unknown; route: ResolvedRoute }
-    | { paramSets: Record<string, string>[]; route: ResolvedRoute };
-
-  const staticParamsResults: StaticParamsResult[] = await mapWithConcurrency(
+  const { paramsFailures } = await renderStaticPaths(
     targets,
-    SSG_WARM_CONCURRENCY,
-    async (route) => {
+    buildRouteMatcher(routes),
+    origin,
+    async (route, { params }) => {
       try {
-        const paramSets = (await resolveStaticParams(route, origin)) ?? [];
-        return { paramSets, route };
+        await prerenderRuntimeSSG(
+          route,
+          params,
+          root,
+          origin,
+          currentInstance().buildId,
+          searchRoutes
+        );
       } catch (err) {
-        return { error: err, route };
+        logSsgError({ action: "prerender_failed", render: "ssg", route: route.pattern }, err);
       }
     }
   );
-
-  const tasks: Array<() => Promise<void>> = [];
-  for (const result of staticParamsResults) {
-    if ("error" in result) {
-      logSsgError(
-        { action: "warmup_failed", render: "ssg", route: result.route.pattern },
-        result.error
-      );
-      continue;
-    }
-    const { route, paramSets } = result;
-    for (const params of paramSets) {
-      tasks.push(async () => {
-        try {
-          await prerenderRuntimeSSG(
-            route,
-            params,
-            root,
-            origin,
-            currentInstance().buildId,
-            searchRoutes
-          );
-        } catch (err) {
-          logSsgError({ action: "prerender_failed", render: "ssg", route: route.pattern }, err);
-        }
-      });
-    }
+  for (const { error, route } of paramsFailures) {
+    logSsgError({ action: "warmup_failed", render: "ssg", route: route.pattern }, error);
   }
-
-  await mapWithConcurrency(tasks, SSG_WARM_CONCURRENCY, (task) => task());
 }

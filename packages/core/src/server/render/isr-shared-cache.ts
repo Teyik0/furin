@@ -16,7 +16,7 @@ export interface SharedPageCacheContext {
 
 /** Shared page cache payload: the document and its navigation data, rendered together. */
 export function serializeISRPayload(entry: ISRCacheEntry): string {
-  return JSON.stringify({ html: entry.html, ndjson: entry.ndjson });
+  return JSON.stringify({ html: entry.html, ndjson: entry.ndjson, tags: entry.tags });
 }
 
 function toISRCacheEntry(entry: PageCacheEntry, revalidate: number): ISRCacheEntry | undefined {
@@ -36,11 +36,18 @@ function toISRCacheEntry(entry: PageCacheEntry, revalidate: number): ISRCacheEnt
   ) {
     return;
   }
+  const tags =
+    "tags" in value &&
+    Array.isArray(value.tags) &&
+    value.tags.every((tag): tag is string => typeof tag === "string")
+      ? value.tags
+      : undefined;
   return {
     generatedAt: entry.cachedAt,
     html: value.html,
     ndjson: value.ndjson,
     revalidate: entry.revalidate ?? revalidate,
+    tags,
   };
 }
 

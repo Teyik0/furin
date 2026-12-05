@@ -11,6 +11,7 @@ import {
 import type { InvalidationInput } from "../auto-invalidate/types.ts";
 import { peekPendingInvalidations } from "../cache/invalidation.ts";
 import { getLogger } from "../context-logger.ts";
+import { elysiaConfig, elysiaModels } from "../elysia-internals.ts";
 import type {
   AtomicMutationResult,
   MutationLease,
@@ -66,7 +67,8 @@ function validateResult<Tx>(execution: Execution<Tx>, value: unknown): unknown {
   }
   const { app, context, adapter } = execution;
   const registeredPath = context.route ?? context.path;
-  const strictPath = app["~config"]?.strictPath === true;
+  const config = elysiaConfig(app);
+  const strictPath = config?.strictPath === true;
   const [match] = app.routes
     .toReversed()
     .filter((entry) => entry.method === context.request.method || entry.method === "*")
@@ -95,9 +97,9 @@ function validateResult<Tx>(execution: Execution<Tx>, value: unknown): unknown {
   }
   const { route } = match;
   const validators = Validator.response(route?.hooks.response, {
-    models: app["~ext"]?.models,
-    normalize: app["~config"]?.normalize,
-    sanitize: app["~config"]?.sanitize,
+    models: elysiaModels(app),
+    normalize: config?.normalize,
+    sanitize: config?.sanitize,
     schemas: route?.hooks.schemas?.flatMap((schema: { response?: ResponseSchemaMap }) =>
       schema.response ? [schema.response] : []
     ),

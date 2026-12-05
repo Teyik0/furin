@@ -277,6 +277,7 @@ export function createSyncClientRuntime(
         }
       },
       onQueries: (identities) => queries.invalidate(identities),
+      onTokens: (tokens) => queries.invalidateTokens(tokens),
     });
   let recovery = createRecovery();
 

@@ -40,25 +40,25 @@ function makeBase(mode) {
 }
 
 let base = makeBase("ssr");
-let freshPage = makePage({ revalidate: 60 }, true);
+let freshPage = makePage({ mode: "isr", revalidate: 60 }, true);
 let freshChain = [makeRuntimeRoute({})];
 let result = rebuildDevRoute(base, freshPage, freshChain);
 expect(result.mode).toBe("isr");
 
 base = makeBase("isr");
-freshPage = makePage({}, true);
+freshPage = makePage({ mode: "ssr" }, true);
 freshChain = [makeRuntimeRoute({})];
 result = rebuildDevRoute(base, freshPage, freshChain);
 expect(result.mode).toBe("ssr");
 
 base = makeBase("ssr");
-freshPage = makePage({ revalidate: 30 }, true);
+freshPage = makePage({ mode: "isr", revalidate: 30 }, true);
 freshChain = [makeRuntimeRoute({})];
 result = rebuildDevRoute(base, freshPage, freshChain);
 expect(result.mode).toBe("isr");
 
 base = makeBase("ssr");
-freshPage = makePage({}, false);
+freshPage = makePage({ mode: "ssg" }, false);
 freshChain = [makeRuntimeRoute({})];
 result = rebuildDevRoute(base, freshPage, freshChain);
 expect(result.mode).toBe("ssg");
@@ -76,7 +76,7 @@ base = {
   routeChain: [makeRuntimeRoute({}), makeRuntimeRoute({})],
   segmentBoundaries: baseSegmentBoundaries,
 };
-freshPage = makePage({ revalidate: 10 }, true);
+freshPage = makePage({ mode: "isr", revalidate: 10 }, true);
 freshChain = [makeRuntimeRoute({})];
 result = rebuildDevRoute(base, freshPage, freshChain);
 

@@ -7,6 +7,7 @@ import { vercel } from "../../../src/adapter/vercel.ts";
 import { buildApp } from "../../../src/build/index.ts";
 import { ssgRouteCache } from "../../../src/server/cache/ssg.ts";
 import { __resetTemplateState } from "../../../src/server/render/template.ts";
+import { queryTags } from "../../../src/shared/sync-query.ts";
 import {
   createTmpApp,
   keyPagesForPrefix,
@@ -269,6 +270,7 @@ export const route = defineRoute("/catalog/")
         readFileSync(join(functionsDir, "news-isr.prerender-config.json"), "utf8")
       );
       expect(newsPrerender.expiration).toBe(90);
+      expect(newsPrerender.sourcePath).toBe("/news");
       expect(newsPrerender.allowQuery).toEqual(["__furin_path"]);
       expect(newsPrerender.fallback).toBe("news-isr.prerender-fallback.html");
       expect(newsPrerender.initialHeaders["vercel-cache-tag"]).toBe("/news,news%2Cworld");
@@ -289,14 +291,12 @@ export const route = defineRoute("/catalog/")
       expect(eventPrerender.expiration).toBe(90);
       expect(eventPrerender.allowQuery).toEqual(["__furin_path"]);
       expect(eventPrerender.fallback).toBe("launch-isr.prerender-fallback.html");
-      expect(
-        JSON.parse(
-          readFileSync(
-            join(functionsDir, "blog/hello-world-ssg.prerender-config.json"),
-            "utf8"
-          )
-        ).fallback
-      ).toBe("hello-world-ssg.prerender-fallback.html");
+      const helloPrerender = JSON.parse(
+        readFileSync(join(functionsDir, "blog/hello-world-ssg.prerender-config.json"), "utf8")
+      );
+      expect(helloPrerender.fallback).toBe("hello-world-ssg.prerender-fallback.html");
+      // Prerendered paths of one dynamic route group under its pattern.
+      expect(helloPrerender.sourcePath).toBe("/blog/:slug");
       expect(
         readFileSync(
           join(functionsDir, "blog/hello-world-ssg.prerender-fallback.html"),
@@ -347,6 +347,96 @@ export const route = defineRoute("/catalog/")
     }
 
     runScenario().then(() => done(), done);
+  });
+
+  test("sends unknown params of a dynamicParams: false route to the server function, not to a prerender", async () => {
+    const app = createVercelApp();
+    writeAppFile(
+      app.path,
+      "src/pages/docs/$slug.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+const calls = globalThis as { staticParamsCalls?: number };
+export const route = defineRoute("/docs/$slug")
+  .config({ dynamicParams: false, mode: "ssg", params: t.Object({ slug: t.String() }) })
+  .staticParams(() => {
+    calls.staticParamsCalls = (calls.staticParamsCalls ?? 0) + 1;
+    return (process.env.FURIN_TEST_SLUGS ?? "intro").split(",").map((slug) => ({ slug }));
+  })
+  .loader(({ params }) => ({ slug: params.slug }))
+  .notFound(() => <main>no such doc</main>)
+  .page(({ slug }) => <main>Doc {slug}</main>);`
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+
+    const outputDir = join(app.path, ".vercel/output");
+    const functionsDir = join(outputDir, "functions");
+    const config = JSON.parse(readFileSync(join(outputDir, "config.json"), "utf8")) as {
+      routes: { dest?: string; has?: unknown; src?: string }[];
+    };
+    // The first page route a document request matches (navigation data has its own rule).
+    const destination = (path: string) =>
+      config.routes.find(
+        (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
+      )?.dest;
+
+    expect(destination("/docs/intro")).toBe("/docs/intro-ssg?__furin_path=$__furin_path");
+    expect(destination("/docs/unknown")).toBe("/__server");
+    expect(existsSync(join(functionsDir, "docs/[slug]-ssg.func"))).toBe(false);
+    expect(existsSync(join(functionsDir, "docs/[slug]-ssg.prerender-config.json"))).toBe(false);
+    const intro = JSON.parse(
+      readFileSync(join(functionsDir, "docs/intro-ssg.prerender-config.json"), "utf8")
+    );
+    expect(readFileSync(join(functionsDir, "docs", intro.fallback), "utf8")).toContain("Doc ");
+    // Without dynamicParams: false, a dynamic route keeps its pattern prerender.
+    expect(destination("/blog/unknown")).toBe("/blog/[slug]-ssg?__furin_path=$__furin_path");
+    expect(existsSync(join(functionsDir, "blog/[slug]-ssg.prerender-config.json"))).toBe(true);
+
+    // The function answers from the build's list: a slug staticParams() would
+    // return now ("later") stays unknown until the next build.
+    const handlerUrl = pathToFileURL(join(functionsDir, "__server.func/index.js")).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const answer = async (url) => {
+          const response = await handler.fetch(new Request("http://furin.test" + url));
+          return { body: await response.text(), cacheControl: response.headers.get("cache-control"), status: response.status };
+        };
+        const result = {
+          known: await answer("/docs/intro"),
+          later: await answer("/docs/later"),
+          unknown: await answer("/docs/unknown"),
+        };
+        console.log("__FURIN_RESULT__" + JSON.stringify({ ...result, calls: globalThis.staticParamsCalls ?? 0 }));
+        process.exit(0);`,
+      ],
+      {
+        cwd: app.path,
+        env: { ...process.env, FURIN_TEST_SLUGS: "intro,later" },
+        stderr: "pipe",
+        stdout: "pipe",
+      }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("__FURIN_RESULT__"));
+    if (line === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+    const result = JSON.parse(line.slice("__FURIN_RESULT__".length));
+    expect(result.known.status).toBe(200);
+    expect(result.known.body).toContain("Doc ");
+    for (const unknown of [result.unknown, result.later]) {
+      expect(unknown.status).toBe(404);
+      expect(unknown.body).toContain("no such doc");
+      expect(unknown.cacheControl).toContain("no-store");
+    }
+    expect(result.calls).toBe(0);
   });
 
   test("rejects a server entry that neither exports its app nor calls listen", async () => {
@@ -433,6 +523,91 @@ export const route = defineRoute("/catalog/")
     expect(await run("deny")).toBe("401");
     expect(await run("reject")).toBe("import-rejected:guard plugin failed");
   });
+
+  test("tags an ISR prerender with the query tags its render read", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/cards-api.ts",
+      [
+        'import { treaty } from "@elysia/eden";',
+        'import { furinSync } from "@teyik0/furin/client";',
+        'import { Elysia } from "elysia";',
+        "",
+        'export const cards = new Elysia({ name: "cards" }).get("/cards", ({ set }) => {',
+        '  set.headers["x-furin-query"] = JSON.stringify({ id: "cards", scope: {}, session: "public" });',
+        "  return { count: 1 };",
+        "});",
+        "export const api = treaty(cards).use(furinSync);",
+        "",
+      ].join("\n")
+    );
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      [
+        'import { furin } from "@teyik0/furin";',
+        'import { Elysia } from "elysia";',
+        'import { cards } from "./cards-api.ts";',
+        "",
+        'export default new Elysia({ name: "app" })',
+        "  .use(cards)",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: generated source text
+        '  .use(await furin({ style: "tanstack", pagesDir: `${import.meta.dir}/pages` }));',
+        "",
+      ].join("\n")
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/cards.tsx",
+      [
+        'import { defineRoute } from "@teyik0/furin";',
+        "",
+        'export const route = defineRoute("/cards")',
+        '  .config({ mode: "isr", revalidate: 90, tags: ["deck"] })',
+        "  .loader(async () => {",
+        '    const { api } = await import("../cards-api.ts");',
+        "    return { count: (await api.cards.get.live()).data?.count ?? 0 };",
+        "  })",
+        "  .page(({ count }) => <main>{count}</main>);",
+        "",
+      ].join("\n")
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+    const handlerUrl = pathToFileURL(
+      join(app.path, ".vercel/output/functions/__server.func/index.js")
+    ).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `globalThis[Symbol.for("@vercel/request-context")] = {
+          get: () => ({ addCacheTag: async () => undefined, waitUntil: () => undefined }),
+        };
+        const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const response = await handler.fetch(new Request("http://furin.test/cards-isr?__furin_path=/cards"));
+        console.log("__FURIN_RESULT__" + response.headers.get("vercel-cache-tag"));
+        process.exit(0);`,
+      ],
+      { cwd: app.path, stderr: "pipe", stdout: "pipe" }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const result = stdout.split("\n").find((line) => line.startsWith("__FURIN_RESULT__"));
+    if (result === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+
+    expect(result.slice("__FURIN_RESULT__".length).split(",")).toEqual([
+      "/cards",
+      "deck",
+      ...queryTags({ id: "cards", scope: {} }).map((tag) => tag.replaceAll(",", "%2C")),
+    ]);
+  }, 60_000);
 
   test("treats a root requestLoader as PPR without running it during the build", async () => {
     const app = createVercelApp();

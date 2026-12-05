@@ -250,14 +250,14 @@ test("a thrown Eden problem reaches the error boundary without entering the ISR 
       loaderCalls += 1;
       throw error;
     })
+    .error(({ error: boundaryError }) => (
+      <main>{`${boundaryError.status}: ${boundaryError.message}`}</main>
+    ))
     .page(() => <main>content</main>);
   const { app } = await mountProductionApp({
     buildId: "build-1",
     pages: [{ pattern: "/content", route }],
     root: rootTerminal,
-    rootError: ({ error: boundaryError }) => (
-      <main>{`${boundaryError.status}: ${boundaryError.message}`}</main>
-    ),
   });
 
   const first = await app.handle(new Request("http://localhost/content"));

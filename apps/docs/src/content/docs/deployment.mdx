@@ -83,11 +83,11 @@ const adapter: FurinAdapter = {
 | `capabilities.publicCache` | Who caches public SSG, ISR and PPR pages: Furin (`framework`, process memory or `pageCache`) or the platform (`platform`) |
 | `capabilities.websocket` | Whether requests reach `Bun.serve()`, so browser events can use a WebSocket; otherwise they stream over SSE |
 | `runtimeModule` | Typed module bundled as the server entry. It imports the application from `furin:app`; its file name names the emitted entry |
-| `onBuildComplete(output)` | Receives data only: each app's prefix, build ID, client directory, routes (mode, revalidation, tags, PPR, declared query keys) and known prerender paths, plus the server bundle files |
+| `onBuildComplete(output)` | Receives data only: each app's prefix, build ID, client directory, routes (mode, revalidation, tags, PPR, declared query keys, `dynamicParams`) and known prerender paths, plus the server bundle files |
 
 Furin owns the rest of the build: client bundles, the one ordered server plugin chain, Elysia AOT and the prerender pass. Capabilities are baked into the build, so the runtime never checks for a platform name: it picks the browser-event transport, skips asset serving and rejects `furin({ pageCache })` from them.
 
-Prerendering always runs **inside the built server bundle**, in a child process. That pass lists the SSG and ISR URLs known at build time and, when Furin caches public pages, renders the SSG documents into `furin-prerender.json` next to the bundle. The [static export](#static-export) renders from a temporary bundle in the same way. The build never renders pages from source in its own process.
+Prerendering always runs **inside the built server bundle**, in a child process. That pass lists the SSG and ISR URLs known at build time, records every `staticParams()` result in `furin-prerender.json` next to the bundle and, when Furin caches public pages, renders the SSG documents into the same file. The production server reads those `staticParams()` results for [`dynamicParams`](/docs/rendering#unknown-params), the SSG warm-up and `knownPagePaths()` instead of calling `staticParams()` again. The [static export](#static-export) renders from a temporary bundle in the same way. The build never renders pages from source in its own process.
 
 ## Bun Server Bundle
 
@@ -96,7 +96,7 @@ furin build --target bun
 bun .furin/build/bun/server.js
 ```
 
-The target directory contains the `server.js` entry, the listener-free `_furin-app.js` application module and their shared `chunk-*.js` files, `furin-prerender.json` (the SSG documents the bundle rendered during the build), one client directory per Furin instance, and copied `public/` assets. `.furin/build/manifest.json` records the exact paths and build IDs.
+The target directory contains the `server.js` entry, the listener-free `_furin-app.js` application module and their shared `chunk-*.js` files, `furin-prerender.json` (the SSG documents and `staticParams()` results of the build), one client directory per Furin instance, and copied `public/` assets. `.furin/build/manifest.json` records the exact paths and build IDs.
 
 Deploy the whole `.furin/build/bun` directory. `server.js` resolves client assets beside itself; `FURIN_CLIENT_DIR` can override the root instance's directory when a platform mounts assets elsewhere.
 
@@ -110,13 +110,15 @@ furin build --target bun --compile server
 furin build --target bun --compile embed
 ```
 
-Both commands write `.furin/build/bun/server` on macOS/Linux and `.furin/build/bun/server.exe` on Windows. The executable is compiled from the finished JavaScript bundle, so it carries the SSG documents that bundle prerendered; the intermediate JavaScript files are removed afterwards. In `server` mode, deploy the executable together with its asset directories. In `embed` mode, Furin removes the external client directories after embedding them.
+Both commands write `.furin/build/bun/server` on macOS/Linux and `.furin/build/bun/server.exe` on Windows. The executable is compiled from the finished JavaScript bundle, so it carries the SSG documents and `staticParams()` results of the build; the intermediate JavaScript files are removed afterwards. In `server` mode, deploy the executable together with its asset directories. In `embed` mode, Furin removes the external client directories after embedding them.
 
 Use `embed` for the simplest single-artifact rollout. Use disk mode when a CDN, container layer, or packaged child application should serve or replace assets independently.
 
 ## Vercel
 
 The Vercel adapter emits the [Build Output API v3](https://vercel.com/docs/build-output-api) directly. It uses the [Vercel Bun runtime](https://vercel.com/docs/functions/runtimes/bun) (in Beta on Vercel), serves browser and `public/` assets from the CDN, and keeps SSR, SSG, ISR, API routes, streaming, and SPA navigation in one Furin application.
+
+The adapter's Function handler imports `@vercel/functions`, an optional peer dependency of Furin. Add it to the application with `bun add @vercel/functions`; `vercel()` fails with that instruction when it is missing.
 
 Application `@elysia/static` mounts are not supported by this target and fail the build rather than deploying a missing runtime directory. Place files under `public/` to serve them through the CDN.
 
@@ -202,7 +204,7 @@ bunx vercel deploy --prebuilt
 | `isr` | Prerender Function whose expiration matches `revalidate`, with a build-time fallback for request-independent URLs |
 | SSG/ISR with `requestLoader` (PPR) | Cached public HTML shell chained to a private streaming Function continuation |
 
-Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and ISR URLs returned by `staticParams()` receive individual build-time fallbacks. Routes with a declared `query` schema remain on-demand so the fallback cannot ignore query-dependent input. For PPR routes, only the public shell is prerendered: `requestLoader` does not execute during this phase. `revalidatePath()` and `revalidateTag()` invalidate the corresponding `Vercel-Cache-Tag`, while `waitUntil()` keeps background ISR regeneration alive after the response is sent.
+Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and ISR URLs returned by `staticParams()` receive individual build-time fallbacks. A dynamic route with [`dynamicParams: false`](/docs/rendering#unknown-params) gets only those per-URL Prerender Functions: every other URL of its pattern goes to the Bun Function, which answers 404 with `Cache-Control: no-store`, so Vercel's CDN does not keep one 404 per made-up URL. Routes with a declared `query` schema remain on-demand so the fallback cannot ignore query-dependent input. For PPR routes, only the public shell is prerendered: `requestLoader` does not execute during this phase. `revalidatePath()` and `revalidateTag()` invalidate the corresponding `Vercel-Cache-Tag`, which carries the path, the route's `tags` and the query tags the render read, while `waitUntil()` keeps background ISR regeneration alive after the response is sent.
 
 SPA navigation data requests (`<page>?_furin=data`) are routed to the Bun Function instead of the prerendered document, and successful SSG/ISR payloads without a `requestLoader` are cached by the CDN with the document's revalidation window. JSON-only results use a compact envelope; rich values, shared references, deferred data, and RSC keep the lossless CrossJSON/Route Frame transports. The document and all query-specific navigation payloads share one cache tag, so `revalidatePath()` and `revalidateTag()` purge them together.
 
@@ -295,7 +297,8 @@ dist/
 ├── docs/
 │   └── index.html
 ├── _client/
-├── public assets...
+├── public/          # public/ at /public/<file>, as on every target
+├── public assets... # also copied at the root, the URL of earlier exports
 └── 404.html
 ```
 
@@ -389,7 +392,7 @@ The generated Bun server exposes `/_furin/health/live` and `/_furin/health/ready
 
 On `SIGTERM` or `SIGINT`:
 
-1. Readiness becomes 503 immediately. Application requests are still served during a five-second load-balancer propagation window, and liveness stays 200 for the whole drain.
+1. Readiness becomes 503 immediately. On `SIGTERM`, application requests are still served during a five-second load-balancer propagation window; `SIGINT` (Ctrl-C) skips that window. Liveness stays 200 for the whole drain.
 2. After that window, Furin rejects new application requests, closes its browser-event WebSockets, and stops accepting connections.
 3. It waits for in-flight HTTP requests, ISR regeneration, deferred request-log emissions, and Sync cursor unsubscriptions, then calls the optional application `onShutdown` export.
 4. The process exits with its existing exit code (or 0), or with 1 if cleanup throws.

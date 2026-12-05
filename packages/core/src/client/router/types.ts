@@ -487,6 +487,8 @@ export interface RouterProviderProps {
   prefetchCacheSize: number;
   root: RuntimeRoute | null;
   routes: ClientRoute[];
+  /** Internal journal cursor read before the server rendered this page, from `__FURIN_SYNC__`. */
+  syncCursor?: string | undefined;
   /** Internal durable changes base path emitted by `furin({ sync })`. */
   syncPath?: string | undefined;
   /** Internal remote Sync API base URL emitted by `furin({ sync: { remote } })`; wins over `syncPath`. */
@@ -504,6 +506,10 @@ export interface RouterState {
   finalHref?: string;
   head?: HeadOptions;
   hydrateQueries?: ReturnType<import("../query-store.ts").QueryStore["captureHydration"]>;
+  /** Set when the page reuses kept layout data: when the oldest of it turns stale. */
+  keptUntil?: number;
+  /** Layouts with `staleTime` on this page, by keep token: when their data was loaded. */
+  layoutStamps?: { [token: string]: import("./layout-keep.ts").LayoutStamp };
   /**
    * The currently rendered route.
    *

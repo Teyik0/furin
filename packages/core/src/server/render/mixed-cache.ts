@@ -11,10 +11,16 @@ import { isDeferred } from "../../shared/defer.ts";
 import { bindQueryData, projectQueryData } from "../../shared/query-bindings.ts";
 import { type QuerySeed, queryTags } from "../../shared/sync-query.ts";
 import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
-import type { PageCacheAdapter, PageCacheIdentity, PageCacheLease } from "../cache/page-cache.ts";
+import {
+  type PageCacheAdapter,
+  type PageCacheIdentity,
+  type PageCacheLease,
+  withRenderedTags,
+} from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { registerCacheInvalidator } from "../cache/registry.ts";
 import { canonicalCacheRequest, createRouteCache } from "../cache/route-cache.ts";
+import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
 import { allStateBuckets, currentInstance, type FurinInstance } from "../instance.ts";
 import { routeModuleSourceVersion } from "../router/source-version.ts";
@@ -206,10 +212,6 @@ async function commitSharedSegment(
   cached: CachedSegment,
   revalidate: number
 ): Promise<void> {
-  const identityTags = new Set(identity.tags);
-  if (capturedQueryTags().some((tag) => !identityTags.has(tag))) {
-    return;
-  }
   try {
     await shared.commit({
       entry: {
@@ -217,7 +219,7 @@ async function commitSharedSegment(
         payload: cached.payload,
         revalidate: Number.isFinite(revalidate) ? revalidate : null,
       },
-      identity,
+      identity: withRenderedTags(identity, capturedQueryTags()),
       lease,
     });
   } catch {
@@ -251,25 +253,46 @@ function storeLocalSegment(
   autoInvalidateRegistry.registerLoaderTags(path, tags, "render:mixed-public-loader");
 }
 
-export async function cacheMixedPublicLoader(
+interface MixedSegment {
+  declaredTags: readonly string[];
+  instance: FurinInstance;
+  key: string;
+  mode: ResolvedRoute["mode"];
+  path: string;
+  pathWithSearch: string;
+  revalidate: number;
+}
+
+function mixedSegment(
   route: ResolvedRoute,
   ctx: Context,
   segment: RuntimeRoute | RuntimePage,
-  index: number,
-  parentData: Promise<RuntimeData>,
-  parentFieldsRead: ReadonlySet<string>,
-  run: () => Promise<RuntimeData>
-): Promise<RuntimeData> {
+  index: number
+): MixedSegment {
   const instance = currentInstance();
-  const declaredTags = route.tags ?? [];
   const mode = segment.mode ?? route.mode;
-  const revalidate = mode === "isr" ? (segment.revalidate ?? 60) : Number.POSITIVE_INFINITY;
   const path = toLogical(new URL(ctx.path, ctx.request.url).pathname, instance.prefix);
   const pathWithSearch = canonicalCacheRequest(route, path, ctx).cacheKey;
   const sourcePath = "sourcePath" in segment ? segment.sourcePath : route.path;
   const sourceVersion =
     instance.development && sourcePath ? routeModuleSourceVersion(sourcePath) : "";
-  const key = `${route.path}:${instance.buildId}:${index}:${sourceVersion}|${pathWithSearch}`;
+  return {
+    declaredTags: route.tags ?? [],
+    instance,
+    key: `${route.path}:${instance.buildId}:${index}:${sourceVersion}|${pathWithSearch}`,
+    mode,
+    path,
+    pathWithSearch,
+    revalidate: mode === "isr" ? (segment.revalidate ?? 60) : Number.POSITIVE_INFINITY,
+  };
+}
+
+async function loadMixedSegment(
+  { declaredTags, instance, key, mode, path, pathWithSearch, revalidate }: MixedSegment,
+  parentData: Promise<RuntimeData>,
+  parentFieldsRead: ReadonlySet<string>,
+  run: () => Promise<RuntimeData>
+): Promise<RuntimeData> {
   const shared = instance.development ? undefined : getPageCacheAdapter(instance);
   const localState = shared === undefined ? localCache() : undefined;
   const generation = localState?.generation;
@@ -325,4 +348,24 @@ export async function cacheMixedPublicLoader(
       await releaseSharedSegment(shared, identity, lease);
     }
   }
+}
+
+export async function cacheMixedPublicLoader(
+  route: ResolvedRoute,
+  ctx: Context,
+  segment: RuntimeRoute | RuntimePage,
+  index: number,
+  parentData: Promise<RuntimeData>,
+  parentFieldsRead: ReadonlySet<string>,
+  run: () => Promise<RuntimeData>
+): Promise<RuntimeData> {
+  const target = mixedSegment(route, ctx, segment, index);
+  const renderKey = JSON.stringify(["mixed", target.instance.prefix, target.key]);
+  const leader = runningRender(renderKey);
+  if (leader === undefined) {
+    return trackRender(renderKey, loadMixedSegment(target, parentData, parentFieldsRead, run));
+  }
+  // Another request of this process is loading this segment: read what it stored.
+  await leader.catch(() => undefined);
+  return loadMixedSegment(target, parentData, parentFieldsRead, run);
 }

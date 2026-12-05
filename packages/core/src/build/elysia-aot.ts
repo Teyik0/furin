@@ -209,9 +209,7 @@ export function elysiaAot(entry: string, expected: AotBuildApps): Bun.BunPlugin 
             await stop();
           }
         });
-        const entrySource = await Bun.file(entryPath).text();
         const { code: transformedEntry } = await request({
-          code: entrySource,
           method: "transform",
           path: entryPath,
         });
@@ -237,12 +235,7 @@ export function elysiaAot(entry: string, expected: AotBuildApps): Bun.BunPlugin 
           if (resolve(path) === entryPath) {
             return;
           }
-          const original = await Bun.file(path).text();
-          const { code: transformed } = await request({
-            code: original,
-            method: "transform",
-            path,
-          });
+          const { code: transformed } = await request({ method: "transform", path });
           if (transformed === undefined) {
             return;
           }

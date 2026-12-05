@@ -2,7 +2,6 @@
 import { existsSync } from "node:fs";
 import type { RuntimePage, RuntimeRoute } from "../../client/internal/runtime-types.ts";
 import {
-  type ManifestBoundary,
   type ManifestRoute,
   type RouteInstanceSpec,
   type RouteManifest,
@@ -11,11 +10,21 @@ import {
 } from "../../plugin/route-manifest.ts";
 import type { ErrorComponent } from "../../shared/error.ts";
 import type { NotFoundComponent } from "../../shared/not-found.ts";
-import { collectRouteChainFromRoute, validateRouteChain } from "../../shared/utils/index.ts";
+import {
+  collectRouteChainFromRoute,
+  toPosixPath,
+  validateRouteChain,
+} from "../../shared/utils/index.ts";
 import { isDevelopment } from "../instance.ts";
 import { type CompileContext, type CompiledModule, getCompileContext } from "../internal.ts";
-import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
+import {
+  adaptRootLayout,
+  buildRouteChain,
+  isDefinedRouteTerminal,
+  type RouteChainLayout,
+} from "./defined-route.ts";
 import { resolveMode } from "./patterns.ts";
+import { assertLayoutParamsMatch } from "./schema-merge.ts";
 import { routeModuleSourceVersion } from "./source-version.ts";
 import type { ResolvedLayout, ResolvedRoute, RootLayout, SegmentBoundary } from "./types.ts";
 
@@ -74,28 +83,20 @@ export function loadProdRoutes(ctx: CompileContext): {
       `[furin] ${ctx.rootPath}: defineRootRoute().layout() not found in CompileContext.`
     );
   }
-  const rootRoute = adaptDefinedLayout(rootExport, undefined, ctx.rootPath);
-
-  function resolveModuleComponent<T>(modPath: string | undefined): T | undefined {
-    if (!modPath) {
-      return;
-    }
-    return ctx.modules[modPath]?.default as T | undefined;
-  }
-
-  const root: RootLayout = {
-    error: rootRoute.errorComponent ?? resolveModuleComponent(ctx.rootConventions?.errorPath),
-    notFound:
-      rootRoute.notFoundComponent ?? resolveModuleComponent(ctx.rootConventions?.notFoundPath),
-    path: ctx.rootPath,
-    route: rootRoute,
-  };
+  const root = adaptRootLayout(rootExport, ctx.rootPath);
 
   const routes: ResolvedRoute[] = [];
   for (const { pattern, path, mode } of ctx.routes) {
     const meta = ctx.routeMetadata?.[path];
     const layouts = meta?.layouts ?? [];
-    const page = resolveCompiledRuntimePage(ctx.modules[path] ?? {}, layouts, root, ctx);
+    const page = buildRouteChain(
+      root.route,
+      layouts.map(({ path: layoutPath }) => ({
+        path: layoutPath,
+        route: ctx.modules[layoutPath]?.route,
+      })),
+      ctx.modules[path]?.route
+    );
     if (!page) {
       throw new Error(`[furin] ${path}: invalid page module in CompileContext.`);
     }
@@ -104,21 +105,18 @@ export function loadProdRoutes(ctx: CompileContext): {
     const boundaries = (meta?.segmentBoundaries ?? []).map(
       (boundary): SegmentBoundary => ({
         ...boundary,
-        error: boundary.fromRoute
-          ? routeBoundaryComponent<ErrorComponent>(ctx, boundary.errorPath, "errorComponent")
-          : resolveModuleComponent(boundary.errorPath),
-        notFound: boundary.fromRoute
-          ? routeBoundaryComponent<NotFoundComponent>(
-              ctx,
-              boundary.notFoundPath,
-              "notFoundComponent"
-            )
-          : resolveModuleComponent(boundary.notFoundPath),
+        error: routeBoundaryComponent<ErrorComponent>(ctx, boundary.errorPath, "errorComponent"),
+        notFound: routeBoundaryComponent<NotFoundComponent>(
+          ctx,
+          boundary.notFoundPath,
+          "notFoundComponent"
+        ),
       })
     );
 
     routes.push({
       layouts,
+      loaderKeysByLoader: meta?.loaderKeysByLoader,
       mode,
       page,
       path,
@@ -134,7 +132,7 @@ export function loadProdRoutes(ctx: CompileContext): {
   return { root, routes };
 }
 
-/** A TanStack-style boundary component, read from the route module's `.error()` / `.notFound()`. */
+/** A boundary component, read from the route module's `.error()` / `.notFound()`. */
 function routeBoundaryComponent<T>(
   ctx: CompileContext,
   modulePath: string | undefined,
@@ -144,35 +142,6 @@ function routeBoundaryComponent<T>(
   return isDefinedRouteTerminal(route) ? (route[field] as T | undefined) : undefined;
 }
 
-function resolveCompiledRuntimePage(
-  module: { route?: unknown },
-  layouts: readonly ResolvedLayout[],
-  root: RootLayout,
-  context: CompileContext
-): RuntimePage | undefined {
-  if (!isDefinedRouteTerminal(module.route) || typeof module.route.page !== "function") {
-    return;
-  }
-  let parent = root.route;
-  for (const { path } of layouts) {
-    const layout = context.modules[path]?.route;
-    if (!isDefinedRouteTerminal(layout) || typeof layout.layout !== "function") {
-      throw invalidNestedLayoutError(path);
-    }
-    parent = adaptDefinedLayout(layout, parent, path);
-  }
-  return adaptDefinedPage(module.route, parent);
-}
-
-export function invalidNestedLayoutError(layoutPath: string): Error {
-  return new Error(
-    `[furin] ${layoutPath}: a layout file must export \`route = defineRoute(id).config({ mode }).layout(({ children }) => ...)\`, with the file's id. For example, in board/route.tsx:
-  export const route = defineRoute("/board")
-    .config({ mode: "ssr" })
-    .layout(({ children }) => <section>{children}</section>);`
-  );
-}
-
 /**
  * Normalises OS-native path separators to POSIX "/" so the slash-based path
  * arithmetic in the scan (relative slicing, `lastIndexOf("/")`,
@@ -180,10 +149,6 @@ export function invalidNestedLayoutError(layoutPath: string): Error {
  * backslashes. `existsSync` and dynamic `import()` both accept forward slashes
  * on Windows, so the normalised form is safe for filesystem and module access.
  */
-function toPosixPath(path: string): string {
-  return path.replaceAll("\\", "/");
-}
-
 function routeRelativePath(pagesDir: string, absolutePath: string): string {
   const dir = toPosixPath(pagesDir).replace(/\/+$/g, "");
   const path = toPosixPath(absolutePath);
@@ -214,7 +179,7 @@ export async function scanPages(instance: RouteInstanceSpec): Promise<{
   const pagesDir = toPosixPath(instance.pagesDir);
   const manifest = scanRouteManifest({ ...instance, pagesDir });
   const root = await scanRootLayout(manifest, pagesDir, instance.style);
-  const routes = await scanPageFiles(manifest, pagesDir, instance.style, root);
+  const routes = await scanPageFiles(manifest, pagesDir, root);
   if (routes.some((route) => route.routeChain.some((entry) => entry.requestLoader))) {
     await annotateScannedRequestKeys(routes);
   }
@@ -229,15 +194,6 @@ const ROOT_EXAMPLE = `  export const route = defineRootRoute()
         <body>{children}<Scripts /></body>
       </html>
     ));`;
-
-const CONVENTION_EXAMPLES = {
-  error: `  export default function ErrorPage({ error, reset }: ErrorProps) {
-    return <button onClick={reset}>{error.message}</button>;
-  }`,
-  "not-found": `  export default function NotFound() {
-    return <h1>Page not found</h1>;
-  }`,
-} as const;
 
 const ROOT_FILE_NAMES: { [Style in RouteStyle]: string } = {
   nextjs: "layout.tsx",
@@ -278,75 +234,15 @@ export async function scanRootLayout(
       `[furin] ${rootPath}: ${rootFile}: defineRootRoute() must end with .layout(({ children }) => ...):\n${ROOT_EXAMPLE}`
     );
   }
-  const rootRoute = adaptDefinedLayout(rootExport, undefined, rootPath);
-  if (style === "tanstack") {
-    return {
-      error: rootRoute.errorComponent,
-      notFound: rootRoute.notFoundComponent,
-      path: rootPath,
-      route: rootRoute,
-    };
-  }
-
-  const rootBoundary = manifest.boundaries.find((boundary) => boundary.directory === pagesDir);
-  const [notFoundEntry, errorEntry] = await Promise.all([
-    loadConventionComponent<NotFoundComponent>(rootBoundary?.notFoundPath, "not-found"),
-    loadConventionComponent<ErrorComponent>(rootBoundary?.errorPath, "error"),
-  ]);
-  return {
-    error: errorEntry?.component,
-    errorPath: errorEntry?.path,
-    notFound: notFoundEntry?.component,
-    notFoundPath: notFoundEntry?.path,
-    path: rootPath,
-    route: rootRoute,
-  };
-}
-
-type ConventionName = "error" | "not-found";
-
-/**
- * Result of a convention-file lookup. The `path` is the absolute module path
- * — callers that only care about the component discard it, but the hydrate
- * emission pipeline needs it to generate static `import` statements.
- */
-interface ConventionLookup<T> {
-  component: T;
-  path: string;
-}
-
-async function loadConventionComponent<T>(
-  filePath: string | undefined,
-  name: ConventionName
-): Promise<ConventionLookup<T> | undefined> {
-  if (filePath === undefined) {
-    return;
-  }
-  const ctx = getCompileContext();
-  const moduleSpecifier =
-    isDevelopment() && existsSync(filePath)
-      ? `${filePath}?furin-server&t=${routeModuleSourceVersion(filePath)}`
-      : filePath;
-  const mod = (ctx?.modules[filePath] ?? (await import(moduleSpecifier))) as {
-    default?: T;
-  };
-  if (mod.default) {
-    return { component: mod.default, path: filePath };
-  }
-  const exportNames = Object.keys(mod).join(", ") || "none";
-  throw new Error(
-    `[furin] ${filePath}: ${name}.tsx must default-export a React component (found exports: ${exportNames}). For example:\n${CONVENTION_EXAMPLES[name]}`
-  );
+  return adaptRootLayout(rootExport, rootPath);
 }
 
 async function scanPageFiles(
   manifest: RouteManifest,
   pagesDir: string,
-  style: RouteStyle,
   root: RootLayout
 ): Promise<ResolvedRoute[]> {
   const routes: ResolvedRoute[] = [];
-  const boundaryCache = new Map<string, Promise<SegmentBoundary>>();
 
   for (const manifestRoute of manifest.routes) {
     if (manifestRoute.kind !== "page") {
@@ -357,17 +253,14 @@ async function scanPageFiles(
     const relativePath = routeRelativePath(pagesDir, absolutePath);
     const layouts = manifestLayouts(manifest, manifestRoute);
 
-    const directoryBoundaries =
-      style === "nextjs"
-        ? await collectSegmentBoundaries(absolutePath, manifest.boundaries, boundaryCache)
-        : [];
-
     if (isDevelopment()) {
       const devRoute = await buildDevRoute(absolutePath, relativePath, pattern, root, layouts);
-      devRoute.segmentBoundaries =
-        style === "nextjs"
-          ? alignSegmentBoundaryDepths(directoryBoundaries, devRoute.routeChain)
-          : routeDefinedBoundaries(root, devRoute.routeChain, devRoute.page, absolutePath);
+      devRoute.segmentBoundaries = routeDefinedBoundaries(
+        root,
+        devRoute.routeChain,
+        devRoute.page,
+        absolutePath
+      );
       routes.push(devRoute);
       continue;
     }
@@ -376,7 +269,7 @@ async function scanPageFiles(
     const pageMod = (ctx?.modules[absolutePath] ?? (await import(absolutePath))) as {
       route?: unknown;
     };
-    const page = await resolveRuntimePage(pageMod, layouts, root.route);
+    const page = buildRouteChain(root.route, await importLayouts(layouts), pageMod.route);
     if (!page) {
       throw new Error(`[furin] ${relativePath}: no valid defineRoute(id).page() export found`);
     }
@@ -384,18 +277,16 @@ async function scanPageFiles(
     const routeChain = collectRouteChainFromRoute(page._route as RuntimeRoute);
 
     validateRouteChain(routeChain, root.route, relativePath);
+    assertLayoutParamsMatch(routeChain, relativePath);
 
     routes.push({
       layouts,
-      mode: resolveMode(page, routeChain),
+      mode: resolveMode(page),
       page,
       path: absolutePath,
       pattern,
       routeChain,
-      segmentBoundaries:
-        style === "nextjs"
-          ? alignSegmentBoundaryDepths(directoryBoundaries, routeChain)
-          : routeDefinedBoundaries(root, routeChain, page, absolutePath),
+      segmentBoundaries: routeDefinedBoundaries(root, routeChain, page, absolutePath),
       tags: collectRouteTags(routeChain, page),
     });
   }
@@ -404,7 +295,7 @@ async function scanPageFiles(
 }
 
 /**
- * TanStack-style boundaries come from `.error()` / `.notFound()` on the
+ * Boundaries come from `.error()` / `.notFound()` / `.pending()` on the
  * routes themselves. A route's boundary sits in its parent's outlet, so it
  * also catches the route's own failure: depth = its chain index - 1. The
  * root's sits inside the root layout (depth 0). `path` is the route file, so
@@ -436,7 +327,6 @@ export function routeDefinedBoundaries(
         depth,
         error: errorComponent,
         errorPath: errorComponent ? path : undefined,
-        fromRoute: true,
         notFound: notFoundComponent,
         notFoundPath: notFoundComponent ? path : undefined,
         path: path === root.path ? pagesDir : path,
@@ -446,95 +336,16 @@ export function routeDefinedBoundaries(
   });
 }
 
-async function resolveRuntimePage(
-  module: { route?: unknown },
-  layouts: readonly ResolvedLayout[],
-  rootRoute: RuntimeRoute
-): Promise<RuntimePage | undefined> {
-  if (!isDefinedRouteTerminal(module.route) || typeof module.route.page !== "function") {
-    return;
-  }
-  const parent = await resolveDefinedLayoutParent(layouts, rootRoute);
-  return adaptDefinedPage(module.route, parent);
-}
-
-async function resolveDefinedLayoutParent(
-  layouts: readonly ResolvedLayout[],
-  rootRoute: RuntimeRoute
-): Promise<RuntimeRoute> {
-  let parent = rootRoute;
+/** The layouts' `route` exports, at their current source version in development. */
+async function importLayouts(layouts: readonly ResolvedLayout[]): Promise<RouteChainLayout[]> {
+  const imported: RouteChainLayout[] = [];
   for (const { path } of layouts) {
     const layoutModule = (await import(
       isDevelopment() ? `${path}?furin-server&t=${routeModuleSourceVersion(path)}` : path
     )) as { route?: unknown };
-    const layout = layoutModule.route;
-    if (!isDefinedRouteTerminal(layout) || typeof layout.layout !== "function") {
-      throw invalidNestedLayoutError(path);
-    }
-    parent = adaptDefinedLayout(layout, parent, path);
+    imported.push({ path, route: layoutModule.route });
   }
-  return parent;
-}
-
-function alignSegmentBoundaryDepths(
-  boundaries: SegmentBoundary[],
-  routeChain: RuntimeRoute[]
-): SegmentBoundary[] {
-  return boundaries.map((boundary) => {
-    let depth = 0;
-    for (const [index, entry] of routeChain.entries()) {
-      if (!entry.sourcePath) {
-        continue;
-      }
-      const directory = entry.sourcePath.slice(0, entry.sourcePath.lastIndexOf("/"));
-      if (boundary.path === directory || boundary.path.startsWith(`${directory}/`)) {
-        depth = index;
-      }
-    }
-    return { ...boundary, depth };
-  });
-}
-
-/**
- * The Next.js-style `error` / `not-found` boundaries of the directories from
- * the pages root down to the page's own directory, shallow → deep. Each
- * entry holds only the files declared IN that directory, never inherited.
- * The cache shares the imported modules between sibling pages.
- */
-async function collectSegmentBoundaries(
-  pageAbsolutePath: string,
-  boundaries: readonly ManifestBoundary[],
-  cache: Map<string, Promise<SegmentBoundary>>
-): Promise<SegmentBoundary[]> {
-  const pageDir = pageAbsolutePath.slice(0, pageAbsolutePath.lastIndexOf("/"));
-  const enclosing = boundaries.filter(
-    ({ directory }) => pageDir === directory || pageDir.startsWith(`${directory}/`)
-  );
-  return await Promise.all(
-    enclosing.map((boundary) => {
-      const cached = cache.get(boundary.directory);
-      if (cached) {
-        return cached;
-      }
-      const loaded = Promise.all([
-        loadConventionComponent<ErrorComponent>(boundary.errorPath, "error"),
-        loadConventionComponent<NotFoundComponent>(boundary.notFoundPath, "not-found"),
-      ]).then(
-        ([errorEntry, notFoundEntry]): SegmentBoundary => ({
-          depth: 0,
-          error: errorEntry?.component,
-          errorPath: errorEntry?.path,
-          notFound: notFoundEntry?.component,
-          notFoundPath: notFoundEntry?.path,
-          path: boundary.directory,
-          // Never imported on the server: only the client renders the pending screen.
-          pendingPath: boundary.pendingPath,
-        })
-      );
-      cache.set(boundary.directory, loaded);
-      return loaded;
-    })
-  );
+  return imported;
 }
 
 async function buildDevRoute(
@@ -557,7 +368,7 @@ async function buildDevRoute(
     )) as {
       route?: unknown;
     };
-    const resolvedPage = await resolveRuntimePage(pageMod, layouts, root.route);
+    const resolvedPage = buildRouteChain(root.route, await importLayouts(layouts), pageMod.route);
     if (resolvedPage) {
       page = resolvedPage;
       routeChain = collectRouteChainFromRoute(page._route as RuntimeRoute);
@@ -576,7 +387,7 @@ async function buildDevRoute(
 
   return {
     layouts,
-    mode: page ? resolveMode(page, routeChain) : "ssr",
+    mode: page ? resolveMode(page) : "ssr",
     // Still lazily re-imported on each request for fresh code.
     page: page ?? devStubPage,
     path: absolutePath,

@@ -363,7 +363,7 @@ describe("renderToHTML — not-found handling", () => {
     });
   });
 
-  test("falls back to the built-in 404 component when no not-found.tsx exists", async () => {
+  test("falls back to the built-in 404 component when no .notFound() exists", async () => {
     const routeWithNotFound = createTestRoute({
       component: () => createElement("div", { "data-testid": "with-loader" }, "With loader"),
       loader: () => {

@@ -78,12 +78,21 @@ function isStandardSchema(schema: unknown): boolean {
   return isObjectSchema(schema) && "~standard" in schema;
 }
 
-function collectQueryArrayKeys(schema: unknown): QueryKeyMap | undefined {
-  return collectQueryKeys(schema, "array");
+interface QueryKeys {
+  array: QueryKeyMap | undefined;
+  object: QueryKeyMap | undefined;
 }
 
-function collectQueryObjectKeys(schema: unknown): QueryKeyMap | undefined {
-  return collectQueryKeys(schema, "object");
+/** Walked once per schema: merged route schemas keep their identity. */
+const queryKeysBySchema = new WeakMap<object, QueryKeys>();
+
+function queryKeys(schema: FurinSchema): QueryKeys {
+  let keys = queryKeysBySchema.get(schema);
+  if (!keys) {
+    keys = { array: collectQueryKeys(schema, "array"), object: collectQueryKeys(schema, "object") };
+    queryKeysBySchema.set(schema, keys);
+  }
+  return keys;
 }
 
 function collectQueryKeys(schema: unknown, type: "array" | "object"): QueryKeyMap | undefined {
@@ -270,8 +279,8 @@ export async function parseRouteQuery(
   const rawQuery = isStandardSchema(schema)
     ? parseQueryFromURL(url.search)
     : parseJsonQueryObjects(
-        parseQueryFromURL(url.search, collectQueryArrayKeys(schema)),
-        collectQueryObjectKeys(schema)
+        parseQueryFromURL(url.search, queryKeys(schema).array),
+        queryKeys(schema).object
       );
   const result = await validateRouteInput(rawQuery, schema, "query");
   return result.ok ? { ok: true, query: result.value as SearchParamsInput } : result;

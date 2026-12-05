@@ -101,7 +101,8 @@ async function createProject(mode?: "hung-quit" | "failed-window") {
     start(command: string[]) {
       const child = Bun.spawn(command, {
         cwd: root,
-        stdin: "ignore",
+        // A terminal: Enter asks for a fresh browser link.
+        stdin: "pipe",
         stdout: "pipe",
         stderr: "inherit",
         detached: true,
@@ -151,7 +152,7 @@ posix.each([
   "%s hot-reloads backend edits while the desktop shell keeps running",
   async (_name, launcher) => {
     const project = await createProject();
-    let child: Bun.Subprocess | undefined;
+    let child: ReturnType<typeof project.start> | undefined;
     try {
       if (launcher.includes("--hot")) {
         await writeFile(
@@ -179,6 +180,16 @@ posix.each([
         );
         expect((await fetch(browserUrl, { redirect: "manual" })).status).toBe(303);
         expect((await fetch(browserUrl, { redirect: "manual" })).status).toBe(410);
+        // The printed link expires; Enter prints a fresh one instead.
+        child.stdin.write("\n");
+        child.stdin.flush();
+        const fresh = await until(
+          () =>
+            Promise.resolve([...project.output.matchAll(new RegExp(BROWSER_LINK, "g"))].at(1)?.[1]),
+          "fresh browser link"
+        );
+        expect(fresh).not.toBe(browserUrl);
+        expect((await fetch(fresh, { redirect: "manual" })).status).toBe(303);
       } else {
         expect(project.output).not.toMatch(BROWSER_LINK);
       }

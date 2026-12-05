@@ -101,6 +101,33 @@ describe("manifest.json integrity", () => {
   });
 });
 
+describe("template sources", () => {
+  it("keep files that every template copies unchanged in shared/", async () => {
+    const [first, ...others] = registry.templates;
+    if (!first) {
+      throw new Error("Missing templates");
+    }
+    const sourceOf = async (file: ManifestFile | undefined) =>
+      file?.src ? await Bun.file(resolve(TEMPLATES_DIR, file.src)).bytes() : null;
+
+    for (const file of first.files) {
+      if (!file.src || file.src.startsWith("shared/")) {
+        continue;
+      }
+      const bytes = await sourceOf(file);
+      const copies = await Promise.all(
+        others.map(async (template) =>
+          sourceOf(template.files.find((other) => other.dest === file.dest))
+        )
+      );
+      const identical = copies.every(
+        (copy) => copy !== null && bytes !== null && Buffer.from(copy).equals(bytes)
+      );
+      expect(identical, `${file.dest} is identical in every template`).toBe(false);
+    }
+  });
+});
+
 describe("template files — all src paths exist on disk and stay within roots", () => {
   it("all simple template files exist and are in-bounds", async () => {
     const simpleTemplate = registry.templates.find((t) => t.id === "simple");
@@ -294,6 +321,24 @@ describe("Furin page templates", () => {
   });
 });
 
+describe("root route", () => {
+  it("declares app-wide error and not-found boundaries before the layout", async () => {
+    for (const template of registry.templates) {
+      const rootFile = template.files.find((file) => file.dest === "src/routes/__root.tsx");
+      if (!rootFile?.src) {
+        throw new Error(`Missing root route template for ${template.id}`);
+      }
+
+      const root = await Bun.file(resolve(TEMPLATES_DIR, rootFile.src)).text();
+
+      expect(root.indexOf(".error("), template.id).toBeGreaterThanOrEqual(0);
+      expect(root.indexOf(".notFound("), template.id).toBeGreaterThanOrEqual(0);
+      expect(root.indexOf(".layout("), template.id).toBeGreaterThan(root.indexOf(".error("));
+      expect(root.indexOf(".layout("), template.id).toBeGreaterThan(root.indexOf(".notFound("));
+    }
+  });
+});
+
 describe("routing styles", () => {
   it("generate the root layout and index page of each style from the same sources", () => {
     for (const template of registry.templates) {
@@ -375,6 +420,7 @@ describe("generated README", () => {
       for (const topic of [
         "bun dev",
         "bun run build",
+        "bun test",
         "bunfig.toml",
         "furin.config.ts",
         "furin-env.d.ts",

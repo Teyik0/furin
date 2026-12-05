@@ -10,7 +10,7 @@
     "fix": "ultracite fix",
     "measure:client": "furin build --target bun --analyze && bun ../../scripts/measure-client-bundle.ts .furin/build/analysis/bun-client.json .furin/build/bun/client",
     "start": "./.furin/build/bun/server",
-    "test": "bun test",
+    "test": "furin build --target bun --output app && bun test",
     "tscheck": "bun check"
   },
   "dependencies": {

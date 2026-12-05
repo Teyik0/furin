@@ -2,6 +2,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { environmentGuardPlugin } from "../rsc/build/environment.ts";
 import { flightLoaderPlugin } from "../rsc/build/flight-loader.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { isPackageModule, stripServerCode } from "./strip-server.ts";
 
 const ELYSIA_FILTER = /^elysia$/;
@@ -22,7 +23,7 @@ const ELYSIA_STUB_PREFIX = "elysia-stub:";
 
 /** Records the route modules imported by the dev `.furin/_hydrate.tsx` entry. */
 function trackHydrationTopology(filePath: string, source: string, topologyPaths: Set<string>) {
-  const normalizedPath = filePath.replaceAll("\\", "/");
+  const normalizedPath = toPosixPath(filePath);
   if (!(normalizedPath.includes("/.furin/") && normalizedPath.endsWith("/_hydrate.tsx"))) {
     return;
   }
@@ -47,7 +48,7 @@ function stripForMode(
   mode: ClientStripPluginOptions["mode"]
 ): { contents: string; loader: Bun.Loader } {
   try {
-    return stripServerCode(filePath, source);
+    return stripServerCode(filePath, source, mode);
   } catch (error) {
     if (mode === "build") {
       throw error;

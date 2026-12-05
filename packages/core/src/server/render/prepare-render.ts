@@ -23,9 +23,10 @@ import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
-import { loaderQueryStore } from "../sync/query-context.ts";
+import { loaderQueryStore, SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
+import { resolveRouteHead, warnHeadFailure } from "./route-head.ts";
 import { generateIndexHtml } from "./shell.ts";
 import {
   documentAssetsFromTemplate,
@@ -172,7 +173,11 @@ export async function prepareRender(
   const assets = withRouteAssets(await resolveDocumentAssets(ctx), route.pattern);
 
   let { syncData } = loaderResult;
-  let headData: HeadOptions | undefined;
+  if (route.mode !== "ssr" && SYNC_CURSOR_KEY in syncData) {
+    // A cached document can be rendered by the build, against another Sync journal.
+    const { [SYNC_CURSOR_KEY]: _cursor, ...uncached } = syncData;
+    syncData = uncached;
+  }
   let status = 200;
   let errorDigest: string | undefined;
   let errorMessage: string | undefined;
@@ -195,19 +200,28 @@ export async function prepareRender(
   } else if (loaderResult.type === "error") {
     ({ status } = loaderResult);
     failWithError(loaderFailureIndex(syncData), loaderResult.error, loaderResult.message);
-  } else {
+  }
+  // The segments above a failed loader keep their heads, so error and
+  // not-found screens still carry the site title and defaults.
+  const loaded = loaderResult.type === "data";
+  const routeHead = resolveRouteHead(
+    route.routeChain,
+    route.page,
+    syncData,
+    loaded ? route.routeChain.length + 1 : loaderFailureIndex(syncData)
+  );
+  const headData = routeHead.head;
+  if (loaded && routeHead.failure !== undefined) {
     // `head()` is user code that runs outside the render pipeline's shell-error
-    // handling: a throw fails the page segment with a 500 instead of escaping
+    // handling: a throw fails its segment with a 500 instead of escaping
     // `prepareRender`. Build-time SSG rethrows so CI fails loudly.
-    try {
-      headData = route.page.head?.({ ...syncData });
-    } catch (headError) {
-      if (throwOnFailure) {
-        throw headError;
-      }
-      status = 500;
-      failWithError(route.routeChain.length, headError, undefined);
+    if (throwOnFailure) {
+      throw routeHead.failure.error;
     }
+    status = 500;
+    failWithError(routeHead.failure.index, routeHead.failure.error, undefined);
+  } else if (routeHead.failure !== undefined) {
+    warnHeadFailure(routeHead.failure);
   }
   const componentProps =
     deferredPromises === undefined ? syncData : { ...syncData, ...deferredPromises };

@@ -39,6 +39,11 @@ export type CompleteMutationResult =
 export interface SyncChange {
   cursor: string;
   invalidations: readonly SyncInvalidation[];
+  /**
+   * Set by Furin on another principal's change: keyed tokens of its query tags, matched by
+   * browsers against the tokens of the reads they were served. Adapters never set it.
+   */
+  tokens?: readonly string[];
 }
 
 export interface ReadChangesInput {
@@ -57,7 +62,8 @@ export interface SyncAdapter {
   abortMutation: (lease: MutationLease) => Promise<void>;
   /**
    * Journals invalidations no mutation lease owns (`invalidateSync()`, `idempotent: false`
-   * routes) and returns their cursor. Without explicit provenance, readers reset.
+   * routes) and returns their cursor. Without explicit provenance, every reader receives them
+   * as another principal's change: query tags as tokens, other targets as a root-layout refresh.
    */
   appendInvalidations: (
     invalidations: readonly SyncInvalidation[],
@@ -133,6 +139,11 @@ export type SyncMutation<Adapter> = <T>(
 export interface SyncRuntimeOptions<Adapter extends SyncAdapter = SyncAdapter> {
   /** Factories run once during runtime composition, never during AOT or on a request. */
   adapter: Adapter | (() => Adapter);
+  /**
+   * Cross-site check of the mutation routes (see `furinCsrf()`). List the origins of the
+   * Furin apps that call a Sync API served on another origin; `false` turns it off.
+   */
+  csrf?: FurinCsrfOptions | false;
   notifier?: SyncNotifier;
   /** Authenticate the request and return its verified identity, including for journal recovery. */
   principal: (context: Context) => Promise<string> | string;
@@ -144,3 +155,4 @@ export interface SyncRuntimeOptions<Adapter extends SyncAdapter = SyncAdapter> {
 }
 
 import type { Context } from "elysia";
+import type { FurinCsrfOptions } from "../security/csrf.ts";

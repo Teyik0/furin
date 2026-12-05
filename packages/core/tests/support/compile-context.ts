@@ -39,7 +39,6 @@ export async function createFixtureCompileContext(
       ...paths.map((path, index) => [path, routeMods[index]]),
     ]),
     nativeRoutes: new Elysia().use(nativeRoutes),
-    rootConventions: {},
     rootPath,
     routeMetadata: Object.fromEntries(
       paths.map((path) => [path, { layouts: [], segmentBoundaries: [] }])

@@ -18,6 +18,7 @@ import { withDocumentState } from "./document.tsx";
 import { buildNotFoundElement, SERVER_RESET_NOOP } from "./element.tsx";
 import { withSSRRouterContext } from "./prepare-render.ts";
 import { renderToReadableStream } from "./react-stream.ts";
+import { resolveRouteHead, warnHeadFailure } from "./route-head.ts";
 import { generateIndexHtml } from "./shell.ts";
 import {
   documentAssetsFromTemplate,
@@ -107,15 +108,19 @@ export async function renderRootNotFound(
     error: { message: notFoundError.message },
     status: "notFound",
   };
+  const rootLoaded = !(root.route.loader || root.route.requestLoader);
   const data = {
     params: {},
     path: logicalPath,
     query,
-    [ROUTE_MATCHES_KEY]:
-      root.route.loader || root.route.requestLoader
-        ? [failure]
-        : [{ fields: {}, status: "success" }, failure],
+    [ROUTE_MATCHES_KEY]: rootLoaded ? [{ fields: {}, status: "success" }, failure] : [failure],
   };
+  // A root head that throws leaves the 404 without route head rather than failing it.
+  const routeHead = resolveRouteHead([root.route], undefined, data, rootLoaded ? 1 : 0);
+  if (routeHead.failure !== undefined) {
+    warnHeadFailure(routeHead.failure);
+  }
+  const { head } = routeHead;
   let reactStream: Awaited<ReturnType<typeof renderToReadableStream>>;
   try {
     reactStream = await renderToReadableStream(
@@ -133,7 +138,7 @@ export async function renderRootNotFound(
           notFoundContext
         ),
         assets,
-        undefined,
+        head,
         data,
         new QueryStore(undefined, undefined),
         nonce
@@ -159,7 +164,7 @@ export async function renderRootNotFound(
           withSSRRouterContext(buildNotFoundElement(undefined, notFoundError), notFoundContext)
         ),
         assets,
-        undefined,
+        head,
         data,
         new QueryStore(undefined, undefined),
         nonce

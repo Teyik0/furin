@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { integer, sqliteTable } from "drizzle-orm/sqlite-core";
 import { Elysia, ElysiaStatus, t } from "elysia";
+import { _runWithRequestInvalidationScope } from "../../../src/server/cache/index.ts";
 import type { SyncMutation } from "../../../src/server/sync/adapter.ts";
 import { drizzleSyncAdapter } from "../../../src/server/sync/drizzle/index.ts";
 import { furinSync } from "../../../src/server/sync/plugin.ts";
@@ -865,5 +866,30 @@ test("a business failure releases its key even with an application error fallbac
   expect(await (await app.handle(new Request("http://localhost/counter"))).json()).toEqual([
     { value: 1 },
   ]);
+  sqlite.close();
+});
+
+test("an atomic mutation keeps its combined invalidation header within the size bound", async () => {
+  const sqlite = new Database(":memory:");
+  sqlite.run("CREATE TABLE counter (value INTEGER NOT NULL)");
+  migrateSqliteSync(sqlite);
+  const db = drizzle({ client: sqlite });
+  const adapter = drizzleSyncAdapter({ db, namespace: "header-bound" });
+  const longPath = `/${"a".repeat(1100)}`;
+  const app = new Elysia()
+    .use(furinSync({ adapter, principal: () => "user" }))
+    .post("/counter", async ({ invalidate, mutation }) => {
+      const result = await mutation((tx) => {
+        invalidate({ path: longPath, type: "page" });
+        tx.insert(counter).values({ value: 1 }).run();
+        return { count: 1 };
+      });
+      return { saved: result.count };
+    });
+  const response = await _runWithRequestInvalidationScope(() =>
+    app.handle(new Request("http://localhost/counter", { method: "POST" }))
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("x-furin-revalidate")).toBe(longPath);
   sqlite.close();
 });

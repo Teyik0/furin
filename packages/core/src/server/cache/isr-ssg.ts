@@ -10,6 +10,8 @@ export interface ISRCacheEntry {
    */
   ndjson: string;
   revalidate: number;
+  /** Declared and discovered tags of the render, exposed as `Cache-Tag`. */
+  tags?: string[];
 }
 
 export interface SsgCacheEntry {

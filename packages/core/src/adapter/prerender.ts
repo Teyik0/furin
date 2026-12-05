@@ -1,6 +1,7 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PRERENDER_SNAPSHOT_FILE } from "../build/entry-template.ts";
 import type { AppPrerender } from "../server/prerender.ts";
 import type { StaticExportOptions, StaticExportResult } from "../server/static-export.ts";
 
@@ -37,20 +38,39 @@ process.exit(0);
 }
 
 /**
- * Runs a script in a production child process and returns the JSON it wrote
- * to the result path it was given.
+ * Writes the sidecar the server bundle imports: per mount prefix, the SSG
+ * documents Furin serves from memory and the build's `staticParams()` values.
  */
-async function runBundleScript<T>(
+export function writePrerenderSnapshot(targetDir: string, prerenders: AppPrerender[]): void {
+  const snapshot = Object.fromEntries(
+    prerenders.map(({ prefix, ssg, staticParams }) => [prefix, { ssg, staticParams }])
+  );
+  writeFileSync(join(targetDir, PRERENDER_SNAPSHOT_FILE), `${JSON.stringify(snapshot)}\n`);
+}
+
+/** A prerender that runs longer than this is a hung loader, not a big site. */
+export const BUNDLE_SCRIPT_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * Runs a script in a child process of the build and returns the JSON it wrote
+ * to the result path it was given. The child is killed after `timeoutMs`.
+ */
+export async function runBundleScript<T>(
   script: (resultPath: string) => string,
   cwd: string,
-  failure: string
+  failure: string,
+  env: { [name: string]: string },
+  timeoutMs: number
 ): Promise<T> {
-  const resultPath = join(cwd, ".furin", "build", `prerender-${crypto.randomUUID()}.json`);
+  const resultPath = join(cwd, ".furin", "build", `bundle-script-${crypto.randomUUID()}.json`);
+  const started = performance.now();
   const child = Bun.spawn([process.execPath, "-e", script(resultPath)], {
     cwd,
-    env: { ...process.env, NODE_ENV: "production" },
+    env: { ...process.env, ...env },
+    killSignal: "SIGKILL",
     stderr: "pipe",
     stdout: "pipe",
+    timeout: timeoutMs,
   });
   try {
     const [exitCode, stdout, stderr] = await Promise.all([
@@ -58,6 +78,10 @@ async function runBundleScript<T>(
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
+    // A SIGKILL from outside (the OOM killer) is a crash, not this timeout.
+    if (child.signalCode === "SIGKILL" && performance.now() - started >= timeoutMs) {
+      throw new Error(`${failure}: timed out after ${timeoutMs / 1000}s\n${stderr}\n${stdout}`);
+    }
     if (exitCode !== 0) {
       throw new Error(`${failure}:\n${stderr}\n${stdout}`);
     }
@@ -79,7 +103,9 @@ export function prerenderFromBundle(
   return runBundleScript(
     (resultPath) => prerenderScript(module, render, resultPath),
     cwd,
-    "[furin] Production prerender failed"
+    "[furin] Production prerender failed",
+    { NODE_ENV: "production" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
   );
 }
 
@@ -92,6 +118,8 @@ export function exportStaticFromBundle(
   return runBundleScript(
     (resultPath) => staticExportScript(path, options, resultPath),
     cwd,
-    "[furin] static: export failed"
+    "[furin] static: export failed",
+    { NODE_ENV: "production" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
   );
 }

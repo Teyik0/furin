@@ -39,7 +39,7 @@ export const route = defineRoute("/")
 `;
 
 test("client stripping keeps the lines of the code it removes", () => {
-  const { code } = transformForClient(ROUTE, "/app/page.tsx");
+  const { code } = transformForClient(ROUTE, "/app/page.tsx", "dev");
 
   expect(code).not.toContain("listPosts");
   expect(lineOf(code, "PAGE_MARKER")).toBe(lineOf(ROUTE, "PAGE_MARKER"));
@@ -53,7 +53,7 @@ export const label = "LABEL_MARKER";
 export const route = defineRoute("/page")
   .page(Counter);
 `;
-  const { code } = transformForClient(source, "/app/page.tsx");
+  const { code } = transformForClient(source, "/app/page.tsx", "dev");
 
   expect(code).toContain("__furinCreateElement");
   expect(lineOf(code, "LABEL_MARKER")).toBe(lineOf(source, "LABEL_MARKER"));

@@ -6,6 +6,7 @@ import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
+import { withSpan } from "../tracing.ts";
 import { buildQueryHandoffBlock } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import {
@@ -21,12 +22,26 @@ import {
   writeDeferredSsrChunks,
 } from "./ssr-transport.ts";
 
-export async function renderSSR(
+export function renderSSR(
   route: ResolvedRoute,
   ctx: Context,
   root: RootLayout,
   precomputedLoaderResult: LoaderResult | undefined,
   searchRoutes?: SearchRouteMetadata[]
+): Promise<Response> {
+  return withSpan(
+    `furin.render ${route.pattern}`,
+    { "furin.mode": route.mode, "furin.route": route.pattern },
+    () => renderSSRDocument(route, ctx, root, precomputedLoaderResult, searchRoutes)
+  );
+}
+
+async function renderSSRDocument(
+  route: ResolvedRoute,
+  ctx: Context,
+  root: RootLayout,
+  precomputedLoaderResult: LoaderResult | undefined,
+  searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<Response> {
   const nonce = useRequestCspNonce(ctx.request);
   const prepared = await prepareRender(
@@ -70,10 +85,11 @@ export async function renderSSR(
       element,
       assets,
       headData,
-      requiresTransport ? undefined : initialDataPayload,
+      initialDataPayload,
       prepared.queries,
       nonce,
-      jsonCompatible
+      jsonCompatible,
+      requiresTransport
     ),
     root.error,
     prepared.ssrContext,
@@ -119,19 +135,7 @@ export async function renderSSR(
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
   const enc = new TextEncoder();
-  let documentFooter = "";
-  // biome-ignore lint/correctness/noUndeclaredVariables: HTMLRewriter is a Bun runtime global declared by bun-types.
-  const framedDocument = new HTMLRewriter()
-    .on("body,html", {
-      element(documentElement) {
-        documentElement.onEndTag((tag) => {
-          documentFooter += `</${tag.name}>`;
-          tag.remove();
-        });
-      },
-    })
-    .transform(new Response(reactStream));
-  const reader = (framedDocument.body as ReadableStream<Uint8Array>).getReader();
+  const reader = reactStream.getReader();
   const abortOutput = () => {
     writer.abort(renderAbort.signal.reason).catch(() => undefined);
   };
@@ -151,12 +155,12 @@ export async function renderSSR(
         enc,
         hasDeferred || usesRouteFrames ? deferredSetupScript + runtimeScripts : "",
         assets.entryModule !== undefined,
-        async () => {
+        async (body) => {
           if (!hasDeferred) {
             return;
           }
           await writeDeferredSsrChunks(
-            writer,
+            body,
             enc,
             deferredPromises,
             usesRouteFrames,
@@ -164,7 +168,6 @@ export async function renderSSR(
             renderAbort.signal
           );
         },
-        () => documentFooter,
         () => buildQueryHandoffBlock(prepared.queries)
       );
       await writer.close();

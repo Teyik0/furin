@@ -19,7 +19,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { ErrorComponent } from "../shared/error.ts";
 import type { NotFoundComponent } from "../shared/not-found.ts";
-import { Link } from "./link.tsx";
+import { Link } from "./link-component.tsx";
 
 const FONT_SANS =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -51,7 +51,6 @@ const PAGE_STYLE: CSSProperties = {
   justifyContent: "center",
   lineHeight: 1.5,
   margin: 0,
-  minHeight: "100vh",
   padding: "32px",
   width: "100%",
 };
@@ -199,29 +198,34 @@ interface ScreenFrameProps {
 }
 
 /**
- * Reset the host page's chrome so the dark background covers the entire
- * viewport — including the area behind the scrollbar and the default 8px
- * margin browsers apply to <body>. We can't do this with inline styles
- * alone (they only target the element they're on, not html/body), and we
- * can't ship a CSS file (the user might not have Tailwind / a bundler
- * step). React 19 hoists <style> nodes to <head> automatically, so this
- * works in both SSR and hydration without a flash of white chrome.
+ * When the screen is the whole document body (a root failure, rendered in the
+ * minimal document), reset the host page's chrome so the dark background
+ * covers the entire viewport — including the area behind the scrollbar and
+ * the default 8px margin browsers apply to <body>. Inside a layout the rules
+ * match nothing, so the screen stays a panel within the app's own chrome.
+ * Inline styles cannot target html/body and we can't ship a CSS file (the
+ * user might not have Tailwind / a bundler step). React renders this
+ * <style> in place (it hoists only a <style> with `href` and `precedence`);
+ * the selectors apply from there.
  *
  * `overscroll-behavior: none` also prevents the white "bounce" area on
  * macOS Safari / Chrome when scrolling past the viewport edges.
  */
 const RESET_CSS = `
-html, body {
+html:has(> body > [data-furin-screen]), body:has(> [data-furin-screen]) {
   margin: 0;
   padding: 0;
   background-color: ${COLOR_BG};
   overscroll-behavior: none;
 }
+body > [data-furin-screen] {
+  min-height: 100vh;
+}
 `;
 
 function ScreenFrame({ badge, children }: ScreenFrameProps) {
   return (
-    <div style={PAGE_STYLE}>
+    <div data-furin-screen="" style={PAGE_STYLE}>
       <style>{RESET_CSS}</style>
       <div style={FRAME_STYLE}>
         <CornerBracket corner="tl" />

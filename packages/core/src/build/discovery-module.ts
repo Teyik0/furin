@@ -10,11 +10,10 @@ export function discoveryModule(
 ): string {
   const module = parseModule(code, `${path}.${loader}`);
   const chain = exportedRouteChain(module.program, collectDefineRouteBindings(module.program));
-  const boundary = /[\\/](?:error|not-found)\.[jt]sx?$/.test(path);
-  if (!(chain || boundary)) {
+  if (!chain) {
     return code;
   }
-  for (const { call, method } of chain?.calls ?? []) {
+  for (const { call, method } of chain.calls) {
     if (method === "config") {
       continue;
     }
@@ -22,43 +21,7 @@ export function discoveryModule(
       replaceRange(module, argument.start, argument.end, "() => undefined");
     }
   }
-  if (boundary) {
-    for (const statement of module.program.body) {
-      if (statement.type !== "ExportDefaultDeclaration") {
-        continue;
-      }
-      const declaration = statement.declaration;
-      if (declaration.type === "FunctionDeclaration" && declaration.body) {
-        replaceRange(module, declaration.body.start, declaration.body.end, "{ return null; }");
-      } else if (declaration.type === "ClassDeclaration") {
-        for (const member of declaration.body.body) {
-          if (
-            (member.type === "MethodDefinition" || member.type === "PropertyDefinition") &&
-            !member.static &&
-            ((member.key.type === "Identifier" && member.key.name === "render") ||
-              (member.key.type === "Literal" && member.key.value === "render"))
-          ) {
-            const render = member.value;
-            if (
-              (render?.type === "FunctionExpression" ||
-                render?.type === "ArrowFunctionExpression") &&
-              render.body
-            ) {
-              replaceRange(
-                module,
-                render.body.start,
-                render.body.end,
-                render.body.type === "BlockStatement" ? "{ return null; }" : "null"
-              );
-            }
-          }
-        }
-      } else {
-        replaceRange(module, declaration.start, declaration.end, "() => null");
-      }
-    }
-  }
-  pruneOrphanedCode(module, new Set(), new Set());
+  pruneOrphanedCode(module, new Set(), "keep");
   return module.source.toString();
 }
 

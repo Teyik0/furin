@@ -1,4 +1,5 @@
 import type { PostponedState } from "react-dom/static";
+import { cacheTagHeader } from "../cache/purger.ts";
 
 export interface PprResumeState {
   buildId: string;
@@ -101,7 +102,7 @@ export function pprPrerenderResponse(artifact: { html: string; state: PprResumeS
   return new Response(state + artifact.html, {
     headers: {
       "cache-control": "private, no-store",
-      "cache-tag": new URL(artifact.state.path, "http://furin.local").pathname,
+      "cache-tag": cacheTagHeader(new URL(artifact.state.path, "http://furin.local").pathname, []),
       "content-type": pprContentType(state),
     },
   });

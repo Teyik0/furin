@@ -38,6 +38,7 @@ my-app/
 │   │   ├── globals.css
 │   │   ├── index.tsx
 │   │   └── __root.tsx
+│   ├── server.test.ts
 │   └── server.ts
 ├── biome.jsonc
 ├── bunfig.toml
@@ -50,8 +51,10 @@ my-app/
 
 With the `nextjs` style, `src/routes/__root.tsx` and `src/routes/index.tsx` are `src/app/layout.tsx` and `src/app/page.tsx`. `full` also adds `components.json`, `src/components/ui/` and `src/lib/utils.ts` for shadcn/ui.
 
+- `public/` holds files served as is at `/public/<file>` on every target (`public/hero.webp` is `/public/hero.webp`), plus `/favicon.ico`.
 - `src/server.ts` composes the Elysia application.
-- `src/routes/__root.tsx` (`src/app/layout.tsx`) owns the HTML document shared by every page.
+- `src/routes/__root.tsx` (`src/app/layout.tsx`) owns the HTML document shared by every page, and declares the app-wide [error and not-found boundaries](/docs/error-handling#boundary-placement).
+- `src/server.test.ts` is a smoke test run by `bun test`: it renders `/` and a missing URL through `app.handle()`. See [Testing](/docs/testing).
 - `src/routes/index.tsx` (`src/app/page.tsx`) maps to `/`.
 - `furin.config.ts` controls production builds.
 - `bunfig.toml` registers the client-side Bun plugins used by development.
@@ -134,9 +137,10 @@ Create a route file empty and the development server writes a starter route with
 # Bun dev server with React Fast Refresh
 bun run dev
 
-# Fix lint and formatting, check types, then build
+# Fix lint and formatting, check types, test, then build
 bun run fix
 bun run tscheck
+bun test
 bun run build
 
 # Run the compiled server executable

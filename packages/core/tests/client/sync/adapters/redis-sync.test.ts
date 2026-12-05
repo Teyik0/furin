@@ -23,6 +23,44 @@ describe("Redis sync validation", () => {
   });
 });
 
+test("sends each Lua script once, then runs it by SHA", async () => {
+  const commands: string[] = [];
+  const loaded = new Set<string>();
+  const client = {
+    send(command: string, args: string[]) {
+      commands.push(command);
+      if (command === "EVALSHA" && !loaded.has(args[0] ?? "")) {
+        return Promise.reject(new Error("NOSCRIPT No matching script. Please use EVAL."));
+      }
+      if (command === "EVAL") {
+        loaded.add(new Bun.CryptoHasher("sha1").update(args[0] ?? "").digest("hex"));
+      }
+      return Promise.resolve("renewed");
+    },
+  } as unknown as RedisClient;
+  const adapter = redisSyncAdapter({ client, namespace: "evalsha" });
+  const lease = { id: "lease", key: "key", leaseMs: 30_000, principal: "alice" };
+  expect(await adapter.renewMutation(lease)).toBe("renewed");
+  expect(await adapter.renewMutation(lease)).toBe("renewed");
+  expect(commands).toEqual(["EVALSHA", "EVAL", "EVALSHA"]);
+});
+
+test("assertReady() rejects a journal the client cannot write and says how to fix it", async () => {
+  const client = {
+    send: () => Promise.reject(new Error("READONLY You can't write against a read only replica.")),
+  } as unknown as RedisClient;
+
+  await expect(redisSyncAdapter({ client, namespace: "readiness" }).assertReady()).rejects.toThrow(
+    "[furin-sync-redis] The Sync journal furin:sync:{readiness} is not ready (READONLY You can't write against a read only replica.). Connect the client to a writable primary whose ACL allows EVAL, EVALSHA and writes to the furin:sync:* keys."
+  );
+});
+
+test("assertReady() resolves when the journal can be read and written", async () => {
+  const client = { send: () => Promise.resolve("ready") } as unknown as RedisClient;
+
+  expect(await redisSyncAdapter({ client, namespace: "readiness" }).assertReady()).toBeUndefined();
+});
+
 describeWithRedis("Redis sync", () => {
   const client = new RedisClient(redisUrl as string);
   const namespace = "redis-conformance";
@@ -40,6 +78,11 @@ describeWithRedis("Redis sync", () => {
   });
 
   testSyncAdapterConformance(() => adapter);
+
+  test("assertReady() resolves and leaves no key behind", async () => {
+    expect(await adapter.assertReady()).toBeUndefined();
+    expect(await client.send("KEYS", [`furin:sync:{${namespace}}:*`])).toEqual([]);
+  });
 
   test("replays an HTTP 204 response with an empty header list", async () => {
     let executions = 0;

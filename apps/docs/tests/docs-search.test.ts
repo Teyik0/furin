@@ -86,7 +86,7 @@ const hiddenOnlyInCode = true;
   });
 
   test("finds a section by heading or paragraph content", async () => {
-    const results = await searchDocs("typed links", 8);
+    const results = await searchDocs("generated route types", 8);
 
     expect(results.some((result) => result.href.includes("/docs/routing#"))).toBe(true);
   });

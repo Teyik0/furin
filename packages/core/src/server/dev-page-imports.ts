@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import MagicString from "magic-string";
 import { parseSource } from "../shared/parser.ts";
 import { walkAST } from "../shared/utils/ast-walk.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { rewriteModuleSpecifiers } from "./dev/rewrite-module-specifiers.ts";
 import { isServerOnlyModule } from "./dev/server-only-module.ts";
 import { routeModuleSourceVersion } from "./router/source-version.ts";
@@ -51,7 +52,7 @@ for (const pkg of SINGLETON_PKGS) {
 
 /** Converts a native absolute path to Bun's cross-platform import format. */
 export function toImportSpecifier(filePath: string): string {
-  return filePath.replaceAll("\\", "/");
+  return toPosixPath(filePath);
 }
 
 /**

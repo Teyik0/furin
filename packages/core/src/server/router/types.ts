@@ -3,42 +3,26 @@ import type { ErrorComponent } from "../../shared/error.ts";
 import type { NotFoundComponent } from "../../shared/not-found.ts";
 
 /**
- * A single directory-scoped boundary declaration.
- *
- * Each entry represents ONE directory on the path from `pagesDir` to the page
- * file. `error` / `notFound` hold the components defined IN THAT DIRECTORY
- * only — never inherited from a parent. This 1:1 tie between directory and
- * entry is what lets the render layer insert React error boundaries at the
- * exact nesting level where the user authored them (Next.js app-router model).
+ * The `.error()` / `.notFound()` / `.pending()` of ONE route on the way to a
+ * page, never inherited from a parent: the render layer inserts each boundary
+ * inside the enclosing layout at its `depth`, so it also catches the declaring
+ * route's own failure.
  */
 export interface SegmentBoundary {
   /** Index of the enclosing layout in routeChain; 0 = the root layout. */
   depth: number;
   error?: ErrorComponent;
   /**
-   * Absolute path to the `error.tsx` module, when present. Carried alongside
-   * the component so the client hydrate entry can emit a static `import`
-   * statement for each unique convention file — a component reference alone
-   * can't survive the server→client boundary.
+   * The route file when it declares `.error()`: a component reference cannot
+   * cross to the client, so the hydrate entry imports it from this module.
    */
   errorPath?: string;
-  /**
-   * TanStack style: the components are a route's `.error()` / `.notFound()`,
-   * read from `errorPath`'s `route` export instead of its default export.
-   */
-  fromRoute?: true;
   notFound?: NotFoundComponent;
-  /** Absolute path to the `not-found.tsx` module, when present. */
+  /** The route file when it declares `.notFound()`. */
   notFoundPath?: string;
-  /**
-   * Absolute directory path; the route file for a `fromRoute` boundary,
-   * except the root's, which is the pages directory.
-   */
+  /** The route file; the pages directory for the root's boundary. */
   path: string;
-  /**
-   * Module declaring the pending screen: a `loading.tsx`, or the route file
-   * of a `fromRoute` boundary. Only the client renders it.
-   */
+  /** The route file when it declares `.pending()`. Only the client renders it. */
   pendingPath?: string;
 }
 
@@ -49,9 +33,13 @@ export interface ResolvedLayout {
 }
 
 export interface ResolvedRoute {
-  isrCache?: { html: string; generatedAt: number; revalidate: number };
   /** Layouts wrapping the page, shallow → deep, the root excluded. */
   layouts: ResolvedLayout[];
+  /**
+   * Public field names each routeChain loader may return, inferred by the
+   * production build (`null`: no finite key set). Absent in development.
+   */
+  loaderKeysByLoader?: (string[] | null)[];
   mode: "ssr" | "ssg" | "isr";
   page: RuntimePage;
   path: string;
@@ -61,15 +49,8 @@ export interface ResolvedRoute {
   /** Request field names for each entry in routeChain, in the same order. */
   requestKeysByLoader?: string[][];
   routeChain: RuntimeRoute[];
-  /**
-   * Per-directory boundary chain, ordered shallow → deep. Only directories
-   * that DECLARE at least one of `error.tsx` / `not-found.tsx` / `loading.tsx`
-   * (or routes with `.error()` / `.notFound()` / `.pending()`) are included;
-   * directories without conventions are skipped. Empty when no conventions
-   * exist anywhere in the path.
-   */
+  /** Boundaries of the routes that declare one, shallow → deep. */
   segmentBoundaries: SegmentBoundary[];
-  ssgHtml?: string;
   tags?: string[];
 }
 
@@ -77,9 +58,7 @@ export type ResolvedRoutesSource = ResolvedRoute[] | (() => ResolvedRoute[]);
 
 export interface RootLayout {
   error?: ErrorComponent;
-  errorPath?: string;
   notFound?: NotFoundComponent;
-  notFoundPath?: string;
   path: string;
   route: RuntimeRoute;
 }
