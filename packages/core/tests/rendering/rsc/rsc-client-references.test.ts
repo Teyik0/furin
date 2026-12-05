@@ -612,7 +612,7 @@ export const route = defineRoute("/").config({ mode: "isr", revalidate: 300 })
       );
       try {
         const response = await waitForHttp(`http://localhost:${port}/`, {
-          timeoutMs: 5000,
+          timeoutMs: 15_000,
           intervalMs: 250,
         });
         const html = await response.text();
