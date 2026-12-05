@@ -1,0 +1,23 @@
+apps/docs/src/content/docs/head-seo.mdx
+  s_37573e996f1135::t_09a4975e2d6bb7 3,30,32-70,72-80,82,152
+  s_37573e996f1135::t_420246bd4dc35d 81
+  s_37573e996f1135::t_74a9f045c08d65 71,83
+apps/docs/src/content/docs/routing.mdx
+  s_37573e996f1135::t_09a4975e2d6bb7 125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57e2496c9b6cb70bdf1991ff5243fd51a08b5586",
+  "prompts": {},
+  "sessions": {
+    "s_37573e996f1135": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b3c8713f-e2c4-4e9a-b64c-c45fbe768376",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
