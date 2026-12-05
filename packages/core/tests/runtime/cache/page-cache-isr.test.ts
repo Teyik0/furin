@@ -702,6 +702,59 @@ test("a lease granted after the request gave up is released", async () => {
   }
 });
 
+test("a render lease is released while the page cache breaker is open", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  const gate = Promise.withResolvers<void>();
+  const route: ResolvedRoute = {
+    ...matched,
+    mode: "isr",
+    page: {
+      ...matched.page,
+      loader: async () => {
+        await gate.promise;
+        return { timestamp: 1 };
+      },
+    },
+  };
+  const memory = createMemoryPageCache();
+  let failing = false;
+  let released = false;
+  const instance = createInstance("", "/breaker-release/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    ...memory,
+    commit: () => Promise.reject(new Error("cache unavailable")),
+    read: (identity) =>
+      failing ? Promise.reject(new Error("cache unavailable")) : memory.read(identity),
+    release: async (input) => {
+      await memory.release(input);
+      released = true;
+    },
+  });
+  const render = () =>
+    withInstance(instance, () =>
+      handleISR(route, createContext("/isr-page"), result.root, instance.buildId)
+    );
+  try {
+    const leader = render();
+    await Bun.sleep(20);
+    failing = true;
+    const followers = [render(), render()];
+    await Bun.sleep(20);
+    gate.resolve();
+    await Promise.all([leader, ...followers]);
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+
+  expect(released).toBe(true);
+});
+
 test("concurrent ISR misses share one render", (done) => {
   const scenario = runConcurrentISRMisses();
   scenario.then(() => done(), done);
