@@ -1,0 +1,21 @@
+examples/task-manager/src/routes/__root.tsx
+  s_8847ab09be226b::t_dce179059be981 31
+CHANGELOG.md
+  s_8847ab09be226b::t_dce179059be981 10,18,30,36,50-54,56,61,65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "580e9f93ab25a836447f8fb00097944ffabfd333",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
