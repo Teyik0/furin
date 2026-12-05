@@ -1,8 +1,9 @@
 import type { AnyElysia, Context, Elysia } from "elysia";
 import { createContext } from "elysia/context";
 
-// Every Elysia private member Furin reads or patches lives here, behind one module. Elysia is
-// pinned (2.0.0-rc.1); tests/architecture/elysia-internals.test.ts fails when one changes shape.
+// Every Elysia private member the core package reads or patches lives here, behind one module
+// (@teyik0/furin-electrobun reads `~ext` itself). Elysia is pinned (2.0.0-rc.1);
+// tests/architecture/elysia-internals.test.ts fails when one changes shape.
 
 type ElysiaConfig = AnyElysia["~config"];
 type RouteHandle = (context: Context) => unknown;

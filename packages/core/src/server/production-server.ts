@@ -82,6 +82,7 @@ export function startProductionServer(options: ProductionServerOptions): {
   }
 
   let shutdownPromise: Promise<void> | undefined;
+  let skipPreStopDelay: (() => void) | undefined;
   const drainSync = (): Promise<void> => {
     syncDrainsReached.add(stop);
     return syncDrainsReached.size === activeShutdowns.size
@@ -90,6 +91,9 @@ export function startProductionServer(options: ProductionServerOptions): {
   };
   const stop: Shutdown = (immediate) => {
     if (shutdownPromise) {
+      if (immediate) {
+        skipPreStopDelay?.();
+      }
       return shutdownPromise;
     }
     draining = true;
@@ -99,7 +103,13 @@ export function startProductionServer(options: ProductionServerOptions): {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let forced = false;
       try {
-        await Bun.sleep(delayMs);
+        await new Promise<void>((resolve) => {
+          const delay = setTimeout(resolve, delayMs);
+          skipPreStopDelay = () => {
+            clearTimeout(delay);
+            resolve();
+          };
+        });
         rejecting = true;
         const deadline = new Promise<void>((resolve, reject) => {
           timeout = setTimeout(() => {

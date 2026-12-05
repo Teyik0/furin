@@ -5,7 +5,8 @@ import type { NotFoundComponent } from "../../shared/not-found.ts";
 /**
  * The `.error()` / `.notFound()` / `.pending()` of ONE route on the way to a
  * page, never inherited from a parent: the render layer inserts each boundary
- * at the nesting level of the route that declared it.
+ * inside the enclosing layout at its `depth`, so it also catches the declaring
+ * route's own failure.
  */
 export interface SegmentBoundary {
   /** Index of the enclosing layout in routeChain; 0 = the root layout. */

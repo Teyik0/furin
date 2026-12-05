@@ -343,6 +343,15 @@ export function createRouteRenderer(
     );
   };
 
+  const guardInvalidInput = async (
+    context: FurinNativeRouteContext,
+    route: ResolvedRoute,
+    input: InvalidPageInput
+  ): Promise<unknown> => {
+    const answer = await pageGuards.get(instance)?.(context as unknown as Context);
+    return answer === undefined ? renderInvalidInput(context, route, input) : answer;
+  };
+
   const render = async (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
@@ -436,7 +445,8 @@ export function createRouteRenderer(
         return notFound(context);
       }
       if (invalidInput !== undefined) {
-        return renderInvalidInput(context, route, invalidInput);
+        // Production validated the input natively: the guard has not run yet.
+        return guardInvalidInput(context, route, invalidInput);
       }
       // Production's native route has already validated and decoded params;
       // the development shell is schema-free so it follows edited schemas.

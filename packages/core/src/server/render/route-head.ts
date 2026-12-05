@@ -5,6 +5,7 @@ import type {
 } from "../../client/internal/runtime-types.ts";
 import { routeSegmentProps } from "../../client/route-element.tsx";
 import type { HeadOptions, MetaDescriptor } from "../../client.ts";
+import { getLogger } from "../context-logger.ts";
 
 type HeadLink = NonNullable<HeadOptions["links"]>[number];
 
@@ -23,8 +24,9 @@ function metaKey(meta: MetaDescriptor): string | undefined {
   if ("title" in meta) {
     return "title";
   }
-  if ("tagName" in meta && meta.tagName !== "meta") {
-    return;
+  if ("tagName" in meta && meta.tagName === "link") {
+    const { href, rel } = meta;
+    return rel === undefined ? undefined : `link:${linkKey({ href: href ?? "", rel })}`;
   }
   const attributes = meta as { [attribute: string]: unknown };
   const key = META_KEYS.find((attribute) => typeof attributes[attribute] === "string");
@@ -121,4 +123,15 @@ export function resolveRouteHead(
     }
   }
   return { failure: undefined, head: mergeHeads(heads) };
+}
+
+/**
+ * A failure screen keeps the heads above a `head()` that threw: the throw is a
+ * warning on the request log, which keeps the failure's own error.
+ */
+export function warnHeadFailure(failure: { error: unknown }): void {
+  const { error } = failure;
+  getLogger().warn(
+    `[furin] head() threw on a failure screen: ${error instanceof Error ? error.message : String(error)}`
+  );
 }
