@@ -1,0 +1,23 @@
+packages/core/tests/dev/hmr/dev-page-plugin.test.ts
+  s_2fcc3cec496192::t_47e56ed1c6a169 18,261-267,269-273,275-287
+  s_2fcc3cec496192::t_112ce7e9c6609f 268,274
+  s_2fcc3cec496192::t_4bc57f78e6c3ca 288-289
+packages/core/src/server/dev-page-plugin.ts
+  s_2fcc3cec496192::t_12520d65764868 99-102,105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4ecaf039fb743af361607b82ea4bec1ddbf63013",
+  "prompts": {},
+  "sessions": {
+    "s_2fcc3cec496192": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d00d44c1-c4d1-4a7b-a89f-216f2691e0b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
