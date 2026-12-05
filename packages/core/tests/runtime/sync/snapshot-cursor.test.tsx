@@ -171,3 +171,39 @@ test("a cursor read that hangs gives up after two seconds and the page renders w
   expect(html).toContain("<main>board</main>");
   expect(html).toContain('{"path":"/_furin/sync"}');
 }, 4000);
+
+test("documents rendered while a cursor read hangs share that read instead of starting their own", async () => {
+  let reads = 0;
+  const adapter: SyncAdapter = {
+    abortMutation: () => Promise.resolve(),
+    appendInvalidations: () => Promise.resolve("42"),
+    beginMutation: () => Promise.reject(new Error("not used")),
+    completeMutation: () => Promise.reject(new Error("not used")),
+    currentCursor: () => {
+      reads += 1;
+      return new Promise<string>(() => undefined);
+    },
+    readChanges: () => Promise.reject(new Error("not used")),
+    renewMutation: () => Promise.reject(new Error("not used")),
+    scope: "host-local",
+  };
+  const notifier: SyncNotifier = {
+    publish: () => Promise.resolve(),
+    subscribe: () => Promise.resolve({ unsubscribe: () => Promise.resolve() }),
+  };
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(() => ({ value: "board" }))
+    .page(({ value }) => <main>{value}</main>);
+  const { app } = await mountProductionApp({
+    buildId: crypto.randomUUID(),
+    pages: [{ pattern: "/", route: page }],
+    root: rootRoute,
+    sync: { adapter, notifier, principal: () => "alice" },
+  });
+  const responses = await Promise.all(
+    [1, 2, 3].map(() => app.handle(new Request("http://localhost:3000/")))
+  );
+  expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+  expect(reads).toBe(1);
+}, 4000);

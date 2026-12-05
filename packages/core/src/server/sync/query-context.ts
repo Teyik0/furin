@@ -26,9 +26,10 @@ const contexts = (contextGlobal[QUERY_CONTEXT] ??= new AsyncLocalStorage<QueryCo
 setServerQueryEnvironment(() => contexts.getStore());
 const trackedQueryPaths = instanceSlot(() => new Set<string>());
 const deferredQueries = new WeakMap<Promise<unknown>, QuerySeed[]>();
-const cursorReaders = instanceSlot<{ read: (() => Promise<string>) | undefined }>(() => ({
-  read: undefined,
-}));
+const cursorReaders = instanceSlot<{
+  inFlight: Promise<string | undefined> | undefined;
+  read: (() => Promise<string>) | undefined;
+}>(() => ({ inFlight: undefined, read: undefined }));
 const snapshotCursors = new WeakMap<Request, Promise<string | undefined>>();
 /** How long a document waits for the cursor before it renders without one. */
 const CURSOR_READ_TIMEOUT_MS = 2000;
@@ -45,16 +46,24 @@ export function bindSyncSnapshotCursor(instance: FurinInstance, read: () => Prom
  * replayed by the browser's catch-up. Navigation data does not reseed the browser.
  */
 function snapshotCursor(request: Request): Promise<string | undefined> | undefined {
-  const { read } = cursorReaders(currentInstance());
+  const readers = cursorReaders(currentInstance());
+  const { read } = readers;
   if (read === undefined || isNavigationDataRequest()) {
     return;
   }
   let cursor = snapshotCursors.get(request);
   if (!cursor) {
+    // Documents share a read still in flight: its cursor is never newer than what their
+    // loaders see, and a hung adapter holds one read, not one per request.
+    readers.inFlight ??= read()
+      .catch(() => undefined)
+      .finally(() => {
+        readers.inFlight = undefined;
+      });
     // A failed or hung read only costs the browser a replay from zero.
     let timer: Timer | undefined;
     cursor = Promise.race([
-      read().catch(() => undefined),
+      readers.inFlight,
       new Promise<undefined>((resolve) => {
         timer = setTimeout(resolve, CURSOR_READ_TIMEOUT_MS, undefined);
       }),
