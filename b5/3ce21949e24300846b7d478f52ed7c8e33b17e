@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_4cba51f1bd351d::t_4da1d1d1db5b0a 20,30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b53ce21949e24300846b7d478f52ed7c8e33b17e",
+  "prompts": {},
+  "sessions": {
+    "s_4cba51f1bd351d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5098b976-af09-400a-b2eb-3650e8ab2ea8",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
