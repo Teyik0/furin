@@ -2,11 +2,12 @@ import { log } from "evlog";
 import type { HeadOptions } from "../../client.ts";
 import { parseDeferredNdjson } from "../../shared/deferred-ndjson.ts";
 import { isWithinPrefix } from "../../shared/prefix.ts";
-import { findRouteFailure } from "../../shared/route-matches.ts";
+import { findRouteFailure, LAYOUT_KEEP_HEADER } from "../../shared/route-matches.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import type { RuntimeData } from "../internal/runtime-types.ts";
 import { isAbortError } from "./abort.ts";
 import { isStaleDeployResponse } from "./history.ts";
+import { type LayoutKeepRequest, settleLayouts } from "./layout-keep.ts";
 import { normalizeHref, toLogical } from "./link-utils.ts";
 import { buildDataEndpoint, classifySpaResponse, parsePageResponse } from "./spa-response.ts";
 import { trackDeferredTransport } from "./transport.ts";
@@ -115,10 +116,12 @@ export async function fetchPageState(
   context: PageFetchContext,
   rawLogicalHref: string,
   signal: AbortSignal | undefined,
-  hmrRefresh: boolean
+  hmrRefresh: boolean,
+  layouts: { generation: number; keep: LayoutKeepRequest | undefined }
 ): Promise<PageResult> {
   const { basePath, routes, staticMode } = context;
   const hydrateQueries = context.captureHydration();
+  const loadedAt = Date.now();
   // Normalize trailing slashes so "/docs/routing/" matches the route
   // pattern "/docs/routing" — static hosts (GitHub Pages, Netlify) often
   // redirect to or serve URLs with a trailing slash.
@@ -142,12 +145,16 @@ export async function fetchPageState(
       process.env.NODE_ENV !== "production" && hmrRefresh
         ? Promise.resolve(undefined)
         : match.load();
+    const headers: { [name: string]: string } = {};
+    if (process.env.NODE_ENV !== "production" && hmrRefresh) {
+      headers["x-furin-hmr-refresh"] = "1";
+    }
+    if (layouts.keep) {
+      headers[LAYOUT_KEEP_HEADER] = layouts.keep.tokens.join(",");
+    }
     const [res, loadedMod] = await Promise.all([
       fetch(dataEndpoint, {
-        headers:
-          process.env.NODE_ENV !== "production" && hmrRefresh
-            ? { "x-furin-hmr-refresh": "1" }
-            : undefined,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
         redirect: "manual",
         signal,
       }),
@@ -210,8 +217,13 @@ export async function fetchPageState(
       return resolveRedirect(context, __furinRedirect);
     }
 
-    // Merge sync data + deferred Promises.
-    const data = { ...cleanSyncData, ...deferredPromises };
+    // Merge sync data + deferred Promises, with the data of kept layouts.
+    const { data, keptUntil, layoutStamps } = settleLayouts(
+      { ...cleanSyncData, ...deferredPromises },
+      layouts.keep,
+      { generation: layouts.generation, loadedAt }
+    );
+    const layoutState = { keptUntil, layoutStamps };
 
     const title = typeof __furinTitle === "string" ? __furinTitle : "";
 
@@ -232,7 +244,14 @@ export async function fetchPageState(
       return {
         kind: "error",
         reusable,
-        state: { data, error: failure.error, head: __furinHead, match: loadedMatch, title },
+        state: {
+          ...layoutState,
+          data,
+          error: failure.error,
+          head: __furinHead,
+          match: loadedMatch,
+          title,
+        },
       };
     }
 
@@ -246,7 +265,14 @@ export async function fetchPageState(
       return {
         kind: "notFound",
         reusable,
-        state: { data, head: __furinHead, match: loadedMatch, notFound: failure.error, title },
+        state: {
+          ...layoutState,
+          data,
+          head: __furinHead,
+          match: loadedMatch,
+          notFound: failure.error,
+          title,
+        },
       };
     }
 
@@ -254,6 +280,7 @@ export async function fetchPageState(
       kind: "page",
       reusable,
       state: {
+        ...layoutState,
         data,
         head: __furinHead,
         match: loadedMatch,

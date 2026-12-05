@@ -22,6 +22,7 @@ import { resolveRouteElement } from "../route-element.tsx";
 import { createInvalidationRefresh } from "../sync-catch-up.ts";
 import { buildRouterTree } from "./boundary-tree.tsx";
 import { RouterStoreContext } from "./context.ts";
+import { settleLayouts } from "./layout-keep.ts";
 import {
   applyRevalidateHeader,
   normalizeHref,
@@ -132,6 +133,10 @@ export function RouterProvider({
   // MUST carry a not-found match — the provider boots into the inline 404 UI.
   const [initialSnapshot] = useState<NavigationSnapshot>(() => {
     const failure = findRouteFailure(initialData);
+    const { layoutStamps } = settleLayouts(initialData, undefined, {
+      generation: 0,
+      loadedAt: Date.now(),
+    });
     return {
       // The LOGICAL path (basePath stripped) so Link active-state detection works
       // with route patterns that never include the basePath prefix.
@@ -148,6 +153,7 @@ export function RouterProvider({
         querySeeds: initialData.__furinQueries as QuerySeed[] | undefined,
         hydrateQueries: queries.captureHydration(),
         error: failure?.status === "error" ? failure.error : undefined,
+        layoutStamps,
         head: initialDocumentState?.head,
         match: initialMatch,
         notFound: failure?.status === "notFound" ? failure.error : undefined,
@@ -182,7 +188,7 @@ export function RouterProvider({
     () => ({
       basePath,
       defaultStaleTime: defaultPreloadStaleTime,
-      fetchPage: ({ currentMatch, hmrRefresh, href, signal }) =>
+      fetchPage: ({ currentMatch, generation, hmrRefresh, href, keep, signal }) =>
         fetchPageState(
           {
             basePath,
@@ -194,7 +200,8 @@ export function RouterProvider({
           },
           href,
           signal,
-          hmrRefresh
+          hmrRefresh,
+          { generation, keep }
         ),
       maxCacheSize: prefetchCacheSize,
       resolvePending: ({ currentMatch, href }) => resolvePendingScreen(routes, href, currentMatch),

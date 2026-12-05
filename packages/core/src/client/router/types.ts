@@ -506,6 +506,10 @@ export interface RouterState {
   finalHref?: string;
   head?: HeadOptions;
   hydrateQueries?: ReturnType<import("../query-store.ts").QueryStore["captureHydration"]>;
+  /** Set when the page reuses kept layout data: when the oldest of it turns stale. */
+  keptUntil?: number;
+  /** Layouts with `staleTime` on this page, by keep token: when their data was loaded. */
+  layoutStamps?: { [token: string]: import("./layout-keep.ts").LayoutStamp };
   /**
    * The currently rendered route.
    *
