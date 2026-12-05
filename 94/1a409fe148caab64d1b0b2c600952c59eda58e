@@ -1,0 +1,98 @@
+packages/core/tests/build/loader-keys.fixture.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-6
+packages/core/src/build/discover-pages-process.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 22,139
+packages/core/tests/fixtures/pages/loader-keys/dashboard/route.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-6
+packages/core/tests/build/request-keys.test.ts
+  s_8847ab09be226b::t_740b56877b6e97 23,29-32
+  s_8847ab09be226b::t_35ac21eb4eac92 3-8,35-55
+  s_8847ab09be226b::t_b787478eb16e2d 33-34
+packages/core/tests/rendering/document/document-script.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 5-7,46-79
+  s_8847ab09be226b::t_810e3a5e21b1c5 80
+apps/docs/src/content/docs/rendering.mdx
+  s_8847ab09be226b::t_35ac21eb4eac92 62
+packages/core/src/build/request-keys.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 5-8,19-23,25-28,36,47,54,57,59,61,63-65,67,73,77,79-83,85,87,95-97,108-115,125-151
+  s_8847ab09be226b::t_b787478eb16e2d 4,9-11,14-15,24,98-107,116-124
+  s_8847ab09be226b::t_8b06e3068197f5 152
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 16-17,22,81-106,109-112,119,121,143-145,154-157,171-172,177-178,184,186,191,280-282,284-288,294-295,305-306,311-312,316-320,322,335-336,344-345,350-351,362,379
+packages/core/tests/rendering/ssr/loaders.test.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 45-128
+packages/core/src/server/render/ssg.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 20,24,275-276,295,297-299,301-308,310,314-315
+packages/core/tests/build/loader-keys-open.fixture.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-6
+packages/core/tests/rendering/ssg/ssg-warmup.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-66
+apps/docs/src/content/docs/head-seo.mdx
+  s_8847ab09be226b::t_35ac21eb4eac92 95
+packages/core/src/server/internal.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 95
+packages/core/src/server/prerender.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 6,79-96
+packages/core/tests/rendering/errors/stream-error-logging.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-63
+packages/core/tests/rendering/ssr/ppr-shared-decode.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-54
+packages/core/tests/rendering/deferred/deferred-unhandled-rejection.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-75
+packages/core/src/server/router/types.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 38-42
+packages/core/src/server/render/ppr-document.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 22,26-27,36-40,224,227,260,264,271,273
+packages/core/src/server/render/ppr-route.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 183,496-499
+apps/docs/src/content/docs/data-loading.mdx
+  s_8847ab09be226b::t_35ac21eb4eac92 88-89,103
+  s_8847ab09be226b::t_2376c3b77c2805 104
+packages/core/src/build/route-metadata.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 28-35,84
+packages/core/src/adapter/runtime-build.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 206,247
+packages/core/src/server/render/react-stream.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 4-5,10-25,29,31-35
+packages/core/tests/build/request-keys-without-typescript.scenario.ts
+  s_8847ab09be226b::t_740b56877b6e97 2-4,18,24
+packages/core/src/server/render/static-params.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 199-243
+packages/core/tests/fixtures/pages/loader-keys/__root.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-16
+packages/core/src/server/static-export.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 5,105-119,121-128
+packages/core/src/client/document.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 122-124
+packages/core/tests/fixtures/pages/loader-keys/dashboard/index.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-5
+packages/core/src/server/render/loader-segments.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 66-85,158-169,174-197,199
+  s_8847ab09be226b::t_bfa93fd55c5a8d 198
+packages/core/src/server/render/ssr.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 119,151
+packages/core/src/server/render/ssr-transport.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 44-89,92-97,106,108-109,117-118,121-124,126-130,132-135,137,140,142
+apps/docs/src/content/docs/error-handling.mdx
+  s_8847ab09be226b::t_35ac21eb4eac92 69
+packages/core/src/server/router/discovery.ts
+  s_8847ab09be226b::t_35ac21eb4eac92 113
+packages/core/tests/rendering/ssr/document-stream-bytes.test.tsx
+  s_8847ab09be226b::t_35ac21eb4eac92 1-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "941a409fe148caab64d1b0b2c600952c59eda58e",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
