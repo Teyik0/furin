@@ -155,7 +155,7 @@ export const route = defineRoute("/catalog")
 
 Furin calls this pattern PPR (partial prerendering): it caches the public loader result, not the personalized document, and the final response is `private, no-store`. This pattern requires a Bun server and is rejected by pure static export.
 
-Furin reads the field names a `requestLoader()` returns from its TypeScript type, so the build needs TypeScript 7 installed in the project. It is an optional peer dependency: add it with `bun add -d typescript@^7.0.2`. An app without `requestLoader()` never loads it.
+Furin reads the field names a `requestLoader()` returns from its TypeScript type, so the build needs TypeScript 7 installed in the project. It is an optional peer dependency: add it with `bun add -d typescript@^7.0.2`. Production builds also read it for route chains with several loaders, so an ancestor field waits only for the layouts that can return it; without TypeScript, such a field waits for every ancestor loader. An app without `requestLoader()` builds without it.
 
 ## Composite Server Markup
 
