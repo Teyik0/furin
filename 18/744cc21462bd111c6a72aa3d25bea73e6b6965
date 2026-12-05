@@ -1,0 +1,22 @@
+packages/core/src/server/router/dispatch.ts
+  s_15603ad0bcf952::t_eb619769b2ff20 346-354,448-449
+packages/core/tests/runtime/security/page-guard.test.tsx
+  s_15603ad0bcf952::t_e880d32e83263f 55-59,176-184
+  s_15603ad0bcf952::t_b737c489af64a5 185-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "18744cc21462bd111c6a72aa3d25bea73e6b6965",
+  "prompts": {},
+  "sessions": {
+    "s_15603ad0bcf952": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c25401c-08b6-40db-b3f6-809418f27a4d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
