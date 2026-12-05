@@ -3,7 +3,12 @@ import type { SsgCacheEntry } from "./cache/index.ts";
 import { allInstances, type FurinInstance, withInstance } from "./instance.ts";
 import { hasRequestLoader } from "./render/request-loaders.ts";
 import { prerenderSSG } from "./render/ssg.ts";
-import { expandStaticPaths, hasStaticParams, renderStaticPaths } from "./render/static-params.ts";
+import {
+  hasStaticParams,
+  type KnownPath,
+  listKnownPaths,
+  renderStaticPaths,
+} from "./render/static-params.ts";
 import { buildRouteMatcher, resolveDocumentMode } from "./router/patterns.ts";
 import { createSearchRouteMetadata } from "./router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./router/types.ts";
@@ -17,15 +22,9 @@ export interface SsgSnapshot {
   [path: string]: SsgCacheEntry;
 }
 
-/** A URL whose public document is known at build time. */
-interface PrerenderPath {
-  path: string;
-  pattern: string;
-}
-
 /** What one mounted app knows and renders at build time. */
 export interface AppPrerender {
-  paths: PrerenderPath[];
+  paths: KnownPath[];
   prefix: string;
   /** SSG documents Furin serves from memory; empty when the platform caches pages. */
   ssg: SsgSnapshot;
@@ -51,22 +50,15 @@ function hasRequestDependentInput(route: ResolvedRoute, root: RootLayout): boole
  * Every SSG/ISR URL known at build time: fixed routes plus the values returned
  * by staticParams(). Routes with a query schema stay on-demand.
  */
-async function listPrerenderPaths(
+function listPrerenderPaths(
   routes: ResolvedRoute[],
   root: RootLayout,
   origin: string
-): Promise<PrerenderPath[]> {
-  const paths: PrerenderPath[] = [];
-  const matchRoute = buildRouteMatcher(routes);
-  for (const route of routes) {
-    if (resolveDocumentMode(route) === "ssr" || hasRequestDependentInput(route, root)) {
-      continue;
-    }
-    for (const { path } of (await expandStaticPaths(route, matchRoute, origin)) ?? []) {
-      paths.push({ path, pattern: route.pattern });
-    }
-  }
-  return paths;
+): Promise<KnownPath[]> {
+  const targets = routes.filter(
+    (route) => resolveDocumentMode(route) !== "ssr" && !hasRequestDependentInput(route, root)
+  );
+  return listKnownPaths(targets, routes, origin);
 }
 
 /** Renders the staticParams() documents of SSG routes without request loaders. */

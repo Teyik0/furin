@@ -99,3 +99,35 @@ head: () => ({
 Descriptors are rendered by `<HeadContent />`, which the [root document](/docs/layouts#root-document) must place inside `<head>`.
 
 Keep one title and one canonical URL in a page's final descriptor set. Furin preserves declaration order and does not deduplicate competing metadata for you.
+
+## Sitemap and Robots
+
+Furin has no `sitemap.xml` or `robots.txt` file convention: serve them from Elysia routes next to `furin()`. `knownPagePaths()` returns every page URL Furin knows without a request, in development and in production:
+
+- each page whose path has no param, whatever its mode;
+- each path a dynamic page's `staticParams()` returns, written the way `<Link>` writes it (under the mount's `prefix`, with a path another route owns left to that route).
+
+A dynamic page without `staticParams()` has no known URL and is left out. Each entry carries the `prefix` of the mount that serves it, so an app with several `furin()` mounts can keep one of them, such as an admin mount, out of its sitemap.
+
+```ts
+// src/server.ts
+import { furin, knownPagePaths } from "@teyik0/furin";
+import { Elysia } from "elysia";
+
+const SITE = "https://example.com";
+
+const app = new Elysia()
+  .use(await furin({ style: "tanstack" }))
+  .get("/sitemap.xml", async () => {
+    const urls = (await knownPagePaths())
+      .filter(({ prefix }) => prefix !== "/admin")
+      .map(({ path }) => `<url><loc>${SITE}${path}</loc></url>`);
+    return new Response(
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>\n`,
+      { headers: { "content-type": "application/xml; charset=utf-8" } }
+    );
+  })
+  .get("/robots.txt", () => `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+```
+
+Use a fixed site origin rather than the request's `Host`, which the client controls. Dynamic paths are percent-encoded, so they are safe inside `<loc>`. In production, `staticParams()` runs once per process and the startup warm-up, [`dynamicParams`](/docs/rendering#unknown-params) and `knownPagePaths()` share its result, so a page published later appears after the next restart. In development it runs on every call. The weather example serves both routes in `examples/weather/src/server.ts`.

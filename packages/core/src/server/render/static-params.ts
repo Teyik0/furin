@@ -7,6 +7,8 @@ import type {
   RuntimeStaticParams,
 } from "../../client/internal/runtime-types.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
+import { isDevelopment } from "../instance.ts";
+import { buildRouteMatcher } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { resolvePath } from "./assemble.ts";
 import { runPublicLoaders } from "./loaders.ts";
@@ -172,33 +174,51 @@ export async function resolveStaticParams(
   return branches;
 }
 
-const knownStaticPaths = new WeakMap<RuntimePage, Promise<Set<string>>>();
+const staticParamsByPage = new WeakMap<RuntimePage, Promise<RuntimeParams[] | undefined>>();
+const knownPathSets = new WeakMap<RuntimeParams[], Set<string>>();
+
+/**
+ * A route's `staticParams()` values. Production calls it once per page and
+ * process, as Next.js calls `generateStaticParams` once per build, so the
+ * warm-up, `dynamicParams` and `knownPagePaths()` share one call. Development
+ * calls it on every read, as `next dev` does. A failed call is not kept.
+ */
+function cachedStaticParams(
+  route: ResolvedRoute,
+  origin: string
+): Promise<RuntimeParams[] | undefined> {
+  if (isDevelopment()) {
+    return resolveStaticParams(route, origin);
+  }
+  const { page } = route;
+  let params = staticParamsByPage.get(page);
+  if (params === undefined) {
+    params = resolveStaticParams(route, origin);
+    staticParamsByPage.set(page, params);
+    params.catch(() => staticParamsByPage.delete(page));
+  }
+  return params;
+}
 
 /**
  * Whether `config({ dynamicParams: false })` rejects these params because
- * `staticParams()` does not return them. The list is computed once per page
- * module, as Next.js computes it once per build: production keeps it for the
- * process, development adapts a fresh page on every request and so calls
- * `staticParams()` on each one. A failed `staticParams()` is not kept.
+ * the page's `staticParams()` does not return them.
  */
 export async function isUnknownStaticPath(
   route: ResolvedRoute,
   params: RuntimeParams,
   origin: string
 ): Promise<boolean> {
-  const { page } = route;
-  if (page.dynamicParams !== false) {
+  if (route.page.dynamicParams !== false) {
     return false;
   }
-  let paths = knownStaticPaths.get(page);
+  const known = (await cachedStaticParams(route, origin)) ?? [];
+  let paths = knownPathSets.get(known);
   if (paths === undefined) {
-    paths = resolveStaticParams(route, origin).then(
-      (paramSets) => new Set((paramSets ?? []).map((known) => resolvePath(route.pattern, known)))
-    );
-    knownStaticPaths.set(page, paths);
-    paths.catch(() => knownStaticPaths.delete(page));
+    paths = new Set(known.map((entry) => resolvePath(route.pattern, entry)));
+    knownPathSets.set(known, paths);
   }
-  return !(await paths).has(resolvePath(route.pattern, params));
+  return !paths.has(resolvePath(route.pattern, params));
 }
 
 /**
@@ -218,13 +238,39 @@ export async function expandStaticPaths(
   if (!DYNAMIC_SEGMENT_RE.test(route.pattern)) {
     paramSets = [{}];
   } else if (hasStaticParams(route)) {
-    paramSets = (await resolveStaticParams(route, origin)) ?? [];
+    paramSets = (await cachedStaticParams(route, origin)) ?? [];
   } else {
     return;
   }
   return paramSets
     .map((params) => ({ params, path: resolvePath(route.pattern, params) }))
     .filter(({ path }) => matchRoute(path)?.route === route);
+}
+
+/** A concrete URL of a route, from its pattern or its `staticParams()`. */
+export interface KnownPath {
+  path: string;
+  pattern: string;
+}
+
+/**
+ * The concrete paths of `targets`: static patterns, plus the `staticParams()`
+ * paths of dynamic ones. `routes` is the whole table, so a path another route
+ * owns is left to it.
+ */
+export async function listKnownPaths(
+  targets: ResolvedRoute[],
+  routes: ResolvedRoute[],
+  origin: string
+): Promise<KnownPath[]> {
+  const matchRoute = buildRouteMatcher(routes);
+  const expanded = await mapWithConcurrency(targets, STATIC_PARAMS_CONCURRENCY, async (route) =>
+    ((await expandStaticPaths(route, matchRoute, origin)) ?? []).map(({ path }) => ({
+      path,
+      pattern: route.pattern,
+    }))
+  );
+  return expanded.flat();
 }
 
 /** Maximum concurrent staticParams() and render calls of a static render pass. */

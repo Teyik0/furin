@@ -9,7 +9,7 @@ import type {
 } from "../../define-route.ts";
 import { stripNavigationDataSearch } from "../../shared/navigation-data.ts";
 import { FurinNotFoundError } from "../../shared/not-found.ts";
-import { isWithinPrefix } from "../../shared/prefix.ts";
+import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
 import {
@@ -21,11 +21,12 @@ import {
   markNavigationDataRequest,
   normalizePrefix,
   scopedInstance,
+  withInstance,
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
 import { renderSSR } from "../render/ssr.ts";
-import { isUnknownStaticPath } from "../render/static-params.ts";
+import { isUnknownStaticPath, listKnownPaths } from "../render/static-params.ts";
 import { buildRouteMatcher } from "./patterns.ts";
 import {
   renderFailedRouteData,
@@ -105,6 +106,8 @@ export interface RouteRenderer {
    * not-found document.
    */
   notFound: (context: FurinNativeRouteContext) => Promise<unknown>;
+  /** Logical paths of the table's static pages and of its `staticParams()` values. */
+  paths: () => Promise<string[]>;
 }
 
 /** How a runtime answers page dispatch and SPA navigation requests. */
@@ -150,6 +153,43 @@ export function isFurinPageRequest(request: Request, prefix: string): boolean {
   }
   const path = pathname.slice(mountPrefix.length) || "/";
   return !isFurinAssetPath(path) && routes.matches(path);
+}
+
+/** A page URL Furin knows without a request: see {@link knownPagePaths}. */
+export interface KnownPagePath {
+  /** The URL path, under the mount's prefix, as `<Link>` writes it. */
+  readonly path: string;
+  /** The `furin({ prefix })` of the mount serving it. */
+  readonly prefix: string;
+}
+
+/**
+ * `staticParams()` runs outside a request: its parent loaders get a synthetic
+ * one, and public loaders never read the request.
+ */
+const KNOWN_PATHS_ORIGIN = "http://localhost";
+
+/**
+ * Every page URL of the Furin mounts composed with the current request (all
+ * mounts outside one): each static page, plus the paths `staticParams()`
+ * returns for dynamic ones. A dynamic page without `staticParams()` has no
+ * known URL and is left out. Build a sitemap from it in an Elysia route.
+ */
+export async function knownPagePaths(): Promise<readonly KnownPagePath[]> {
+  const mounts = await Promise.all(
+    allInstances().map(async (instance) => {
+      const routes = runtimeRoutes.get(instance);
+      if (!routes) {
+        return [];
+      }
+      const paths = await withInstance(instance, () => routes.renderer().paths());
+      return paths.map((path) => ({
+        path: physicalPath(instance.prefix, path),
+        prefix: instance.prefix,
+      }));
+    })
+  );
+  return mounts.flat();
 }
 
 /** Paths Furin reserves for its assets and endpoints: never a page, even a catch-all. */
@@ -397,6 +437,8 @@ export function createRouteRenderer(
       return render(context, route, nativeParams, ports.routes.validatesParams);
     },
     notFound,
+    paths: async () =>
+      (await listKnownPaths(routes, routes, KNOWN_PATHS_ORIGIN)).map(({ path }) => path),
   };
 }
 
