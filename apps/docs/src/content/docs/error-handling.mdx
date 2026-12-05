@@ -168,6 +168,8 @@ Furin has no `error.tsx`, `not-found.tsx` or `loading.tsx` convention. In the Ne
 | `app/blog/error.tsx` (no layout in `blog/`) | `.error()` on a `blog/layout.tsx`, or on its pages |
 | `app/blog/loading.tsx` | [`.pending()`](/docs/link-navigation#pending-screens) on the pages of `app/blog/` |
 
+A `.pending()` screen differs from `loading.tsx`: it shows only during client navigations, and the server never streams it on the first document load. Use `defer()` and `<Suspense>` for a streamed first paint; see [Migrating](/docs/migrating#pending-is-not-loadingtsx).
+
 ## Redirects And Responses
 
 Loaders may throw an HTTP redirect `Response` whose status is `301`, `302`, `303`, `307`, or `308` and which includes `Location`. Furin forwards it as navigation. A redirect status without `Location` is treated as an error because it is not a valid navigation response.

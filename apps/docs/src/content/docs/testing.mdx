@@ -1,0 +1,259 @@
+# Testing
+
+A Furin app is an Elysia app. `bun test` can send it requests in-process with `app.handle(new Request(url))`: no server, no port and no browser. The request goes through the same Elysia hooks and guards, route matching, loaders and server rendering as a real one, so most tests of a Furin app are plain request/response assertions.
+
+The tests on this page come from the scaffolded app and the [examples](https://github.com/teyik0/furin/tree/main/examples) of the repository, where they run in CI.
+
+## Export The App
+
+Default-export the Elysia instance from the server entry and open the listener only when the file is run directly, as the scaffolded `src/server.ts` does:
+
+```ts
+// src/server.ts
+const app = new Elysia()
+  .get("/api/hello", () => getHelloPayload())
+  .use(await furin({ style: "tanstack" }));
+export const port = Number(process.env.PORT ?? 3000);
+
+if (import.meta.main) {
+  app.listen(port);
+}
+
+export default app;
+```
+
+A test then imports `app` and calls `app.handle()`. Importing the entry does not start a server.
+
+## Pages
+
+The scaffolder ships this smoke test as `src/server.test.ts`. It renders the home page and an unknown URL through the root layout's boundaries:
+
+```ts
+// src/server.test.ts
+import { expect, test } from "bun:test";
+import app from "./server";
+
+test("renders the home page and the not-found page", async () => {
+  const home = await app.handle(new Request("http://localhost/"));
+  expect(home.status).toBe(200);
+  expect(await home.text()).toContain("<html");
+
+  const missing = await app.handle(new Request("http://localhost/missing"));
+  expect(missing.status).toBe(404);
+  expect(await missing.text()).toContain("Page not found");
+});
+```
+
+A loader's redirect is an HTTP redirect of the document request:
+
+```ts
+// examples/weather/tests/weather-routes.test.ts
+test("redirects the duplicate Paris city route to the canonical root", async () => {
+  const response = await app.handle(new Request("http://localhost/weather/paris"));
+
+  expect(response.status).toBe(302);
+  expect(response.headers.get("location")).toBe("/");
+});
+```
+
+`notFound()` in a loader answers `404` with the nearest [`.notFound()` boundary](/docs/error-handling#not-found), rendered inside the layouts above it. Stub the data source the loader calls, here Open-Meteo through `fetch`:
+
+```ts
+// examples/weather/tests/city-boundaries.test.ts
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import app from "../src/server.ts";
+
+afterEach(() => {
+  mock.restore();
+});
+
+test("an unknown city renders the city page's not-found boundary inside the root layout", async () => {
+  spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ results: [] }));
+
+  const response = await app.handle(new Request("http://localhost/weather/atlantis"));
+
+  expect(response.status).toBe(404);
+  const html = await response.text();
+  expect(html).toContain("City not found");
+  expect(html).toContain("No forecast for &quot;atlantis&quot;.");
+  expect(html).toContain('<main class="mx-auto');
+});
+```
+
+Assert on the document a browser would load first. A client navigation requests the same URL with `?_furin=data`, and Furin's guards and loaders run for it too, but its body is an internal streaming format that changes between releases: a redirect or a not-found result is encoded in that body, not in the HTTP status.
+
+### What runs under `bun test`
+
+`bun test` sets `NODE_ENV` to `test`, so `furin()` starts its development runtime: it scans the pages directory, renders routes from source and writes `.furin/` and `furin-env.d.ts` as the development server does. No build is needed. Two differences from production matter in tests:
+
+- A loader or render error renders the development error page, which feeds the error overlay, instead of the route's `.error()` boundary. Test error boundaries against a [production build](#production-build).
+- SSG and ISR pages render on demand from source. Build-time output, such as the pages `staticParams()` prerenders, comes from `furin build`.
+
+## API Routes
+
+An API route is an Elysia route of the same app. Call it with `app.handle()`, or with an in-process [Eden](/docs/api-routes#typed-browser-client) client created from the app for typed responses:
+
+```ts
+// examples/task-manager/tests/api-routes.test.ts
+import { expect, test } from "bun:test";
+import { treaty } from "@elysia/eden";
+import app from "../src/server";
+
+test("the boards API answers in-process through app.handle()", async () => {
+  const response = await app.handle(new Request("http://localhost/api/boards"));
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("application/json");
+  expect(await response.json()).toContainEqual(expect.objectContaining({ name: "Project Alpha" }));
+});
+
+test("an in-process Eden client calls the same routes with typed responses", async () => {
+  const api = treaty(app);
+
+  const { data, error } = await api.api.boards.get();
+
+  expect(error).toBeNull();
+  expect(data?.map((board) => board.name)).toContain("Project Alpha");
+});
+```
+
+A request without `Origin` and `Sec-Fetch-Site` headers is not a browser request, so Furin's [CSRF check](/docs/api-routes#cookie-authenticated-mutations-and-csrf) lets it through. Send those headers to test that a mutation refuses another site:
+
+```ts
+// examples/task-manager/tests/api-routes.test.ts
+test("a cross-site POST is refused before the mutation runs", async () => {
+  const response = await app.handle(
+    new Request("http://localhost/api/boards", {
+      body: JSON.stringify({ name: "Forged board" }),
+      headers: {
+        "content-type": "application/json",
+        origin: "https://evil.example",
+        "sec-fetch-site": "cross-site",
+      },
+      method: "POST",
+    })
+  );
+
+  expect(response.status).toBe(403);
+  const { data } = await treaty(app).api.boards.get();
+  expect(data?.map((board) => board.name)).not.toContain("Forged board");
+});
+```
+
+## Client Components
+
+Render a component in a DOM with [happy-dom](https://github.com/capricorn86/happy-dom):
+
+```bash
+bun add -d @happy-dom/global-registrator
+```
+
+Register it in the component test file only, and import React DOM and the component after `register()`. happy-dom replaces the global `fetch`, `Request` and `Response`, so a DOM registered in a `bunfig.toml` preload would also change the `app.handle()` tests of other files. `unregister()` restores the originals:
+
+```tsx
+// examples/weather/tests/city-error.test.tsx
+import { afterAll, expect, mock, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+
+GlobalRegistrator.register();
+afterAll(() => GlobalRegistrator.unregister());
+Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+
+const { act } = await import("react");
+const { createRoot } = await import("react-dom/client");
+const { CityError } = await import("../src/components/city-boundaries");
+
+test("the city error boundary shows the error ID and retries with reset()", async () => {
+  const reset = mock(() => undefined);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+
+  await act(() =>
+    root.render(
+      <CityError
+        error={{ digest: "0cdb414c61", message: "Something went wrong", status: 500 }}
+        reset={reset}
+      />
+    )
+  );
+  expect(container.textContent).toContain("Error ID: 0cdb414c61");
+
+  await act(() => container.querySelector("button")?.click());
+  expect(reset).toHaveBeenCalledTimes(1);
+
+  await act(() => root.unmount());
+  container.remove();
+});
+```
+
+A boundary, pending or presentational component takes plain props, so it renders without Furin's router. `<Link>` also renders outside the router, as a plain anchor. Components that read route state, such as `useSearch()` or `getRouteApi()`, need the rendered page: test them through a page request, or in a browser.
+
+## Production Build
+
+`furin build --target bun --output app` writes an importable `app.js` without a listener. Importing it runs the production runtime, so `app.handle()` exercises what development replaces: `.error()` boundaries, the prerendered SSG pages, the `Cache-Control` of SSG and ISR pages (development answers `no-store`), module preload links and per-route CSS.
+
+```ts
+// examples/weather/tests/production-build.test.ts
+import { afterEach, expect, test } from "bun:test";
+import { join } from "node:path";
+
+// The `test` script builds it first: furin build --target bun --output app
+const bundle = join(import.meta.dir, "../.furin/build/bun/app.js");
+const { default: app } = (await import(bundle)) as {
+  default: { handle: (request: Request) => Promise<Response> };
+};
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+test("a failing forecast API renders the city page's error boundary with a safe message", async () => {
+  globalThis.fetch = ((input: string | URL | Request) =>
+    Promise.resolve(
+      String(input).includes("geocoding-api")
+        ? Response.json({
+            results: [{ country: "France", latitude: 12.5, longitude: 7.25, name: "Stormville" }],
+          })
+        : new Response("upstream down", { status: 503 })
+    )) as typeof fetch;
+
+  const response = await app.handle(new Request("http://localhost/weather/stormville"));
+
+  expect(response.status).toBe(500);
+  const html = await response.text();
+  expect(html).toContain("Forecast unavailable");
+  expect(html).toContain("Something went wrong");
+  expect(html).not.toContain("Weather API error (503)");
+  expect(html).toContain('<main class="mx-auto');
+});
+```
+
+Build before the tests run, in the `test` script:
+
+```json
+{
+  "scripts": {
+    "test": "furin build --target bun --output app && bun test"
+  }
+}
+```
+
+The build replaces `.furin/build/bun`: run your usual `furin build` again before you start or deploy the server.
+
+| Needs a production build | Runs without one |
+|---|---|
+| `.error()` boundaries for loader and render errors | Pages, layouts, loaders, redirects and `.notFound()` |
+| Prerendered SSG pages and the `Cache-Control` of SSG and ISR pages | Elysia guards and API routes |
+| Module preload links and per-route CSS | CSRF checks of Furin's mutation helpers |
+| Compiled executables, static export, Vercel output | Client components under happy-dom |
+
+Hydration, client navigation, [pending screens](/docs/link-navigation#pending-screens) and HMR only happen in a browser. Test them with a browser automation tool such as Playwright against `bun run dev` or the built server.
+
+## Compared With Next.js And TanStack Start
+
+- **Next.js** documents [Vitest](https://nextjs.org/docs/app/guides/testing/vitest), [Jest](https://nextjs.org/docs/app/guides/testing/jest) and [Playwright](https://nextjs.org/docs/app/guides/testing/playwright). Those unit test runners do not support async Server Components, so Next.js recommends end-to-end tests for them, run against a started app.
+- **TanStack Start** has an experimental testing guide that runs Start's Vite plugin inside Vitest, and TanStack Router documents [testing routes](https://tanstack.com/router/latest/docs/how-to/test-file-based-routing) with Vitest and Testing Library.
+- **Furin** needs no extra test runner or plugin: `bun test` runs the real server routing, loaders and rendering in-process through Elysia's `app.handle()`. In exchange, it has no Furin-specific component testing helpers, no first-party browser test integration, and its error boundaries need a production build to be tested.
