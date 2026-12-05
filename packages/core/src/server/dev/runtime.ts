@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
@@ -231,15 +231,6 @@ export async function createDevRuntime(
       return undefined;
     }
   };
-  const signatureCache = new Map<string, { signature: string; stamp: string }>();
-  const fileStamp = (path: string): string => {
-    try {
-      const stats = statSync(path, { bigint: true });
-      return `${stats.mtimeNs}:${stats.size}`;
-    } catch {
-      return "missing";
-    }
-  };
   const writeCurrentDevFiles = async (
     snapshot: DevelopmentRouteSnapshot,
     changedSources: readonly string[]
@@ -282,23 +273,16 @@ export async function createDevRuntime(
     ]);
     const nextSignatures = new Map(
       paths.map((path) => {
-        const stamp = fileStamp(path);
-        const cached = signatureCache.get(path);
-        if (cached?.stamp === stamp) {
-          return [path, cached.signature] as const;
-        }
         let signature: string;
         try {
           signature = getHmrDataSignature(readFileSync(path, "utf8"), path);
           if (signature.startsWith("external:")) {
-            // Depends on other modules: never cached by this file's stamp.
-            return [path, graph.sourceVersion(path)] as const;
+            signature = graph.sourceVersion(path);
           }
         } catch {
           // A broken route still needs a client entry for its diagnostic.
-          return [path, graph.sourceVersion(path)] as const;
+          signature = graph.sourceVersion(path);
         }
-        signatureCache.set(path, { signature, stamp });
         return [path, signature] as const;
       })
     );
