@@ -1,0 +1,22 @@
+apps/docs/src/content/docs/routing.mdx
+  s_730c3ad9995b5f::t_6e5a0abffd64f4 18-19
+apps/docs/src/content/docs/cli.mdx
+  s_730c3ad9995b5f::t_6e5a0abffd64f4 3,11,141-178
+  s_730c3ad9995b5f::t_a33d61e72e3a35 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "774ebe6e0b200cda94bae9b8a8d3838cc0485b0c",
+  "prompts": {},
+  "sessions": {
+    "s_730c3ad9995b5f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b085c2a7-d764-4f40-bf3c-cd9d888fd0ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
