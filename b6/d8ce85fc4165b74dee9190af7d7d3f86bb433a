@@ -1,0 +1,22 @@
+packages/core/tests/build/link-entry-bundles.test.ts
+  s_8847ab09be226b::t_1ccd3fb303a93f 12-20,23,27-28
+  s_8847ab09be226b::t_13bfc9cffa9def 1-11,21-22,24-26,29-52
+packages/core/src/rsc/build/client-references.ts
+  s_8847ab09be226b::t_55666d7095e1d4 4,55-59,61-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6d8ce85fc4165b74dee9190af7d7d3f86bb433a",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
