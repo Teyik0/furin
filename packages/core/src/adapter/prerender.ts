@@ -63,6 +63,7 @@ export async function runBundleScript<T>(
   timeoutMs: number
 ): Promise<T> {
   const resultPath = join(cwd, ".furin", "build", `bundle-script-${crypto.randomUUID()}.json`);
+  const started = performance.now();
   const child = Bun.spawn([process.execPath, "-e", script(resultPath)], {
     cwd,
     env: { ...process.env, ...env },
@@ -77,7 +78,8 @@ export async function runBundleScript<T>(
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    if (child.signalCode === "SIGKILL") {
+    // A SIGKILL from outside (the OOM killer) is a crash, not this timeout.
+    if (child.signalCode === "SIGKILL" && performance.now() - started >= timeoutMs) {
       throw new Error(`${failure}: timed out after ${timeoutMs / 1000}s\n${stderr}\n${stdout}`);
     }
     if (exitCode !== 0) {
