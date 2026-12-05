@@ -79,9 +79,9 @@ export const route = defineRoute("/blog/$slug")
 
 With `dynamicParams: false`, a path `staticParams()` did not return renders the nearest `.notFound()` boundary with status 404, for documents and for client navigations. No loader runs, nothing is cached, and the response carries no CDN cache headers. Known paths keep their SSG or ISR behaviour, ISR revalidation included. The name and the meaning follow Next.js's [`dynamicParams`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config#dynamicparams).
 
-- The list is the one `staticParams()` returns on the page itself. A production server calls it once, at the first request that needs it, and keeps it until it restarts: a post published later answers 404 until the next deploy, as with a Next.js build. In development it runs on every request, so new entries show up at once.
+- The list is the one `staticParams()` returned during `furin build`: the build ships it with the server bundle, and the production server never calls `staticParams()` again, for ISR pages too. A post published after the build answers 404 until the next build, as in Next.js, where `generateStaticParams` is not called again during ISR revalidation. `revalidatePath()` on such a URL changes nothing. In development it runs on every request, so new entries show up at once.
 - The option exists only on SSG and ISR pages that declare `staticParams()`. Declaring it on an SSR page, on a layout, or without `staticParams()` fails when the route module loads, with a message that says why.
-- On Vercel, an unknown URL still reaches the route's Prerender Function, which answers 404 without running a loader.
+- On Vercel, the route gets one Prerender Function per known path and none for its pattern: an unknown URL reaches the Bun Function, whose 404 the CDN does not cache.
 
 `staticParams()` is a build-time builder stage, so it must appear directly after `config()` and before `requestLoader()` or `loader()`. On nested routes it receives the params already produced by ancestor `staticParams()` stages plus the parent loader fields as typed promises. Parent loaders stay lazy: Furin runs them only when the callback reads one of those fields, and repeated field reads share one execution for the current branch.
 

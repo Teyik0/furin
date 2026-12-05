@@ -45,7 +45,7 @@ test("package builds prerender SSG pages with the built package", async () => {
   const snapshot = await Bun.file(
     join(app.path, ".furin/build/package/furin-prerender.json")
   ).json();
-  expect(snapshot[""]["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
+  expect(snapshot[""].ssg["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
 }, 60_000);
 
 test("static exports render SSG pages in production mode with a production bundle outside the build process", async () => {
@@ -98,7 +98,7 @@ test("Bun builds prerender SSG pages with the production bundle and the server s
   }
 
   const snapshot = await Bun.file(join(app.path, ".furin/build/bun/furin-prerender.json")).json();
-  expect(snapshot[""]["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
+  expect(snapshot[""].ssg["/blog/hello-world"].html).toContain("rendered-from-<!-- -->bundle");
   expect(getProductionTemplate()).toBeNull();
   expect(ssgRouteCache().size).toBe(0);
 

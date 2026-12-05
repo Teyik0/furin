@@ -16,6 +16,7 @@ import { markExternalPrerenderRequest as markExternalPrerender } from "./externa
 import { __clearInstanceRegistry } from "./instance.ts";
 import { type AppPrerender, collectPrerenders as collect } from "./prerender.ts";
 import { restorePprResumeRequest as restoreResumeRequest } from "./render/ppr-request.ts";
+import type { BuildStaticParams } from "./render/static-params.ts";
 
 // ── Compile-time context for compiled binaries ──────────────────────────────
 // The generated compile entry calls `__setCompileContext()` before importing
@@ -106,6 +107,8 @@ export interface CompileContext {
   >;
   routes: CompileContextRoute[];
   ssgCache?: Record<string, SsgCacheEntry>;
+  /** `staticParams()` values the build resolved, by route pattern. */
+  staticParams?: BuildStaticParams;
   /** Production HTML template embedded by filesystem-free deployment adapters. */
   templateHtml?: string;
 }

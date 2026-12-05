@@ -181,4 +181,4 @@ const app = new Elysia()
   .get("/robots.txt", () => `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 ```
 
-Use a fixed site origin rather than the request's `Host`, which the client controls. Dynamic paths are percent-encoded, so they are safe inside `<loc>`. In production, `staticParams()` runs once per process and the startup warm-up, [`dynamicParams`](/docs/rendering#unknown-params) and `knownPagePaths()` share its result, so a page published later appears after the next restart. In development it runs on every call. The weather example serves both routes in `examples/weather/src/server.ts`.
+Use a fixed site origin rather than the request's `Host`, which the client controls. Dynamic paths are percent-encoded, so they are safe inside `<loc>`. In production, `knownPagePaths()` lists the `staticParams()` results of the build, which the startup warm-up and [`dynamicParams`](/docs/rendering#unknown-params) share, so a page published later appears after the next build. In development it runs on every call. The weather example serves both routes in `examples/weather/src/server.ts`.

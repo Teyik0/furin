@@ -4,6 +4,11 @@ export type { AdapterCapabilities } from "../server/internal.ts";
 
 /** A route of a mounted app, described as data. */
 export interface AdapterRoute {
+  /**
+   * `false` when the page only renders its build-time `staticParams()` paths
+   * (`config({ dynamicParams: false })`): other params answer 404.
+   */
+  dynamicParams: boolean;
   /** Document render mode after layout inheritance. */
   mode: "ssr" | "ssg" | "isr";
   pattern: string;

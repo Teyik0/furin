@@ -2,11 +2,11 @@ import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { buildRuntimeApp, type RuntimeTargetApp } from "../adapter/runtime-build.ts";
 import { PRODUCTION_DEFINE, runBunBuild } from "../build/bun-build.ts";
-import { buildEntrySource, PRERENDER_SNAPSHOT_FILE } from "../build/entry-template.ts";
+import { buildEntrySource } from "../build/entry-template.ts";
 import { copyDirRecursive, ensureDir, toPosixPath } from "../build/shared.ts";
 import type { BuildAppOptions, PackageTargetBuildManifest } from "../build/types.ts";
 import { createVirtualBuildEntry } from "../build/virtual-entry.ts";
-import { prerenderFromBundle } from "./prerender.ts";
+import { prerenderFromBundle, writePrerenderSnapshot } from "./prerender.ts";
 import { serverBundlePlugins } from "./server-bundle.ts";
 
 /**
@@ -145,17 +145,13 @@ export declare const prefix: string;
   writeFileSync(join(targetDir, "index.d.ts"), dtsSource);
 
   // Render the SSG snapshot with the built package mounted on the host's Furin.
-  const snapshotPath = join(targetDir, PRERENDER_SNAPSHOT_FILE);
-  writeFileSync(snapshotPath, "{}\n");
+  writePrerenderSnapshot(targetDir, []);
   const prerenders = await prerenderFromBundle(
     { kind: "package", path: join(targetDir, "index.js") },
     rootDir,
     true
   );
-  writeFileSync(
-    snapshotPath,
-    `${JSON.stringify(Object.fromEntries(prerenders.map(({ prefix: key, ssg }) => [key, ssg])))}\n`
-  );
+  writePrerenderSnapshot(targetDir, prerenders);
 
   console.log(`[furin] Package artifact: ${toPosixPath(relative(rootDir, targetDir))}`);
 

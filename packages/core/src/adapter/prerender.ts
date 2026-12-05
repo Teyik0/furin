@@ -1,6 +1,7 @@
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PRERENDER_SNAPSHOT_FILE } from "../build/entry-template.ts";
 import type { AppPrerender } from "../server/prerender.ts";
 import type { StaticExportOptions, StaticExportResult } from "../server/static-export.ts";
 
@@ -34,6 +35,17 @@ function staticExportScript(
 await Bun.write(${JSON.stringify(resultPath)}, JSON.stringify(await __furinStaticExport(${JSON.stringify(options)})));
 process.exit(0);
 `;
+}
+
+/**
+ * Writes the sidecar the server bundle imports: per mount prefix, the SSG
+ * documents Furin serves from memory and the build's `staticParams()` values.
+ */
+export function writePrerenderSnapshot(targetDir: string, prerenders: AppPrerender[]): void {
+  const snapshot = Object.fromEntries(
+    prerenders.map(({ prefix, ssg, staticParams }) => [prefix, { ssg, staticParams }])
+  );
+  writeFileSync(join(targetDir, PRERENDER_SNAPSHOT_FILE), `${JSON.stringify(snapshot)}\n`);
 }
 
 /** A prerender that runs longer than this is a hung loader, not a big site. */

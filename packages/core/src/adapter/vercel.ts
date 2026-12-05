@@ -10,6 +10,7 @@ import {
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runBunBuild } from "../build/bun-build.ts";
+import { PRERENDER_SNAPSHOT_FILE } from "../build/entry-template.ts";
 import { ensureDir, toPosixPath } from "../build/shared.ts";
 import type { VercelTargetBuildManifest } from "../build/types.ts";
 import {
@@ -218,6 +219,16 @@ function pprChain(
     : undefined;
 }
 
+/**
+ * A dynamic route limited to its build-time paths (`dynamicParams: false`)
+ * gets no pattern Prerender Function: Vercel documents no cache rule for a
+ * Prerender Function's 404, while the CDN never caches the Bun Function's
+ * `no-store` 404. Its known paths keep their exact Prerender Functions.
+ */
+function rendersOnlyKnownPaths(route: AdapterRoute): boolean {
+  return !route.dynamicParams && DYNAMIC_SEGMENT_RE.test(route.pattern);
+}
+
 function createPrerenderSpecs(
   apps: AdapterApp[],
   pprResumeKey: string
@@ -228,7 +239,7 @@ function createPrerenderSpecs(
 
   for (const app of apps) {
     for (const route of app.routes) {
-      if (route.mode === "ssr") {
+      if (route.mode === "ssr" || rendersOnlyKnownPaths(route)) {
         continue;
       }
       const physicalPattern = physicalPath(app.prefix, route.pattern);
@@ -264,11 +275,11 @@ function createPrerenderSpecs(
         const functionName = functionNameForPath(path, route.mode, names);
         spec = {
           config: {
-            allowQuery: spec.config.allowQuery,
+            allowQuery: prerenderAllowQuery(route),
             chain: pprChain(route, functionName, pprResumeKey),
             expiration: expirationFor(route),
             passQuery: true,
-            sourcePath: spec.config.sourcePath,
+            sourcePath: physicalPath(app.prefix, route.pattern),
           },
           exact: true,
           functionName,
@@ -453,7 +464,7 @@ function buildOutputConfig(apps: AdapterApp[], specs: PrerenderSpec[]): VercelBu
     })),
     ...apps.flatMap((app) =>
       app.routes
-        .filter((route) => route.mode === "ssr")
+        .filter((route) => route.mode === "ssr" || rendersOnlyKnownPaths(route))
         .map((route) => ({
           dest: "/__server",
           pattern: physicalPath(app.prefix, route.pattern),
@@ -526,7 +537,7 @@ export function vercel(options: VercelAdapterOptions): FurinAdapter {
       ensureDir(staticDir);
       ensureDir(serverFunctionDir);
 
-      for (const file of [...server.files, "server-codec.js"]) {
+      for (const file of [...server.files, "server-codec.js", PRERENDER_SNAPSHOT_FILE]) {
         cpSync(join(server.dir, file), join(serverFunctionDir, file));
       }
       copyStaticAssets(output, staticDir);

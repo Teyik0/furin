@@ -4,10 +4,12 @@ import { allInstances, type FurinInstance, withInstance } from "./instance.ts";
 import { hasRequestLoader } from "./render/request-loaders.ts";
 import { prerenderSSG } from "./render/ssg.ts";
 import {
+  type BuildStaticParams,
   hasStaticParams,
   type KnownPath,
   listKnownPaths,
   renderStaticPaths,
+  resolveBuildStaticParams,
 } from "./render/static-params.ts";
 import { buildRouteMatcher, resolveDocumentMode } from "./router/patterns.ts";
 import { createSearchRouteMetadata } from "./router/schemas.ts";
@@ -26,8 +28,10 @@ export interface SsgSnapshot {
 export interface AppPrerender {
   paths: KnownPath[];
   prefix: string;
-  /** SSG documents Furin serves from memory; empty when the platform caches pages. */
-  ssg: SsgSnapshot;
+  /** SSG documents Furin serves from memory; absent when the platform caches pages. */
+  ssg: SsgSnapshot | undefined;
+  /** `staticParams()` values the production server reads instead of calling it. */
+  staticParams: BuildStaticParams;
 }
 
 interface PrerenderSource {
@@ -107,7 +111,8 @@ export async function collectPrerenders(render: boolean): Promise<AppPrerender[]
       await withInstance(instance, async () => ({
         paths: await listPrerenderPaths(routes, root, PRERENDER_ORIGIN),
         prefix: instance.prefix,
-        ssg: render ? await renderSsgSnapshot(routes, root, PRERENDER_ORIGIN) : {},
+        ssg: render ? await renderSsgSnapshot(routes, root, PRERENDER_ORIGIN) : undefined,
+        staticParams: await resolveBuildStaticParams(routes, PRERENDER_ORIGIN),
       }))
     );
   }
