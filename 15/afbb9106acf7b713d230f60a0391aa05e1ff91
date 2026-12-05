@@ -1,0 +1,21 @@
+packages/core/tests/build/adapters/bundle-prerender.test.ts
+  s_ac99274ae91376::t_2cc5628ac684c5 134-152
+packages/core/src/adapter/prerender.ts
+  s_ac99274ae91376::t_0da661f6a00115 66,81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "15afbb9106acf7b713d230f60a0391aa05e1ff91",
+  "prompts": {},
+  "sessions": {
+    "s_ac99274ae91376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a668ea6-6e79-4281-b18e-4a09525a8ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
