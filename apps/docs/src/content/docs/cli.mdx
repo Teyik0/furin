@@ -1,6 +1,6 @@
 # CLI Reference
 
-The Furin CLI develops, builds production artifacts, previews static exports and generates route types.
+The Furin CLI develops, builds production artifacts, previews static exports, generates route types and migrates Furin 0.8 pages.
 
 ```sh
 furin help
@@ -8,6 +8,7 @@ furin dev
 furin build
 furin preview
 furin typegen
+furin migrate
 ```
 
 Generated projects map `bun run dev` to `bun --hot src/server.ts`, `bun run build` to `furin build --target bun --compile embed`, and `bun run start` to the built `.furin/build/bun/server` executable.
@@ -136,6 +137,45 @@ furin preview --port 4173
 ```
 
 Preview handles clean HTML routes and the generated `404.html` fallback. It is a validation server, not a production application runtime.
+
+## `furin migrate`
+
+Convert a pages directory written for Furin 0.8 (`root.tsx`, `_route.tsx` layouts, `index.tsx`, `[id].tsx`, ids such as `"/personnes/[id]"`) to one of the two [routing styles](/docs/routing):
+
+```sh
+furin migrate --style nextjs --dry-run
+furin migrate --style nextjs
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--style` | Required | `nextjs` or `tanstack` |
+| `--pagesDir` | `src/pages` | The 0.8 pages directory, relative to the current directory |
+| `--dry-run` | Off | Print the renames, id rewrites, import rewrites and manual steps, and change nothing |
+| `--force` | Off | Run in a git work tree with uncommitted changes |
+
+For every route file, `furin migrate` computes its new path and its new `defineRoute` id by running the route scanner on the converted tree, so it writes the ids the dev server, `furin build` and `furin typegen` expect. Then it:
+
+- renames the files (`index.tsx` → `page.tsx`, `about.tsx` → `about/page.tsx`, `_route.tsx` → `layout.tsx` in the Next.js style; `[id]` → `$id`, `[...slug]` → `$`, `_route.tsx` → `route.tsx`, `root.tsx` → `__root.tsx` in the TanStack style), and stages the renames in git when the files are tracked;
+- rewrites the id string passed to `defineRoute(...)` (the app prefix the 0.8 ids carry is kept);
+- rewrites the relative imports the moves broke, in every script under the pages directory.
+
+In a git work tree it refuses to run with uncommitted changes unless you pass `--force`, so `git checkout` and `git clean` always undo it. Running it again on a migrated tree changes nothing.
+
+It never guesses. These are left untouched and listed at the end with the step to do by hand:
+
+| Left untouched | Manual step |
+|---|---|
+| `error.tsx`, `not-found.tsx` | Declare `.error()` or `.notFound()` with the file's component on the route it names (the root layout for top-level files), then delete the file. See [Error Handling](/docs/error-handling). |
+| `_`-prefixed modules and folders, with `--style tanstack` | TanStack reads them as pathless layouts: rename them with a `-` prefix and update their imports, or move them out of the pages directory. The Next.js style keeps them private as they are. |
+| A route whose `defineRoute` id is not a string literal, or is not its 0.8 id | Move it and write the id printed in the report. |
+| A file whose new path is already taken | Free the path, then run `furin migrate` again. |
+| A file the target style would serve at another URL or as another kind (for example `release.notes.tsx` in the TanStack style) | Rename it by hand. |
+| A top-level `_route.tsx` | Merge its layout into the root layout. |
+| Catch-all routes | The param is `params._splat` instead of `params["*"]` in the params schema, loader, `staticParams()` and `<Link params>`. |
+| A string elsewhere in the project that spells a rewritten id (`"/personnes/[id]"`) | Replace it with the new id printed in the report. URLs given to `<Link>` don't change. |
+
+Imports of route files from outside the pages directory are not rewritten.
 
 ## Development Without The CLI
 
