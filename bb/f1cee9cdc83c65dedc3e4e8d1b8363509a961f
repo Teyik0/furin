@@ -1,0 +1,83 @@
+packages/core/src/client/router/provider.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 20,123-124,130-132
+packages/core/src/server/render/assemble.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 2-3,158-177
+  s_8847ab09be226b::t_10c4f33be35fff 178
+packages/core/src/server/render/isr.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 30-35,147,291
+packages/core/tests/rendering/ssr/transport-lifecycle.test.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 387
+packages/core/src/server/render/ppr-request.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 11-12,27,38
+packages/core/src/server/render/buffered-render.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 8,37
+packages/core/tests/client/sync/query-store.test.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 8,16,52-58,65,89,103-109,123,138-144,164-170,197,220,234-251,253,262,284,311,350,361,375,388,394,404,427-564
+packages/core/tests/client/sync/infinite-query.test.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 196,206
+packages/core/src/server/render/ssr-transport.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 120-164
+  s_8847ab09be226b::t_1347c3b9e6d601 171-173,177,179,181-185,188-189,195,203
+packages/core/tests/runtime/plugin/react-singleton-integration.test.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 12,214-215
+packages/core/tests/rendering/ssr/react-flushes.test.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 1-25
+packages/core/tests/client/sync/query-client.test.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 17,128-129,133
+packages/core/tests/rendering/ssr/query-handoff.test.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 1-559
+packages/core/src/client/query-store.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 1,3,27-28,46-50,73-74,117-122,132-139,142-143,145,147-148,150,221-245,251-256,264-267,278-282,286-373,448-449,509-510,534-535,560-571,651-668,706-708,754-763,767-792,801,807-812,820,838-846,850-866
+packages/core/src/server/sync/query-context.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 75,129-149,152,157,191
+apps/docs/src/content/docs/sync.mdx
+  s_8847ab09be226b::t_3422a0a6bf813b 313,315,395-428,432,464
+packages/core/src/client/sync.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 120-123,314,319-320
+packages/core/src/server/render/request-loaders.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 192
+packages/core/tests/rendering/ssr/ppr-stored-reads.test.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 1-15
+packages/core/src/client/query.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 23-25,41-43,102,108-111
+packages/core/src/server/render/document-stream.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 179,183-189
+packages/core/src/client/sync-client.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 220
+packages/core/tests/rendering/ssr/query-loaders.test.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 6,27,86-87
+packages/core/src/server/render/not-found.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 3,143,169
+packages/core/src/server/render/document.tsx
+  s_8847ab09be226b::t_3422a0a6bf813b 8,22
+packages/core/src/server/render/ppr-document.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 4-5,14-15,32,157,175-181,198,201,222,229-245,269-271,278,295,297-298
+  s_8847ab09be226b::t_c8af6c49b43fe3 296,299
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_19850baeac15bd 510-512,530-532,553,562-564
+  s_8847ab09be226b::t_3422a0a6bf813b 524,552,554
+packages/core/src/shared/sync-query.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 29-30,34-41
+  s_8847ab09be226b::t_b90821e5d2d18c 42-43
+packages/core/src/server/render/prepare-render.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 5,23,60-61,169-170,273
+  s_8847ab09be226b::t_994792c72cc185 26
+packages/core/src/server/render/ssr.ts
+  s_8847ab09be226b::t_3422a0a6bf813b 10,89,102,170-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bbf1cee9cdc83c65dedc3e4e8d1b8363509a961f",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
