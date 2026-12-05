@@ -22,8 +22,10 @@ source edit
 
 They meet at two generated files in `.furin/`:
 
-- `_hydrate.tsx` contains the client route table, hydration entry, stable hot
-  component registry, loader refresh hook, and HMR connection recovery.
+- `_hydrate.tsx` contains the client route table and the `import.meta.hot`
+  wiring, including HMR connection recovery, and calls `hydrateApp()` from
+  `@teyik0/furin/client`. That runtime (`src/client/hydrate-runtime.ts`) owns
+  hydration, the stable hot component registry, and the loader refresh hook.
 - `index.html` is Bun's HTML entry. Furin mounts its `HTMLBundle` at
   `/_bun_hmr_entry`, under the instance prefix when one exists.
 
@@ -195,7 +197,7 @@ component to `window.__FURIN_HMR_UPDATE__`.
 
 ### Stable component identities
 
-The generated hydrate entry keeps a registry on
+The hydration runtime keeps a registry on
 `window.__FURIN_HOT_COMPONENTS__`. Each page, layout, and root has a stable
 wrapper keyed by role and source path. An edit replaces the implementation
 behind that wrapper rather than replacing the wrapper itself.
@@ -387,8 +389,9 @@ and `Link` through the same package identity. Otherwise two `RouterContext`
 objects can exist: the provider writes one while links read the other and fall
 back to document navigation.
 
-The hydrate entry therefore imports router APIs through
-`@teyik0/furin/link`, never through an absolute internal source path.
+The hydrate entry therefore imports the hydration runtime, and with it the
+router, through `@teyik0/furin/client`, never through an absolute internal
+source path.
 
 ## Multi-instance isolation
 
@@ -475,7 +478,8 @@ edit-to-paint, and memory behavior.
 
 | File | Responsibility |
 | --- | --- |
-| `src/build/hydrate.ts` | Generate the client route table, stable hot registry, root reuse, data refresh, and reconnect handling |
+| `src/build/hydrate.ts` | Generate the client route table and the `import.meta.hot` wiring of the hydrate entry, including reconnect handling |
+| `src/client/hydrate-runtime.ts` | Hydrate the document, keep the stable hot registry, reuse the React root, and refresh data after an edit |
 | `src/plugin/transform-client.ts` | Remove server-only route stages, derive hook signatures, and inject route accept boundaries |
 | `src/client/hmr.ts` | Preserve component identities and remount boundaries when hook signatures change |
 | `src/client/router/provider.tsx` | Perform HMR data refreshes and reject stale navigations |

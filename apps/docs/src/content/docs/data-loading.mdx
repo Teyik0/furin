@@ -39,6 +39,19 @@ export const db = new SQL();
 
 The reverse marker, `import "@teyik0/furin/client-only"`, guards a module that must only run in the browser, such as one that touches `window` at import time: a server or React Server Components build that imports it fails.
 
+### Shared model packages
+
+In a monorepo, client routes often import schemas, types or helpers from another workspace package, such as the API's model modules. The marker applies to every module of the browser graph, wherever it lives, so mark the infrastructure modules of any package that client routes import: its database client, environment reader, payment or email SDK clients. Then a model file that imports one of them by mistake fails the browser build, which cannot resolve the marker, instead of shipping that module to the browser:
+
+```ts
+// packages/api/src/env.ts
+import "@teyik0/furin/server-only";
+
+export const env = { databaseUrl: Bun.env.DATABASE_URL ?? "" };
+```
+
+Keep the modules that client routes import, such as schemas, free of imports from those infrastructure modules, and use `import type` for types only: type imports are erased and never reach the bundle.
+
 ## Reading Data In Descendant Components
 
 Use `getRouteApi()` with a generated route pattern to read the active page's loader snapshot and validated params without passing them through every component:
@@ -84,6 +97,8 @@ export const route = defineRoute("/dashboard/settings")
 ```
 
 If the child does not read a parent field, its work stays parallel. Layout results are merged from root to leaf and the page result is applied last. Reusing a key overwrites the parent value; development logs a collision, so prefer unique field names.
+
+Because the loaders start together, a layout loader is not an access check for the pages below it. When it redirects a signed-out user, the response is the redirect, but the page loader has already started. Guard a subtree with an Elysia `beforeHandle` hook, which runs before every loader (see [Middleware, Guards, And Scope](/docs/api-routes#middleware-guards-and-scope)), or check access in each loader that reads private data.
 
 An ancestor field settles as soon as the deepest ancestor that can return it settles. A production build reads each layout loader's return type to learn which fields it can return, so awaiting `user` from the root layout does not wait for a slower layout below it that never returns `user`. A loader whose return type has no fixed set of keys (for example `any`) counts as able to return every field. In development, Furin checks the ancestors from the deepest up and stops at the first one that returned the field.
 
