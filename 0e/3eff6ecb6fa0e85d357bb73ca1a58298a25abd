@@ -1,0 +1,19 @@
+packages/core/src/server/elysia-internals.ts
+  s_15603ad0bcf952::t_06456c5d2a2631 4-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e3eff6ecb6fa0e85d357bb73ca1a58298a25abd",
+  "prompts": {},
+  "sessions": {
+    "s_15603ad0bcf952": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c25401c-08b6-40db-b3f6-809418f27a4d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
