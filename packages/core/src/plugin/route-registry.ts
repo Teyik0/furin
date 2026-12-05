@@ -54,33 +54,21 @@ function instanceNamespace(instance: RouteInstanceSpec): string {
   return `${ROUTES_NAMESPACE_PREFIX}-${instanceId(instance)}`;
 }
 
-function emitRouteNode(
-  node: RouteTreeNode,
-  indentation: string,
-  includeRootCatchAll: boolean
-): string {
-  const childIndentation = `${indentation}  `;
-  const head = `new Elysia({ prefix: ${JSON.stringify(node.prefix)} })`;
-  const content: string[] = [];
-  for (const route of node.pages.filter((file) => includeRootCatchAll || file.path !== "/*")) {
-    content.push(
-      `${childIndentation}.use(new Elysia({ prefix: ${JSON.stringify(route.prefix)} }).use(${route.id}.elysia))`
-    );
-  }
-  for (const child of node.children) {
-    content.push(`${childIndentation}.use(`);
-    content.push(emitRouteNode(child, `${childIndentation}  `, includeRootCatchAll));
-    content.push(`${childIndentation})`);
-  }
-  if (node.layout) {
-    return [
-      `${head}.use(`,
-      `${childIndentation}${node.layout.id}.elysia`,
-      ...content.map((line) => `  ${line}`),
-      `${childIndentation})`,
-    ].join("\n");
-  }
-  return [head, ...content].join("\n");
+const COMPOSE_MODULE_PATH = toPosixPath(join(import.meta.dir, "../server/router/compose.ts"));
+
+const ROUTE_BINDING_RE = /"route":"(\w+)"/g;
+
+/** The tree `composeRouteTree()` reads, each file as its mount prefix and imported route. */
+function composedTreeSource(node: RouteTreeNode, includeRootCatchAll: boolean): string {
+  const file = ({ id, prefix }: RouteFile) => ({ prefix, route: id });
+  const data = (current: RouteTreeNode): object => ({
+    children: current.children.map(data),
+    layout: current.layout && file(current.layout),
+    pages: current.pages.filter((page) => includeRootCatchAll || page.path !== "/*").map(file),
+    prefix: current.prefix,
+  });
+  // Route ids are identifiers: each becomes a reference to its import.
+  return JSON.stringify(data(node)).replace(ROUTE_BINDING_RE, '"route":$1');
 }
 
 interface GeneratedServerInstance {
@@ -140,7 +128,7 @@ async function generateServerInstance(
     })
     .join("\n");
   return {
-    appExpression: emitRouteNode(tree, "", includeRootCatchAll),
+    appExpression: `composeRouteTree(${composedTreeSource(tree, includeRootCatchAll)}, ({ route }) => route.elysia)`,
     exportName: `furinApp_${id}`,
     imports,
   };
@@ -158,7 +146,7 @@ async function serverRegistrySource(
       generateServerInstance(instance, routeFilesBySpecifier, materialized, includeRootCatchAll)
     )
   );
-  return `import { Elysia } from "elysia";
+  return `import { composeRouteTree } from ${JSON.stringify(COMPOSE_MODULE_PATH)};
 ${generated.map(({ imports }) => imports).join("\n")}
 
 ${generated

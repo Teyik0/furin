@@ -1,90 +1,77 @@
 import { describe, expect, test } from "bun:test";
 import type { RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
 import { defineRootRoute } from "../../../src/furin.ts";
-import { refreshLayoutChain } from "../../../src/server/router/hmr.ts";
+import type { CompiledModule } from "../../../src/server/internal.ts";
+import { buildRouteChain } from "../../../src/server/router/defined-route.ts";
+import { importCurrentLayouts } from "../../../src/server/router/hmr.ts";
+import { collectRouteChainFromRoute } from "../../../src/shared/utils/index.ts";
 
 const BOARD_LAYOUT = "/pages/board/route.tsx";
+const ROOT: RuntimeRoute = { __type: "FURIN_ROUTE", layout: () => "root" };
+const PAGE = defineRootRoute()
+  .config({ mode: "ssr" })
+  .page(() => null);
 
 function layoutModule(layout: () => string) {
   return { route: defineRootRoute().config({ mode: "ssr" }).layout(layout) };
 }
 
-describe("refreshLayoutChain", () => {
-  test("patches layout on intermediate route chain objects after re-import", async () => {
-    const originalLayout = () => "old";
-    const newLayout = () => "new";
+async function currentChain(
+  layoutPaths: string[],
+  importFn: (specifier: string) => Promise<CompiledModule>
+): Promise<RuntimeRoute[]> {
+  const layouts = await importCurrentLayouts(layoutPaths, importFn);
+  const page = layouts && buildRouteChain(ROOT, layouts, PAGE);
+  if (!page) {
+    throw new Error("expected a page");
+  }
+  return collectRouteChainFromRoute(page._route);
+}
 
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: originalLayout },
-      { __type: "FURIN_ROUTE", layout: () => "page" },
-    ];
+describe("importCurrentLayouts", () => {
+  test("builds the chain from the re-imported layout", async () => {
+    const chain = await currentChain([BOARD_LAYOUT], (specifier) =>
+      Promise.resolve(specifier.includes(BOARD_LAYOUT) ? layoutModule(() => "new") : {})
+    );
 
-    const importFn = (specifier: string) =>
-      Promise.resolve(specifier.includes(BOARD_LAYOUT) ? layoutModule(newLayout) : {});
-
-    await refreshLayoutChain(chain, [BOARD_LAYOUT], importFn);
-
-    expect((chain[1] as Required<RuntimeRoute>).layout({} as never)).toBe("new");
     expect((chain[0] as Required<RuntimeRoute>).layout({} as never)).toBe("root");
-    expect((chain[2] as Required<RuntimeRoute>).layout({} as never)).toBe("page");
+    expect((chain[1] as Required<RuntimeRoute>).layout({} as never)).toBe("new");
   });
 
-  test("patches loader on intermediate route chain objects", async () => {
-    const originalLoader = () => ({ old: true });
+  test("carries the re-imported layout's loader", async () => {
     const newLoader = () => ({ new: true });
 
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", loader: () => ({ root: true }) },
-      { __type: "FURIN_ROUTE", loader: originalLoader },
-    ];
-
-    const importFn = (specifier: string) =>
-      Promise.resolve(
-        specifier.includes(BOARD_LAYOUT)
-          ? {
-              route: defineRootRoute()
-                .config({ mode: "ssr" })
-                .loader(newLoader)
-                .layout(({ children }) => children),
-            }
-          : {}
-      );
-
-    await refreshLayoutChain(chain, [BOARD_LAYOUT], importFn);
+    const chain = await currentChain([BOARD_LAYOUT], () =>
+      Promise.resolve({
+        route: defineRootRoute()
+          .config({ mode: "ssr" })
+          .loader(newLoader)
+          .layout(({ children }) => children),
+      })
+    );
 
     expect((chain[1] as Required<RuntimeRoute>).loader).toBe(newLoader);
   });
 
-  test("patches TanStack-style boundaries on the layout entry", async () => {
+  test("carries TanStack-style boundaries on the layout entry", async () => {
     const BoardError = () => null;
     const BoardNotFound = () => null;
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: () => "board" },
-    ];
 
-    const importFn = () =>
+    const chain = await currentChain([BOARD_LAYOUT], () =>
       Promise.resolve({
         route: defineRootRoute()
           .config({ mode: "ssr" })
           .error(BoardError)
           .notFound(BoardNotFound)
           .layout(({ children }) => children),
-      });
-
-    await refreshLayoutChain(chain, [BOARD_LAYOUT], importFn);
+      })
+    );
 
     expect(chain[1]?.errorComponent).toBe(BoardError);
     expect(chain[1]?.notFoundComponent).toBe(BoardNotFound);
   });
 
   test("rejects with the layout export contract while the layout has no layout terminal", async () => {
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: () => "board" },
-    ];
-
     const importFn = () =>
       Promise.resolve({
         route: defineRootRoute()
@@ -92,7 +79,7 @@ describe("refreshLayoutChain", () => {
           .page(() => null),
       });
 
-    const failure = await refreshLayoutChain(chain, [BOARD_LAYOUT], importFn).catch(
+    const failure = await importCurrentLayouts([BOARD_LAYOUT], importFn).catch(
       (error: unknown) => error
     );
 
@@ -106,77 +93,47 @@ describe("refreshLayoutChain", () => {
     });
   });
 
-  test("removes stale loader when the layout no longer exports one", async () => {
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", loader: () => ({ root: true }) },
-      { __type: "FURIN_ROUTE", loader: () => ({ board: true }) },
-    ];
-
-    const importFn = () =>
+  test("drops a loader the layout no longer exports", async () => {
+    const chain = await currentChain([BOARD_LAYOUT], () =>
       Promise.resolve({
         route: defineRootRoute()
           .config({ mode: "ssr" })
           .layout(({ children }) => children),
-      });
-
-    await refreshLayoutChain(chain, [BOARD_LAYOUT], importFn);
+      })
+    );
 
     expect((chain[1] as RuntimeRoute | undefined)?.loader).toBeUndefined();
-    expect((chain[0] as RuntimeRoute | undefined)?.loader).toBeDefined();
   });
 
-  test("keeps a layout deleted since the scan until the topology rescan", async () => {
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: () => "board" },
-    ];
-
+  test("a layout deleted since the scan leaves the scanned chain in place", async () => {
     const importFn = () => Promise.reject(new Error("Module not found"));
 
-    await expect(refreshLayoutChain(chain, [BOARD_LAYOUT], importFn)).resolves.toBeUndefined();
-
-    expect((chain[1] as Required<RuntimeRoute>).layout({} as never)).toBe("board");
+    await expect(importCurrentLayouts([BOARD_LAYOUT], importFn)).resolves.toBeUndefined();
   });
 
   test("re-throws non-not-found import errors", async () => {
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: () => "board" },
-    ];
-
     const importFn = () => Promise.reject(new Error("Unexpected syntax error"));
 
-    await expect(refreshLayoutChain(chain, [BOARD_LAYOUT], importFn)).rejects.toThrow(
+    await expect(importCurrentLayouts([BOARD_LAYOUT], importFn)).rejects.toThrow(
       "Unexpected syntax error"
     );
   });
 
-  test("layout i patches chain[i + 1], whatever the files' directories", async () => {
+  test("layout i becomes chain[i + 1], whatever the files' directories", async () => {
     // TanStack: a pathless `_auth.tsx` and a flat `posts.tsx` wrap pages
     // outside their own directory, so position in layoutPaths is the only link.
-    const chain: RuntimeRoute[] = [
-      { __type: "FURIN_ROUTE", layout: () => "root" },
-      { __type: "FURIN_ROUTE", layout: () => "auth" },
-      { __type: "FURIN_ROUTE", layout: () => "posts" },
-      { __type: "FURIN_ROUTE", layout: () => "page" },
-    ];
     const layouts: { [path: string]: () => string } = {
       "/pages/_auth.tsx": () => "new-auth",
       "/pages/_auth/posts.tsx": () => "new-posts",
     };
 
-    const importFn = (specifier: string) => {
+    const chain = await currentChain(Object.keys(layouts), (specifier) => {
       const path = Object.keys(layouts).find((candidate) => specifier.startsWith(candidate));
       return Promise.resolve(path ? layoutModule(layouts[path] as () => string) : {});
-    };
+    });
 
-    await refreshLayoutChain(chain, Object.keys(layouts), importFn);
-
-    expect(chain.map((entry) => (entry as Required<RuntimeRoute>).layout({} as never))).toEqual([
-      "root",
-      "new-auth",
-      "new-posts",
-      "page",
-    ]);
+    expect(
+      chain.slice(0, -1).map((entry) => (entry as Required<RuntimeRoute>).layout({} as never))
+    ).toEqual(["root", "new-auth", "new-posts"]);
   });
 });
