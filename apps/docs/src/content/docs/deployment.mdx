@@ -297,7 +297,8 @@ dist/
 ├── docs/
 │   └── index.html
 ├── _client/
-├── public assets...
+├── public/          # public/ at /public/<file>, as on every target
+├── public assets... # also copied at the root, the URL of earlier exports
 └── 404.html
 ```
 
@@ -391,7 +392,7 @@ The generated Bun server exposes `/_furin/health/live` and `/_furin/health/ready
 
 On `SIGTERM` or `SIGINT`:
 
-1. Readiness becomes 503 immediately. Application requests are still served during a five-second load-balancer propagation window, and liveness stays 200 for the whole drain.
+1. Readiness becomes 503 immediately. On `SIGTERM`, application requests are still served during a five-second load-balancer propagation window; `SIGINT` (Ctrl-C) skips that window. Liveness stays 200 for the whole drain.
 2. After that window, Furin rejects new application requests, closes its browser-event WebSockets, and stops accepting connections.
 3. It waits for in-flight HTTP requests, ISR regeneration, deferred request-log emissions, and Sync cursor unsubscriptions, then calls the optional application `onShutdown` export.
 4. The process exits with its existing exit code (or 0), or with 1 if cleanup throws.

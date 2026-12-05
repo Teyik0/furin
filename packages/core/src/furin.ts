@@ -6,7 +6,7 @@ import {
   type FurinNativeRouteContext,
   type FurinPageGuard,
 } from "./define-route.ts";
-import type { RouteStyle } from "./plugin/route-manifest.ts";
+import { DEFAULT_PAGES_DIRS, type RouteStyle } from "./plugin/route-manifest.ts";
 import { consumePendingInvalidations } from "./server/cache/invalidation.ts";
 import type { PageCacheAdapter } from "./server/cache/page-cache.ts";
 import { setPageCacheAdapter } from "./server/cache/page-cache-state.ts";
@@ -101,12 +101,6 @@ type FurinApplication<App extends AnyElysia> =
         App["~Volatile"]
       >
     : never;
-
-/** Each style's conventional pages directory: Next.js `app/`, TanStack Start `routes/`. */
-const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
-  nextjs: "src/app",
-  tanstack: "src/routes",
-};
 
 /** Options for the {@link furin} plugin. */
 export interface FurinOptions {

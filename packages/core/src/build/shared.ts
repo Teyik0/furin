@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { FurinPlugin, PluginPhase } from "../config.ts";
 import { type BuildRouteInput, routeBuildInfo } from "./route-metadata.ts";
 import type { BuildRouteManifestEntry } from "./types";
 import { toPosixPath } from "../shared/utils/index.ts";
@@ -11,6 +12,16 @@ import { toPosixPath } from "../shared/utils/index.ts";
 // exports. This is the Web-standard approach (Bun, Node 20.6+, browsers).
 export const CLIENT_MODULE_PATH = fileURLToPath(import.meta.resolve("@teyik0/furin/client"));
 export const LINK_MODULE_PATH = fileURLToPath(import.meta.resolve("@teyik0/furin/link"));
+
+/** The configured plugins that run in `phase`. */
+export function pluginsForPhase(
+  plugins: readonly FurinPlugin[] | undefined,
+  phase: PluginPhase
+): FurinPlugin[] {
+  return (plugins ?? []).filter((plugin) =>
+    plugin.phases ? plugin.phases.includes(phase) : !(plugin.buildOnly && phase === "runtime")
+  );
+}
 
 export function ensureDir(path: string): void {
   if (!existsSync(path)) {

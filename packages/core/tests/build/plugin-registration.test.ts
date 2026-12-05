@@ -115,3 +115,43 @@ export const route = defineRoute("/")
     }
   }
 );
+
+test("a plugin's phases choose the builds it runs in", async () => {
+  const app = createTmpApp("cli-app");
+  // Throws at runtime registration, like a plugin using Bun.build-only hooks.
+  const clientOnly = {
+    name: "client-phase-plugin",
+    phases: ["client" as const],
+    setup(build: Bun.PluginBuilder) {
+      if (!("onEnd" in build)) {
+        throw new Error("client-phase-plugin registered for route imports");
+      }
+      build.onLoad({ filter: /which\.ts$/ }, () => ({
+        contents: 'export default "client-plugin-output";',
+        loader: "js",
+      }));
+    },
+  };
+  try {
+    writeAppFile(app.path, "src/which.ts", 'export default "source-output";');
+    writeAppFile(
+      app.path,
+      "src/pages/index.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import which from "../which";
+export const route = defineRoute("/").config({ mode: "ssr" }).page(() => <main>{which}</main>);`
+    );
+    await buildApp({ plugins: [clientOnly], rootDir: app.path, target: "bun" });
+    const output = join(app.path, ".furin/build/bun");
+    const server = await Bun.file(join(output, "server.js")).text();
+    expect(server).not.toContain("client-plugin-output");
+    const client = await Promise.all(
+      [...new Bun.Glob("client/**/*.js").scanSync({ cwd: output })].map((path) =>
+        Bun.file(join(output, path)).text()
+      )
+    );
+    expect(client.some((chunk) => chunk.includes("client-plugin-output"))).toBe(true);
+  } finally {
+    app.cleanup();
+  }
+}, 60_000);

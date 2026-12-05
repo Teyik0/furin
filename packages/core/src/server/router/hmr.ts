@@ -127,7 +127,8 @@ function reportDevRouteFailure(error: unknown, route: ResolvedRoute): void {
 function devFailureResponse(
   route: ResolvedRoute,
   error: unknown,
-  failure: ReturnType<typeof devFailure>
+  failure: ReturnType<typeof devFailure>,
+  { request, server }: Context
 ): Response {
   console.error(`[furin] Dev page load error for ${route.path}:`, error);
   const event = publishDevDiagnostic(failure.error, {
@@ -135,7 +136,7 @@ function devFailureResponse(
     phase: failure.phase,
     route: route.pattern,
   });
-  return renderDevDiagnosticResponse(event, currentInstance().prefix);
+  return renderDevDiagnosticResponse(event, currentInstance().prefix, request, server);
 }
 
 /**
@@ -498,12 +499,12 @@ export const developmentPagePorts: PagePorts = {
       }
       return serve(current);
     },
-    document: async (route, root, serve) => {
+    document: async (route, root, serve, context) => {
       let current: CurrentRoute;
       try {
         current = await resolveCurrentDevRoute(route, root);
       } catch (error) {
-        return devFailureResponse(route, error, devFailure(error));
+        return devFailureResponse(route, error, devFailure(error), context);
       }
       try {
         const response = await serve(current);
@@ -515,7 +516,8 @@ export const developmentPagePorts: PagePorts = {
           error,
           error instanceof DevPhaseFailure
             ? { error: error.error, phase: error.phase }
-            : { error, phase: "render" }
+            : { error, phase: "render" },
+          context
         );
       }
     },

@@ -115,3 +115,19 @@ test("Bun builds prerender SSG pages with the production bundle and the server s
   expect(result.exitCode, result.stderr).toBe(0);
   expect(result.stdout).toContain("during-<!-- -->build");
 }, 60_000);
+
+test("a build script that never finishes fails the build instead of hanging it", async () => {
+  const app = createTmpApp("cli-app");
+  tmpApps.push(app);
+  const { runBundleScript } = await import("../../../src/adapter/prerender.ts");
+  const started = performance.now();
+  const run = runBundleScript(
+    () => "setInterval(() => {}, 1000);",
+    app.path,
+    "[furin] Hung script",
+    {},
+    300
+  );
+  await expect(run).rejects.toThrow("[furin] Hung script: timed out after 0.3s");
+  expect(performance.now() - started).toBeLessThan(5000);
+});

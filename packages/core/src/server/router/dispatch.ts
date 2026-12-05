@@ -80,7 +80,8 @@ export interface PagePorts {
     document: (
       route: ResolvedRoute,
       root: RootLayout,
-      serve: (current: CurrentRoute) => Promise<unknown>
+      serve: (current: CurrentRoute) => Promise<unknown>,
+      context: Context
     ) => Promise<unknown>;
     /** The route to render once its loaders returned data. */
     render: (route: ResolvedRoute) => Promise<ResolvedRoute>;
@@ -289,8 +290,11 @@ export function createRouteRenderer(
         renderFailedRouteData(current, ctx, result, logicalHref)
       );
     }
-    return ports.modules.document(route, root, (current) =>
-      renderSSR(current.route, ctx, current.root, result, searchRoutes)
+    return ports.modules.document(
+      route,
+      root,
+      (current) => renderSSR(current.route, ctx, current.root, result, searchRoutes),
+      ctx
     );
   };
 
@@ -330,8 +334,11 @@ export function createRouteRenderer(
         renderRouteData(current, ctx, searchRoutes, logicalPath + requestUrl.search, ports)
       );
     }
-    return ports.modules.document(route, root, (current) =>
-      renderResolvedRoute(current, ctx, buildId, searchRoutes, ports)
+    return ports.modules.document(
+      route,
+      root,
+      (current) => renderResolvedRoute(current, ctx, buildId, searchRoutes, ports),
+      ctx
     );
   };
 

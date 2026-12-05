@@ -35,10 +35,22 @@ function webIntegration(cwd: string): { integration: string; env: { [name: strin
   }
 }
 
+function developmentPort(port: string | undefined): string | undefined {
+  if (port !== undefined && (!PORT.test(port) || Number(port) > 65_535)) {
+    throw new Error("Invalid development port.");
+  }
+  return port;
+}
+
 export async function runDevelopment(cwd: string, args: string[]): Promise<void> {
   const { values } = parseArgs({
     args: args.filter((arg) => arg !== "--"),
-    options: { web: { type: "boolean" }, desktop: { type: "boolean" }, port: { type: "string" } },
+    options: {
+      web: { type: "boolean" },
+      desktop: { type: "boolean" },
+      host: { type: "string" },
+      port: { type: "string" },
+    },
     strict: true,
   });
   if (values.web && values.desktop) {
@@ -50,13 +62,10 @@ export async function runDevelopment(cwd: string, args: string[]): Promise<void>
     throw new Error("Add desktop to furin.config.ts before using --desktop.");
   }
   const desktop = hasDesktop && !values.web;
-  if (desktop && values.port !== undefined) {
-    throw new Error("--port is only available with --web.");
+  if (desktop && (values.port !== undefined || values.host !== undefined)) {
+    throw new Error("--port and --host are only available with --web.");
   }
-  const port = desktop ? undefined : (values.port ?? process.env.PORT);
-  if (port !== undefined && (!PORT.test(port) || Number(port) > 65_535)) {
-    throw new Error("Invalid development port.");
-  }
+  const port = desktop ? undefined : developmentPort(values.port ?? process.env.PORT);
   const { integration, env } = desktop
     ? await desktopIntegration(cwd, !values.desktop)
     : webIntegration(cwd);
@@ -68,6 +77,8 @@ export async function runDevelopment(cwd: string, args: string[]): Promise<void>
       resolve(config.rootDir, config.serverEntry ?? "src/server.ts"),
       port ?? "",
       integration,
+      // Dev error pages carry stacks and messages: stay off the network unless asked.
+      values.host ?? "127.0.0.1",
     ],
     {
       cwd: config.rootDir,

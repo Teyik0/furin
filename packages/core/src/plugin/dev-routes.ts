@@ -5,7 +5,7 @@ import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
 import { toPosixPath } from "../shared/utils/index.ts";
-import { withSharedRouteManifest } from "./route-manifest.ts";
+import { withRouteManifestScan } from "./route-manifest.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
 import {
   buildRouteTree,
@@ -130,7 +130,7 @@ async function refreshRouteTopologyOnce(state: DevRouteTopologyWatcherState): Pr
   try {
     state.dirty = false;
     // The watcher's reads and the save's callbacks share one scan of the pages tree.
-    await withSharedRouteManifest(state.instance, async () => {
+    await withRouteManifestScan(async () => {
       const source = routeTopologySource(state.instance);
       if (source === state.source) {
         const signature = routeFilesSignature(state.instance);

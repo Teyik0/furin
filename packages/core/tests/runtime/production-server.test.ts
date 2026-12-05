@@ -14,6 +14,36 @@ import type { SyncAdapter } from "../../src/server/sync/adapter.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../src/server/sync/sqlite/index.ts";
 import { subscribeSyncCursor } from "../../src/server/sync/stream.ts";
 
+test("SIGINT skips the pre-stop delay that SIGTERM keeps for load balancers", async () => {
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "-e",
+      `
+    import { Elysia } from "elysia";
+    import { startProductionServer } from "./src/server/production-server.ts";
+    startProductionServer({ app: new Elysia(), port: 0, preStopDelayMs: 5000 });
+    process.emit("SIGINT");
+  `,
+    ],
+    { cwd: fileURLToPath(new URL("../../", import.meta.url)), stderr: "pipe", stdout: "pipe" }
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      child.exited,
+      new Promise<string>((resolve) => {
+        timer = setTimeout(() => resolve("timeout"), 2000);
+      }),
+    ]);
+    expect(result).toBe(0);
+  } finally {
+    clearTimeout(timer);
+    child.kill();
+    await child.exited;
+  }
+});
+
 test("connections registered during a server drain are closed and awaited", async () => {
   const server = Bun.serve({ port: 0, fetch: () => new Response("ok") });
   let firstClosed = false;

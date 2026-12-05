@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
@@ -6,7 +6,7 @@ import type { RouteInstanceSpec, RouteStyle } from "../../plugin/route-manifest.
 import { prefixSlug } from "../../shared/prefix.ts";
 import { toPosixPath } from "../../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
-import { createInstrumentationPlugin } from "../devtools/instrumentation.ts";
+import { createInstrumentationPlugin } from "../devtools/plugin.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
 import { bindRuntimeRoutes, createRouteRenderer } from "../router/dispatch.ts";
@@ -107,6 +107,27 @@ function createDevelopmentRouteSnapshot(
   };
 }
 
+const CONFIG_PLUGINS_REGISTERED: unique symbol = Symbol.for("@teyik0/furin/dev-config-plugins");
+
+/**
+ * Registers the `furin.config.ts` plugins route imports need, once per
+ * process: `bun --hot` re-evaluates the app, but Bun keeps its plugins.
+ */
+async function registerConfigPlugins(cwd: string): Promise<void> {
+  const owner = globalThis as typeof globalThis & { [CONFIG_PLUGINS_REGISTERED]?: true };
+  if (owner[CONFIG_PLUGINS_REGISTERED]) {
+    return;
+  }
+  owner[CONFIG_PLUGINS_REGISTERED] = true;
+  const { loadCliConfig } = await import("../../cli/config.ts");
+  const { pluginsForPhase } = await import("../../build/shared.ts");
+  const { plugins } = await loadCliConfig(cwd);
+  for (const plugin of pluginsForPhase(plugins, "runtime")) {
+    // biome-ignore lint/performance/noAwaitInLoops: registration order decides which plugin loads a file.
+    await Bun.plugin(plugin);
+  }
+}
+
 /** Serves a runtime from its page sources with Bun native HMR. */
 export async function createDevRuntime(
   instance: FurinInstance,
@@ -123,6 +144,7 @@ export async function createDevRuntime(
   const furinDir = resolve(cwd, ".furin", instanceSlug);
   const { warnIfStripPluginMissing } = await import("../../plugin/preflight.ts");
   warnIfStripPluginMissing(cwd);
+  await registerConfigPlugins(cwd);
   // Lazy import — build pipeline has native deps not available in compiled binaries
   const { devDiagnosticStore, publishDevDiagnostic } = await import("./diagnostics.ts");
   const { devGraph, releaseDevGraph } = await import("./graph.ts");
@@ -186,7 +208,7 @@ export async function createDevRuntime(
   });
 
   const { releaseDevRouteTypes, writeDevFiles } = await import("../../build/hydrate.ts");
-  const { discoverClientBoundaries, registerServerBoundaries } = await import(
+  const { boundaryFingerprint, discoverClientBoundaries, registerServerBoundaries } = await import(
     "../../rsc/build/discover.ts"
   );
   const { routeModuleSourceVersion } = await import("../router/source-version.ts");
@@ -195,6 +217,27 @@ export async function createDevRuntime(
   let serverSourceVersion = 0;
   let serverDataSignatures = new Map<string, string>();
   let serverSourcePaths: string | undefined;
+  // A save re-bundles the server graph only when it can change the
+  // boundaries, and re-parses only the files it changed.
+  let clientBoundaries: Awaited<ReturnType<typeof discoverClientBoundaries>> | undefined;
+  const boundaryFingerprints = new Map<string, string | undefined>();
+  const fingerprintOf = (path: string, route: boolean): string | undefined => {
+    try {
+      return boundaryFingerprint(readFileSync(path, "utf8"), path, route);
+    } catch {
+      // Missing or unparsable: an undefined fingerprint makes discovery decide.
+      return undefined;
+    }
+  };
+  const signatureCache = new Map<string, { signature: string; stamp: string }>();
+  const fileStamp = (path: string): string => {
+    try {
+      const stats = statSync(path, { bigint: true });
+      return `${stats.mtimeNs}:${stats.size}`;
+    } catch {
+      return "missing";
+    }
+  };
   const writeCurrentDevFiles = async (
     snapshot: DevelopmentRouteSnapshot,
     changedSources: readonly string[]
@@ -208,7 +251,22 @@ export async function createDevRuntime(
         ]),
       ]),
     ].toSorted();
-    const clientBoundaries = await discoverClientBoundaries(paths, undefined);
+    const nextPaths = JSON.stringify(paths);
+    const routePaths = new Set(paths);
+    let rediscover = clientBoundaries === undefined || serverSourcePaths !== nextPaths;
+    for (const path of changedSources) {
+      const fingerprint = fingerprintOf(path, routePaths.has(path));
+      rediscover ||= fingerprint === undefined || boundaryFingerprints.get(path) !== fingerprint;
+      boundaryFingerprints.set(path, fingerprint);
+    }
+    if (rediscover || clientBoundaries === undefined) {
+      clientBoundaries = await discoverClientBoundaries(paths, undefined);
+      for (const path of paths) {
+        if (!boundaryFingerprints.has(path)) {
+          boundaryFingerprints.set(path, fingerprintOf(path, true));
+        }
+      }
+    }
     await registerServerBoundaries([
       ...clientBoundaries,
       ...clientBoundaries
@@ -220,19 +278,25 @@ export async function createDevRuntime(
           path: `${boundary.path}?furin-server&t=${routeModuleSourceVersion(boundary.path)}`,
         })),
     ]);
-    const nextPaths = JSON.stringify(paths);
     const nextSignatures = new Map(
       paths.map((path) => {
+        const stamp = fileStamp(path);
+        const cached = signatureCache.get(path);
+        if (cached?.stamp === stamp) {
+          return [path, cached.signature] as const;
+        }
         let signature: string;
         try {
           signature = getHmrDataSignature(readFileSync(path, "utf8"), path);
           if (signature.startsWith("external:")) {
-            signature = graph.sourceVersion(path);
+            // Depends on other modules: never cached by this file's stamp.
+            return [path, graph.sourceVersion(path)] as const;
           }
         } catch {
           // A broken route still needs a client entry for its diagnostic.
-          signature = graph.sourceVersion(path);
+          return [path, graph.sourceVersion(path)] as const;
         }
+        signatureCache.set(path, { signature, stamp });
         return [path, signature] as const;
       })
     );
@@ -337,6 +401,7 @@ export async function createDevRuntime(
           routeTopologyWatcher = registerDevRouteTopologyWatcher({
             instance: routeInstance,
             owner: { app: owner.server ?? owner, prefix },
+            // The watcher runs both callbacks inside one route manifest scan.
             onRouteFilesTouched: async (sourcePaths) => {
               scaffoldEmptyRoutes(routeInstance);
               await refreshDevelopmentRoutes(sourcePaths);

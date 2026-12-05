@@ -8,7 +8,7 @@ import { collectInMemoryApps, inMemoryApps } from "../shared/in-memory-apps.ts";
 
 export type AotWorkerOperation =
   | { method: "start" | "end" }
-  | { code: string; method: "transform"; path: string };
+  | { method: "transform"; path: string };
 
 export type AotWorkerRequest = AotWorkerOperation & { id: number };
 
@@ -115,8 +115,9 @@ process.on("message", async (request: AotWorkerRequest) => {
       code = hooks.load?.("\0elysia/compiled");
       virtualType = hooks.load?.("\0elysia/type");
     } else if (request.method === "transform") {
+      // Only candidates are read: the bundle's node_modules never cross IPC.
       if (hooks.transformInclude?.(request.path) !== false) {
-        code = hooks.transform?.(request.code, request.path);
+        code = hooks.transform?.(await Bun.file(request.path).text(), request.path);
       }
     } else {
       hooks.buildEnd?.();

@@ -13,7 +13,13 @@ import {
   routeBuildInfo,
 } from "../build/route-metadata.ts";
 import { materializeServerAppEntry } from "../build/server-app-entry.ts";
-import { copyDirRecursive, ensureDir, toPosixPath, writeBuildMetafile } from "../build/shared.ts";
+import {
+  copyDirRecursive,
+  ensureDir,
+  pluginsForPhase,
+  toPosixPath,
+  writeBuildMetafile,
+} from "../build/shared.ts";
 import type { BuildAppOptions } from "../build/types.ts";
 import { buildFlightCodec } from "../rsc/build/index.ts";
 import type { AppPrerender } from "../server/prerender.ts";
@@ -192,11 +198,21 @@ export async function buildAdapterTarget(
   ensureDir(targetDir);
 
   const builds = await Promise.all(
-    apps.map((app) => buildRuntimeApp(app, rootDir, targetDir, serverEntry, options, adapter.name))
+    apps.map((app) =>
+      buildRuntimeApp(
+        app,
+        rootDir,
+        targetDir,
+        serverEntry,
+        options,
+        adapter.name,
+        clientDirNameForPrefix(app.prefix)
+      )
+    )
   );
   const rootIndex = apps.findIndex((app) => app.prefix === "");
   const { buildId } = builds[rootIndex === -1 ? 0 : rootIndex] as RuntimeAppBuild;
-  await buildFlightCodec(targetDir, options.plugins);
+  await buildFlightCodec(targetDir, pluginsForPhase(options.plugins, "rsc"));
 
   const projectPublicDir = join(rootDir, "public");
   const publicDir = existsSync(projectPublicDir) ? projectPublicDir : undefined;

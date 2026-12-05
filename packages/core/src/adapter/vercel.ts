@@ -18,6 +18,7 @@ import {
   routePatternRegexSource,
 } from "../server/router/patterns.ts";
 import { physicalPath } from "../shared/prefix.ts";
+import { BUNDLE_SCRIPT_TIMEOUT_MS, runBundleScript } from "./prerender.ts";
 import { frameworkSourceModule } from "./runtime-build.ts";
 import type { AdapterApp, AdapterBuildOutput, AdapterRoute, FurinAdapter } from "./types.ts";
 import { ISR_PATH_PARAM, VERCEL_DATA_FILE, type VercelRuntimeData } from "./vercel/data.ts";
@@ -87,6 +88,8 @@ interface PrerenderConfig {
   };
   initialStatus?: number;
   passQuery: true;
+  /** Groups a route's prerendered paths in Vercel observability. */
+  sourcePath: string;
 }
 
 interface PrerenderSpec {
@@ -239,6 +242,7 @@ function createPrerenderSpecs(
           expiration: expirationFor(route),
           passQuery: true,
           chain: pprChain(route, functionName, pprResumeKey),
+          sourcePath: physicalPattern,
         },
         exact: !DYNAMIC_SEGMENT_RE.test(route.pattern),
         functionName,
@@ -264,6 +268,7 @@ function createPrerenderSpecs(
             chain: pprChain(route, functionName, pprResumeKey),
             expiration: expirationFor(route),
             passQuery: true,
+            sourcePath: spec.config.sourcePath,
           },
           exact: true,
           functionName,
@@ -346,18 +351,19 @@ async function addPrerenderFallback(
 async function buildProductionFallbacks(
   jobs: FallbackJob[],
   functionsDir: string,
-  rootDir: string,
-  buildRoot: string
+  rootDir: string
 ): Promise<void> {
   if (jobs.length === 0) {
     return;
   }
-  const resultPath = join(buildRoot, `vercel-prerender-${crypto.randomUUID()}.json`);
   const requests = jobs.map(
     ({ path, spec }) =>
       `http://localhost/${spec.functionName}?${ISR_PATH_PARAM}=${encodeURIComponent(path)}`
   );
-  const script = `
+  const results = await runBundleScript<
+    { body: string; headers: { [name: string]: string }; status: number }[]
+  >(
+    (resultPath) => `
 const handler = (await import(${JSON.stringify(pathToFileURL(join(functionsDir, "__server.func/index.js")).href)})).default;
 const results = [];
 for (const [index, url] of ${JSON.stringify(requests)}.entries()) {
@@ -367,38 +373,20 @@ for (const [index, url] of ${JSON.stringify(requests)}.entries()) {
 }
 await Bun.write(${JSON.stringify(resultPath)}, JSON.stringify(results));
 process.exit(0);
-`;
-  const child = Bun.spawn([process.execPath, "-e", script], {
-    cwd: rootDir,
-    env: { ...process.env, RUNTIME_CACHE_DISABLE_BUILD_CACHE: "true" },
-    stderr: "pipe",
-    stdout: "pipe",
-  });
-  try {
-    const [exitCode, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    if (exitCode !== 0) {
-      throw new Error(`[furin] Production prerender failed:\n${stderr}\n${stdout}`);
-    }
-    const results = JSON.parse(readFileSync(resultPath, "utf8")) as {
-      body: string;
-      headers: { [name: string]: string };
-      status: number;
-    }[];
-    for (const [index, job] of jobs.entries()) {
-      const result = results[index] as (typeof results)[number];
-      // biome-ignore lint/performance/noAwaitInLoops: consume and write each fallback in route order.
-      await addPrerenderFallback(
-        job,
-        new Response(result.body, { headers: result.headers, status: result.status }),
-        functionsDir
-      );
-    }
-  } finally {
-    rmSync(resultPath, { force: true });
+`,
+    rootDir,
+    "[furin] Production prerender failed",
+    { RUNTIME_CACHE_DISABLE_BUILD_CACHE: "true" },
+    BUNDLE_SCRIPT_TIMEOUT_MS
+  );
+  for (const [index, job] of jobs.entries()) {
+    const result = results[index] as (typeof results)[number];
+    // biome-ignore lint/performance/noAwaitInLoops: consume and write each fallback in route order.
+    await addPrerenderFallback(
+      job,
+      new Response(result.body, { headers: result.headers, status: result.status }),
+      functionsDir
+    );
   }
 }
 
@@ -554,7 +542,7 @@ export function vercel(options: VercelAdapterOptions): FurinAdapter {
         `${JSON.stringify(runtimeData(apps, specs, pprResumeKey, serverBundleBytes))}\n`
       );
       await buildBootstrap(serverFunctionDir);
-      await buildProductionFallbacks(jobs, functionsDir, rootDir, output.buildRoot);
+      await buildProductionFallbacks(jobs, functionsDir, rootDir);
 
       writeFunctionConfig(serverFunctionDir, options.regions);
       for (const spec of specs) {

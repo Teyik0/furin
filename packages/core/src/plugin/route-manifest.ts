@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
 import { expandOptionalSegments } from "../shared/route-specificity.ts";
@@ -8,6 +9,12 @@ import { toPosixPath } from "../shared/utils/index.ts";
  * manifest, keyed by TanStack Start ids, so switching style only renames files.
  */
 export type RouteStyle = "nextjs" | "tanstack";
+
+/** Each style's conventional pages directory: Next.js `app/`, TanStack Start `routes/`. */
+export const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
+  nextjs: "src/app",
+  tanstack: "src/routes",
+};
 
 export interface RouteInstanceSpec {
   pagesDir: string;
@@ -490,27 +497,15 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
   return { rootPath: scan.rootPath, routes };
 }
 
-const sharedManifests = new Map<string, RouteManifest>();
-
-function manifestKey(directory: string, prefix: string, style: RouteStyle): string {
-  return `${style}\0${prefix}\0${directory}`;
-}
+const scanScope = new AsyncLocalStorage<Map<string, RouteManifest>>();
 
 /**
- * Dev: one scan serves a whole save. While `run` is pending, every scan of
- * `instance` returns the manifest scanned when the save was picked up.
+ * Runs `work` with one shared walk per pages directory: every reader inside
+ * it gets the manifest of the first scan. For work that leaves the route file
+ * set unchanged, such as the readers of one development save.
  */
-export async function withSharedRouteManifest(
-  instance: RouteInstanceSpec,
-  run: () => Promise<void>
-): Promise<void> {
-  const key = manifestKey(toPosixPath(instance.pagesDir), instance.prefix, instance.style);
-  sharedManifests.set(key, scanRouteManifest(instance));
-  try {
-    await run();
-  } finally {
-    sharedManifests.delete(key);
-  }
+export function withRouteManifestScan<T>(work: () => Promise<T>): Promise<T> {
+  return scanScope.run(new Map(), work);
 }
 
 /**
@@ -519,13 +514,17 @@ export async function withSharedRouteManifest(
  */
 export function scanRouteManifest({ pagesDir, prefix, style }: RouteInstanceSpec): RouteManifest {
   const directory = toPosixPath(pagesDir);
-  const shared = sharedManifests.get(manifestKey(directory, prefix, style));
-  if (shared) {
-    return shared;
+  const scans = scanScope.getStore();
+  const key = JSON.stringify([directory, prefix, style]);
+  const scanned = scans?.get(key);
+  if (scanned) {
+    return scanned;
   }
-  return buildManifest(
+  const manifest = buildManifest(
     style === "nextjs" ? scanNext(directory) : scanTanstack(directory),
     directory,
     prefix
   );
+  scans?.set(key, manifest);
+  return manifest;
 }

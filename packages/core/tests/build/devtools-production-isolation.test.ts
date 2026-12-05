@@ -18,6 +18,14 @@ const DEVTOOLS_MARKERS = [
   "Runtime overview",
 ] as const;
 
+/**
+ * Every development module, except the `*.production.ts` stubs that replace
+ * them and `request-security.ts`, a pure guard the shared browser-events
+ * plugin calls only in development.
+ */
+const DEV_ONLY_INPUT =
+  /\/src\/(?:server\/dev\/(?!.*\.production\.ts$|request-security\.ts$)|server\/devtools\/(?:hub|plugin|request-context)\.ts$|server\/dev-page-plugin\.ts$|build\/hydrate\.ts$)/;
+
 const tmpApps: TmpApp[] = [];
 
 function filesBelow(path: string): string[] {
@@ -62,9 +70,8 @@ describe.serial("production DevTools isolation", () => {
       const metafile = JSON.parse(
         readFileSync(join(app.path, ".furin/build/analysis/vercel-server.json"), "utf8")
       ) as { inputs: object };
-      expect(
-        Object.keys(metafile.inputs).some((path) => path.endsWith("/server/dev/graph.ts"))
-      ).toBe(false);
+      // Fails closed: a renamed or new dev module is caught without updating a list.
+      expect(Object.keys(metafile.inputs).filter((path) => DEV_ONLY_INPUT.test(path))).toEqual([]);
     });
   });
 

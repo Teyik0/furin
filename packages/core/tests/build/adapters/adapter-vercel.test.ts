@@ -270,6 +270,7 @@ export const route = defineRoute("/catalog/")
         readFileSync(join(functionsDir, "news-isr.prerender-config.json"), "utf8")
       );
       expect(newsPrerender.expiration).toBe(90);
+      expect(newsPrerender.sourcePath).toBe("/news");
       expect(newsPrerender.allowQuery).toEqual(["__furin_path"]);
       expect(newsPrerender.fallback).toBe("news-isr.prerender-fallback.html");
       expect(newsPrerender.initialHeaders["vercel-cache-tag"]).toBe("/news,news%2Cworld");
@@ -290,14 +291,12 @@ export const route = defineRoute("/catalog/")
       expect(eventPrerender.expiration).toBe(90);
       expect(eventPrerender.allowQuery).toEqual(["__furin_path"]);
       expect(eventPrerender.fallback).toBe("launch-isr.prerender-fallback.html");
-      expect(
-        JSON.parse(
-          readFileSync(
-            join(functionsDir, "blog/hello-world-ssg.prerender-config.json"),
-            "utf8"
-          )
-        ).fallback
-      ).toBe("hello-world-ssg.prerender-fallback.html");
+      const helloPrerender = JSON.parse(
+        readFileSync(join(functionsDir, "blog/hello-world-ssg.prerender-config.json"), "utf8")
+      );
+      expect(helloPrerender.fallback).toBe("hello-world-ssg.prerender-fallback.html");
+      // Prerendered paths of one dynamic route group under its pattern.
+      expect(helloPrerender.sourcePath).toBe("/blog/:slug");
       expect(
         readFileSync(
           join(functionsDir, "blog/hello-world-ssg.prerender-fallback.html"),
