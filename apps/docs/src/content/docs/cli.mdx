@@ -160,7 +160,7 @@ For every route file, `furin migrate` computes its new path and its new `defineR
 - rewrites the id string passed to `defineRoute(...)` (the app prefix the 0.8 ids carry is kept);
 - rewrites the relative imports the moves broke, in every script under the pages directory.
 
-In a git work tree it refuses to run with uncommitted changes unless you pass `--force`, so `git checkout` and `git clean` always undo it. Running it again on a migrated tree changes nothing.
+In a git work tree it refuses to run with uncommitted changes unless you pass `--force`, so `git reset --hard` and `git clean -fd` undo it. `git checkout` alone does not: the renames are staged. Running it again on a migrated tree changes nothing.
 
 It never guesses. These are left untouched and listed at the end with the step to do by hand:
 

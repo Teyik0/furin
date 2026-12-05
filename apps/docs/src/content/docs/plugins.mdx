@@ -7,7 +7,7 @@ Furin uses Bun plugins in two places. Configure only the ones where the transfor
 | Development browser graph | `[serve.static].plugins` in `bunfig.toml` | Bun's full-stack dev server transforms client imports |
 | Development server imports, production route scan and bundles | `plugins` in `furin.config.ts` | Furin imports routes during SSR and discovery, then builds client/server artifacts |
 
-In development, `furin()` registers every `furin.config.ts` plugin that is not `buildOnly` with `Bun.plugin()` before it imports your routes, once per process: `bun --hot` reloads keep the first registration. A change to the `plugins` list therefore needs a dev server restart.
+In development, `furin()` registers every `furin.config.ts` plugin that runs in the `runtime` phase (see `phases` below) with `Bun.plugin()` before it imports your routes, once per process: `bun --hot` reloads keep the first registration. A change to the `plugins` list therefore needs a dev server restart.
 
 ## Tailwind
 

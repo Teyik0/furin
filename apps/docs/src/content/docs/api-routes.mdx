@@ -128,7 +128,7 @@ export const api = new Elysia({ prefix: "/api" })
   .use(furinInvalidate({ csrf: { allowedOrigins: ["https://admin.example.com"] } }));
 ```
 
-- `allowedOrigins` lists other sites allowed to send unsafe requests, such as the Furin app calling a Sync API served on another origin (`furinSync({ ..., csrf: { allowedOrigins: ["https://app.example.com"] } })`).
+- `allowedOrigins` lists other sites allowed to send unsafe requests, such as the Furin app calling a Sync API served on another origin (`furinSync({ ..., csrf: { allowedOrigins: ["https://app.example.com"] } })`). When the app and the API are on different sites, the session cookie must reach the API: set it `SameSite=None; Secure`.
 - `filter` returns `false` for a request that skips the check, such as a signed webhook.
 - `csrf: false` turns the default check off on `furinInvalidate()` or `furinSync()`.
 
