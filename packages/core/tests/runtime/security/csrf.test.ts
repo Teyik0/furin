@@ -53,7 +53,7 @@ test("furinInvalidate() keeps same-origin, proxied, allowed and non-browser post
   const { app, runs } = invalidateApp({ csrf: { allowedOrigins: ["https://admin.example.com"] } });
   const accepted: HeadersInit[] = [
     { "sec-fetch-site": "same-origin" },
-    { host: "app.example.com", origin: "https://app.example.com", "sec-fetch-site": "same-site" },
+    { host: "app.example.com", origin: "https://app.example.com" },
     { origin: "https://admin.example.com", "sec-fetch-site": "same-site" },
     {},
   ];
@@ -64,6 +64,25 @@ test("furinInvalidate() keeps same-origin, proxied, allowed and non-browser post
   expect(runs).toHaveLength(4);
   const refused = await app.handle(formPost({ "sec-fetch-site": "cross-site" }));
   expect(refused.status).toBe(403);
+});
+
+test("furinInvalidate() trusts the browser's Sec-Fetch-Site over a matching host", async () => {
+  const { app, runs } = invalidateApp(undefined);
+  const refused: HeadersInit[] = [
+    // An http: page of the same host posting to the https: app.
+    { origin: "http://app.example.com", "sec-fetch-site": "same-site" },
+    // A cross-site page that names its own host in a header the app's CORS let through.
+    {
+      origin: "https://evil.test",
+      "sec-fetch-site": "cross-site",
+      "x-forwarded-host": "evil.test",
+    },
+  ];
+  const statuses = await Promise.all(
+    refused.map(async (headers) => (await app.handle(formPost(headers))).status)
+  );
+  expect(statuses).toEqual([403, 403]);
+  expect(runs).toEqual([]);
 });
 
 test("furinInvalidate({ csrf: false }) opts out and furinCsrf() guards plain routes", async () => {

@@ -46,7 +46,7 @@ new Elysia()
 `satisfies FurinSyncOptions` types the callbacks while keeping the adapter's inferred transaction type; later snippets omit that import.
 
 - `namespace` separates applications sharing the same database.
-- `principal` must authenticate the request and return a stable, non-empty identity, for example by verifying a signed session as `requireUser` does above. It scopes idempotency keys, so two users can safely use the same client-generated key, and the same callback authorizes journal recovery. Never return an unverified header or a client-supplied user ID: hashing a principal separates journal entries but does not authenticate a request.
+- `principal` must authenticate the request and return a stable, non-empty identity, for example by verifying a signed session as `requireUser` does above. It scopes idempotency keys, so two users can safely use the same client-generated key, and the same callback authorizes journal recovery. Never return an unverified header or a client-supplied user ID: hashing a principal separates journal entries but does not authenticate a request. A throw (as `requireUser` does) or an empty string means signed out: the change endpoints answer `401` and reads are served without being live. Furin does not log that throw, so an outage of your session store shows up in your own routes' authentication, not in Sync.
 - Passing `sync` to `furin()` mounts the change endpoints and injects the browser event transport.
 - The optional `path` property moves the durable endpoints from `/_furin/sync`; with `path: "/_internal/sync"`, catch-up is served at `/_internal/sync/changes`. Browser notifications always use `/_furin/events` under the Furin instance prefix.
 - When the database and every write belong to a separate API and the Furin app must not hold the adapter, see [Separate API](#separate-api).
@@ -833,12 +833,12 @@ An SSR document carries the journal cursor read before its loaders ran, so the f
 
 Built-in adapters return the current principal's own changes as written. Another principal's change, an older entry without principal provenance, or any change of a custom adapter without that provenance never exposes its scopes:
 
-- Its query tags become keyed tokens (`HMAC(secret, tag)`). Every identified read (`x-furin-query`) carries the tokens of its own identity, so a browser refetches only the live queries, and refreshes only the loaders, whose tokens match. It learns nothing about identities it was never served.
+- Its query tags become keyed tokens (`HMAC(secret, tag)`). Every identified read (`x-furin-query`) carries the tokens of its own identity, so a browser refetches only the live queries, and refreshes only the loaders, whose tokens match. With `secret` set, it learns nothing about identities it was never served.
 - Its page paths and plain cache tags become one root-layout invalidation: prefetched routes expire, and with `autoRefresh: true` the active route's loaders reload (with `autoRefresh: false`, on the next navigation or an explicit router refresh).
 
 A tab still sees when someone in its namespace writes, through the cursor. Give each tenant its own `namespace` when tenants must not observe each other's write activity.
 
-Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.
+Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh, or the root-layout refresh of another principal's change, at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.
 
 The wake-up transport is best-effort. Correctness comes from the durable adapter journal and cursor catch-up, so a missed browser event or notifier outage delays discovery but does not lose committed changes.
 

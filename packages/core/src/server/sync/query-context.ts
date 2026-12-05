@@ -145,7 +145,7 @@ export function captureQueryReads<Result extends LoaderResult>(
     const pending = snapshotCursor(ctx.request);
     const cursor = pending && (await pending);
     const result = { ...(await run()) };
-    if (result.type === "data" && cursor !== undefined) {
+    if (cursor !== undefined && "syncData" in result) {
       result.syncData = { ...result.syncData, [SYNC_CURSOR_KEY]: cursor };
     }
     const seeds = store.dehydrate();

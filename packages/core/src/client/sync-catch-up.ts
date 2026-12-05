@@ -118,17 +118,22 @@ export function createSyncCatchUp(options: SyncCatchUpOptions): SyncCatchUp {
   let requested = false;
   let lastReset = Number.NEGATIVE_INFINITY;
   let pendingReset: ReturnType<typeof setTimeout> | undefined;
+  let resetQueries = false;
   let closed = false;
 
   const refreshAfterReset = () => {
     pendingReset = undefined;
     lastReset = Date.now();
-    options.onReset?.();
+    if (resetQueries) {
+      resetQueries = false;
+      options.onReset?.();
+    }
     options.onInvalidations(["/:layout"]);
   };
 
   // Another principal's write loop must not re-run every loader on every commit.
-  const scheduleResetRefresh = () => {
+  const scheduleResetRefresh = (reset: boolean) => {
+    resetQueries ||= reset;
     if (pendingReset) {
       return;
     }
@@ -151,7 +156,7 @@ export function createSyncCatchUp(options: SyncCatchUpOptions): SyncCatchUp {
         }
         if (page.reset) {
           currentCursor = page.cursor;
-          scheduleResetRefresh();
+          scheduleResetRefresh(true);
           break;
         }
         for (const change of page.changes) {
@@ -164,7 +169,12 @@ export function createSyncCatchUp(options: SyncCatchUpOptions): SyncCatchUp {
 
   const applyChange = (change: SyncChangePayload) => {
     const { paths, queries } = changeInvalidations(change);
-    options.onInvalidations(paths);
+    // Another principal's change (it carries tokens) names at most the root layout.
+    if (change.tokens !== undefined && paths.length > 0) {
+      scheduleResetRefresh(false);
+    } else {
+      options.onInvalidations(paths);
+    }
     if (queries.length > 0) {
       options.onQueries?.(queries);
     }

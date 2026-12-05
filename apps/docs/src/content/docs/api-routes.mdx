@@ -115,7 +115,7 @@ Do not guard a subtree with a layout loader: loaders run in parallel, so the pag
 
 ## Cookie-Authenticated Mutations And CSRF
 
-Furin's mutation helpers reject cross-site requests by default. `furinInvalidate()` and `furinSync()` (including `furin({ sync })`) answer `403` to an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, ...) that another site sends: the request passes when `Sec-Fetch-Site` is `same-origin` or `none`, or when its `Origin` names the host it was sent to (`X-Forwarded-Host`, then `Host`, so it holds behind a TLS-terminating proxy) or one of `allowedOrigins`. A request with neither header does not come from a browser (curl, a server, a test) and passes.
+Furin's mutation helpers reject cross-site requests by default. `furinInvalidate()` and `furinSync()` (including `furin({ sync })`) answer `403` to an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, ...) that another site sends: the request passes when its `Origin` is one of `allowedOrigins`, or when `Sec-Fetch-Site` is `same-origin` or `none`. A browser too old to send `Sec-Fetch-Site` passes when its `Origin` names the host it was sent to (`X-Forwarded-Host`, then `Host`, so it holds behind a TLS-terminating proxy). A request with neither header does not come from a browser (curl, a server, a test) and passes.
 
 Install `furinCsrf()` to protect your other cookie-authenticated Elysia routes the same way:
 

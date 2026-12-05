@@ -57,8 +57,9 @@ export function journalChange(change: SyncChange, hash: string | null | undefine
 }
 
 /**
- * Keyed token of a query tag: a browser matches it only against the tokens of reads it was
- * served (`x-furin-query`), so it learns nothing about identities it could not read.
+ * Token of a query tag: a browser matches it only against the tokens of reads it was served
+ * (`x-furin-query`). Keyed by `sync.secret`, it hides identities the browser could not read;
+ * without it, the token is an unkeyed digest whose tag can be guessed.
  */
 export function queryToken(adapter: SyncAdapter, tag: string): string {
   return principalHash(adapter, `furin.query-token:${tag}`).slice(0, 32);
