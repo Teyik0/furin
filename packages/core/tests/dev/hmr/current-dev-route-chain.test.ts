@@ -7,6 +7,7 @@ import { scanPages } from "../../../src/server/router/discovery.ts";
 import { resolveCurrentDevRoute } from "../../../src/server/router/hmr.ts";
 
 const furinEntry = JSON.stringify(join(import.meta.dir, "../../../src/furin.ts"));
+const elysiaEntry = JSON.stringify(Bun.resolveSync("elysia", import.meta.dir));
 const pagesDir = mkdtempSync(join(tmpdir(), "furin-current-dev-route-chain-"));
 const rootPath = join(pagesDir, "layout.tsx");
 const layoutPath = join(pagesDir, "board", "layout.tsx");
@@ -88,4 +89,44 @@ export const route = defineRoute("/board/").config({ mode: "ssr" }).page(() => n
     head: { meta: [{ title: "board-v1" }] },
     layout: "board-v1",
   });
+});
+
+test("a page and its root edited to the same new param schema agree before the rescan", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "furin-current-dev-root-params-"));
+  const writeRootParams = (schema: string) =>
+    writeFileSync(
+      join(dir, "layout.tsx"),
+      `import { defineRootRoute } from ${furinEntry};
+import { t } from ${elysiaEntry};
+export const route = defineRootRoute()
+  .config({ mode: "ssr", params: t.Object({ id: ${schema} }) })
+  .layout(({ children }) => children);`
+    );
+  const writePageParams = (schema: string) =>
+    writeFileSync(
+      join(dir, "[id]", "page.tsx"),
+      `import { defineRoute } from ${furinEntry};
+import { t } from ${elysiaEntry};
+export const route = defineRoute("/$id")
+  .config({ mode: "ssr", params: t.Object({ id: ${schema} }) })
+  .page(() => null);`
+    );
+  try {
+    mkdirSync(join(dir, "[id]"), { recursive: true });
+    writeRootParams("t.String()");
+    writePageParams("t.String()");
+    const { root, routes } = await scanPages({ pagesDir: dir, prefix: "", style: "nextjs" });
+    const route = routes.find(({ pattern }) => pattern === "/:id");
+    if (!route) {
+      throw new Error("missing /:id");
+    }
+
+    writeRootParams("t.Numeric()");
+    writePageParams("t.Numeric()");
+    const current = await resolveCurrentDevRoute(route, root);
+
+    expect(current.route.routeChain[0]?.params).toEqual(current.route.routeChain[1]?.params);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
 });
