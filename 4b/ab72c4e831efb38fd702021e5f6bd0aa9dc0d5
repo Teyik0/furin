@@ -1,0 +1,46 @@
+packages/core/src/server/dev/runtime.ts
+  s_8847ab09be226b::t_97245dc5876361 122-125
+packages/core/tests/rendering/errors/not-found-boundary-warning.test.tsx
+  s_8847ab09be226b::t_20feacc023fe61 90-91,93
+.github/workflows/ci.yaml
+  s_8847ab09be226b::t_befbc4b453cb76 308-309,313,360,365
+  s_8847ab09be226b::t_c612a209495e93 361
+packages/core/tests/build/adapters/vercel-without-functions.scenario.ts
+  s_8847ab09be226b::t_48201b9217293a 5-12
+packages/core/tests/runtime/tracing/without-opentelemetry.scenario.tsx
+  s_8847ab09be226b::t_48201b9217293a 8,13-15
+packages/core/tests/runtime/production-server.test.ts
+  s_8847ab09be226b::t_20feacc023fe61 36
+packages/core/tests/build/request-keys-without-typescript.scenario.ts
+  s_8847ab09be226b::t_48201b9217293a 12-14
+packages/core/tests/cli/dev.test.ts
+  s_8847ab09be226b::t_97245dc5876361 379-380,425-426
+packages/core/tests/cli/migrate.test.ts
+  s_8847ab09be226b::t_20feacc023fe61 35-39
+packages/core/tests/architecture/route-composition.test.ts
+  s_8847ab09be226b::t_20feacc023fe61 3,6,19
+doctor.config.ts
+  s_8847ab09be226b::t_97245dc5876361 26-28
+packages/core/tests/build/adapters/build-static-params.test.ts
+  s_8847ab09be226b::t_9c79b0231bb265 12-19
+packages/core/tests/build/hydrate/hmr-module-graph.test.ts
+  s_8847ab09be226b::t_efc7b16c440e4b 5,61,73
+packages/core/tests/dev/refresh/manifest-scans.integration.test.ts
+  s_8847ab09be226b::t_f557f5fdc2337b 4,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4bab72c4e831efb38fd702021e5f6bd0aa9dc0d5",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
