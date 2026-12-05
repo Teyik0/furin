@@ -1,0 +1,19 @@
+doctor.config.ts
+  s_8847ab09be226b::t_aea0f25b177f16 13,15,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "65b84da3b8417064d8a14516f317c08462e00b81",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
