@@ -1,0 +1,19 @@
+packages/core/tests/timings.json
+  s_8847ab09be226b::t_f4d6950364d44d 4-125,127-147,149-153,155-168,170-256,258-303,305-316,318-325,327-329,331,333-336,339-359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "765aa9b7d45eaf3d2e99bd6144f4e54800316967",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
