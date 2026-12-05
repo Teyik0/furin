@@ -1,0 +1,55 @@
+packages/core/tests/rendering/ssg/dynamic-params.test.tsx
+  s_8847ab09be226b::t_a1d704213c976a 1-113
+packages/core/src/furin.ts
+  s_8847ab09be226b::t_a1d704213c976a 71-75
+packages/core/src/client/internal/runtime-types.ts
+  s_8847ab09be226b::t_a1d704213c976a 58-59
+examples/weather/src/server.ts
+  s_8847ab09be226b::t_a1d704213c976a 1,8-24
+apps/docs/src/content/docs/head-seo.mdx
+  s_8847ab09be226b::t_a1d704213c976a 153-184
+packages/core/src/server/prerender.ts
+  s_8847ab09be226b::t_a1d704213c976a 6-11,27,53,57-61
+packages/core/tests/rendering/ssg/dynamic-params-modes.test.tsx
+  s_8847ab09be226b::t_a1d704213c976a 1-90
+packages/core/tests/rendering/errors/not-found-boundary-warning.test.tsx
+  s_8847ab09be226b::t_a1d704213c976a 1-98
+packages/core/tests/runtime/plugin/known-page-paths.test.tsx
+  s_8847ab09be226b::t_a1d704213c976a 1-145
+packages/core/tests/contract/define-route.test.tsx
+  s_8847ab09be226b::t_a1d704213c976a 270-292
+apps/docs/src/content/docs/error-handling.mdx
+  s_8847ab09be226b::t_a1d704213c976a 132
+packages/core/src/server/render/static-params.ts
+  s_8847ab09be226b::t_a1d704213c976a 4,10-11,177-223,241,250-274
+  s_8847ab09be226b::t_8cd1cc9d2381a8 275
+packages/core/src/server/router/defined-route.ts
+  s_8847ab09be226b::t_a1d704213c976a 11,88
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_a1d704213c976a 7,12,251,257-285
+packages/core/src/define-route.ts
+  s_8847ab09be226b::t_a1d704213c976a 171-178,182,186,189-190,193,572-593,968,1055,1069-1070
+examples/weather/tests/sitemap.test.ts
+  s_8847ab09be226b::t_a1d704213c976a 1-26
+packages/core/src/server/router/dispatch.ts
+  s_8847ab09be226b::t_90c62d300bf328 397-406
+  s_8847ab09be226b::t_a1d704213c976a 12,24,29,110-111,159-195,275-300,321,332,376-380,382-391,448-449
+apps/docs/src/content/docs/rendering.mdx
+  s_8847ab09be226b::t_a1d704213c976a 64-85,127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c07df5dd872ad5e705e0d5ebb895c7cfcd7b4e3",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
