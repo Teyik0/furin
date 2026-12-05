@@ -19,7 +19,8 @@ export interface PendingScreen {
  * the first segment that changes, as in TanStack Router (only the matches
  * being loaded show their pending) and Next.js (a `loading.tsx` falls back
  * only when its child segment changes). The shallowest declaration among the
- * segments being entered wins; one above the shared layouts never shows.
+ * segments being entered wins, the root's only when no entered segment at its
+ * depth declares one; one above the shared layouts never shows.
  */
 export async function resolvePendingScreen(
   routes: readonly ClientRoute[],
@@ -43,9 +44,14 @@ export async function resolvePendingScreen(
   ) {
     shared += 1;
   }
-  const boundary = (loaded.segmentBoundaries ?? route.segmentBoundaries)?.find(
+  const candidates = (loaded.segmentBoundaries ?? route.segmentBoundaries)?.filter(
     (candidate) => candidate.pending !== undefined && candidate.depth >= shared - 1
   );
+  // The root's declaration is the app-wide fallback: an entered segment at its depth wins.
+  const boundary =
+    candidates?.find(
+      (candidate) => candidate.depth === candidates[0]?.depth && candidate.isRoot === false
+    ) ?? candidates?.[0];
   if (!boundary?.pending || shared === 0) {
     return;
   }

@@ -232,7 +232,7 @@ A client navigation to another page under this layout then keeps the layout data
 
 A layout is kept only when all of these hold:
 
-- Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout.
+- Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout. The age counts from the start of the request that loaded it, the earliest moment its loader could have read the data, so a response slower than `staleTime` arrives already stale.
 - Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so is the query the page's loaders depend on: the destination page's `loaderDeps` when it declares them, otherwise the whole validated query.
 - No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
 - It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.

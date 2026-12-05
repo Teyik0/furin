@@ -161,7 +161,7 @@ await router.navigate({
 
 Prefetch loads data without navigating; navigation reuses it while fresh. Path encoding and search-default omission use the same rules as `<Link>`. Href strings such as `router.navigate("/blog/hello-furin", { replace: true })` and `router.prefetch("/blog/hello-furin", { staleTime: 30_000 })` are checked against the route manifest but don't receive params or search typing. Use structured destinations for that and for route-pattern completion.
 
-Unsafe schemes are rejected. External `http(s)` destinations use a document navigation.
+Schemes other than `http:`, `https:` and `mailto:` are rejected (a `<Link>` renders `href="#"`). External destinations use a document navigation.
 
 ## Search State
 

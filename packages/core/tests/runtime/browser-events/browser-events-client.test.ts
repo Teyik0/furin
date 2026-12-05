@@ -213,6 +213,42 @@ test.serial("SSE retries are jittered like WebSocket retries", async () => {
   }
 });
 
+test.serial("retries keep their jitter once the backoff reaches its cap", async () => {
+  installDom();
+  TestEventSource.instances.length = 0;
+  const originalEventSource = window.EventSource;
+  const originalSetTimeout = window.setTimeout;
+  window.EventSource = TestEventSource as unknown as typeof EventSource;
+  const delays: number[] = [];
+  const timers: (() => void)[] = [];
+  window.setTimeout = ((handler: () => void, delay: number) => {
+    delays.push(delay);
+    timers.push(handler);
+    return timers.length;
+  }) as typeof setTimeout;
+  const random = jest.spyOn(Math, "random");
+  try {
+    installBrowserEventsRuntime(window, "https://example.com/_furin/events/client.js", [
+      { sync: false, transport: "sse", url: null },
+    ]);
+    // Two tabs at the capped backoff drawing different jitter values.
+    for (const value of [0, 0, 0, 0, 0, 0, 0.6, 0.9]) {
+      random.mockReturnValue(value);
+      TestEventSource.instances.at(-1)?.fail();
+      timers.at(-1)?.();
+    }
+    const [first, second] = delays.slice(-2);
+    expect(first).not.toBe(second);
+  } finally {
+    random.mockRestore();
+    window.dispatchEvent(new window.Event("pagehide"));
+    Reflect.deleteProperty(window, RUNTIME_KEY);
+    window.setTimeout = originalSetTimeout;
+    window.EventSource = originalEventSource;
+    await uninstallDom();
+  }
+});
+
 test.serial("SSE browser events reconnect and keep the sync subscription", async () => {
   installDom();
   TestEventSource.instances.length = 0;
