@@ -1,0 +1,25 @@
+packages/core/src/server/dev/graph.ts
+  s_2fcc3cec496192::t_cd4e62fd89b3a6 324-325,330,353,381,391-395,412
+  s_2fcc3cec496192::t_1372e98f0943d8 331
+  s_2fcc3cec496192::t_6b9f69683d9fb4 400-408
+packages/core/tests/dev/hmr/dev-graph.test.ts
+  s_2fcc3cec496192::t_57bdd7535a562d 2-3,216
+  s_2fcc3cec496192::t_21d0da7514c87c 1,202-215,217-223,225
+  s_2fcc3cec496192::t_395b1bf689add7 224,226-227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0ef29809edf1435cd2d6b3d20e1e45f14db2410b",
+  "prompts": {},
+  "sessions": {
+    "s_2fcc3cec496192": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d00d44c1-c4d1-4a7b-a89f-216f2691e0b4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
