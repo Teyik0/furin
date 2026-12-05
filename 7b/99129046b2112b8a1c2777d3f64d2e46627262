@@ -1,0 +1,19 @@
+packages/core/src/cli/migrate.ts
+  s_114b5ed0b26ef0::t_6d2f008a9fdc24 825
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7b99129046b2112b8a1c2777d3f64d2e46627262",
+  "prompts": {},
+  "sessions": {
+    "s_114b5ed0b26ef0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62ecac8c-3c85-4f65-b893-e271e834a267",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
