@@ -1,0 +1,53 @@
+apps/docs/src/content/docs/head-seo.mdx
+  s_8847ab09be226b::t_0d17cc51fe9917 184
+packages/core/src/server/render/static-params.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 180-184,186-190,209-231
+  s_8847ab09be226b::t_34a9a9ea2d130f 232
+apps/docs/src/content/docs/deployment.mdx
+  s_8847ab09be226b::t_0d17cc51fe9917 86,90,99,113,207
+packages/core/src/build/route-metadata.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 15-16,70
+packages/core/src/adapter/types.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 7-11
+packages/core/src/adapter/package.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 5,9,148,154
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 352-441
+packages/core/tests/build/adapters/build-static-params.test.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 1-112
+packages/core/tests/build/adapters/bundle-prerender.test.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 48,101
+packages/core/src/adapter/prerender.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 1,4,40-48
+  s_8847ab09be226b::t_e3a0ebc91e962a 49-50
+packages/core/src/server/prod/runtime.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 12,123-125
+apps/docs/src/content/docs/rendering.mdx
+  s_8847ab09be226b::t_0d17cc51fe9917 82,84
+packages/core/src/server/internal.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 19,110-111
+packages/core/src/adapter/vercel.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 13,222-231,242,278,282,467,540
+packages/core/src/server/prerender.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 7,12,31-34,114-115
+packages/core/src/build/entry-template.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 64-66,125-130,152
+packages/core/src/adapter/build.ts
+  s_8847ab09be226b::t_0d17cc51fe9917 1,5,26,108,224,227,240-242,252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "edc6e0cc058aa12ea3911e4c55fb13a71ba85aa6",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
