@@ -1,0 +1,34 @@
+packages/core/src/build/discover-pages.ts
+  s_8847ab09be226b::t_db4ff3a5ffab55 1-10,12,17-21,97
+  s_8847ab09be226b::t_a5682f1b86431a 54,62-85
+packages/core/src/build/discover-pages-process.ts
+  s_8847ab09be226b::t_c9ddb3d3c6b301 4,6,17-21
+  s_8847ab09be226b::t_2e74b409bd874b 64-71
+packages/core/src/build/discovery-plugins.ts
+  s_8847ab09be226b::t_8960a533e8c840 20-21
+  s_5a37b76f6cf10a::t_fa8a777883a691 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "05a5bc69d7e17c288b6341779893c884e9ab1d28",
+  "prompts": {},
+  "sessions": {
+    "s_5a37b76f6cf10a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d615a1ba-4a09-4d3b-8d14-fdd3896fec86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
