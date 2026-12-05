@@ -122,7 +122,7 @@ defineRoute(id)
   → page() or layout()
 ```
 
-`config()` and the terminal `page()` or `layout()` are required. Each stage only exposes the methods allowed after it, so out-of-order declarations fail to type-check. `staticParams()` is restricted to SSG/ISR and must precede both loader stages; see [Rendering Modes](/docs/rendering#ssg) for nested build-time params. `head()` is page-only: a chain that calls it must end with `page()`. `.error()`, `.notFound()` and `.pending()` may be added at any stage before the terminal.
+`config()` and the terminal `page()` or `layout()` are required. Each stage only exposes the methods allowed after it, so out-of-order declarations fail to type-check. `staticParams()` is restricted to SSG/ISR and must precede both loader stages; see [Rendering Modes](/docs/rendering#ssg) for nested build-time params. `head()` is accepted on the root route, layouts and pages; see [Head & SEO](/docs/head-seo) for how their heads merge. `.error()`, `.notFound()` and `.pending()` may be added at any stage before the terminal.
 
 An SSR page cannot declare its own `requestLoader()`; use its `loader()` for request data. Shared layouts may still use `requestLoader()` so their private fields reach nested pages.
 
