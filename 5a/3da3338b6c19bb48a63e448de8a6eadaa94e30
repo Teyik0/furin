@@ -1,0 +1,28 @@
+packages/core/tests/runtime/security/csrf.test.ts
+  s_537b60077bf132::t_4096fb2d7fc54c 56,69-70,81,83-85
+  s_537b60077bf132::t_6f69e84aa0eebf 71-80,82
+  s_537b60077bf132::t_0dc5bf9e8aa99f 86-87
+packages/core/src/server/security/csrf.ts
+  s_537b60077bf132::t_1f9bcc44c83118 27-33
+  s_537b60077bf132::t_6eb7ca8a4ec1ea 61-64
+apps/docs/src/content/docs/api-routes.mdx
+  s_537b60077bf132::t_6eb7ca8a4ec1ea 118
+packages/core/src/server/security/request-origin.ts
+  s_537b60077bf132::t_56d56dcb069b44 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5a3da3338b6c19bb48a63e448de8a6eadaa94e30",
+  "prompts": {},
+  "sessions": {
+    "s_537b60077bf132": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362122b4-b0c9-49ac-90c6-2c00827a7983",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
