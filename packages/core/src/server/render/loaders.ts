@@ -4,10 +4,12 @@ import type {
   RuntimePage,
   RuntimeRoute,
 } from "../../client/internal/runtime-types.ts";
+import { selectRouteBoundary } from "../../client/route-element.tsx";
 import type { FurinNotFoundError } from "../../shared/not-found.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { getLogger } from "../context-logger.ts";
+import { isDevelopment } from "../instance.ts";
 import { resolveRouteRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
@@ -245,11 +247,40 @@ async function recoverLoaderError(
   };
   const headers: Record<string, string> = {};
   Object.assign(headers, ctx.set.headers);
-  return normalizeLoaderError(
+  const result = await normalizeLoaderError(
     failure,
     headers,
     syncData,
     Object.keys(allDeferred).length > 0 ? allDeferred : undefined
+  );
+  if (result.type === "not-found" && isDevelopment()) {
+    warnUnhandledNotFound(route, matches.length);
+  }
+  return result;
+}
+
+const warnedNotFoundFiles = new Set<string>();
+
+/**
+ * Development: a loader's `notFound()` with no `.notFound()` on its route or
+ * above it renders the built-in screen. Warns once per route file.
+ */
+function warnUnhandledNotFound(route: ResolvedRoute, failedIndex: number): void {
+  const [root] = route.routeChain;
+  const { component } = selectRouteBoundary(
+    route.segmentBoundaries,
+    { error: undefined, notFound: root?.notFoundComponent },
+    failedIndex,
+    "notFound"
+  );
+  // The page's own chain entry has no source path: it is the page file.
+  const file = route.routeChain[failedIndex]?.sourcePath ?? route.path;
+  if (component !== undefined || warnedNotFoundFiles.has(file)) {
+    return;
+  }
+  warnedNotFoundFiles.add(file);
+  console.warn(
+    `[furin] ${file}: a loader called notFound(), but no .notFound() boundary is declared on this route or above it, so Furin renders its built-in 404 screen. Declare .notFound(Component) on this route, on a layout above it, or on the root route in ${root?.sourcePath ?? "the root layout"}.`
   );
 }
 
