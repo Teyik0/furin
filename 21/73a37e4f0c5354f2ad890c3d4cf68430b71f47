@@ -1,0 +1,25 @@
+apps/docs/src/content/docs/head-seo.mdx
+  s_15603ad0bcf952::t_353f88ae2eb787 76
+packages/core/tests/rendering/document/route-head-merge.test.ts
+  s_15603ad0bcf952::t_992d14dd2a6cb4 1-22
+  s_15603ad0bcf952::t_87c812aa3085b8 23-27
+packages/core/src/server/render/route-head.ts
+  s_15603ad0bcf952::t_c0c49a43709a2c 26-27
+  s_15603ad0bcf952::t_353f88ae2eb787 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2173a37e4f0c5354f2ad890c3d4cf68430b71f47",
+  "prompts": {},
+  "sessions": {
+    "s_15603ad0bcf952": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c25401c-08b6-40db-b3f6-809418f27a4d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
