@@ -1,0 +1,19 @@
+apps/docs/src/content/docs/sync.mdx
+  s_537b60077bf132::t_58480a2bba0bad 841
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d9e00d4f1fc6f58c187c41d7adaa5d998c4825ce",
+  "prompts": {},
+  "sessions": {
+    "s_537b60077bf132": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362122b4-b0c9-49ac-90c6-2c00827a7983",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
