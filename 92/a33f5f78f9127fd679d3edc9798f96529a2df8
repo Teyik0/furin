@@ -1,0 +1,21 @@
+packages/core/src/server/cache/single-flight.ts
+  s_ac99274ae91376::t_bde8763b53e4b6 3-5,14,16-24,26-27,31
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_ac99274ae91376::t_165f6b903c099a 145-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "92a33f5f78f9127fd679d3edc9798f96529a2df8",
+  "prompts": {},
+  "sessions": {
+    "s_ac99274ae91376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a668ea6-6e79-4281-b18e-4a09525a8ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
