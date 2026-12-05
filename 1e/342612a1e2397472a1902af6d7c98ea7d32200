@@ -1,0 +1,31 @@
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_7a048f651002f8 207-209,214-215,217-223,433-449,451-455
+apps/docs/src/content/docs/head-seo.mdx
+  s_8847ab09be226b::t_7a048f651002f8 69
+packages/core/tests/client/navigation/layout-keep.test.tsx
+  s_8847ab09be226b::t_7a048f651002f8 281-297
+packages/core/tests/runtime/plugin/layout-keep.test.tsx
+  s_8847ab09be226b::t_7a048f651002f8 20,23,29,56,115-166,252-253,273-274,277,280-291,295-351
+  s_8847ab09be226b::t_225d0d7f614a8e 352
+packages/core/src/server/render/layout-keep.ts
+  s_8847ab09be226b::t_7a048f651002f8 2-7,12-15,47-48,59,71,75,89,96-153
+  s_8847ab09be226b::t_f32a8e1b8e382e 154-155
+apps/docs/src/content/docs/data-loading.mdx
+  s_8847ab09be226b::t_7a048f651002f8 240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1e342612a1e2397472a1902af6d7c98ea7d32200",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
