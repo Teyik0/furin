@@ -1,0 +1,26 @@
+packages/core/tests/rendering/ssr/document-stream-bytes.test.tsx
+  s_8847ab09be226b::t_00a76e418f964e 68-105,109-115
+  s_8847ab09be226b::t_c5054da6d8c52a 106-108
+packages/core/src/server/render/ssr.ts
+  s_8847ab09be226b::t_0c4cef357cbe0d 154,159
+packages/core/src/server/render/ssr-transport.ts
+  s_8847ab09be226b::t_50f544cd8d6297 85
+  s_8847ab09be226b::t_0c4cef357cbe0d 48-50,58-64,68-73,75-80,83-84,86-87,94,126,148,156,193,219
+  s_8847ab09be226b::t_c5054da6d8c52a 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "023596094729082375967149902ba221c1f033f9",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
