@@ -15,6 +15,7 @@ import { type PageCacheLease, withRenderedTags } from "../cache/page-cache.ts";
 import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance, withInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { activeSpanContext, withLinkedRootSpan, withSpan } from "../tracing.ts";
 import type { LoaderContext } from "./assemble.ts";
 import { renderForPath } from "./buffered-render.ts";
 import { type SharedPageCacheContext, serializeISRPayload } from "./isr-shared-cache.ts";
@@ -46,6 +47,7 @@ export function revalidateInBackground(
   const cacheGeneration =
     sharedCache === undefined ? captureISRCacheGeneration(cacheKey) : undefined;
   const instance = currentInstance();
+  const trigger = activeSpanContext();
   const { origin } = new URL(originalCtx.request.url);
   const { search } = new URL(cacheKey, origin);
 
@@ -66,7 +68,14 @@ export function revalidateInBackground(
     const resource = new AsyncResource("furin:isr-revalidation", { triggerAsyncId: 0 });
     resource.runInAsyncScope(() => {
       queueMicrotask(() => {
-        withInstance(instance, () => performBackgroundRevalidation(input)).finally(() => {
+        withInstance(instance, () =>
+          withLinkedRootSpan(
+            `furin.isr.revalidate ${route.pattern}`,
+            { "furin.mode": "isr", "furin.route": route.pattern },
+            trigger,
+            () => performBackgroundRevalidation(input)
+          )
+        ).finally(() => {
           resolve();
           resource.emitDestroy();
         });
@@ -186,15 +195,20 @@ async function performBackgroundRevalidation(input: BackgroundRevalidationInput)
         return;
       }
     }
-    const result = await renderForPath(
-      input.route,
-      input.params,
-      input.root,
-      input.origin,
-      "isr",
-      undefined,
-      input.searchRoutes,
-      input.search
+    const result = await withSpan(
+      `furin.render ${input.route.pattern}`,
+      { "furin.mode": "isr", "furin.route": input.route.pattern },
+      () =>
+        renderForPath(
+          input.route,
+          input.params,
+          input.root,
+          input.origin,
+          "isr",
+          undefined,
+          input.searchRoutes,
+          input.search
+        )
     );
     if (result instanceof Response) {
       return;

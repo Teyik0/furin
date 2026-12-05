@@ -194,7 +194,8 @@ function startSegmentLoader(
         : run();
     },
     label,
-    ctx.path
+    ctx.path,
+    route.pattern
   );
 }
 
