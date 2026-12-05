@@ -72,6 +72,7 @@ function snapshotCursor(request: Request): Promise<string | undefined> | undefin
   }
   return cursor;
 }
+const resultStores = new WeakMap<LoaderResult, QueryStore>();
 
 /**
  * A response body may only travel when the loader output already exposes all of it by identity:
@@ -125,13 +126,35 @@ export function observeQueryReads<Result>(run: () => Result, onRead: () => void)
   );
 }
 
+/** The store the loaders filled: the document renders `useQuery` from the same reads. */
+export function loaderQueryStore(result: LoaderResult): QueryStore | undefined {
+  return resultStores.get(result);
+}
+
+/** A copy of a loader result (`{ ...result, … }`) still renders from the loaders' reads. */
+export function withLoaderQueries<Result extends LoaderResult>(
+  copy: Result,
+  source: LoaderResult
+): Result {
+  const store = resultStores.get(source);
+  if (store) {
+    resultStores.set(copy, store);
+  }
+  return copy;
+}
+
+/**
+ * `pageHeaders` is set only where loaders may read the request: there, a read forwarding the
+ * page's own cookie is the read the browser makes itself.
+ */
 export function captureQueryReads<Result extends LoaderResult>(
   ctx: Context,
+  pageHeaders: Headers | undefined,
   run: () => Promise<Result>,
   owner?: "eden-request-queries"
 ): Promise<Result> {
   const { origin } = new URL(ctx.request.url);
-  const store = new QueryStore(origin);
+  const store = new QueryStore(origin, pageHeaders?.get("cookie") ?? undefined);
   const registry = getAutoInvalidateRegistry();
   const trackedPaths = trackedQueryPaths(currentInstance());
   const requestUrl = new URL(ctx.request.url);
@@ -165,6 +188,7 @@ export function captureQueryReads<Result extends LoaderResult>(
     if (cursor !== undefined && "syncData" in result) {
       result.syncData = { ...result.syncData, [SYNC_CURSOR_KEY]: cursor };
     }
+    resultStores.set(result, store);
     const seeds = store.dehydrate();
     if (result.type === "data" && seeds.length > 0) {
       const captured = [...((result.syncData.__furinQueries as QuerySeed[] | undefined) ?? [])];

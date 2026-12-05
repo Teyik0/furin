@@ -7,6 +7,7 @@ import { getLogger } from "../context-logger.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
 import { withSpan } from "../tracing.ts";
+import { buildQueryHandoffBlock } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import {
   renderElementWithShellFallback,
@@ -85,6 +86,7 @@ async function renderSSRDocument(
       assets,
       headData,
       initialDataPayload,
+      prepared.queries,
       nonce,
       jsonCompatible,
       requiresTransport
@@ -97,6 +99,7 @@ async function renderSSRDocument(
         assets,
         headData,
         shellErrorPayload(digest, message),
+        prepared.queries,
         nonce,
         true
       ),
@@ -164,7 +167,8 @@ async function renderSSRDocument(
             nonce,
             renderAbort.signal
           );
-        }
+        },
+        () => buildQueryHandoffBlock(prepared.queries)
       );
       await writer.close();
     } catch (error) {

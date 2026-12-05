@@ -8,6 +8,8 @@ export interface PprResumeState {
   path: string;
   postponed: PostponedState | null;
   prefix: string;
+  /** The public reads the shell handed off (Seroval JSON), rendered alike on resume. */
+  queries?: string;
   version: 1;
 }
 
@@ -22,6 +24,7 @@ export function isPprResumeState(value: unknown): value is PprResumeState {
     path?: unknown;
     postponed?: unknown;
     prefix?: unknown;
+    queries?: unknown;
     version?: unknown;
   };
   return (
@@ -32,6 +35,7 @@ export function isPprResumeState(value: unknown): value is PprResumeState {
     state.path.startsWith("/") &&
     !state.path.startsWith("//") &&
     typeof state.data === "string" &&
+    (state.queries === undefined || typeof state.queries === "string") &&
     state.headers !== null &&
     typeof state.headers === "object" &&
     !Array.isArray(state.headers) &&

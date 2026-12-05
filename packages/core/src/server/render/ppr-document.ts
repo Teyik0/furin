@@ -1,6 +1,8 @@
 import type { Context } from "elysia";
 import { resume } from "react-dom/server.edge";
 import { prerender } from "react-dom/static.edge";
+import { fromCrossJSON, toCrossJSON } from "seroval";
+import type { QueryStore, SentRead } from "../../client/query-store.ts";
 import { physicalPath } from "../../shared/prefix.ts";
 import { parseRouteFrameLines, serializeRouteFrames } from "../../shared/route-frame.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
@@ -9,7 +11,8 @@ import { queryTagsFromData } from "../../shared/sync-query.ts";
 import { currentInstance } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
-import { resolvePath } from "./assemble.ts";
+import { withLoaderQueries } from "../sync/query-context.ts";
+import { buildQueryHandoffBlock, resolvePath } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import {
   hasMixedLoaderModes,
@@ -26,6 +29,7 @@ import {
   DOCUMENT_END,
   holdDocumentEnd,
   injectAfterEntry,
+  reactFlushes,
   writeDeferredSsrChunks,
 } from "./ssr-transport.ts";
 
@@ -150,10 +154,7 @@ export async function prerenderPprDocument(
     root,
     basePath,
     false,
-    {
-      ...result,
-      deferredPromises: postponed,
-    },
+    withLoaderQueries({ ...result, deferredPromises: postponed }, result),
     searchRoutes
   );
   if (prepared instanceof Response) {
@@ -171,7 +172,13 @@ export async function prerenderPprDocument(
   }
   let renderError: unknown;
   const output = await prerender(
-    withDocumentState(prepared.element, prepared.assets, prepared.headData, undefined),
+    withDocumentState(
+      prepared.element,
+      prepared.assets,
+      prepared.headData,
+      undefined,
+      prepared.queries
+    ),
     {
       onError: (error) => {
         if (error !== reason) {
@@ -188,9 +195,10 @@ export async function prerenderPprDocument(
   assertCompleteShell(html, controller.signal.aborted, reason);
   const scripts = buildSsrTransportScripts(result.syncData, requestKeys, true, false);
   const openDocument = html.slice(0, -DOCUMENT_END.length);
+  const handoffs = buildQueryHandoffBlock(prepared.queries);
   const shell = injectAfterEntry(
     openDocument,
-    scripts.runtimeScripts,
+    scripts.runtimeScripts + handoffs,
     openDocument.length,
     prepared.assets.entryModule !== undefined
   );
@@ -211,10 +219,28 @@ export async function prerenderPprDocument(
       path: url.pathname + url.search,
       postponed: output.postponed,
       prefix,
+      queries: JSON.stringify(toCrossJSON(prepared.queries.sentReads())),
       version: 1,
     },
     tags: [...(route.tags ?? []), ...queryTagsFromData(result.syncData)],
   };
+}
+
+/** An unreadable stored state only costs the browser its own GETs. */
+export function restoreStoredReads(store: QueryStore, stored: string): void {
+  try {
+    const reads: unknown = fromCrossJSON(JSON.parse(stored), {});
+    if (Array.isArray(reads)) {
+      store.restoreSent(
+        reads.filter(
+          (read): read is SentRead =>
+            typeof read === "object" && read !== null && typeof read.url === "string"
+        )
+      );
+    }
+  } catch {
+    // Restore nothing: the browser fetches these reads itself.
+  }
 }
 
 export async function resumePprDocument(
@@ -240,12 +266,16 @@ export async function resumePprDocument(
   if (prepared instanceof Response) {
     return prepared;
   }
+  if (artifact.state.queries !== undefined) {
+    restoreStoredReads(prepared.queries, artifact.state.queries);
+  }
   const nonce = artifact.html === "" ? useRequestCspNonce(ctx.request) : undefined;
   const tree = withDocumentState(
     prepared.element,
     prepared.assets,
     prepared.headData,
     undefined,
+    prepared.queries,
     nonce
   );
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
@@ -262,11 +292,11 @@ export async function resumePprDocument(
       });
       reader = stream.getReader();
       const body = holdDocumentEnd(writer);
-      for (;;) {
-        // biome-ignore lint/performance/noAwaitInLoops: stream chunks must remain ordered.
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
+      for await (const value of reactFlushes(reader)) {
+        // Between React flushes: after everything React wrote, before this flush.
+        const handoffs = buildQueryHandoffBlock(prepared.queries);
+        if (handoffs !== "") {
+          await body.insert(encoder.encode(handoffs));
         }
         await body.write(value);
       }

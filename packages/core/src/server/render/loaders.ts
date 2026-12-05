@@ -507,7 +507,9 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
 const NO_KEEP: ReadonlySet<string> = new Set();
 
 export function runLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, true, false, NO_KEEP));
+  return captureQueryReads(ctx, ctx.request.headers, () =>
+    runLoadersInternal(route, ctx, true, false, NO_KEEP)
+  );
 }
 
 /**
@@ -519,13 +521,15 @@ export function runNavigationLoaders(
   ctx: Context,
   keep: ReadonlySet<string>
 ): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () =>
+  return captureQueryReads(ctx, ctx.request.headers, () =>
     runLoadersInternal(route, ctx, true, hasMixedLoaderModes(route), keep)
   );
 }
 
 export function runPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, false, false, NO_KEEP));
+  return captureQueryReads(ctx, undefined, () =>
+    runLoadersInternal(route, ctx, false, false, NO_KEEP)
+  );
 }
 
 export function hasSsrLoaderAncestor(route: ResolvedRoute): boolean {
@@ -545,7 +549,9 @@ export function hasMixedLoaderModes(route: ResolvedRoute): boolean {
 }
 
 export function runMixedLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, true, true, NO_KEEP));
+  return captureQueryReads(ctx, ctx.request.headers, () =>
+    runLoadersInternal(route, ctx, true, true, NO_KEEP)
+  );
 }
 
 export function runRouteLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
@@ -553,5 +559,7 @@ export function runRouteLoaders(route: ResolvedRoute, ctx: Context): Promise<Loa
 }
 
 export function runSegmentPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, () => runLoadersInternal(route, ctx, false, true, NO_KEEP));
+  return captureQueryReads(ctx, undefined, () =>
+    runLoadersInternal(route, ctx, false, true, NO_KEEP)
+  );
 }

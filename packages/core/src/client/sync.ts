@@ -117,7 +117,10 @@ const edenClients = new WeakMap<Treaty.Config, Map<string | object, object>>();
 function clientStore(config: Treaty.Config): QueryStore {
   let store = clientStores.get(config);
   if (!store) {
-    store = new QueryStore(typeof window === "undefined" ? undefined : window.location.origin);
+    store = new QueryStore(
+      typeof window === "undefined" ? undefined : window.location.origin,
+      undefined
+    );
     clientStores.set(config, store);
   }
   return store;
@@ -308,11 +311,13 @@ export const furinSync: TreatyPlugin<SyncPluginType> = {
           `[furin] "live" is reserved by furinSync for \`.get.live()\`: ${context.path}/live cannot be called as a route segment.`
         );
       }
+      const path = `/${context.paths.slice(0, -1).map(encodeURIComponent).join("/")}`;
       const reference: ReadReference = {
         application: context.elysia,
         client: clientStore(context.config),
         load: edenGet(context),
-        url: `${context.domain}/${context.paths.slice(0, -1).map(encodeURIComponent).join("/")}`,
+        path,
+        url: `${context.domain}${path}`,
       };
       // Like the promise `.get()` returns: one read, started when first awaited.
       let read: Promise<ReadResult> | undefined;

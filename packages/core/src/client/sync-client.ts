@@ -217,7 +217,7 @@ export function createSyncClientRuntime(
   options: Pick<SyncClientOptions, "headers" | "fetch">,
   transport: SyncTransport
 ): SyncClient {
-  const queries = new QueryStore(undefined);
+  const queries = new QueryStore(undefined, undefined);
   const listeners = new Set<(state: SyncConnectionState) => void>();
   const subscriptions = new Map<() => void, string>();
   let state: SyncConnectionState = { status: "idle", error: null };
