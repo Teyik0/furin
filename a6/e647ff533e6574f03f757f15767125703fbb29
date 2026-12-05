@@ -1,0 +1,22 @@
+packages/core/tests/client/sync/sync-catch-up.test.ts
+  s_537b60077bf132::t_3ec1436ca3b1b5 243-264,266-273,275-277,279-283
+  s_537b60077bf132::t_1a981851b9162d 265,274,278
+packages/core/src/client/sync-catch-up.ts
+  s_537b60077bf132::t_1a981851b9162d 121,127-130,135-136,159,172-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6e647ff533e6574f03f757f15767125703fbb29",
+  "prompts": {},
+  "sessions": {
+    "s_537b60077bf132": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362122b4-b0c9-49ac-90c6-2c00827a7983",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
