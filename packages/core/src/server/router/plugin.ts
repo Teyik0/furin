@@ -30,7 +30,7 @@ import {
   createDeferredRouteFrameStream,
   serializeLoaderDataNdjson,
 } from "../render/route-frame-transport.ts";
-import { resolveRouteHead } from "../render/route-head.ts";
+import { resolveRouteHead, warnHeadFailure } from "../render/route-head.ts";
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
@@ -515,6 +515,14 @@ function withResolvedHead(
   syncData: RuntimeData,
   loadedSegments: number
 ): RuntimeData {
-  const { head } = resolveRouteHead(route.routeChain, route.page, syncData, loadedSegments);
+  const { failure, head } = resolveRouteHead(
+    route.routeChain,
+    route.page,
+    syncData,
+    loadedSegments
+  );
+  if (failure !== undefined) {
+    warnHeadFailure(failure);
+  }
   return withNavigationHead(syncData, head);
 }

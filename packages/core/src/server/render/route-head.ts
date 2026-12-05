@@ -126,12 +126,13 @@ export function resolveRouteHead(
 }
 
 /**
- * A failure screen keeps the heads above a `head()` that threw: the throw is a
- * warning on the request log, which keeps the failure's own error.
+ * A failure screen and a navigation data response keep the heads above a
+ * `head()` that threw: the throw is a warning on the request log, which keeps
+ * the failure's own error.
  */
 export function warnHeadFailure(failure: { error: unknown }): void {
   const { error } = failure;
   getLogger().warn(
-    `[furin] head() threw on a failure screen: ${error instanceof Error ? error.message : String(error)}`
+    `[furin] head() threw: ${error instanceof Error ? error.message : String(error)}`
   );
 }

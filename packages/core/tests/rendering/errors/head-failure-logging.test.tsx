@@ -62,3 +62,23 @@ test.each([
   expect(response.status).toBe(404);
   expect(JSON.stringify(await event)).toContain("root head broke");
 });
+
+test("a throwing head() on a navigation data request is logged", async () => {
+  const page = defineRoute("/about")
+    .config({ mode: "ssr" })
+    .page(() => null);
+  const { app, instance } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/about", route: page }],
+    root,
+  });
+  const capture = captureEvlogEvents();
+  setFurinEvlogOptions(instance, { drain: capture.drain });
+  const event = capture.next();
+
+  const response = await app.handle(new Request("http://localhost/about?_furin=data"));
+  await response.text();
+
+  expect(response.status).toBe(200);
+  expect(JSON.stringify(await event)).toContain("root head broke");
+});
