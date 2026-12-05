@@ -1,0 +1,25 @@
+packages/core/tests/rendering/errors/not-found-boundary-warning.test.tsx
+  s_0c2519e102b880::t_be24589e8146b8 40-41
+  s_0c2519e102b880::t_8d76879a7d7fb3 1-39,42,46-98
+  s_0c2519e102b880::t_bd2ff1045fae6a 43-45
+packages/core/src/server/render/loaders.ts
+  s_0c2519e102b880::t_8ba3da98a102d2 7,12,250,256-284
+apps/docs/src/content/docs/error-handling.mdx
+  s_0c2519e102b880::t_bd2ff1045fae6a 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5bec9e1569ac3fef987a1ef981ab9b26bda37643",
+  "prompts": {},
+  "sessions": {
+    "s_0c2519e102b880": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8061af03-47a9-4819-a10f-f526623a1924",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
