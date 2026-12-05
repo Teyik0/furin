@@ -131,6 +131,52 @@ await furin({
 });
 ```
 
+## Tracing
+
+When `@opentelemetry/api` is installed, Furin records each loader, document render and ISR page-cache read as an OpenTelemetry span of the active tracer. Spans nest under the request span of [`@elysia/opentelemetry`](https://elysiajs.com/patterns/opentelemetry), so a slow page shows where its time went:
+
+```sh
+bun add @elysia/opentelemetry @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-proto
+```
+
+```ts
+import { opentelemetry } from "@elysia/opentelemetry";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-node";
+import { Elysia } from "elysia";
+import { furin } from "@teyik0/furin";
+
+new Elysia()
+  .use(
+    opentelemetry({
+      serviceName: "my-app",
+      spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())],
+    })
+  )
+  .use(await furin({ style: "tanstack" }))
+  .listen(3000);
+```
+
+```text
+GET /blog/:slug
+└─ Handle
+   └─ furin.render /blog/:slug        furin.mode=ssr
+      ├─ furin.loader layout:0
+      └─ furin.loader page
+```
+
+| Span | Recorded for | Attributes |
+|---|---|---|
+| `furin.render <route>` | An SSR document until its shell is sent; an ISR or SSG document rendered on a cache miss, a prerender or a regeneration | `furin.route`, `furin.mode` |
+| `furin.loader <loader>` | Each `loader` (`layout:<n>`, `page`) and `requestLoader` (`request:<n>`), including navigation data requests | `furin.route`, `furin.loader` |
+| `furin.page_cache.read <route>` | An ISR page-cache lookup | `furin.route`, `furin.mode`, `furin.cache` (`hit`, `stale` or `miss`) |
+| `furin.isr.revalidate <route>` | The background regeneration of a stale ISR page, in its own trace with a link to the request that served the stale page | `furin.route`, `furin.mode` |
+
+- `<route>` is the route pattern, never the requested URL, so span names stay low-cardinality.
+- An error thrown by a loader is recorded on its span (an exception event, `ERROR` status and `error.type`) and then handled as before. `redirect()` and `notFound()` are control flow and leave the span successful.
+- A loader span ends when the loader returns: the promises of a `defer()` result stream afterwards, outside the span.
+- Install `@opentelemetry/api` as a direct dependency (`^1.9.0`) so Furin resolves it next to your SDK. Without it, Furin records nothing and costs one check per span; with it but without a registered tracer provider, the spans are no-ops.
+
 ## Browser Logging
 
 Enable the browser HTTP drain in the build configuration for production bundles:

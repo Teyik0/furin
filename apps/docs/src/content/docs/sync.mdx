@@ -103,6 +103,34 @@ if (!inAotBuild()) {
 
 The application owns its database and service scope; Furin releases its event subscriptions without closing the borrowed database.
 
+### Check The Journal At Boot
+
+`assertReady()` on a built-in adapter resolves when the journal's storage is reachable, migrated and writable, and rejects with an error that names what is missing and how to fix it. Await it before `.listen()` to fail at boot instead of on the first mutation, without declaring Furin's tables in your schema:
+
+```ts
+// src/sync.ts
+import { inAotBuild } from "elysia";
+
+const adapter = drizzleSyncAdapter({ db, namespace: "my-app" });
+
+if (!inAotBuild()) {
+  await adapter.assertReady();
+}
+
+export const sync = {
+  adapter,
+  principal: ({ request }) => requireUser(request).id,
+} satisfies FurinSyncOptions;
+```
+
+| Adapter | Resolves when | The error names |
+|---|---|---|
+| PostgreSQL, Prisma, Drizzle PostgreSQL | the `furin_sync` tables and columns exist and the current role holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on each | each missing table, column or privilege, and `furin-sync-postgres-migrate` |
+| SQLite, Drizzle SQLite | the tables and columns exist and the database accepts writes | SQLite's reason, and `migrateSqliteSync(database)` |
+| Redis | the client can run the journal's scripts, read its stream and write its keys (a probe key, deleted in the same script) | Redis's reason, such as `READONLY` or `NOPERM` |
+
+The check writes no journal entry. On PostgreSQL, a connection failure rejects with the driver's own error.
+
 ## Declare Synced Mutations
 
 Install `furinSync(sync)` before the routes it owns:

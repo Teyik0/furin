@@ -26,6 +26,7 @@ import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance } from "../instance.ts";
 import { resolveDocumentRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { withSpan } from "../tracing.ts";
 import { injectSyncRuntimeScript, resolvePath, streamToString } from "./assemble.ts";
 import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { revalidateInBackground } from "./isr-revalidation.ts";
@@ -446,6 +447,7 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
   const canonical = canonicalCacheRequest(route, resolvedPath, ctx);
   const { cacheKey } = canonical;
   const pageCache = externalPrerender ? undefined : getPageCacheAdapter();
+  const spanAttributes = { "furin.mode": "isr", "furin.route": route.pattern };
   const pageCacheIdentity: PageCacheIdentity = {
     buildId: buildId ?? "",
     key: cacheKey,
@@ -456,9 +458,10 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
       ...new Set([...(route.tags ?? []), ...getAutoInvalidateRegistry().tagsForPath(cacheKey)]),
     ],
   };
+  const isFresh = (entry: ISRCacheEntry) => Date.now() - entry.generatedAt < revalidate * 1000;
   const serveHit = (entry: ISRCacheEntry): T => {
-    const isFresh = Date.now() - entry.generatedAt < revalidate * 1000;
-    if (!isFresh) {
+    const fresh = isFresh(entry);
+    if (!fresh) {
       revalidateInBackground(
         route,
         params,
@@ -470,7 +473,7 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
         searchRoutes
       );
     }
-    return responder.hit(entry, isFresh);
+    return responder.hit(entry, fresh);
   };
 
   const renderMiss = async (initialSharedAvailable: boolean): Promise<T> => {
@@ -497,25 +500,41 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
       externalPrerender || pageCache !== undefined
         ? undefined
         : captureISRCacheGeneration(cacheKey);
-    const outcome = await renderISRCacheMiss({
-      buildId,
-      cacheGeneration,
-      cacheKey,
-      ctx: canonical.ctx,
-      externalPrerender,
-      pageCache,
-      pageCacheIdentity,
-      pageCacheLease,
-      revalidate,
-      root,
-      route,
-      searchRoutes,
-      sharedAvailable,
-    });
+    const outcome = await withSpan(`furin.render ${route.pattern}`, spanAttributes, () =>
+      renderISRCacheMiss({
+        buildId,
+        cacheGeneration,
+        cacheKey,
+        ctx: canonical.ctx,
+        externalPrerender,
+        pageCache,
+        pageCacheIdentity,
+        pageCacheLease,
+        revalidate,
+        root,
+        route,
+        searchRoutes,
+        sharedAvailable,
+      })
+    );
     return responder.miss(outcome);
   };
   const lookupCache = () =>
-    lookupISRCache(pageCache, pageCacheIdentity, cacheKey, externalPrerender, revalidate);
+    withSpan(`furin.page_cache.read ${route.pattern}`, spanAttributes, async (annotate) => {
+      const lookup = await lookupISRCache(
+        pageCache,
+        pageCacheIdentity,
+        cacheKey,
+        externalPrerender,
+        revalidate
+      );
+      if (lookup.cached === undefined) {
+        annotate({ "furin.cache": "miss" });
+      } else {
+        annotate({ "furin.cache": isFresh(lookup.cached) ? "hit" : "stale" });
+      }
+      return lookup;
+    });
 
   const lookup = await lookupCache();
   if (lookup.cached !== undefined) {

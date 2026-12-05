@@ -104,19 +104,22 @@ export function runRequestLoaderFields(
     if (!loader) {
       throw new Error(`[furin] Missing requestLoader at route index ${index}.`);
     }
-    const invocation = Promise.resolve().then(() => loader(requestContext));
-    const result = observeLoader(() => invocation, `request:${index}`, ctx.path).then((value) => {
-      const data = value as RuntimeData;
-      for (const key of Object.keys(data)) {
-        assertRequestLoaderKey(key, ctx);
-        if (!declaredKeys[index]?.has(key)) {
-          throw new Error(
-            `[furin] requestLoader in ${route.pattern} returned undeclared field "${key}".`
-          );
+    // Invoked inside the loader span, so the request loader's own spans nest under it.
+    const invoke = () => Promise.resolve().then(() => loader(requestContext));
+    const result = observeLoader(invoke, `request:${index}`, ctx.path, route.pattern).then(
+      (value) => {
+        const data = value as RuntimeData;
+        for (const key of Object.keys(data)) {
+          assertRequestLoaderKey(key, ctx);
+          if (!declaredKeys[index]?.has(key)) {
+            throw new Error(
+              `[furin] requestLoader in ${route.pattern} returned undeclared field "${key}".`
+            );
+          }
         }
+        return data;
       }
-      return data;
-    });
+    );
     result.catch(() => {
       /* A declared field observes the rejection; empty loaders have no field to render. */
     });

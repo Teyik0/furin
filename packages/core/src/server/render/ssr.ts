@@ -6,6 +6,7 @@ import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
+import { withSpan } from "../tracing.ts";
 import { withDocumentState } from "./document.tsx";
 import {
   renderElementWithShellFallback,
@@ -20,12 +21,26 @@ import {
   writeDeferredSsrChunks,
 } from "./ssr-transport.ts";
 
-export async function renderSSR(
+export function renderSSR(
   route: ResolvedRoute,
   ctx: Context,
   root: RootLayout,
   precomputedLoaderResult: LoaderResult | undefined,
   searchRoutes?: SearchRouteMetadata[]
+): Promise<Response> {
+  return withSpan(
+    `furin.render ${route.pattern}`,
+    { "furin.mode": route.mode, "furin.route": route.pattern },
+    () => renderSSRDocument(route, ctx, root, precomputedLoaderResult, searchRoutes)
+  );
+}
+
+async function renderSSRDocument(
+  route: ResolvedRoute,
+  ctx: Context,
+  root: RootLayout,
+  precomputedLoaderResult: LoaderResult | undefined,
+  searchRoutes: SearchRouteMetadata[] | undefined
 ): Promise<Response> {
   const nonce = useRequestCspNonce(ctx.request);
   const prepared = await prepareRender(

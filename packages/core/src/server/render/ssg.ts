@@ -19,6 +19,7 @@ import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
 import { buildRouteMatcher, resolveDocumentMode } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { withSpan } from "../tracing.ts";
 import { resolvePath } from "./assemble.ts";
 import { renderForPath } from "./buffered-render.ts";
 import { hasStaticParams, renderStaticPaths } from "./static-params.ts";
@@ -33,16 +34,21 @@ export async function prerenderRoute(
   searchRoutes: SearchRouteMetadata[] | undefined,
   requestContext?: Context
 ): Promise<SsgCacheEntry | Response> {
-  const renderResult = await renderForPath(
-    route,
-    params,
-    root,
-    origin,
-    mode,
-    basePath,
-    searchRoutes,
-    undefined,
-    requestContext
+  const renderResult = await withSpan(
+    `furin.render ${route.pattern}`,
+    { "furin.mode": mode, "furin.route": route.pattern },
+    () =>
+      renderForPath(
+        route,
+        params,
+        root,
+        origin,
+        mode,
+        basePath,
+        searchRoutes,
+        undefined,
+        requestContext
+      )
   );
   if (renderResult instanceof Response) {
     return renderResult;
