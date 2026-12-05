@@ -24,8 +24,25 @@ export type RouteMatchFailure =
  * Segments after a failure are absent.
  */
 export type SerializedRouteMatch =
-  | { fields: { [field: string]: string }; status: "success" }
+  | { fields: { [field: string]: string }; keep?: LayoutKeep; status: "success" }
   | RouteMatchFailure;
+
+/**
+ * Request header of a client navigation: the keep tokens of the layouts whose
+ * data the client holds and still considers fresh, comma-separated.
+ */
+export const LAYOUT_KEEP_HEADER = "x-furin-keep";
+
+/**
+ * A layout with `staleTime` that loaded per request. `token` names the data it
+ * loaded (layout, its params, the query deps); `kept` marks a layout the server
+ * skipped because the client sent that token: its fields are not in the payload.
+ */
+export interface LayoutKeep {
+  kept?: true;
+  staleTime: number;
+  token: string;
+}
 
 export function serializedRouteMatches(data: RuntimeData): SerializedRouteMatch[] {
   return (data[ROUTE_MATCHES_KEY] as SerializedRouteMatch[] | undefined) ?? [];

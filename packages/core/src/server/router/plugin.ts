@@ -16,11 +16,11 @@ import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import { injectSyncRuntimeScript, resolvePath } from "../render/assemble.ts";
 import { type CachedRouteData, handleISR, handleISRData } from "../render/isr.ts";
+import { requestedLayoutKeeps } from "../render/layout-keep.ts";
 import {
   hasMixedLoaderModes,
   type LoaderResult,
-  runLoaders,
-  runMixedLoaders,
+  runNavigationLoaders,
   runPublicLoaders,
 } from "../render/loaders.ts";
 import { withNavigationHead } from "../render/navigation-head.ts";
@@ -98,11 +98,8 @@ async function runDataEndpointLoaders(
   ports: PagePorts
 ): Promise<LoaderResult> {
   const { root, route } = current;
-  if (hasMixedLoaderModes(route)) {
-    return runMixedLoaders(route, ctx);
-  }
-  if (resolveDocumentMode(route) === "ssr") {
-    return runLoaders(route, ctx);
+  if (hasMixedLoaderModes(route) || resolveDocumentMode(route) === "ssr") {
+    return runNavigationLoaders(route, ctx, requestedLayoutKeeps(ctx.request));
   }
 
   let result: LoaderResult;

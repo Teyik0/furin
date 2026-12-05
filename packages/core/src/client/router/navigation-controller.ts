@@ -7,6 +7,7 @@ import {
   getHistorySearch,
   saveScrollPosition,
 } from "./history.ts";
+import { keepableLayouts, type LayoutKeepRequest } from "./layout-keep.ts";
 import {
   normalizeHref,
   shouldAutoRefreshPath,
@@ -38,8 +39,12 @@ export interface NavigationControllerConfig {
   fetchPage: (request: {
     /** Match of the committed page, read when the fetch needs it. */
     currentMatch: () => LoadedClientRoute | null;
+    /** Cache generation the fetch starts at. */
+    generation: number;
     hmrRefresh: boolean;
     href: string;
+    /** Layouts of the committed page the server may keep. */
+    keep: LayoutKeepRequest | undefined;
     signal: AbortSignal | undefined;
   }) => Promise<PageResult>;
   maxCacheSize: number;
@@ -239,8 +244,10 @@ export class NavigationController {
       promise: this.#config
         .fetchPage({
           currentMatch: this.#currentMatch,
+          generation,
           hmrRefresh: false,
           href,
+          keep: keepableLayouts(this.#snapshot.state, generation, Date.now()),
           signal: this.#contextAbort.signal,
         })
         .then((result) => ({ generation, result, revision: undefined })),
@@ -667,12 +674,18 @@ export class NavigationController {
     });
   }
 
-  /** A cached page is reusable only when nothing it depends on changed since its fetch. */
+  /**
+   * A cached page is reusable only when nothing it depends on changed since its
+   * fetch, and the layout data it kept is still within `staleTime` with no
+   * invalidation since.
+   */
   #isReusable(href: string, page: FetchedPage): boolean {
     const { result } = page;
     return (
       result.kind === "page" &&
       result.reusable() &&
+      (result.state.keptUntil === undefined ||
+        (Date.now() < result.state.keptUntil && page.generation === this.#generation.current)) &&
       this.#optimistic.publishable(href, page.revision ?? this.#optimistic.revision(href)) &&
       this.#generation.isFresh(href, result.state, page.generation)
     );
@@ -702,8 +715,10 @@ export class NavigationController {
       const generation = this.#generation.current;
       const result = await this.#config.fetchPage({
         currentMatch: this.#currentMatch,
+        generation,
         hmrRefresh,
         href,
+        keep: keepableLayouts(this.#snapshot.state, generation, Date.now()),
         signal,
       });
       if (this.#optimistic.publishable(href, revision)) {

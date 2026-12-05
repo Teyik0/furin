@@ -205,6 +205,13 @@ export type DefineRouteConfig<Params = NoFields, Query = NoFields> = RenderingCo
    */
   loaderDeps?: (query: Query) => LoaderDependencies;
   remountDeps?: RemountDeps<Params, Query>;
+  /**
+   * SSR layouts and the root: how long (ms) a client navigation to another
+   * page under this layout, with the same params and query deps, keeps the
+   * layout data it already holds instead of running its loader again.
+   * Default `0`: the loader runs on every navigation.
+   */
+  staleTime?: number;
 };
 
 type ConfigFor<Params, Query> = DefineRouteConfig<Params, Query>;
@@ -226,6 +233,7 @@ interface ErasedStaticParamsContext {
 
 type RouteMetadata = RenderingConfig & {
   loaderDeps?: (query: never) => LoaderDependencies;
+  staleTime?: number;
   remountDeps?: (context: never) => readonly RemountDependency[];
   staticParams?: (context: ErasedStaticParamsContext) => Awaitable<readonly unknown[]>;
 };
@@ -591,6 +599,21 @@ function assertDynamicParams(metadata: RouteMetadata, kind: RouteKind): void {
   }
 }
 
+function assertLayoutStaleTime(options: RouteMetadata): void {
+  const { staleTime } = options;
+  if (staleTime === undefined) {
+    return;
+  }
+  if (!(Number.isFinite(staleTime) && staleTime >= 0)) {
+    throw new TypeError("[furin] staleTime must be a number of milliseconds, 0 or more.");
+  }
+  if (options.mode !== "ssr") {
+    throw new TypeError(
+      "[furin] staleTime keeps SSR layout data: SSG and ISR layouts already come from their cache."
+    );
+  }
+}
+
 function assertPageRequestLoaderMode(metadata: RouteMetadata, requestLoader: unknown): void {
   if (metadata.mode === "ssr" && requestLoader !== undefined) {
     throw new TypeError(
@@ -762,9 +785,16 @@ interface NoLoaderDepsOption {
   loaderDeps?: FurinTypeError<"loaderDeps belongs to page routes: declare it on the page config">;
 }
 
+/** `staleTime` keeps layout data: a page reloads on every navigation. */
+interface NoStaleTimeOption {
+  staleTime?: FurinTypeError<"staleTime belongs to layouts: a page reloads on every navigation">;
+}
+
 type KindConfigOption<Kind extends RouteKind> = [Kind] extends ["layout"]
   ? NoLoaderDepsOption
-  : unknown;
+  : [Kind] extends ["page"]
+    ? NoStaleTimeOption
+    : unknown;
 
 /** Keyed routes take their parent layout from the pages tree. */
 interface NoLayoutOption {
@@ -880,6 +910,7 @@ type RouteTerminal<State extends ChainState> = {
   };
   loaderDeps: RouteMetadata["loaderDeps"];
   remountDeps: RouteMetadata["remountDeps"];
+  staleTime: number | undefined;
   requestLoader: RequestLoader<State["params"], State["query"], State["requestData"]> | undefined;
   revalidate: number | undefined;
   staticParams: RouteMetadata["staticParams"];
@@ -964,6 +995,7 @@ function terminalFields(runtime: ChainRuntime) {
     revalidate: metadata.revalidate,
     loaderDeps: metadata.loaderDeps,
     remountDeps: metadata.remountDeps,
+    staleTime: metadata.staleTime,
     staticParams: metadata.staticParams,
     dynamicParams: metadata.dynamicParams,
     tags: metadata.tags,
@@ -1053,6 +1085,11 @@ class RouteChain<State extends ChainState> {
     const { metadata, paramsSchema, querySchema, requestLoader } = this.runtime;
     assertPageRequestLoaderMode(metadata, requestLoader);
     assertDynamicParams(metadata, "page");
+    if (metadata.staleTime !== undefined) {
+      throw new TypeError(
+        "[furin] staleTime belongs to layouts: a page reloads on every navigation."
+      );
+    }
     const terminal = {
       ...terminalFields(this.runtime),
       component,
@@ -1084,6 +1121,7 @@ interface ConfigOptions {
 
 function configure(options: RouteMetadata & ConfigOptions): unknown {
   assertStaticParamsOutsideConfig(options);
+  assertLayoutStaleTime(options);
   return new RouteChain({
     errorComponent: undefined,
     head: undefined,

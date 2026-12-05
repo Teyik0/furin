@@ -90,6 +90,24 @@ export function deferredQuerySeeds(promise: Promise<unknown>): QuerySeed[] | und
   return deferredQueries.get(promise);
 }
 
+/** Runs `run`, calling `onRead` for each Sync query it reads; the enclosing capture still sees them. */
+export function observeQueryReads<Result>(run: () => Result, onRead: () => void): Result {
+  const context = contexts.getStore();
+  if (!context) {
+    return run();
+  }
+  return contexts.run(
+    {
+      ...context,
+      onRead: () => {
+        onRead();
+        context.onRead();
+      },
+    },
+    run
+  );
+}
+
 export function captureQueryReads<Result extends LoaderResult>(
   ctx: Context,
   run: () => Promise<Result>,

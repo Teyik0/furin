@@ -291,3 +291,49 @@ test("a prefetched redirect does not take a cache slot from a reusable page", as
   await controller.navigate("/a");
   expect(fetched).toEqual(["/a", "/old", "/b"]);
 });
+
+test("Sync and context invalidations and HMR refreshes never keep a layout", async () => {
+  const kept: (string[] | undefined)[] = [];
+  const fresh = { generation: 0, loadedAt: Date.now(), staleTime: 60_000 };
+  const controller = new NavigationController({
+    config: {
+      basePath: "",
+      defaultStaleTime: 30_000,
+      fetchPage: ({ generation, href, keep }) => {
+        kept.push(keep?.tokens);
+        return Promise.resolve({
+          kind: "page",
+          reusable: () => true,
+          state: {
+            data: { href },
+            layoutStamps: { layout: { ...fresh, generation } },
+            match: null,
+          },
+        });
+      },
+      maxCacheSize: 50,
+      resolvePending: () => Promise.resolve(undefined),
+    },
+    initial: {
+      href: "/",
+      isNavigating: false,
+      resetVersion: 0,
+      state: { data: {}, layoutStamps: { layout: fresh }, match: null },
+    },
+    optimistic: createOptimisticRuntime({
+      basePath: "",
+      onResponse: () => undefined,
+      snapshot: () => ({ href: "/", loaded: true, pattern: "/" }),
+    }),
+  });
+
+  await controller.navigate("/a");
+  controller.invalidateQueries(() => false);
+  await controller.navigate("/b");
+  await controller.navigate("/c");
+  controller.invalidateContext();
+  await controller.navigate("/d");
+  await controller.refresh({ hmrRefresh: true });
+
+  expect(kept).toEqual([["layout"], undefined, ["layout"], undefined, undefined]);
+});
