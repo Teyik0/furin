@@ -5,6 +5,7 @@ import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
 import { toPosixPath } from "../shared/utils/index.ts";
+import { withSharedRouteManifest } from "./route-manifest.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
 import {
   buildRouteTree,
@@ -128,34 +129,37 @@ async function refreshRouteTopologyOnce(state: DevRouteTopologyWatcherState): Pr
   pendingChangedSources.clear();
   try {
     state.dirty = false;
-    const source = routeTopologySource(state.instance);
-    if (source === state.source) {
-      const signature = routeFilesSignature(state.instance);
-      if (signature !== state.routeFilesSignature) {
-        changedSources = [
-          ...new Set([
-            ...changedSources,
-            ...changedSignaturePaths(state.routeFilesSignature, signature),
-          ]),
-        ];
-        await state.onRouteFilesTouched?.(changedSources);
-        // The signature read before the callback: a save that lands while it
-        // runs must trigger another refresh.
-        state.routeFilesSignature = signature;
+    // The watcher's reads and the save's callbacks share one scan of the pages tree.
+    await withSharedRouteManifest(state.instance, async () => {
+      const source = routeTopologySource(state.instance);
+      if (source === state.source) {
+        const signature = routeFilesSignature(state.instance);
+        if (signature !== state.routeFilesSignature) {
+          changedSources = [
+            ...new Set([
+              ...changedSources,
+              ...changedSignaturePaths(state.routeFilesSignature, signature),
+            ]),
+          ];
+          await state.onRouteFilesTouched?.(changedSources);
+          // The signature read before the callback: a save that lands while it
+          // runs must trigger another refresh.
+          state.routeFilesSignature = signature;
+          if (!state.closed) {
+            replaceSourceWatchers(state);
+            // A save that landed before the new watchers existed left no fs event.
+            state.pending ||= routeFilesSignature(state.instance) !== signature;
+          }
+        }
+      } else {
+        await state.onTopologyChange(changedSources);
+        state.source = routeTopologySource(state.instance);
+        state.routeFilesSignature = routeFilesSignature(state.instance);
         if (!state.closed) {
           replaceSourceWatchers(state);
-          // A save that landed before the new watchers existed left no fs event.
-          state.pending ||= routeFilesSignature(state.instance) !== signature;
         }
       }
-    } else {
-      await state.onTopologyChange(changedSources);
-      state.source = routeTopologySource(state.instance);
-      state.routeFilesSignature = routeFilesSignature(state.instance);
-      if (!state.closed) {
-        replaceSourceWatchers(state);
-      }
-    }
+    });
   } catch (error) {
     console.error("[furin] Failed to refresh route topology", error);
     state.dirty = true;

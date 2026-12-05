@@ -490,12 +490,39 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
   return { rootPath: scan.rootPath, routes };
 }
 
+const sharedManifests = new Map<string, RouteManifest>();
+
+function manifestKey(directory: string, prefix: string, style: RouteStyle): string {
+  return `${style}\0${prefix}\0${directory}`;
+}
+
+/**
+ * Dev: one scan serves a whole save. While `run` is pending, every scan of
+ * `instance` returns the manifest scanned when the save was picked up.
+ */
+export async function withSharedRouteManifest(
+  instance: RouteInstanceSpec,
+  run: () => Promise<void>
+): Promise<void> {
+  const key = manifestKey(toPosixPath(instance.pagesDir), instance.prefix, instance.style);
+  sharedManifests.set(key, scanRouteManifest(instance));
+  try {
+    await run();
+  } finally {
+    sharedManifests.delete(key);
+  }
+}
+
 /**
  * The single filesystem walk behind every route consumer (route tree,
  * discovery, typegen, route-config checks, dev topology).
  */
 export function scanRouteManifest({ pagesDir, prefix, style }: RouteInstanceSpec): RouteManifest {
   const directory = toPosixPath(pagesDir);
+  const shared = sharedManifests.get(manifestKey(directory, prefix, style));
+  if (shared) {
+    return shared;
+  }
   return buildManifest(
     style === "nextjs" ? scanNext(directory) : scanTanstack(directory),
     directory,
