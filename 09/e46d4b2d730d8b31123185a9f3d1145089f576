@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_8847ab09be226b::t_535d31326b7925 28-29
+doctor.config.ts
+  s_8847ab09be226b::t_535d31326b7925 15,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09e46d4b2d730d8b31123185a9f3d1145089f576",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
