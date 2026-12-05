@@ -1,0 +1,21 @@
+apps/docs/src/content/docs/sync.mdx
+  s_537b60077bf132::t_1c0c2fca29e438 836
+packages/core/src/server/sync/principal-journal.ts
+  s_537b60077bf132::t_1c0c2fca29e438 60-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "10936cf6173ddbb4a010ddcc836500cd5d28c8b0",
+  "prompts": {},
+  "sessions": {
+    "s_537b60077bf132": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362122b4-b0c9-49ac-90c6-2c00827a7983",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
