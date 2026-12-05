@@ -50,6 +50,7 @@ describe("generateHydrateEntry", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "", false);
     expect(code).toContain('import { devHydration, hydrateApp } from "@teyik0/furin/client";');
     expect(code).toContain("dev: import.meta.hot ? devHydration : undefined");
+    expect(code).toContain('import { hydrateRoot } from "react-dom/client";');
     expect(code).not.toContain("/packages/core/src/client/");
   });
 

@@ -1,5 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import { hydrateRoot, type Root } from "react-dom/client";
+import type { hydrateRoot, Root } from "react-dom/client";
 import { fromCrossJSON, type SerovalNode } from "seroval";
 import { parseDeferredNdjson } from "../shared/deferred-ndjson.ts";
 import { findRouteFailure } from "../shared/route-matches.ts";
@@ -91,7 +91,11 @@ export const devHydration = {
     console.error("[furin] Hydration failed:", error);
   },
   /** Mounts the app, preserving the React root across HMR re-evaluations. */
-  async mount(app: ReactElement, registry: HotComponentRegistry): Promise<Root> {
+  async mount(
+    app: ReactElement,
+    registry: HotComponentRegistry,
+    hydrate: typeof hydrateRoot
+  ): Promise<Root> {
     const hmrWindow = furinWindow();
     const existingRoot = hmrWindow.__FURIN_ROOT__;
     hmrWindow.__FURIN_HMR_UPDATE__ = async (sourcePath, component, dataChanged) => {
@@ -124,7 +128,7 @@ export const devHydration = {
       return existingRoot;
     }
     // First load — the root layout owns the server-rendered document.
-    hmrWindow.__FURIN_ROOT__ = hydrateRoot(document, app);
+    hmrWindow.__FURIN_ROOT__ = hydrate(document, app);
     return hmrWindow.__FURIN_ROOT__;
   },
   /** A route the dev manifest no longer has: the page stays static, loudly. */
@@ -141,6 +145,12 @@ export interface HydrateAppOptions {
   /** Sub-path prefix for static deployments (e.g. "/furin"), or "". */
   basePath: string;
   dev: DevHydration | undefined;
+  /**
+   * `hydrateRoot` from `react-dom/client`, imported by the generated entry:
+   * this module is reachable from `@teyik0/furin/client`, which must stay
+   * importable before a DOM exists (react-dom/client reads it on import).
+   */
+  hydrateRoot: typeof hydrateRoot;
   /** evlog's `log` when client logging is on. */
   log: HydrationLog | undefined;
   rootKey: string;
@@ -348,7 +358,9 @@ export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined
     }
     app = createElement(DocumentProvider, { value: documentState }, app);
 
-    const reactRoot = dev ? await dev.mount(app, registry) : hydrateRoot(document, app);
+    const reactRoot = dev
+      ? await dev.mount(app, registry, options.hydrateRoot)
+      : options.hydrateRoot(document, app);
     log?.info({ action: "hydrate_complete", pathname });
     return reactRoot;
   };

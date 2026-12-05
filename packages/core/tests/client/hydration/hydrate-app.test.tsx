@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { act, createElement, type ReactNode, useState } from "react";
-import type { Root } from "react-dom/client";
+import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { toCrossJSON } from "seroval";
 import { type DocumentState, useDocumentState } from "../../../src/client/document.tsx";
@@ -71,6 +71,7 @@ function options(overrides: Partial<HydrateAppOptions>): HydrateAppOptions {
     activeHotKeys: [],
     basePath: "",
     dev: undefined,
+    hydrateRoot,
     log: undefined,
     rootKey: "root:/app/root.tsx",
     rootRoute: { __type: "FURIN_ROUTE", component: Layout } as RuntimeRoute & {

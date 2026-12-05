@@ -183,7 +183,8 @@ initLogger({ drain: createHttpLogDrain({ drain: { endpoint: ${JSON.stringify(`${
 
   // `import.meta.hot` belongs to the module it appears in, so the HMR wiring
   // stays here; everything else lives in the type-checked hydration runtime.
-  return `import { devHydration, hydrateApp } from "@teyik0/furin/client";
+  return `import { hydrateRoot } from "react-dom/client";
+import { devHydration, hydrateApp } from "@teyik0/furin/client";
 import { route as __furin_root_route } from ${JSON.stringify(resolvedRootLayout)};
 ${loggingSetup}
 if (import.meta.hot) {
@@ -213,6 +214,7 @@ hydrateApp({
   activeHotKeys: ${JSON.stringify([...activeHotComponentKeys])},
   basePath: ${JSON.stringify(basePath)},
   dev: import.meta.hot ? devHydration : undefined,
+  hydrateRoot,
   log: ${clientLogging ? "log" : "undefined"},
   rootKey: ${JSON.stringify(rootComponentKey)},
   rootRoute: __furin_root_route,

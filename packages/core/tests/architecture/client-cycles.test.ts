@@ -19,17 +19,23 @@ function resolveSpecifier(fromFile: string, specifier: string): string | undefin
   );
 }
 
+function runtimeImports(file: string): string[] {
+  const transpiler = new Bun.Transpiler({ loader: file.endsWith(".tsx") ? "tsx" : "ts" });
+  return transpiler.scanImports(readFileSync(file, "utf8")).map((entry) => entry.path);
+}
+
+function runtimeEdges(file: string): string[] {
+  return runtimeImports(file)
+    .filter((specifier) => specifier.startsWith("."))
+    .map((specifier) => resolveSpecifier(file, specifier))
+    .filter((target): target is string => target !== undefined);
+}
+
 function runtimeGraph(): Map<string, string[]> {
   const graph = new Map<string, string[]>();
   for (const rel of new Glob("{client,shared}/**/*.{ts,tsx}").scanSync({ cwd: SRC })) {
     const file = resolve(SRC, rel);
-    const transpiler = new Bun.Transpiler({ loader: file.endsWith(".tsx") ? "tsx" : "ts" });
-    const edges = transpiler
-      .scanImports(readFileSync(file, "utf8"))
-      .filter((entry) => entry.path.startsWith("."))
-      .map((entry) => resolveSpecifier(file, entry.path))
-      .filter((target): target is string => target !== undefined);
-    graph.set(file, edges);
+    graph.set(file, runtimeEdges(file));
   }
   return graph;
 }
@@ -66,4 +72,23 @@ function findCycle(graph: Map<string, string[]>): string[] | undefined {
 test("client and shared modules have no runtime import cycle", () => {
   const cycle = findCycle(runtimeGraph())?.map((file) => relative(SRC, file));
   expect(cycle).toBeUndefined();
+});
+
+// react-dom/client reads the DOM once, when it is first imported: an app test
+// that imports a hook before installing its DOM would get a broken React.
+test("@teyik0/furin/client does not load react-dom/client", () => {
+  const seen = new Set<string>();
+  const pending = [resolve(SRC, "client.ts")];
+  const importers: string[] = [];
+  for (let file = pending.pop(); file; file = pending.pop()) {
+    if (seen.has(file)) {
+      continue;
+    }
+    seen.add(file);
+    if (runtimeImports(file).includes("react-dom/client")) {
+      importers.push(relative(SRC, file));
+    }
+    pending.push(...runtimeEdges(file));
+  }
+  expect(importers).toEqual([]);
 });
