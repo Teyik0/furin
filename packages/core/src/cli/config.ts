@@ -9,6 +9,7 @@ import {
   type FurinConfig,
   type FurinPlugin,
   type FurinTarget,
+  PLUGIN_PHASES,
 } from "../config.ts";
 
 const compiledConfigSchema = Validator.create(configSchema);
@@ -102,6 +103,25 @@ function isBunPlugin(value: unknown): value is Bun.BunPlugin {
   );
 }
 
+/** Returns a message for the first plugin that is not a Bun plugin or names an unknown phase. */
+function findInvalidPlugin(plugins: readonly unknown[]): string | undefined {
+  for (const [index, plugin] of plugins.entries()) {
+    if (!isBunPlugin(plugin)) {
+      return `plugins[${index}] must be a Bun plugin object: { name: string, setup(build) {} }`;
+    }
+    const { phases }: FurinPlugin = plugin;
+    if (
+      phases !== undefined &&
+      !(
+        Array.isArray(phases) &&
+        phases.every((phase) => (PLUGIN_PHASES as readonly unknown[]).includes(phase))
+      )
+    ) {
+      return `plugins[${index}].phases must only contain ${PLUGIN_PHASES.join(", ")}`;
+    }
+  }
+}
+
 function isFurinTarget(value: unknown): value is FurinTarget {
   if (typeof value === "string") {
     return (BUILD_TARGETS as readonly string[]).includes(value);
@@ -173,11 +193,9 @@ export async function loadCliConfig(
     throw new Error(`[furin] Invalid config at ${configPath}: ${unknownKey}`);
   }
 
-  const invalidPluginIndex = (plugins ?? []).findIndex((plugin: unknown) => !isBunPlugin(plugin));
-  if (invalidPluginIndex !== -1) {
-    throw new Error(
-      `[furin] Invalid config at ${configPath}: plugins[${invalidPluginIndex}] must be a Bun plugin object: { name: string, setup(build) {} }`
-    );
+  const invalidPlugin = findInvalidPlugin(plugins ?? []);
+  if (invalidPlugin !== undefined) {
+    throw new Error(`[furin] Invalid config at ${configPath}: ${invalidPlugin}`);
   }
 
   if (targets !== undefined && !Array.isArray(targets)) {

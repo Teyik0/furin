@@ -110,12 +110,14 @@ export const configSchema = t.Object({
   // plugins and targets omitted: TypeBox can't validate functions
 });
 
+export const PLUGIN_PHASES = ["client", "rsc", "runtime", "server"] as const;
+
 /**
  * Where Furin applies a plugin: `runtime` (`Bun.plugin()` for server route
  * imports in development and route discovery), `client` (browser bundle),
  * `server` (server bundle) and `rsc` (React Server Components graph).
  */
-export type PluginPhase = "client" | "rsc" | "runtime" | "server";
+export type PluginPhase = (typeof PLUGIN_PHASES)[number];
 
 export type FurinPlugin = BunPlugin & {
   /** Every phase but `runtime`. Ignored when `phases` is set. */
