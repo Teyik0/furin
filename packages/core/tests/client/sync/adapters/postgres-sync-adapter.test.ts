@@ -143,6 +143,25 @@ test("prunes the journal once every 100 appends instead of on each commit", asyn
   expect(prunes).toBe(2);
 });
 
+test("assertReady() names the journal tables a database is missing and the migration that adds them", async () => {
+  const sql = (() =>
+    Promise.resolve([
+      { missing: "furin_sync.changes" },
+      { missing: "furin_sync.changes.principal_hash" },
+    ])) as unknown as SQL;
+  const adapter = postgresSyncAdapter({ namespace: "readiness", sql });
+
+  await expect(adapter.assertReady()).rejects.toThrow(
+    "[furin-sync-postgres] The Sync journal is not ready. Missing, or not readable and writable by the current role: furin_sync.changes, furin_sync.changes.principal_hash. Run `FURIN_SYNC_POSTGRES_URL=<url> bunx --package @teyik0/furin furin-sync-postgres-migrate` (or apply @teyik0/furin/sync/postgres/migration.sql) and grant SELECT, INSERT, UPDATE and DELETE on the furin_sync tables."
+  );
+});
+
+test("assertReady() resolves when every journal table is readable and writable", async () => {
+  const sql = (() => Promise.resolve([])) as unknown as SQL;
+
+  expect(await postgresSyncAdapter({ namespace: "readiness", sql }).assertReady()).toBeUndefined();
+});
+
 describeWithPostgres("PostgresSyncAdapter", () => {
   const sql = new SQL(databaseUrl as string);
   const namespace = "postgres-conformance";
@@ -166,6 +185,32 @@ describeWithPostgres("PostgresSyncAdapter", () => {
   });
 
   testSyncAdapterConformance(() => adapter);
+
+  test("assertReady() resolves on a migrated database", async () => {
+    expect(await adapter.assertReady()).toBeUndefined();
+  });
+
+  test("assertReady() rejects a role that can only read part of the journal", async () => {
+    const role = `furin_readiness_${crypto.randomUUID().replaceAll("-", "")}`;
+    await sql.unsafe(`CREATE ROLE ${role}`);
+    await sql.unsafe(`GRANT USAGE ON SCHEMA furin_sync TO ${role}`);
+    await sql.unsafe(`GRANT SELECT ON furin_sync.streams TO ${role}`);
+    await sql.unsafe(`GRANT SELECT, INSERT, UPDATE, DELETE ON furin_sync.changes TO ${role}`);
+    const connection = await sql.reserve();
+    try {
+      await connection.unsafe(`SET ROLE ${role}`);
+      const restricted = postgresSyncAdapter({ namespace, sql: connection as unknown as SQL });
+
+      await expect(restricted.assertReady()).rejects.toThrow(
+        "Missing, or not readable and writable by the current role: furin_sync.mutations, furin_sync.streams."
+      );
+    } finally {
+      await connection.unsafe("RESET ROLE");
+      connection.release();
+      await sql.unsafe(`DROP OWNED BY ${role}`);
+      await sql.unsafe(`DROP ROLE ${role}`);
+    }
+  });
 
   test("rejects succeeded mutations without replay data", async () => {
     try {

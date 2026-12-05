@@ -99,6 +99,23 @@ export class SqliteSyncAdapter implements SyncAdapter {
         : "host-local";
   }
 
+  /** Resolves when the journal tables exist and the database accepts writes to them. */
+  async assertReady(): Promise<void> {
+    try {
+      // `WHERE 0` writes nothing, yet SQLite checks each table, column and write access.
+      this.database.run(`
+        UPDATE furin_sync_mutations SET state = state WHERE 0;
+        UPDATE furin_sync_streams SET current_cursor = current_cursor WHERE 0;
+        UPDATE furin_sync_changes SET principal_hash = principal_hash WHERE 0;
+      `);
+    } catch (error) {
+      throw new Error(
+        `[furin-sync-sqlite] The Sync journal is not ready (${error instanceof Error ? error.message : String(error)}). Call migrateSqliteSync(database) from @teyik0/furin/sync/sqlite before serving requests, on a database opened read-write.`,
+        { cause: error }
+      );
+    }
+  }
+
   async beginMutation(input: BeginMutationInput): Promise<BeginMutationResult> {
     return this.beginMutationSync(input);
   }

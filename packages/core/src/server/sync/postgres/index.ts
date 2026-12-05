@@ -98,6 +98,32 @@ export class PostgresSyncAdapter implements SyncAdapter {
     registerPrincipalJournal(this);
   }
 
+  /** Resolves when the journal tables exist and the current role can read and write them. */
+  async assertReady(): Promise<void> {
+    const rows = await this.sql<{ missing: string }[]>`
+      SELECT relation AS missing
+      FROM unnest(ARRAY['furin_sync.mutations', 'furin_sync.streams', 'furin_sync.changes']) AS required(relation)
+      CROSS JOIN unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS needed(privilege)
+      GROUP BY relation
+      -- A comma-separated privilege list passes when any one is held: check each.
+      HAVING bool_and(has_table_privilege(to_regclass(relation), privilege)) IS NOT TRUE
+      UNION ALL
+      SELECT 'furin_sync.changes.principal_hash'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM pg_attribute
+        WHERE attrelid = to_regclass('furin_sync.changes')
+          AND attname = 'principal_hash'
+          AND NOT attisdropped
+      )
+      ORDER BY missing
+    `;
+    if (rows.length > 0) {
+      throw new Error(
+        `[furin-sync-postgres] The Sync journal is not ready. Missing, or not readable and writable by the current role: ${rows.map((row) => row.missing).join(", ")}. Run \`FURIN_SYNC_POSTGRES_URL=<url> bunx --package @teyik0/furin furin-sync-postgres-migrate\` (or apply @teyik0/furin/sync/postgres/migration.sql) and grant SELECT, INSERT, UPDATE and DELETE on the furin_sync tables.`
+      );
+    }
+  }
+
   beginMutation(input: BeginMutationInput): Promise<BeginMutationResult> {
     return this.sql.begin(async (tx) => {
       const key = mutationDigest(input);

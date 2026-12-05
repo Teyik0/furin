@@ -26,6 +26,7 @@ import { journalChange, principalHash, registerPrincipalJournal } from "../princ
 import {
   ABORT_MUTATION_SCRIPT,
   APPEND_INVALIDATIONS_SCRIPT,
+  ASSERT_READY_SCRIPT,
   BEGIN_MUTATION_SCRIPT,
   COMPLETE_MUTATION_SCRIPT,
   RENEW_MUTATION_SCRIPT,
@@ -154,6 +155,23 @@ export class RedisSyncAdapter implements SyncAdapter {
     this.client = options.client;
     this.prefix = `furin:sync:{${encodeURIComponent(options.namespace)}}`;
     registerPrincipalJournal(this);
+  }
+
+  /** Resolves when the client can run the journal's scripts, read its stream and write its keys. */
+  async assertReady(): Promise<void> {
+    try {
+      await runRedisScript(
+        this.client,
+        ASSERT_READY_SCRIPT,
+        [this.streamKey, `${this.prefix}:ready`],
+        []
+      );
+    } catch (error) {
+      throw new Error(
+        `[furin-sync-redis] The Sync journal ${this.prefix} is not ready (${error instanceof Error ? error.message : String(error)}). Connect the client to a writable primary whose ACL allows EVAL, EVALSHA and writes to the furin:sync:* keys.`,
+        { cause: error }
+      );
+    }
   }
 
   async beginMutation(input: BeginMutationInput): Promise<BeginMutationResult> {
