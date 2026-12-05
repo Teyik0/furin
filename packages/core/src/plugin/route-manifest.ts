@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
 import { expandOptionalSegments } from "../shared/route-specificity.ts";
@@ -496,15 +497,34 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
   return { rootPath: scan.rootPath, routes };
 }
 
+const scanScope = new AsyncLocalStorage<Map<string, RouteManifest>>();
+
+/**
+ * Runs `work` with one shared walk per pages directory: every reader inside
+ * it gets the manifest of the first scan. For work that leaves the route file
+ * set unchanged, such as the readers of one development save.
+ */
+export function withRouteManifestScan<T>(work: () => Promise<T>): Promise<T> {
+  return scanScope.run(new Map(), work);
+}
+
 /**
  * The single filesystem walk behind every route consumer (route tree,
  * discovery, typegen, route-config checks, dev topology).
  */
 export function scanRouteManifest({ pagesDir, prefix, style }: RouteInstanceSpec): RouteManifest {
   const directory = toPosixPath(pagesDir);
-  return buildManifest(
+  const scans = scanScope.getStore();
+  const key = JSON.stringify([directory, prefix, style]);
+  const scanned = scans?.get(key);
+  if (scanned) {
+    return scanned;
+  }
+  const manifest = buildManifest(
     style === "nextjs" ? scanNext(directory) : scanTanstack(directory),
     directory,
     prefix
   );
+  scans?.set(key, manifest);
+  return manifest;
 }

@@ -2,7 +2,11 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
-import type { RouteInstanceSpec, RouteStyle } from "../../plugin/route-manifest.ts";
+import {
+  type RouteInstanceSpec,
+  type RouteStyle,
+  withRouteManifestScan,
+} from "../../plugin/route-manifest.ts";
 import { prefixSlug } from "../../shared/prefix.ts";
 import { toPosixPath } from "../../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
@@ -401,11 +405,12 @@ export async function createDevRuntime(
           routeTopologyWatcher = registerDevRouteTopologyWatcher({
             instance: routeInstance,
             owner: { app: owner.server ?? owner, prefix },
-            onRouteFilesTouched: async (sourcePaths) => {
-              scaffoldEmptyRoutes(routeInstance);
-              await refreshDevelopmentRoutes(sourcePaths);
-              reportRouteConfig();
-            },
+            onRouteFilesTouched: (sourcePaths) =>
+              withRouteManifestScan(async () => {
+                scaffoldEmptyRoutes(routeInstance);
+                await refreshDevelopmentRoutes(sourcePaths);
+                reportRouteConfig();
+              }),
             onSourceError: (error, sourcePath) => {
               const route = currentSnapshot().routes.find(
                 (candidate) =>
@@ -425,9 +430,11 @@ export async function createDevRuntime(
               // are served by swapping the dispatcher's route table. Hot-added
               // and removed routes then resolve through the runtime's
               // not-found path, which matches the current table.
-              scaffoldEmptyRoutes(routeInstance);
-              await refreshDevelopmentRoutes(sourcePaths);
-              reportRouteConfig();
+              await withRouteManifestScan(async () => {
+                scaffoldEmptyRoutes(routeInstance);
+                await refreshDevelopmentRoutes(sourcePaths);
+                reportRouteConfig();
+              });
             },
           });
         })
