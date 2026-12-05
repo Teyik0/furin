@@ -1,16 +1,14 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { route as cityRoute } from "../src/app/weather/[city]/page.tsx";
 import app from "../src/server.ts";
 
-const originalFetch = globalThis.fetch;
-
 afterEach(() => {
-  globalThis.fetch = originalFetch;
+  mock.restore();
 });
 
 // Open-Meteo geocoding finds no city.
 function serveUnknownCity(): void {
-  globalThis.fetch = (() => Promise.resolve(Response.json({ results: [] }))) as typeof fetch;
+  spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ results: [] }));
 }
 
 test("an unknown city renders the city page's not-found boundary inside the root layout", async () => {
