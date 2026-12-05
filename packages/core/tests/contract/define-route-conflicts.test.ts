@@ -114,24 +114,6 @@ const createConflictingLayout = () =>
       return children;
     });
 
-const rejectHeadedLayouts = () => {
-  const route = defineRootRoute().config({ mode: "ssr" });
-  // @ts-expect-error — head metadata is supported on pages only.
-  route.head(() => ({})).layout(() => null);
-  const loadedRoute = route.loader(() => ({})).head(() => ({}));
-  // @ts-expect-error — the same restriction applies after a public loader.
-  loadedRoute.layout(() => null);
-  const queryRoute = defineRootRoute().config({ mode: "ssr", query: t.Object({ id: t.String() }) });
-  // @ts-expect-error — query routes cannot attach head metadata to layouts.
-  queryRoute.head(() => ({})).layout(() => null);
-  const paramsRoute = defineRootRoute().config({
-    mode: "ssr",
-    params: t.Object({ id: t.String() }),
-  });
-  // @ts-expect-error — params routes cannot attach head metadata to layouts.
-  paramsRoute.head(() => ({})).layout(() => null);
-};
-
 const rejectRequestLoaderContextKeys = () => {
   const route = defineRootRoute().config({ mode: "ssr" });
   // @ts-expect-error — request is already the Elysia Request in SSR loaders.
@@ -235,8 +217,7 @@ describe("defineRoute parentData conflicts", () => {
     expectTypeOf<ReturnType<typeof createConflictingLayout>>().not.toBeNever();
   });
 
-  test("headed layouts and request context collisions are rejected", () => {
-    expectTypeOf<ReturnType<typeof rejectHeadedLayouts>>().not.toBeNever();
+  test("request context collisions are rejected", () => {
     expectTypeOf<ReturnType<typeof rejectRequestLoaderContextKeys>>().not.toBeNever();
   });
 

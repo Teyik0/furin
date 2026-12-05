@@ -1,6 +1,6 @@
 # Head & SEO
 
-`head()` derives document metadata from validated params, search state, and public loader data. Furin renders it during SSR, SSG, and ISR, then replaces the route-owned head descriptors during SPA navigation.
+`head()` derives document metadata from validated params, search state, and public loader data. The root route, layouts and pages can each declare one. Furin merges them from the root to the page, renders the result during SSR, SSG, and ISR, then replaces the route-owned head descriptors during SPA navigation.
 
 ```tsx
 // src/routes/blog/$slug.tsx
@@ -27,9 +27,60 @@ export const route = defineRoute("/blog/$slug")
   .page(({ post }) => <Article post={post} />);
 ```
 
-`head()` receives `params`, `query`, `path` and the synchronous loader fields of the page and its layouts. Promise fields wrapped in `defer()` and fields returned by `requestLoader()` are not available, so keep metadata inputs in the synchronous loader result.
+`head()` receives `params`, `query`, `path` and the synchronous loader fields of its own segment and the layouts above it: a page sees every field, a layout only its own and its ancestors'. Promise fields wrapped in `defer()` and fields returned by `requestLoader()` are not available, so keep metadata inputs in the synchronous loader result.
 
-`head()` is page-only and must be followed by `page()`. When metadata only needs route values, call it directly after `.config()` or `.requestLoader()`; no `loader()` is required.
+`head()` comes before the terminal `page()` or `layout()`. When metadata only needs route values, call it directly after `.config()` or `.requestLoader()`; no `loader()` is required.
+
+## Site Defaults And Section Overrides
+
+Declare site-wide defaults once on the root route:
+
+```tsx
+// src/routes/__root.tsx
+export const route = defineRootRoute()
+  .config({ mode: "ssg" })
+  .head(() => ({
+    meta: [
+      { title: "Example" },
+      { name: "description", content: "Example, the site." },
+      { property: "og:site_name", content: "Example" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+    links: [{ rel: "icon", href: "/public/favicon.svg" }],
+  }))
+  .layout(({ children }) => <Document>{children}</Document>);
+```
+
+A layout overrides them for its section, and its pages override the layout:
+
+```tsx
+// src/routes/admin/route.tsx
+export const route = defineRoute("/admin")
+  .config({ mode: "ssr" })
+  .head(() => ({
+    meta: [
+      { title: "Admin | Example" },
+      { name: "robots", content: "noindex" },
+    ],
+  }))
+  .layout(({ children }) => <AdminShell>{children}</AdminShell>);
+```
+
+Every page under `/admin` gets one `<title>` (its own, else `Admin | Example`), `robots: noindex`, and the root's description, `og:site_name`, `twitter:card` and icon unless it declares its own. To build a title from a section name, return the section's data from the layout loader and read it in the page's `head()`.
+
+Furin merges the heads of the segments that loaded, root first. Titles and `meta` follow TanStack Router (the deepest occurrence wins); singleton links follow Next.js metadata, where a page's `icons` or canonical URL replace its layout's:
+
+| Descriptor | Merge |
+|---|---|
+| `{ title }` | The deepest segment's title wins |
+| `meta` | Keyed by `name`, `property`, `httpEquiv` or `charSet`: the deepest segment's entries for a key replace its ancestors' |
+| `links` with `rel` `canonical`, `icon`, `shortcut icon`, `apple-touch-icon` or `manifest` | The deepest segment's links of that `rel` replace its ancestors' |
+| Other `links` | Keyed by `rel` and `href` |
+| `script:ld+json`, `scripts`, `styles` | Concatenated, root first |
+
+Entries within one segment are never merged, so a page can list several `og:image` or icon sizes. The `favicon.ico` link Furin emits for `public/favicon.ico` sits outside the merge: declare icons in `head()` or ship that file, not both. A segment can replace an inherited descriptor but not remove one: declare a default only where every descendant should inherit it.
+
+When a loader fails or calls `notFound()`, the heads of the segments above it still apply, so the error or not-found screen keeps the site title and defaults. The 404 of an unmatched URL keeps the root head, unless the root has a `loader()` or `requestLoader()`.
 
 ## Descriptor Reference
 
@@ -98,4 +149,4 @@ head: () => ({
 
 Descriptors are rendered by `<HeadContent />`, which the [root document](/docs/layouts#root-document) must place inside `<head>`.
 
-Keep one title and one canonical URL in a page's final descriptor set. Furin preserves declaration order and does not deduplicate competing metadata for you.
+The merged descriptors keep declaration order, root first. Furin does not merge entries a single segment repeats: keep one title and one canonical URL per `head()`.

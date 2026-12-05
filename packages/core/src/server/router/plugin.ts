@@ -2,7 +2,6 @@ import type { Context } from "elysia";
 import { toCrossJSONAsync } from "seroval";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import { toLogical } from "../../client/router/link-utils.ts";
-import type { HeadOptions } from "../../client.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
 import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { containsRscSource, isRouteFrameLine } from "../../shared/route-frame.ts";
@@ -31,6 +30,7 @@ import {
   createDeferredRouteFrameStream,
   serializeLoaderDataNdjson,
 } from "../render/route-frame-transport.ts";
+import { resolveRouteHead } from "../render/route-head.ts";
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
@@ -137,8 +137,9 @@ async function serializeLoaderDataResponse(
     return result.response;
   }
   if (result.type === "not-found") {
+    const failed = loaderFailureIndex(result.syncData);
     const body = await serializeLoaderDataNdjson(
-      failRouteMatches(result.syncData, loaderFailureIndex(result.syncData), {
+      failRouteMatches(withResolvedHead(route, result.syncData, failed), failed, {
         error: { data: result.error.data, message: result.error.message },
         status: "notFound",
       }),
@@ -155,12 +156,12 @@ async function serializeLoaderDataResponse(
       result.message,
       result.status,
       routeContext,
-      result.syncData,
+      withResolvedHead(route, result.syncData, loaderFailureIndex(result.syncData)),
       result.deferredPromises
     );
   }
 
-  const syncDataWithTitle = withResolvedHead(route, result.syncData);
+  const syncDataWithTitle = withResolvedHead(route, result.syncData, route.routeChain.length + 1);
   if (result.deferredPromises !== undefined) {
     return new Response(
       createDeferredRouteFrameStream(syncDataWithTitle, result.deferredPromises),
@@ -502,26 +503,21 @@ export async function renderResolvedRoute(
 }
 
 /**
- * Runs the matched page's `head()` against the resolved sync data and, when it
- * yields a title, returns a copy of `syncData` carrying the reserved
- * `__furinTitle` field. `head()` never executes in the browser, so this is the
- * only channel through which SPA navigation can learn the new document title.
+ * Returns a copy of `syncData` carrying the merged `head()` of the segments
+ * that loaded (`loadedSegments`, root first) in the reserved `__furinHead` /
+ * `__furinTitle` fields. `head()` never executes in the browser, so this is
+ * the only channel through which SPA navigation learns the new document head.
  *
  * Deferred fields are absent from `syncData` (they are still Promises), so a
  * `head()` that reads one sees `undefined` — titles should be derived from
- * synchronous loader data. A throwing `head()` is swallowed: a missing title
- * must never break the data response.
+ * synchronous loader data. A throwing `head()` drops its own segment's head
+ * and those below it: a missing title must never break the data response.
  */
-function withResolvedHead(route: ResolvedRoute, syncData: RuntimeData): RuntimeData {
-  const { head } = route.page;
-  if (!head) {
-    return syncData;
-  }
-  let headOptions: HeadOptions;
-  try {
-    headOptions = head(syncData);
-  } catch {
-    return syncData;
-  }
-  return withNavigationHead(syncData, headOptions);
+function withResolvedHead(
+  route: ResolvedRoute,
+  syncData: RuntimeData,
+  loadedSegments: number
+): RuntimeData {
+  const { head } = resolveRouteHead(route.routeChain, route.page, syncData, loadedSegments);
+  return withNavigationHead(syncData, head);
 }

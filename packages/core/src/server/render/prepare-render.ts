@@ -24,6 +24,7 @@ import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
+import { resolveRouteHead } from "./route-head.ts";
 import { generateIndexHtml } from "./shell.ts";
 import {
   documentAssetsFromTemplate,
@@ -171,7 +172,6 @@ export async function prepareRender(
     const { [SYNC_CURSOR_KEY]: _cursor, ...uncached } = syncData;
     syncData = uncached;
   }
-  let headData: HeadOptions | undefined;
   let status = 200;
   let errorDigest: string | undefined;
   let errorMessage: string | undefined;
@@ -194,19 +194,26 @@ export async function prepareRender(
   } else if (loaderResult.type === "error") {
     ({ status } = loaderResult);
     failWithError(loaderFailureIndex(syncData), loaderResult.error, loaderResult.message);
-  } else {
+  }
+  // The segments above a failed loader keep their heads, so error and
+  // not-found screens still carry the site title and defaults.
+  const loaded = loaderResult.type === "data";
+  const routeHead = resolveRouteHead(
+    route.routeChain,
+    route.page,
+    syncData,
+    loaded ? route.routeChain.length + 1 : loaderFailureIndex(syncData)
+  );
+  const headData = routeHead.head;
+  if (loaded && routeHead.failure !== undefined) {
     // `head()` is user code that runs outside the render pipeline's shell-error
-    // handling: a throw fails the page segment with a 500 instead of escaping
+    // handling: a throw fails its segment with a 500 instead of escaping
     // `prepareRender`. Build-time SSG rethrows so CI fails loudly.
-    try {
-      headData = route.page.head?.({ ...syncData });
-    } catch (headError) {
-      if (throwOnFailure) {
-        throw headError;
-      }
-      status = 500;
-      failWithError(route.routeChain.length, headError, undefined);
+    if (throwOnFailure) {
+      throw routeHead.failure.error;
     }
+    status = 500;
+    failWithError(routeHead.failure.index, routeHead.failure.error, undefined);
   }
   const componentProps =
     deferredPromises === undefined ? syncData : { ...syncData, ...deferredPromises };
