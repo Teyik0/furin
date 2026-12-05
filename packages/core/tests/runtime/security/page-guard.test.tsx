@@ -52,6 +52,11 @@ export const route = defineRoute("/dashboard/")
     return { secret: "s3cret" };
   })
   .page(({ secret }) => <p>{secret}</p>);`,
+  "items/$id.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/items/$id")
+  .config({ mode: "ssr", params: t.Object({ id: t.Numeric() }), query: t.Object({ page: t.Optional(t.Numeric()) }) })
+  .page(() => <p>item</p>);`,
 };
 
 describe.each(["development", "production"] as const)("%s", (mode) => {
@@ -166,6 +171,17 @@ describe.each(["development", "production"] as const)("%s furin({ beforeHandle }
     expect(catchAll.status).toBe(302);
     expect(globalThis.__furinGuardLoaderRuns).toEqual([]);
     expect((await app.handle(new Request("http://localhost/signin"))).status).toBe(200);
+  });
+
+  test("guards a page whose params or query fail validation", async () => {
+    const params = await app.handle(new Request("http://localhost/items/abc"));
+    const query = await app.handle(new Request("http://localhost/items/1?page=abc"));
+    const data = await app.handle(new Request("http://localhost/items/abc?_furin=data"));
+
+    expect(params.status).toBe(302);
+    expect(params.headers.get("location")).toBe("/signin");
+    expect(query.status).toBe(302);
+    expect(await data.text()).toContain("/signin");
   });
 
   test("never runs for Furin's assets and endpoints", async () => {
