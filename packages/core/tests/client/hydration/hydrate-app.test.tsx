@@ -158,6 +158,25 @@ test("a URL no client route matches stays static and is logged", async () => {
   expect(errors).toEqual(["hydrate_no_match"]);
 });
 
+test("a malformed loader payload is logged and reported as a hydration failure", async () => {
+  window.history.replaceState(null, "", "/docs/");
+  serverDocument('<main><button type="button">Docs 0</button></main>', {});
+  document.getElementById("__FURIN_DATA__")?.replaceChildren("{");
+  const errors: string[] = [];
+  const reported: string[] = [];
+  window.addEventListener("furin:client-error", (event) =>
+    reported.push((event as CustomEvent<{ phase: string }>).detail.phase)
+  );
+
+  await hydrate({
+    log: { error: ({ action }) => errors.push(action), info: () => undefined },
+    routes: clientRoute("/docs/*", buildRouteRegex("/docs/*").regex, Counter),
+  });
+
+  expect(errors).toEqual(["hydrate_failed"]);
+  expect(reported).toEqual(["hydrate"]);
+});
+
 test("an unknown URL boots the router into its not-found branch", async () => {
   window.history.replaceState(null, "", "/missing");
   // What renderRootNotFound embeds for a root without a loader.

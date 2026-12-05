@@ -254,13 +254,7 @@ function readDeferredData(): { [key: string]: Promise<unknown> } {
   return deferredData;
 }
 
-/**
- * Hydrates the server-rendered document: matches the current URL, eagerly
- * loads only that page module, and mounts `RouterProvider` on the document the
- * root layout owns. Other pages load on demand when the user navigates.
- * Resolves to the React root, or `undefined` when the page stays static.
- */
-export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined> {
+function hydrateDocument(options: HydrateAppOptions, pathname: string): Promise<Root | undefined> {
   const { basePath, dev, log } = options;
   const registry = (furinWindow().__FURIN_HOT_COMPONENTS__ ??= new Map());
   reconcileHotComponentRegistry(registry, new Set(options.activeHotKeys));
@@ -270,7 +264,6 @@ export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined
   const root = { ...options.rootRoute, component: rootComponent, layout: rootComponent };
   const routes = options.routes(root, hotComponent);
 
-  const pathname = logicalPathname(window.location.pathname, basePath);
   const initialRoute = routes.find((route) => route.regex.test(pathname));
 
   // The server-embedded loader payload carries normal loader props under
@@ -364,7 +357,22 @@ export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined
     log?.info({ action: "hydrate_complete", pathname });
     return reactRoot;
   };
-  return mount().catch((error: unknown): undefined => {
+  return mount();
+}
+
+/**
+ * Hydrates the server-rendered document: matches the current URL, eagerly
+ * loads only that page module, and mounts `RouterProvider` on the document the
+ * root layout owns. Other pages load on demand when the user navigates.
+ * Resolves to the React root, or `undefined` when the page stays static.
+ */
+export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined> {
+  const { basePath, dev, log } = options;
+  const pathname = logicalPathname(window.location.pathname, basePath);
+  // The executor also catches a synchronous throw, such as a malformed JSON script.
+  return new Promise<Root | undefined>((resolve) =>
+    resolve(hydrateDocument(options, pathname))
+  ).catch((error: unknown): undefined => {
     log?.error({ action: "hydrate_failed", error: String(error), pathname });
     dev?.failed(error);
     window.dispatchEvent(
