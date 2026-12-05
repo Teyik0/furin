@@ -1,0 +1,20 @@
+packages/core/tests/dev/hmr/current-dev-route-chain.test.ts
+  s_15603ad0bcf952::t_c9cf8c0d18717e 93-99,101-108,110-132
+  s_15603ad0bcf952::t_d2459684d4d62c 10,100,109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "465c34f50bd1c2b4640bf2c0af3686f773ce9213",
+  "prompts": {},
+  "sessions": {
+    "s_15603ad0bcf952": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c25401c-08b6-40db-b3f6-809418f27a4d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
