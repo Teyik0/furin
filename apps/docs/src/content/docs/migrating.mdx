@@ -1,6 +1,6 @@
 # Migrating
 
-Furin reads both the Next.js App Router layout and the TanStack Start layout of a pages tree, but only the file layout carries over. Every route file exports a `route` built by `defineRoute(id)`, and the HTTP side of the app is Elysia. This page lists the differences that surprise people, then the manual steps to upgrade an app written for Furin 0.8 or an early 0.9 alpha.
+Furin reads both the Next.js App Router layout and the TanStack Start layout of a pages tree, but only the file layout carries over. Every route file exports a `route` built by `defineRoute(id)`, or by `defineRootRoute()` for the root document, and the HTTP side of the app is Elysia. This page lists the differences that surprise people, then the manual steps to upgrade an app written for Furin 0.8 or an early 0.9 alpha.
 
 ## Coming From Next.js
 
