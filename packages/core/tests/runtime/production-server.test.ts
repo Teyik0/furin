@@ -14,7 +14,10 @@ import type { SyncAdapter } from "../../src/server/sync/adapter.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../src/server/sync/sqlite/index.ts";
 import { subscribeSyncCursor } from "../../src/server/sync/stream.ts";
 
-test("SIGINT skips the pre-stop delay that SIGTERM keeps for load balancers", async () => {
+test.each([
+  { name: "SIGINT", signals: 'process.emit("SIGINT");' },
+  { name: "SIGINT during a SIGTERM", signals: 'process.emit("SIGTERM"); process.emit("SIGINT");' },
+])("$name skips the pre-stop delay that SIGTERM keeps for load balancers", async ({ signals }) => {
   const child = Bun.spawn(
     [
       process.execPath,
@@ -23,7 +26,7 @@ test("SIGINT skips the pre-stop delay that SIGTERM keeps for load balancers", as
     import { Elysia } from "elysia";
     import { startProductionServer } from "./src/server/production-server.ts";
     startProductionServer({ app: new Elysia(), port: 0, preStopDelayMs: 5000 });
-    process.emit("SIGINT");
+    ${signals}
   `,
     ],
     { cwd: fileURLToPath(new URL("../../", import.meta.url)), stderr: "pipe", stdout: "pipe" }
