@@ -1,0 +1,24 @@
+apps/docs/tests/docs-search.test.ts
+  s_8847ab09be226b::t_7a2ca4630b2d59 89
+apps/docs/src/content/docs/comparison.mdx
+  s_8847ab09be226b::t_8ca17312699bba 23,25
+  s_8847ab09be226b::t_ad5805148b4b5d 18,20,30,36
+apps/docs/src/content/docs/migrating.mdx
+  s_8847ab09be226b::t_ad5805148b4b5d 19-20,137-138,150,154,169-171,174,179,184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6a72479c35418301b0ba174d1e1a682f59c7cee5",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
