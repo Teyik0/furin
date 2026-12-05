@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { Elysia } from "elysia";
 import { furinSync as furinSyncClient, useQuery } from "../../../src/client.ts";
@@ -12,8 +12,11 @@ import { mountProductionApp } from "../../support/production-app.ts";
 
 const previousDevMode = IS_DEV;
 __setDevMode(false);
-afterAll(() => {
+// Each test mounts an app of its own under the same prefix.
+afterEach(() => {
   __resetCompileContext();
+});
+afterAll(() => {
   __setDevMode(previousDevMode);
 });
 
