@@ -1,0 +1,21 @@
+packages/core/tests/runtime/production-server.test.ts
+  s_15603ad0bcf952::t_a1a934745b8d50 17-20,29
+packages/core/src/server/production-server.ts
+  s_15603ad0bcf952::t_f4e6cae6f1d8b0 85,94-96,106-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "67fc2f74300d4c472d11de35b4971e8011bec5c5",
+  "prompts": {},
+  "sessions": {
+    "s_15603ad0bcf952": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1c25401c-08b6-40db-b3f6-809418f27a4d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
