@@ -1,0 +1,25 @@
+packages/core/tests/runtime/sync/snapshot-cursor.test.tsx
+  s_8847ab09be226b::t_e53fba3fdae0a3 144-173
+packages/core/src/server/sync/query-context.ts
+  s_8847ab09be226b::t_5fa47d67992d20 33-34,54-61
+package.json
+  s_8847ab09be226b::t_296b83deacb772 40
+CHANGELOG.md
+  s_8847ab09be226b::t_9da1f7f469f325 56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "27f9b59eca68875dec897acbe0f245063a20fa41",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
