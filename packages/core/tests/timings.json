@@ -68,7 +68,6 @@
     "tests/build/adapters/adapter-static-unsafe-path.test.ts": 311,
     "tests/client/sync/router-provider-sync.test.tsx": 310,
     "tests/client/sync/adapters/postgres-sync-notifier.test.ts": 304,
-    "tests/rendering/rsc/rsc-server-runtime.test.ts": 292,
     "tests/rendering/rsc/rsc-suspense.test.ts": 292,
     "tests/build/client-plugin.test.ts": 289,
     "tests/rendering/rsc/rsc.test.tsx": 281,
