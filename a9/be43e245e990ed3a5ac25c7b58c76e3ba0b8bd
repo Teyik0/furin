@@ -1,0 +1,28 @@
+packages/core/tests/build/hydrate/hydrate-entry.test.ts
+  s_8847ab09be226b::t_e04f76980cb16b 53
+packages/core/tests/architecture/client-cycles.test.ts
+  s_8847ab09be226b::t_9f2a12a0bb0d81 22-33,38,76-93
+  s_8847ab09be226b::t_c6d9fc77c72a59 94
+packages/core/tests/client/hydration/hydrate-app.test.tsx
+  s_8847ab09be226b::t_e04f76980cb16b 3,74
+packages/core/src/build/hydrate.ts
+  s_8847ab09be226b::t_8c2f57096eff35 186-187,217
+packages/core/src/client/hydrate-runtime.ts
+  s_8847ab09be226b::t_8c2f57096eff35 2,94-98,131,148-153,361-363
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a9be43e245e990ed3a5ac25c7b58c76e3ba0b8bd",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
