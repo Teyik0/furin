@@ -240,6 +240,47 @@ describe("createSyncCatchUp", () => {
     }
   });
 
+  test("throttles the root refresh of other principals' changes like a reset", async () => {
+    jest.useFakeTimers();
+    try {
+      let cursor = 0;
+      const refreshes: string[] = [];
+      const tokens: string[] = [];
+      const sync = createSyncCatchUp({
+        fetchPage: () => {
+          cursor += 1;
+          return Promise.resolve({
+            changes: [
+              {
+                cursor: String(cursor),
+                invalidations: [{ kind: "path", path: "/", type: "layout" }],
+                tokens: [`token-${cursor}`],
+              },
+            ],
+            cursor: String(cursor),
+            hasMore: false,
+            reset: false,
+          });
+        },
+        onInvalidations: (entries) => refreshes.push(...entries),
+        onReset: () => refreshes.push("reset"),
+        onTokens: (matched) => tokens.push(...matched),
+      });
+
+      for (let write = 0; write < 5; write += 1) {
+        // biome-ignore lint/performance/noAwaitInLoops: each wake-up completes before the next.
+        await sync.catchUp();
+      }
+      expect(refreshes).toEqual(["/:layout"]);
+      expect(tokens).toEqual(["token-1", "token-2", "token-3", "token-4", "token-5"]);
+
+      jest.advanceTimersByTime(1000);
+      expect(refreshes).toEqual(["/:layout", "/:layout"]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("starts from a cursor supplied by the sync stream", async () => {
     const requestedAfter: Array<string | undefined> = [];
     const sync = createSyncCatchUp({
