@@ -1,0 +1,144 @@
+packages/core/src/server/security/csrf.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-68
+packages/core/tests/client/sync/sync.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 680,682,685,687
+packages/core/src/server/security/request-origin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-14
+packages/core/src/server/sync/principal-journal.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1,29,47,59-87,93-97,99-100
+packages/core/tests/client/sync/invalidate-sync.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 8,42,44-51,129-131,134
+packages/core/tests/client/sync/router-provider-sync.test.tsx
+  s_8847ab09be226b::t_222066a4ad4ee9 631-680,936-967
+  s_8847ab09be226b::t_1801529090b28d 968
+packages/core/tests/client/sync/security-regressions.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 4,354,356-368,371,420,440-446,449
+apps/docs/src/content/docs/logging.mdx
+  s_8847ab09be226b::t_222066a4ad4ee9 145,155
+packages/core/src/client/router/types.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 490-491
+packages/core/tests/runtime/sync/principal-journal.integration.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1,10,34,65,67,69-79,82-86,92-103
+  s_8847ab09be226b::t_fd7009d54c1bb2 104
+packages/core/src/server/sync/sqlite/index.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 15-23,110,192,296,306,332-333,341-351,366
+packages/core/src/client/query-store.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 491-505
+  s_8847ab09be226b::t_b6b3cc5c370f62 490
+packages/core/src/server/sync/plugin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 3-6,16,33,37,177-179,242-243,388-391,428-431,433-434,436-438
+  s_8847ab09be226b::t_03cb1428d876a5 2
+packages/core/src/client/router/provider.tsx
+  s_8847ab09be226b::t_222066a4ad4ee9 115,416
+apps/docs/src/content/docs/sync.mdx
+  s_8847ab09be226b::t_222066a4ad4ee9 58,70,172,804-811,817,884-885,947
+  s_8847ab09be226b::t_ce9c2e975508c2 948
+packages/core/src/server/render/document.tsx
+  s_8847ab09be226b::t_222066a4ad4ee9 15,45-51
+packages/core/src/server/sync/mutation-handler.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,28,31-36,38-39
+packages/core/tests/runtime/browser-events/browser-events-client.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 188-215
+packages/core/tests/client/sync/principal-secret.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 85,91-93
+packages/core/src/server/redis-script.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-41
+packages/core/src/server/render/prepare-render.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 24,169-173
+packages/core/tests/runtime/sync/snapshot-cursor.test.tsx
+  s_8847ab09be226b::t_222066a4ad4ee9 1-63
+packages/core/src/client/browser-events-runtime.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 185-189
+packages/core/src/shared/sync-query.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 13-14
+packages/core/tests/runtime/browser-events/browser-events-plugin.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1009-1078
+packages/core/src/server/sync/postgres/index.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 16-24,28-29,103,182,205,281-285,309,327,346-353,370,372-379
+packages/core/src/server/sync/atomic.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 14,70-71,100-102
+packages/core/src/server/cache/redis/index.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,135,247,254,281-283,299-301
+  s_8847ab09be226b::t_88cf3c878be1de 165,221,245,248-253,269,279,297,308-312,314
+packages/core/src/server/elysia-internals.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-87
+packages/core/tests/runtime/plugin/browser-ingest.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 199,260-303
+packages/core/src/server/sync/redis/index.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,17-24,153,162-163,165-167,191-192,194-196,205-206,208-217,236-237,239-245,251,269,272,276,289,291-295,318
+packages/core/tests/architecture/elysia-internals.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-66
+packages/core/tests/runtime/security/csrf.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-108
+packages/core/src/server/server-entry.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,22,24
+packages/core/src/client/router/use-sync-stream.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 4,32-33,38-47,96-102,134-139,143-145,180-181,201-210
+packages/core/src/server/sync/sync-stream.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 7,36,50
+packages/core/src/furin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 67,327-328,407-411
+packages/core/src/server/auto-invalidate/plugin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 3,22-26,30,32-34,61
+packages/core/tests/client/sync/adapters/postgres-sync-adapter.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 118-145
+packages/core/tests/support/router.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 69-70,95
+packages/core/src/adapter/bun/server.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 5,11
+packages/core/tests/runtime/sync/anonymous-read.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-43
+apps/docs/src/content/docs/api-routes.mdx
+  s_8847ab09be226b::t_222066a4ad4ee9 95,97-112
+packages/core/src/server/browser-events/sync-events.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 13,17-21,26,69
+packages/core/tests/runtime/sync/atomic-lease.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-45
+packages/core/src/server/logging/ingest-plugin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 7,14-16,52-62,105-108,120-121,127-128,131-133
+packages/core/src/server/browser-events/plugin.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 12,81,122-123
+packages/core/src/build/elysia-aot-worker.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 5,85-89
+packages/core/src/server/sync/validation.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,18,22
+packages/core/src/server/auto-invalidate/index.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2
+packages/core/src/server/sync/journal-common.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 1-44
+packages/core/src/server/sync/stream.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 2,14,184,187-195,198-202
+packages/core/src/server/sync/query-context.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 8-13,29-57,126-128,130-132
+packages/core/tests/runtime/plugin/browser-ingest-security.integration.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 55,78
+packages/core/src/client/hydrate-runtime.ts
+  s_8847ab09be226b::t_88cf3c878be1de 288
+packages/core/tests/client/sync/adapters/redis-sync.test.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 26-47
+packages/core/src/server/sync/adapter.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 42-46,141-145,157
+packages/core/src/client/sync-client.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 280
+packages/core/src/client/sync-catch-up.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 10-11,26,171-172
+  s_8847ab09be226b::t_f0b54ef323fcbc 173
+packages/core/tests/helpers/sync-adapter-conformance.ts
+  s_8847ab09be226b::t_222066a4ad4ee9 152,154-156,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "39e7b38dd907156f0d9576b3b0fc08117527aad0",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
