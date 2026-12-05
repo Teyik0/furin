@@ -61,7 +61,7 @@ Every controller call is asynchronous, with plain-data (JSON) arguments and resu
 | `desktop.native` | Commands exported by the [native entrypoint](/docs/desktop/native-apis#call-native-code-from-elysia), typed from it |
 | `desktop.quit()` / `desktop.restart()` | Coordinated shutdown with window fencing and one-time backend cleanup |
 | `desktop.updates.install()` | Install a downloaded update after draining the backend |
-| `desktop.browser.open(path?)` | Open an application path (default `/`) in the system browser with its own one-use session, separate from the window's and ending after 30 idle minutes or on quit. Returns `false` when the browser cannot be opened, always on TLS listeners |
+| `desktop.browser.open(path?)` | Open an application path (default `/`) in the system browser with its own session, minted from a one-use bootstrap URL, separate from the window's and ending after 30 idle minutes or on quit. Returns `false` when the browser cannot be opened, always on TLS listeners |
 | `desktop.associations.read(target)` / `requestDefault(target)` | Read or request file-association and URL-scheme defaults |
 | `desktop.snapshot()` | `{ background, phase, trayVisible, webviews, windows }` |
 
