@@ -278,7 +278,7 @@ BUILD OPTIONS
   --config    Config file path
   --compile   server | embed  Compile to binary: "server" keeps client on disk, "embed" is self-contained
   --output    app | server  Bun only: inert app.js or listening server.js (default: server)
-  --external  Bun only: package to exclude from server/RSC bundles (repeatable)
+  --external  Bun only: package to exclude from the server bundle (repeatable)
   --analyze   Write complete bundle metafiles to .furin/build/analysis
 
 TYPEGEN OPTIONS
