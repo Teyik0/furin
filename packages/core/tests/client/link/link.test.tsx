@@ -361,6 +361,24 @@ describe("Link", () => {
     expect(html).toContain(">External</a>");
   });
 
+  test("an uppercase HTTP scheme is external and keeps its href under a basePath", () => {
+    const ctx = makeRouterContext({ basePath: "/furin", currentHref: "/" });
+    const html = renderWithRouter(
+      createElement(Link, { to: "HTTPS://example.com/docs" as string }, "External"),
+      ctx
+    );
+    expect(getHref(html)).toBe("HTTPS://example.com/docs");
+  });
+
+  test.each(["", "/furin"])("a mailto: link keeps its href under basePath '%s'", (basePath) => {
+    const ctx = makeRouterContext({ basePath, currentHref: "/" });
+    const to = "mailto:team@example.com";
+    expect(getHref(renderWithRouter(createElement(Link, { to }, "Contact"), ctx))).toBe(to);
+    expect(
+      getHref(renderWithRouter(createElement(Link, { to: "javascript:alert(1)" }, "Bad"), ctx))
+    ).toBe("#");
+  });
+
   test("renders without children", () => {
     const html = renderToStaticMarkup(createElement(Link, { to: "/empty" as string }));
     expect(html).toContain('data-furin-link="true"');

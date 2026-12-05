@@ -34,6 +34,9 @@ import type {
 
 // ── Link ───────────────────────────────────────────────────────────────────────
 
+/** A URL scheme (any case) or a protocol-relative `//host`: never prefixed with basePath. */
+const ABSOLUTE_HREF_RE = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+
 interface LinkHref {
   /** Normalized logical href compared with `currentHref`; undefined for absolute URLs. */
   activeHref: string | undefined;
@@ -66,10 +69,7 @@ function resolveLinkHref<To extends RouteTo>(
     undefined,
     searchDefaults
   );
-  const isAbsolute =
-    logicalHref.startsWith("http://") ||
-    logicalHref.startsWith("https://") ||
-    logicalHref.startsWith("//");
+  const isAbsolute = ABSOLUTE_HREF_RE.test(logicalHref);
   const candidateHref = isAbsolute ? logicalHref : router.basePath + logicalHref;
   const href = navigationHrefPolicy(candidateHref, undefined) === "blocked" ? "#" : candidateHref;
   const activeHref = isAbsolute ? undefined : normalizeHref(logicalHrefWithoutHash);

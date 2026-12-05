@@ -31,6 +31,9 @@ export function navigationHrefPolicy(
   } catch {
     return "blocked";
   }
+  if (url.protocol === "mailto:") {
+    return "external";
+  }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return "blocked";
   }
