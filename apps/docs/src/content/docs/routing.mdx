@@ -32,7 +32,7 @@ Both styles produce routes keyed by the same [TanStack Start ids](#route-ids), s
 | Leave the parent layout | — | `posts_.$id.edit.tsx` | `"/posts_/$id/edit"` |
 | Flat nesting | — | `posts.$id.edit.tsx` | `"/posts/$id/edit"` |
 | Error / 404 boundary | `.error()`, `.notFound()` on the route | `.error()`, `.notFound()` on the route | — |
-| Pending screen | `.pending()` on the route | `.pending()` on the route | — |
+| Pending screen | `.pending()` on the route, client navigations only (unlike `loading.tsx`) | `.pending()` on the route | — |
 
 Route modules may use `.tsx`, `.ts`, `.jsx`, or `.js` (`.d.ts` files are ignored). Furin rejects two pages that resolve to the same URL, including ambiguous dynamic names such as `$id.tsx` and `$slug.tsx` in the same directory, and names both files.
 

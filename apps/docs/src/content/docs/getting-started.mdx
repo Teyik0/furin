@@ -53,7 +53,7 @@ With the `nextjs` style, `src/routes/__root.tsx` and `src/routes/index.tsx` are 
 
 - `src/server.ts` composes the Elysia application.
 - `src/routes/__root.tsx` (`src/app/layout.tsx`) owns the HTML document shared by every page, and declares the app-wide [error and not-found boundaries](/docs/error-handling#boundary-placement).
-- `src/server.test.ts` is a smoke test run by `bun test`: it renders `/` and a missing URL through `app.handle()`.
+- `src/server.test.ts` is a smoke test run by `bun test`: it renders `/` and a missing URL through `app.handle()`. See [Testing](/docs/testing).
 - `src/routes/index.tsx` (`src/app/page.tsx`) maps to `/`.
 - `furin.config.ts` controls production builds.
 - `bunfig.toml` registers the client-side Bun plugins used by development.
