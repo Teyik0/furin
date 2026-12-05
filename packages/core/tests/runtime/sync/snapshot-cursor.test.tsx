@@ -1,8 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
+import { treaty } from "@elysia/eden";
+import { Elysia } from "elysia";
+import { furinSync as furinSyncClient, useQuery } from "../../../src/client.ts";
 import { defineRootRoute, defineRoute, HeadContent, Scripts } from "../../../src/furin.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import type { SyncAdapter, SyncNotifier } from "../../../src/server/sync/adapter.ts";
+import { furinSync } from "../../../src/server/sync/plugin.ts";
+import { defer } from "../../../src/shared/defer.ts";
 import { mountProductionApp } from "../../support/production-app.ts";
 
 const previousDevMode = IS_DEV;
@@ -92,4 +97,44 @@ test("an error document also carries the journal cursor read before its loaders 
   const response = await app.handle(new Request("http://localhost:3000/broken"));
   expect(response.status).toBe(500);
   expect(await response.text()).toContain('{"path":"/_furin/sync","cursor":"42"}');
+});
+
+test("a document with a deferred value carries the cursor and renders its live reads", async () => {
+  const adapter: SyncAdapter = {
+    abortMutation: () => Promise.resolve(),
+    appendInvalidations: () => Promise.resolve("42"),
+    beginMutation: () => Promise.reject(new Error("not used")),
+    completeMutation: () => Promise.reject(new Error("not used")),
+    currentCursor: () => Promise.resolve("42"),
+    readChanges: () => Promise.reject(new Error("not used")),
+    renewMutation: () => Promise.reject(new Error("not used")),
+    scope: "host-local",
+  };
+  const notifier: SyncNotifier = {
+    publish: () => Promise.resolve(),
+    subscribe: () => Promise.resolve({ unsubscribe: () => Promise.resolve() }),
+  };
+  const sync = { adapter, notifier, principal: () => "alice" };
+  const api = treaty(
+    new Elysia().use(furinSync(sync)).get("/cards", () => [{ title: "From the loader" }])
+  ).use(furinSyncClient);
+  function Cards() {
+    const { data } = useQuery(api.cards.get.live());
+    return <main>{data?.[0]?.title}</main>;
+  }
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(async () =>
+      defer({ cards: (await api.cards.get.live()).data, later: Promise.resolve("later") })
+    )
+    .page(() => <Cards />);
+  const { app } = await mountProductionApp({
+    buildId: crypto.randomUUID(),
+    pages: [{ pattern: "/", route: page }],
+    root: rootRoute,
+    sync,
+  });
+  const html = await (await app.handle(new Request("http://localhost:3000/"))).text();
+  expect(html).toContain('{"path":"/_furin/sync","cursor":"42"}');
+  expect(html).toContain("<main>From the loader</main>");
 });

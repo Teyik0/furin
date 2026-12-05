@@ -84,9 +84,10 @@ async function renderSSRDocument(
       element,
       assets,
       headData,
-      requiresTransport ? undefined : initialDataPayload,
+      initialDataPayload,
       nonce,
-      jsonCompatible
+      jsonCompatible,
+      requiresTransport
     ),
     root.error,
     prepared.ssrContext,

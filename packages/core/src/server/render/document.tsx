@@ -21,7 +21,8 @@ export function withDocumentState(
   head: HeadOptions | undefined,
   data: object | undefined,
   nonce?: string,
-  jsonCompatible?: boolean
+  jsonCompatible?: boolean,
+  streamed?: boolean
 ): ReactNode {
   const syncConfig = getSyncClientConfig();
   const browserEventsClientPath = `${currentInstance().prefix}/_furin/events/client.js`;
@@ -32,13 +33,15 @@ export function withDocumentState(
           ...assets,
           frameworkModules: [browserEventsClientPath, ...assets.frameworkModules],
         };
+  // A `streamed` payload follows the entry script: `<Scripts />` leaves it out.
+  const embedded = streamed ? undefined : data;
   const routeFrames =
-    data !== undefined && !(jsonCompatible ?? isJsonObject(data))
-      ? serializeRouteFrames(data, undefined)
+    embedded !== undefined && !(jsonCompatible ?? isJsonObject(embedded))
+      ? serializeRouteFrames(embedded, undefined)
       : undefined;
   const state: DocumentState = {
     assets: resolvedAssets,
-    dataJson: data === undefined || routeFrames !== undefined ? undefined : safeJson(data),
+    dataJson: embedded === undefined || routeFrames !== undefined ? undefined : safeJson(embedded),
     head,
     nonce,
     routeFrames,
