@@ -19,8 +19,11 @@ export function reportRenderError(
   if (signal?.aborted) {
     return;
   }
-  getLogger().error(error instanceof Error ? error : new Error(String(error)));
-  return computeErrorDigest(error);
+  const digest = computeErrorDigest(error);
+  getLogger().error(error instanceof Error ? error : new Error(String(error)), {
+    furin: { digest },
+  });
+  return digest;
 }
 
 /** Keep module preloads in the same nonce scope as React's streamed scripts. */

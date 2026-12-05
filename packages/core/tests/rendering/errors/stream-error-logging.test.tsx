@@ -59,5 +59,7 @@ test("an error streamed after the shell is logged and its digest reaches the cli
   const html = await response.text();
 
   expect(html).toContain(computeErrorDigest(failure));
-  expect((await event).error).toMatchObject({ message: "db down" });
+  const logged = await event;
+  expect(logged.error).toMatchObject({ message: "db down" });
+  expect(logged.furin).toMatchObject({ digest: computeErrorDigest(failure) });
 });
