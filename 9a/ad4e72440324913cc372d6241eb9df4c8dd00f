@@ -1,0 +1,19 @@
+packages/core/tests/rendering/rsc/rsc-client-references.test.ts
+  s_8847ab09be226b::t_c52b7e636fdf53 615
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9aad4e72440324913cc372d6241eb9df4c8dd00f",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
