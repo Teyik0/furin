@@ -17,13 +17,16 @@ const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
 
 declare global {
   var __furinKeepRuns: string[];
+  var __furinKeepFail: boolean;
 }
 globalThis.__furinKeepRuns = [];
+globalThis.__furinKeepFail = false;
 
 const FILES: { [path: string]: string } = {
   "__root.tsx": `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 export const route = defineRootRoute()
   .config({ mode: "ssr" })
+  .head(() => ({ meta: [{ name: "generator", content: "furin" }] }))
   .layout(({ children }) => (
     <html lang="en"><head><HeadContent /></head><body>{children}<Scripts /></body></html>
   ));`,
@@ -50,6 +53,7 @@ export const route = defineRoute("/dashboard/b")
     globalThis.__furinKeepRuns.push("b");
     return { page: "b" };
   })
+  .head(({ page }) => ({ meta: [{ title: page }] }))
   .page(({ page }) => <p>{page}</p>);`,
   "dashboard/reads.tsx": `import { defineRoute } from "@teyik0/furin";
 export const route = defineRoute("/dashboard/reads")
@@ -107,6 +111,58 @@ export const route = defineRoute("/shop/a")
 export const route = defineRoute("/shop/b")
   .config({ mode: "ssr" })
   .head(() => ({ meta: [{ title: "B" }] }))
+  .page(() => <p>b</p>);`,
+  "static/route.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/static")
+  .config({ mode: "ssr", staleTime: 60_000 })
+  .loader(() => {
+    globalThis.__furinKeepRuns.push("static");
+    return { session: "s1" };
+  })
+  .head(() => ({ meta: [{ name: "application-name", content: "Static" }] }))
+  .layout(({ children }) => <section>{children}</section>);`,
+  "static/a.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/static/a")
+  .config({ mode: "ssr" })
+  .page(() => <p>a</p>);`,
+  "static/b.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/static/b")
+  .config({ mode: "ssr" })
+  .head(() => ({ meta: [{ title: "B" }] }))
+  .page(() => <p>b</p>);`,
+  "dashboard/titled.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/dashboard/titled")
+  .config({ mode: "ssr" })
+  .head(({ org }) => ({ meta: [{ title: \`\${org} · titled\` }] }))
+  .page(() => <p>titled</p>);`,
+  "dashboard/reports/route.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/dashboard/reports")
+  .config({ mode: "ssr" })
+  .head(({ org }) => ({ meta: [{ name: "description", content: \`\${org} reports\` }] }))
+  .layout(({ children }) => <div>{children}</div>);`,
+  "dashboard/reports/x.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/dashboard/reports/x")
+  .config({ mode: "ssr" })
+  .page(() => <p>x</p>);`,
+  "fragile/route.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/fragile")
+  .config({ mode: "ssr", staleTime: 60_000 })
+  .loader(() => {
+    globalThis.__furinKeepRuns.push("fragile");
+    if (globalThis.__furinKeepFail) {
+      throw new Error("fragile layout failed");
+    }
+    return { label: "ok" };
+  })
+  .layout(({ children }) => <section>{children}</section>);`,
+  "fragile/a.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/fragile/a")
+  .config({ mode: "ssr" })
+  .page(() => <p>a</p>);`,
+  "fragile/b.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/fragile/b")
+  .config({ mode: "ssr" })
+  .head(({ label }) => ({ meta: [{ title: label }] }))
   .page(() => <p>b</p>);`,
   "settings/route.tsx": `import { defineRoute } from "@teyik0/furin";
 export const route = defineRoute("/settings")
@@ -193,6 +249,8 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
     expect(globalThis.__furinKeepRuns).toEqual(["b"]);
     expect(second.org).toBeUndefined();
     expect(second.page).toBe("b");
+    // The page's head() reads its own field, not the kept layout's.
+    expect(second.__furinTitle).toBe("b");
     expect(matches(second)[1]).toEqual({
       fields: {},
       keep: { kept: true, staleTime: 60_000, token },
@@ -212,17 +270,84 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
     expect(second.theme).toBe("dark");
   });
 
-  test("a layout whose head() may read its loader data is not kept", async () => {
-    const first = await navigationData(app, "/shop/a", undefined);
-    expect(matches(first)[1]).toEqual({ fields: { shop: "shop" }, status: "success" });
+  test("a kept layout loads when its own head() reads its data", async () => {
+    const token = keepToken(await navigationData(app, "/shop/a", undefined), 1);
     globalThis.__furinKeepRuns = [];
 
-    const second = await navigationData(app, "/shop/b", undefined);
+    const data = await navigationData(app, "/shop/b", token);
 
     expect(globalThis.__furinKeepRuns).toEqual(["shop"]);
-    expect(second.__furinHead).toEqual({
-      meta: [{ name: "application-name", content: "Acme" }, { title: "B" }],
+    expect(data.shop).toBe("Acme");
+    expect(matches(data)[1]).toEqual({
+      fields: { shop: "shop" },
+      keep: { staleTime: 60_000, token },
+      status: "success",
     });
+    expect(data.__furinHead).toEqual({
+      meta: [
+        { name: "generator", content: "furin" },
+        { name: "application-name", content: "Acme" },
+        { title: "B" },
+      ],
+    });
+  });
+
+  test("a kept layout loads when the page's head() reads its fields", async () => {
+    const token = keepToken(await navigationData(app, "/dashboard/a", undefined), 1);
+    globalThis.__furinKeepRuns = [];
+
+    const data = await navigationData(app, "/dashboard/titled", token);
+
+    expect(globalThis.__furinKeepRuns).toEqual(["layout"]);
+    expect(data.__furinTitle).toBe("acme · titled");
+    expect(matches(data)[1]).toMatchObject({ fields: { org: "org" }, keep: { token } });
+  });
+
+  test("a kept layout loads when a deeper layout's head() reads its fields", async () => {
+    const token = keepToken(await navigationData(app, "/dashboard/a", undefined), 1);
+    globalThis.__furinKeepRuns = [];
+
+    const data = await navigationData(app, "/dashboard/reports/x", token);
+
+    expect(globalThis.__furinKeepRuns).toEqual(["layout"]);
+    expect(data.__furinHead).toEqual({
+      meta: [
+        { name: "generator", content: "furin" },
+        { name: "description", content: "acme reports" },
+      ],
+    });
+  });
+
+  test("a layout with a static head() stays kept: no loader runs for the heads", async () => {
+    const token = keepToken(await navigationData(app, "/static/a", undefined), 1);
+    globalThis.__furinKeepRuns = [];
+
+    const data = await navigationData(app, "/static/b", token);
+
+    expect(globalThis.__furinKeepRuns).toEqual([]);
+    expect(matches(data)[1]).toMatchObject({ keep: { kept: true, token } });
+    expect(data.__furinHead).toEqual({
+      meta: [
+        { name: "generator", content: "furin" },
+        { name: "application-name", content: "Static" },
+        { title: "B" },
+      ],
+    });
+  });
+
+  test("a kept layout a head() starts fails its own segment, the heads above still apply", async () => {
+    const token = keepToken(await navigationData(app, "/fragile/a", undefined), 1);
+    globalThis.__furinKeepRuns = [];
+    globalThis.__furinKeepFail = true;
+    try {
+      const data = await navigationData(app, "/fragile/b", token);
+
+      expect(globalThis.__furinKeepRuns).toEqual(["fragile"]);
+      expect(matches(data).map((match) => match.status)).toEqual(["success", "error"]);
+      expect(data.__furinHead).toEqual({ meta: [{ name: "generator", content: "furin" }] });
+    } finally {
+      globalThis.__furinKeepFail = false;
+    }
   });
 
   test("a page failure under a kept layout belongs to the page", async () => {

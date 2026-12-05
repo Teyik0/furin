@@ -278,3 +278,20 @@ test("a kept field a deeper loader also returns stays the layout's, the page rea
     await app.cleanup();
   }
 });
+
+test("the title a head() resolves from a kept layout's field is right after the navigation", async () => {
+  // The page's head() reads `org`: the server loads the layout it was asked to keep.
+  const app = await mountDashboard({ ...LOADED, status: "success" }, (href) => ({
+    ...payload(href.slice(-1), { ...LOADED, status: "success" }, { org: "globex" }),
+    __furinTitle: `globex · ${href.slice(-1)}`,
+  }));
+  try {
+    await app.navigate("/dashboard/b");
+
+    expect(app.requests).toEqual([{ href: "/dashboard/b", keep: TOKEN }]);
+    expect(document.title).toBe("globex · b");
+    expect(text(app.container)).toBe("globex b");
+  } finally {
+    await app.cleanup();
+  }
+});

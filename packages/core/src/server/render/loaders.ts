@@ -204,18 +204,23 @@ function startSegmentLoader(
 }
 
 /**
- * A descendant may read a kept layout's field after its first await: the
- * layout then ran, and its data is sent.
+ * A descendant may read a kept layout's field after its first await, and a
+ * `head()` may read one (`startHeadReads` starts those): the layout then ran,
+ * and its data is sent.
  */
 async function collectLateLayouts(
   route: ResolvedRoute,
   loaderMap: ReadonlyMap<RuntimeRoute, Promise<RuntimeData>>,
-  chainResults: (RuntimeData | undefined)[]
+  chainResults: (RuntimeData | undefined)[],
+  startHeadReads: () => boolean
 ): Promise<void> {
-  const results = await Promise.all(route.routeChain.map((entry) => loaderMap.get(entry)));
-  for (const [index, result] of results.entries()) {
-    chainResults[index] ??= result;
-  }
+  do {
+    // biome-ignore lint/performance/noAwaitInLoops: a head may read another kept layout only once the first loaded.
+    const results = await Promise.all(route.routeChain.map((entry) => loaderMap.get(entry)));
+    for (const [index, result] of results.entries()) {
+      chainResults[index] ??= result;
+    }
+  } while (startHeadReads());
 }
 
 async function recoverLoaderError(
@@ -421,25 +426,33 @@ async function runLoadersInternal(
       pagePromise,
       ...route.routeChain.map((entry) => loaderMap.get(entry)),
     ]);
-    await collectLateLayouts(route, loaderMap, chainResults);
-    await requestFields?.noFieldCompletion;
-    warnParentDataCollisions(chainResults, ctx.path);
-    const headers: Record<string, string> = {};
-    Object.assign(headers, ctx.set.headers);
-
     // Any loader wrapped with `defer()` (page OR route/layout) contributes its
     // Promise-valued fields to `allDeferred` and its scalars to `allSync`.
     // Non-deferred loaders keep everything in `allSync` — even Promise values,
     // since only an explicit `defer()` opts into streaming.
-    const { allSync, allDeferred, matches } = flattenSegments(
-      [
-        ...chainResults.map((result) =>
-          result === undefined ? NO_SEGMENT_DATA : splitOneLoaderResult(result)
-        ),
-        splitOneLoaderResult(pageResult),
-      ],
-      requestKeysBySegment(route)
+    const flatten = () =>
+      flattenSegments(
+        [
+          ...chainResults.map((result) =>
+            result === undefined ? NO_SEGMENT_DATA : splitOneLoaderResult(result)
+          ),
+          splitOneLoaderResult(pageResult),
+        ],
+        requestKeysBySegment(route)
+      );
+    // The navigation payload carries the heads: a kept layout a head() reads loads too.
+    await collectLateLayouts(route, loaderMap, chainResults, () =>
+      keeps.startHeadReads(route, () => {
+        const { allSync, matches } = flatten();
+        const { params, path, query } = ctx;
+        return { ...allSync, [ROUTE_MATCHES_KEY]: matches, params, path, query };
+      })
     );
+    await requestFields?.noFieldCompletion;
+    warnParentDataCollisions(chainResults, ctx.path);
+    const headers: Record<string, string> = {};
+    Object.assign(headers, ctx.set.headers);
+    const { allSync, allDeferred, matches } = flatten();
     assertNoShadowedParentFields(chainResults, contextReads);
     keeps.mark(route, matches, (index) => chainResults[index] === undefined);
     if (requestFields !== undefined) {
