@@ -833,7 +833,7 @@ An SSR document carries the journal cursor read before its loaders ran, so the f
 
 Built-in adapters return the current principal's own changes as written. Another principal's change, an older entry without principal provenance, or any change of a custom adapter without that provenance never exposes its scopes:
 
-- Its query tags become keyed tokens (`HMAC(secret, tag)`). Every identified read (`x-furin-query`) carries the tokens of its own identity, so a browser refetches only the live queries, and refreshes only the loaders, whose tokens match. It learns nothing about identities it was never served.
+- Its query tags become keyed tokens (`HMAC(secret, tag)`). Every identified read (`x-furin-query`) carries the tokens of its own identity, so a browser refetches only the live queries, and refreshes only the loaders, whose tokens match. With `secret` set, it learns nothing about identities it was never served.
 - Its page paths and plain cache tags become one root-layout invalidation: prefetched routes expire, and with `autoRefresh: true` the active route's loaders reload (with `autoRefresh: false`, on the next navigation or an explicit router refresh).
 
 A tab still sees when someone in its namespace writes, through the cursor. Give each tenant its own `namespace` when tenants must not observe each other's write activity.
