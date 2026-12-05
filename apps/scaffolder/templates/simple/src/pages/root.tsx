@@ -30,7 +30,7 @@ function AppNotFound({ error }: NotFoundProps) {
     <section className="w-full space-y-4">
       <h1 className="font-semibold text-4xl text-white tracking-tight">Page not found</h1>
       <p className="text-lg text-slate-300">
-        {error.message ?? "The page you are looking for does not exist."}
+        {error.message || "The page you are looking for does not exist."}
       </p>
       <Link className="font-medium text-cyan-200 underline" to="/">
         Back to home

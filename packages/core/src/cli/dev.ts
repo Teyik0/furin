@@ -78,7 +78,7 @@ export async function runDevelopment(cwd: string, args: string[]): Promise<void>
       port ?? "",
       integration,
       // Dev error pages carry stacks and messages: stay off the network unless asked.
-      values.host ?? "127.0.0.1",
+      values.host || "127.0.0.1",
     ],
     {
       cwd: config.rootDir,

@@ -24,7 +24,7 @@ Development runs the configured server entry (`serverEntry`, default `src/server
 | Flag | Meaning |
 |---|---|
 | `--port` | Override the source listener's port (or `PORT`). In desktop projects, only valid with `--web` |
-| `--host` | Bind the listener to this hostname instead of `127.0.0.1` (for example `0.0.0.0` to test from a phone). In desktop projects, only valid with `--web` |
+| `--host` | Bind the listener to this hostname instead of `127.0.0.1` (for example `0.0.0.0` to test from a phone). Remote browsers get the app only: the error overlay, development error pages and DevTools still answer only to the local machine. In desktop projects, only valid with `--web` |
 | `--web` | Web mode: no native shell |
 | `--desktop` | Desktop mode: start the native app without opening a browser owner session |
 

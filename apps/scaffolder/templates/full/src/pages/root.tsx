@@ -31,7 +31,7 @@ function AppNotFound({ error }: NotFoundProps) {
       <CardHeader>
         <CardTitle>Page not found</CardTitle>
         <CardDescription>
-          {error.message ?? "The page you are looking for does not exist."}
+          {error.message || "The page you are looking for does not exist."}
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -384,6 +384,7 @@ test("the development worker exits when the furin dev process is killed", async 
 test.each([
   { args: [], origin: /http:\/\/127\.0\.0\.1:\d+/ },
   { args: ["--host", "0.0.0.0"], origin: /http:\/\/0\.0\.0\.0:\d+/ },
+  { args: ["--host", ""], origin: /http:\/\/127\.0\.0\.1:\d+/ },
 ])(
   "furin dev $args binds the app's listener to loopback unless --host is passed",
   async ({ args, origin }) => {

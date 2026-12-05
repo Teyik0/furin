@@ -6,7 +6,7 @@ initLogger({ env: { service: "weather" } });
 
 export const port = Number(process.env.PORT ?? 3001);
 /** The canonical origin: never the request's Host, which the client controls. */
-export const siteUrl = process.env.SITE_URL ?? `http://localhost:${port}`;
+export const siteUrl = new URL(process.env.SITE_URL ?? `http://localhost:${port}`).origin;
 // The search page only redirects to a city page: nothing to index.
 const UNLISTED_PATHS = new Set(["/weather/search"]);
 

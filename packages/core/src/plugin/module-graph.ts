@@ -3,7 +3,7 @@ import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.
 
 /** One application module as last read. */
 export interface ModuleGraphNode {
-  /** sha256 of the source. */
+  /** sha256 of the file's bytes. */
   hash: string;
   /** Import specifiers, as written; empty for a non-script file. */
   imports: string[];
@@ -26,12 +26,12 @@ export function moduleGraphNode(path: string): ModuleGraphNode {
   if (cached?.mtimeNs === mtimeNs && cached.size === size) {
     return cached;
   }
-  const source = readFileSync(path, "utf8");
+  const bytes = readFileSync(path);
   const node: CachedModule = {
-    hash: new Bun.CryptoHasher("sha256").update(source).digest("hex"),
+    hash: new Bun.CryptoHasher("sha256").update(bytes).digest("hex"),
     imports: SCRIPT_FILE_FILTER.test(path)
       ? new Bun.Transpiler({ loader: detectLoaderFromPath(path) })
-          .scanImports(source)
+          .scanImports(bytes.toString("utf8"))
           .map((imported) => imported.path)
       : [],
     mtimeNs,

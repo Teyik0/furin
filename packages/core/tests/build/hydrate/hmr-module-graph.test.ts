@@ -72,3 +72,21 @@ test("an edited server module is read again and changes the signature", () => {
   });
   expect(reads.filter((read) => read.includes(`${sep}lib${sep}`))).toEqual([join(root, "lib", "m2.ts")]);
 });
+
+test("a server import whose bytes change only in invalid UTF-8 changes the signature", () => {
+  const root = mkdtempSync(join(tmpdir(), "furin-hmr-graph-"));
+  temporaryDirectories.push(root);
+  const payload = join(root, "payload.bin");
+  const path = join(root, "route.tsx");
+  const source = `import { defineRoute } from "@teyik0/furin";
+import payload from "./payload.bin";
+export const route = defineRoute("/").loader(() => ({ payload })).page(() => null);
+`;
+  writeFileSync(path, source);
+  writeFileSync(payload, new Uint8Array([0x61, 0xff]));
+  fs.utimesSync(payload, 1_000, 1_000);
+  const before = getHmrDataSignature(source, path);
+  writeFileSync(payload, new Uint8Array([0x61, 0xfe]));
+  fs.utimesSync(payload, 2_000, 2_000);
+  expect(getHmrDataSignature(source, path)).not.toBe(before);
+});
