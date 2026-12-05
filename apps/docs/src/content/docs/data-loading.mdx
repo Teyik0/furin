@@ -196,6 +196,44 @@ export const route = defineRoute("/products")
 
 This mirrors TanStack Router's `loaderDeps`. For a one-off in-place update that a route does not declare, see [shallow navigation](/docs/link-navigation#search-changes-without-reloading).
 
+## Layout Freshness
+
+By default, every client navigation runs the loaders of the whole chain again: going from `/dashboard/a` to `/dashboard/b` reloads the dashboard layout, the page waits for it, and its data travels again. When a layout's data can be a little old, give it a `staleTime` in milliseconds:
+
+```tsx
+// src/routes/dashboard/route.tsx
+import { defineRoute } from "@teyik0/furin";
+
+export const route = defineRoute("/dashboard")
+  .config({ mode: "ssr", staleTime: 60_000 })
+  .loader(async ({ request }) => {
+    const session = await getSession(request);
+    return { organization: await getOrganization(session.organizationId) };
+  })
+  .layout(({ children, organization }) => <Shell org={organization}>{children}</Shell>);
+```
+
+A client navigation to another page under this layout then keeps the layout data the browser already holds: the server skips that loader and leaves its fields out of the response, and the layout renders the data it rendered before. The rest of the request is unchanged: the page and the other layouts load, Elysia hooks and `furin({ beforeHandle })` run.
+
+A layout is kept only when all of these hold:
+
+- Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout.
+- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so is the query the page's loaders depend on: the destination page's `loaderDeps` when it declares them, otherwise the whole validated query.
+- No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
+- It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.
+
+Furin still runs a kept layout's loader when the page or a deeper layout reads one of its fields: the descendant gets real data and the layout's fresh data is sent. A production build knows which fields each layout returns, so only a read of this layout's fields counts; in development, any parent field a descendant waits on can start it.
+
+- `staleTime` belongs to SSR layouts and the root. A page does not accept it (a type error), and SSG and ISR layouts are rejected: they already come from their cache, which keeps working as before.
+- The layout's `requestLoader` always runs: request-private data is never reused across requests.
+- A layout whose loader reads a Sync query is never kept, so its live bindings and invalidations keep working.
+- Without `staleTime`, or with `0`, the layout reloads on every navigation as before.
+
+> [!WARNING]
+> **A kept layout loader checks nothing.** Its loader does not run, so a session or permission check inside it does not run either, for up to `staleTime`. Authorize in an Elysia hook before the Furin mount or in `furin({ beforeHandle })` (see [Guarding pages](/docs/api-routes#guarding-pages)): those run on every navigation data request, kept layouts included. After signing in or out without a full reload, call `router.refresh()` so the next navigation reloads every layout.
+
+This is TanStack Router's per-route `staleTime` applied on the server, in the same milliseconds as `preloadStaleTime`. Unlike Next.js partial rendering, it is opt-in per layout, and the request still passes your guards.
+
 ## Request-Private Data
 
 `requestLoader()` reads per-request data beside a cached public result. Use it on SSG/ISR pages or on layouts shared with them; an SSR page reads the request directly in `loader()` instead. Each returned field reaches `page()` and `layout()` as its own promise:
