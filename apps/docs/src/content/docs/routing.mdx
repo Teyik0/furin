@@ -15,6 +15,8 @@ const app = new Elysia().use(await furin({ style: "tanstack" }));
 
 Both styles produce routes keyed by the same [TanStack Start ids](#route-ids), so route modules do not change when an app moves between styles: its files are renamed. TanStack-only features (pathless `_name` layouts, optional `{-$name}` segments, `name_` and flat `a.$b` nesting) have no Next.js file and need restructuring first. Pass `pagesDir` to read pages from another directory.
 
+Pages written for Furin 0.8 (`root.tsx`, `_route.tsx`, `[id].tsx`) convert to either style with [`furin migrate`](/docs/cli#furin-migrate).
+
 ## Conventions
 
 | | `nextjs` | `tanstack` | Route id |

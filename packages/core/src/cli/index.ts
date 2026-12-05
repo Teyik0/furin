@@ -8,6 +8,7 @@ import type { RouteStyle } from "../plugin/route-manifest.ts";
 import { normalizePrefix } from "../server/instance.ts";
 import { loadCliConfig } from "./config.ts";
 import { runDevelopment } from "./dev.ts";
+import { formatMigrationReport, migrate } from "./migrate.ts";
 import { normalizeStaticPreviewBasePath, startStaticPreview } from "./preview.ts";
 
 const argv = process.argv.slice(2);
@@ -259,6 +260,45 @@ if (command === "dev") {
     serverEntry: config.serverEntry,
   });
   log("Route types written to furin-env.d.ts");
+} else if (command === "migrate") {
+  let rawValues: ReturnType<typeof parseArgs>["values"];
+  try {
+    rawValues = parseArgs({
+      args: argv.slice(1),
+      options: {
+        "dry-run": { type: "boolean" },
+        force: { type: "boolean" },
+        pagesDir: { type: "string" },
+        style: { type: "string" },
+      },
+      strict: true,
+    }).values;
+  } catch (error) {
+    bail(error instanceof Error ? error.message : String(error));
+  }
+
+  const values = rawValues as {
+    "dry-run"?: boolean;
+    force?: boolean;
+    pagesDir?: string;
+    style?: string;
+  };
+  if (values.style !== "nextjs" && values.style !== "tanstack") {
+    bail("furin migrate needs the routing style to migrate to: --style nextjs|tanstack");
+  }
+  const dryRun = values["dry-run"] === true;
+  try {
+    const report = migrate({
+      cwd: process.cwd(),
+      dryRun,
+      force: values.force === true,
+      pagesDir: values.pagesDir ?? "src/pages",
+      style: values.style,
+    });
+    console.log(formatMigrationReport(report, dryRun));
+  } catch (error) {
+    bail(error instanceof Error ? error.message : String(error));
+  }
 } else if (!command || command === "help") {
   console.log(
     `Furin CLI
@@ -268,6 +308,7 @@ USAGE
   furin build [options]
   furin preview [options]
   furin typegen [options]
+  furin migrate --style nextjs|tanstack [options]
 
 BUILD OPTIONS
   --target    ${BUILD_TARGETS.join(" | ")} | all  (default: bun)
@@ -286,6 +327,13 @@ TYPEGEN OPTIONS
   --pagesDir  Pages directory (default: config pagesDir, config apps, then the server entry's furin() mounts)
   --style     File-routing style of --pagesDir: nextjs or tanstack
   --config    Config file path
+
+MIGRATE OPTIONS
+  Converts a Furin 0.8 pages directory (root.tsx, _route.tsx, [id].tsx) to a routing style
+  --style     nextjs or tanstack
+  --pagesDir  Pages directory (default: src/pages)
+  --dry-run   Print the plan and change nothing
+  --force     Run on a git work tree with uncommitted changes
 
 PREVIEW OPTIONS
   --dir       Static export directory (default: static.outDir or dist)
