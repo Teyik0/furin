@@ -1,12 +1,16 @@
-import { type AnyElysia, type Context, problem } from "elysia";
+import type { AnyElysia, Context } from "elysia";
 import { toLogical } from "../../client/router/link-utils.ts";
 import type {
   FurinNativeRouteContext,
+  FurinPageGuard,
   FurinRouteDispatcher,
   FurinRouteKey,
+  InvalidPageInput,
 } from "../../define-route.ts";
 import { stripNavigationDataSearch } from "../../shared/navigation-data.ts";
+import { FurinNotFoundError } from "../../shared/not-found.ts";
 import { isWithinPrefix } from "../../shared/prefix.ts";
+import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
 import {
   adoptScopedRequest,
@@ -20,8 +24,14 @@ import {
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
+import { renderSSR } from "../render/ssr.ts";
 import { buildRouteMatcher } from "./patterns.ts";
-import { renderResolvedRoute, renderRouteData, serializeNavigationRedirect } from "./plugin.ts";
+import {
+  renderFailedRouteData,
+  renderResolvedRoute,
+  renderRouteData,
+  serializeNavigationRedirect,
+} from "./plugin.ts";
 import { mergeRouteSchemas } from "./schema-merge.ts";
 import { type createSearchRouteMetadata, parseRouteParams, parseRouteQuery } from "./schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
@@ -106,6 +116,12 @@ export interface RuntimeRoutes {
 }
 
 const runtimeRoutes = new WeakMap<FurinInstance, RuntimeRoutes>();
+const pageGuards = new WeakMap<FurinInstance, FurinPageGuard>();
+
+/** `furin({ beforeHandle })`: runs before each page render of the runtime. */
+export function bindPageGuard(instance: FurinInstance, guard: FurinPageGuard): void {
+  pageGuards.set(instance, guard);
+}
 
 export function bindRuntimeRoutes(instance: FurinInstance, routes: RuntimeRoutes): void {
   runtimeRoutes.set(instance, routes);
@@ -113,7 +129,7 @@ export function bindRuntimeRoutes(instance: FurinInstance, routes: RuntimeRoutes
 
 /** Whether a request targets a registered page in the specified Furin mount. */
 export function isFurinPageRequest(request: Request, prefix: string): boolean {
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     return false;
   }
   const { pathname } = new URL(request.url);
@@ -132,16 +148,18 @@ export function isFurinPageRequest(request: Request, prefix: string): boolean {
     return false;
   }
   const path = pathname.slice(mountPrefix.length) || "/";
-  if (
+  return !isFurinAssetPath(path) && routes.matches(path);
+}
+
+/** Paths Furin reserves for its assets and endpoints: never a page, even a catch-all. */
+function isFurinAssetPath(path: string): boolean {
+  return (
     path.startsWith("/_client/") ||
     path.startsWith("/_furin/") ||
     path.startsWith("/_bun_hmr_entry") ||
     path.startsWith("/public/") ||
     path === "/favicon.ico"
-  ) {
-    return false;
-  }
-  return routes.matches(path);
+  );
 }
 
 /**
@@ -191,13 +209,11 @@ export function createRequestScope(instance: FurinInstance): RequestWrap {
           markNavigationDataRequest();
         }
         const routes = runtimeRoutes.get(instance);
-        const pageRequest = page ?? request;
-        const { pathname } = new URL(pageRequest.url);
+        // Development only: production routes have no refresh.
         const refresh =
-          isNavigationDataRequest() &&
-          pageRequest.headers.get("x-furin-hmr-refresh") === "1" &&
-          isWithinPrefix(pathname, instance.prefix) &&
-          routes?.matches(pathname.slice(instance.prefix.length) || "/")
+          routes?.refresh &&
+          page?.headers.get("x-furin-hmr-refresh") === "1" &&
+          isRefreshablePage(routes, new URL(page.url).pathname, instance.prefix)
             ? routes.refresh
             : undefined;
         const dispatch = () =>
@@ -208,6 +224,10 @@ export function createRequestScope(instance: FurinInstance): RequestWrap {
             : fetch(request, ...rest);
         return refresh ? refresh().then(dispatch) : dispatch();
       });
+}
+
+function isRefreshablePage(routes: RuntimeRoutes, pathname: string, prefix: string): boolean {
+  return isWithinPrefix(pathname, prefix) && routes.matches(pathname.slice(prefix.length) || "/");
 }
 
 function listenerOrigin(context: FurinNativeRouteContext): string | undefined {
@@ -230,26 +250,76 @@ export function createRouteRenderer(
   const { prefix } = instance;
   const matchRoute = buildRouteMatcher(routes);
 
+  /**
+   * Invalid params mean the URL names no resource: the not-found boundary,
+   * 404. An invalid query is the caller's error: the error boundary, 400.
+   * No loader runs, so the failure belongs to the first segment that needs
+   * loader data: the layouts above it stay rendered.
+   */
+  const renderInvalidInput = (
+    context: FurinNativeRouteContext,
+    route: ResolvedRoute,
+    input: InvalidPageInput
+  ): Promise<unknown> => {
+    const requestUrl = new URL(context.request.url);
+    const logicalHref = toLogical(requestUrl.pathname, prefix) + requestUrl.search;
+    context.params ??= {};
+    context.query ??= {};
+    const ctx = context as unknown as Context;
+    const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
+    const syncData = {
+      [ROUTE_MATCHES_KEY]: Array.from(
+        { length: loaded === -1 ? route.routeChain.length : loaded },
+        () => ({ fields: {}, status: "success" })
+      ),
+    };
+    const result: LoaderResult =
+      input === "params"
+        ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
+        : {
+            error: new Error("Invalid query"),
+            headers: {},
+            message: "Invalid query",
+            status: 400,
+            syncData,
+            type: "error",
+          };
+    if (isNavigationDataRequest()) {
+      return ports.modules.data(route, root, (current) =>
+        renderFailedRouteData(current, ctx, result, logicalHref)
+      );
+    }
+    return ports.modules.document(route, root, (current) =>
+      renderSSR(current.route, ctx, current.root, result, searchRoutes)
+    );
+  };
+
   const render = async (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
     params: { [key: string]: unknown },
     paramsValidated: boolean
   ): Promise<unknown> => {
+    // Every page render, native or through the not-found path (root
+    // catch-alls, pages added in development), passes the guard first.
+    const answer = await pageGuards.get(instance)?.(context as unknown as Context);
+    if (answer !== undefined) {
+      return answer;
+    }
     const requestUrl = new URL(context.request.url);
     const logicalPath = toLogical(requestUrl.pathname, prefix);
     const parsedParams = paramsValidated
       ? { ok: true as const, params }
       : await parseRouteParams(params, mergeRouteSchemas(route.routeChain, "params"));
     if (!parsedParams.ok) {
-      return problem(422, { detail: "Invalid params", errors: parsedParams.errors });
+      return renderInvalidInput(context, route, "params");
     }
     const parsedQuery = await parseRouteQuery(
       requestUrl,
       mergeRouteSchemas(route.routeChain, "query")
     );
     if (!parsedQuery.ok) {
-      return problem(422, { detail: "Invalid query", errors: parsedQuery.errors });
+      return renderInvalidInput(context, route, "query");
     }
     context.params = parsedParams.params;
     context.query = parsedQuery.query;
@@ -267,9 +337,10 @@ export function createRouteRenderer(
 
   const notFound = (context: FurinNativeRouteContext): Promise<unknown> => {
     const { request } = context;
+    const path = toLogical(new URL(request.url).pathname, prefix);
     const matched =
-      request.method === "GET"
-        ? matchRoute(toLogical(new URL(request.url).pathname, prefix))
+      (request.method === "GET" || request.method === "HEAD") && !isFurinAssetPath(path)
+        ? matchRoute(path)
         : null;
     if (matched && ports.routes.has(matched.route)) {
       return render(context, matched.route, matched.params, false);
@@ -285,11 +356,14 @@ export function createRouteRenderer(
   };
 
   return {
-    native: (context, routeKey) => {
+    native: (context, routeKey, invalidInput) => {
       const route = resolve(routeKey);
       // Development: the mounted Elysia route can outlive its source file.
       if (!(route && ports.routes.has(route))) {
         return notFound(context);
+      }
+      if (invalidInput !== undefined) {
+        return renderInvalidInput(context, route, invalidInput);
       }
       // Production's native route has already validated and decoded params;
       // the development shell is schema-free so it follows edited schemas.
@@ -320,9 +394,10 @@ function ownerRenderer(fallback: FurinInstance | undefined): RouteRenderer {
  */
 export function dispatchNativeRoute(
   context: FurinNativeRouteContext,
-  route: FurinRouteKey
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
 ): unknown {
-  return ownerRenderer(undefined).native(context, route);
+  return ownerRenderer(undefined).native(context, route, invalidInput);
 }
 
 /**

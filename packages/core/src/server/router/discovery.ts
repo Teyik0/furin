@@ -19,6 +19,7 @@ import { isDevelopment } from "../instance.ts";
 import { type CompileContext, type CompiledModule, getCompileContext } from "../internal.ts";
 import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
 import { resolveMode } from "./patterns.ts";
+import { assertLayoutParamsMatch } from "./schema-merge.ts";
 import { routeModuleSourceVersion } from "./source-version.ts";
 import type { ResolvedLayout, ResolvedRoute, RootLayout, SegmentBoundary } from "./types.ts";
 
@@ -306,10 +307,11 @@ async function scanPageFiles(
     const routeChain = collectRouteChainFromRoute(page._route as RuntimeRoute);
 
     validateRouteChain(routeChain, root.route, relativePath);
+    assertLayoutParamsMatch(routeChain, relativePath);
 
     routes.push({
       layouts,
-      mode: resolveMode(page, routeChain),
+      mode: resolveMode(page),
       page,
       path: absolutePath,
       pattern,
@@ -433,7 +435,7 @@ async function buildDevRoute(
 
   return {
     layouts,
-    mode: page ? resolveMode(page, routeChain) : "ssr",
+    mode: page ? resolveMode(page) : "ssr",
     // Still lazily re-imported on each request for fresh code.
     page: page ?? devStubPage,
     path: absolutePath,

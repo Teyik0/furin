@@ -38,6 +38,7 @@ import {
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
 import { resolveMode, resolveRouteRevalidate } from "./patterns.ts";
 import { createRouteDataErrorResponse, isPprRoute } from "./plugin.ts";
+import { assertLayoutParamsMatch } from "./schema-merge.ts";
 import { routeModuleSourceVersion } from "./source-version.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
 
@@ -292,7 +293,7 @@ export function rebuildDevRoute(
 ): ResolvedRoute {
   return {
     ...base,
-    mode: resolveMode(page, chain),
+    mode: resolveMode(page),
     page,
     routeChain: chain,
     tags: collectRouteTags(chain, page),
@@ -331,6 +332,7 @@ export async function resolveCurrentDevRoute(
     const adaptedPage = adaptDefinedPage(pageMod.route, parent);
     page = adaptedPage;
     chain = collectRouteChainFromRoute(adaptedPage._route);
+    assertLayoutParamsMatch(chain, route.path);
   }
   if (page && chain) {
     // Patch chain[0] (the root) with the freshly-imported root's loader

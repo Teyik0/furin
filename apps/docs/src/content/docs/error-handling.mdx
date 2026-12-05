@@ -131,6 +131,17 @@ export const route = defineRoute("/blog/$slug/")
 
 `notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`.notFound()` on the root route) also handles URLs that match no page.
 
+## Invalid Params And Query
+
+A page request whose path params or query fail their schemas (the page's or a layout's) never reaches a loader and never answers with validation JSON:
+
+- Invalid **params** mean the URL names no resource: the nearest not-found boundary renders with status `404`, as for `notFound()`.
+- An invalid **query** is the caller's mistake: the nearest error boundary renders with status `400` and the message `Invalid query`. Validation details stay on the server.
+
+Because no loader ran, the failure belongs to the first route of the chain that has a loader: layouts above it without a loader stay rendered, and the boundary is chosen from there. SPA navigation receives the same failure in its navigation data and renders it inline, without reloading the document. Elysia API routes keep Elysia's `422` validation response.
+
+To accept unknown query keys from links you don't control (for example `utm_source` or `fbclid`), don't set `additionalProperties: false` on a page's query schema.
+
 ## Boundary Placement
 
 Declare the app-wide boundaries on the root route:

@@ -1,7 +1,11 @@
 import { dirname, resolve } from "node:path";
 import { type AnyElysia, Elysia, NotFound } from "elysia";
 import type { RequestLogger } from "evlog";
-import { FURIN_RENDER_DECORATOR, type FurinNativeRouteContext } from "./define-route.ts";
+import {
+  FURIN_RENDER_DECORATOR,
+  type FurinNativeRouteContext,
+  type FurinPageGuard,
+} from "./define-route.ts";
 import type { RouteStyle } from "./plugin/route-manifest.ts";
 import { consumePendingInvalidations } from "./server/cache/invalidation.ts";
 import type { PageCacheAdapter } from "./server/cache/page-cache.ts";
@@ -25,6 +29,7 @@ import { createProdRuntime } from "./server/prod/runtime.ts";
 import { recordFurinRegistration } from "./server/registrations.ts";
 import { createNotFoundHandling } from "./server/render/not-found-plugin.ts";
 import {
+  bindPageGuard,
   createRequestScope,
   dispatchNativeRoute,
   renderNotFound,
@@ -50,6 +55,7 @@ export {
   type DefineRouteConfig,
   defineRootRoute,
   defineRoute,
+  type FurinPageGuard,
   type RequestLoaderContext,
   type RouteLoaderData,
   type RouteParams,
@@ -104,6 +110,14 @@ const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
 
 /** Options for the {@link furin} plugin. */
 export interface FurinOptions {
+  /**
+   * Page guard: runs before every page document and SPA navigation data
+   * request of this mount (root catch-all pages and HEAD included), before
+   * any loader and before the page cache. Return a value (`redirect()`,
+   * `status()`) to answer the request instead. Furin's assets and endpoints
+   * never run it.
+   */
+  beforeHandle?: FurinPageGuard;
   /**
    * CDN purge hook for this app. Receives the physical (prefixed) paths that
    * `revalidatePath()` and `revalidateTag()` invalidate. Takes precedence over
@@ -236,6 +250,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   instance: FurinInstance;
 }> {
   const {
+    beforeHandle,
     cachePurger,
     cacheTagPurger,
     clientDir,
@@ -270,6 +285,9 @@ async function createFurinApp(options: FurinOptions): Promise<{
   setInstanceCachePurger(instance, cachePurger);
   setInstanceCacheTagPurger(instance, cacheTagPurger);
   registerInstance(instance);
+  if (beforeHandle) {
+    bindPageGuard(instance, beforeHandle);
+  }
 
   const { development } = instance;
   const modeOptions: ModeOptions = {

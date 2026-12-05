@@ -87,6 +87,9 @@ If the child does not read a parent field, its work stays parallel. Layout resul
 
 An ancestor field settles as soon as the deepest ancestor that can return it settles. A production build reads each layout loader's return type to learn which fields it can return, so awaiting `user` from the root layout does not wait for a slower layout below it that never returns `user`. A loader whose return type has no fixed set of keys (for example `any`) counts as able to return every field. In development, Furin checks the ancestors from the deepest up and stops at the first one that returned the field.
 
+> [!WARNING]
+> **A layout loader is not a guard.** Loaders run in parallel, so a page loader starts before its layout's loader decides to `redirect()` or throw. The response is still the layout's redirect, but the page loader has already run: its queries, upstream calls and side effects happened for a request the layout rejected. Guard a subtree with an Elysia hook before the Furin mount instead (`beforeHandle`, or `furin({ beforeHandle })` for pages only, see [Guarding pages](/docs/api-routes#guarding-pages)): it runs before every loader of the chain, for documents and SPA navigation data alike, and authorize sensitive loaders and APIs directly.
+
 ## Loader Context
 
 For SSR routes, `loader()` receives the Elysia context plus typed route values and ancestor promises:
@@ -98,9 +101,37 @@ For SSR routes, `loader()` receives the Elysia context plus typed route values a
 | `request` | Incoming Web `Request` |
 | `cookie`, `headers`, `set`, `redirect` | Elysia request/response helpers |
 | `log` | Request-scoped evlog logger |
+| `store`, decorators, global `derive`/`resolve` fields | Your application's context, typed once it is [registered](#typed-application-context) |
 | ancestor fields | `Promise<T>` values from layout loaders |
 
 Context properties take precedence over ancestor fields of the same name. A layout loader that returns `status` or `headers`, or a name a parent plugin derives, cannot reach a descendant loader under that name: when a descendant loader reads it, the request fails with an error naming the field. Passing a context value through unchanged, as in `loader: ({ user }) => ({ user })`, is allowed.
+
+### Typed application context
+
+Register your Elysia application once, and SSR loaders and `furin({ beforeHandle })` see its decorators, store and global `derive`/`resolve` fields with their types:
+
+```ts
+// src/server.ts
+const app = new Elysia()
+  .decorate("db", db)
+  .derive("global", async ({ request }) => ({ user: await getSession(request) }))
+  .use(await furin({ style: "tanstack" }));
+
+declare module "@teyik0/furin" {
+  interface Register {
+    app: typeof app;
+  }
+}
+```
+
+```tsx
+export const route = defineRoute("/dashboard/")
+  .config({ mode: "ssr" })
+  .loader(async ({ db, user }) => ({ projects: await db.projects(user.id) }))
+  .page(({ projects }) => <Projects value={projects} />);
+```
+
+TypeScript also rejects a layout whose loader returns a context key with a value of another type (`status: "active"`, or `user` above as a string). Passing the context value through, as in `({ user }) => ({ user })`, still compiles.
 
 On SSG and ISR segments, `loader()` exposes only public route values (`params`, `query`, `path`, `log`, `redirect`, and public ancestor fields). Request-bound properties (`request`, `cookie`, `headers`, and `set`) are absent from its TypeScript context and throw if accessed dynamically, including in development. An SSR layout keeps its request context when it serves an SSG or ISR child; the child's public loader cannot access the layout's private fields, and the combined document is served without public caching.
 

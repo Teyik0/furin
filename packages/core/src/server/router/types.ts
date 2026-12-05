@@ -32,7 +32,6 @@ export interface ResolvedLayout {
 }
 
 export interface ResolvedRoute {
-  isrCache?: { html: string; generatedAt: number; revalidate: number };
   /** Layouts wrapping the page, shallow → deep, the root excluded. */
   layouts: ResolvedLayout[];
   /**
@@ -51,7 +50,6 @@ export interface ResolvedRoute {
   routeChain: RuntimeRoute[];
   /** Boundaries of the routes that declare one, shallow → deep. */
   segmentBoundaries: SegmentBoundary[];
-  ssgHtml?: string;
   tags?: string[];
 }
 

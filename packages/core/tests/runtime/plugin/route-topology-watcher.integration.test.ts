@@ -14,7 +14,12 @@ import nodeFs, {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { registerDevRouteTopologyWatcher } from "../../../src/plugin/dev-routes.ts";
+import {
+  createRouteConfigReporter,
+  scaffoldEmptyRoutes,
+} from "../../../src/plugin/route-config.ts";
 import { routeSourcePaths } from "../../../src/plugin/route-tree.ts";
+import { DevDiagnosticStore } from "../../../src/server/dev/diagnostics.ts";
 
 async function waitForCount(readCount: () => number, expected: number): Promise<void> {
   const deadline = Date.now() + 3000;
@@ -71,6 +76,41 @@ test("the dev topology watcher reloads only when the route set changes", async (
     await waitForCount(() => topologies.length, 2);
     expect(topologies[1]).toEqual(["index.ts"]);
   } finally {
+    watcher.close();
+    rmSync(projectRoot, { force: true, recursive: true });
+  }
+});
+
+test("a saved route file scans the pages tree once for every reader of the save", async () => {
+  const projectRoot = mkdtempSync(join(tmpdir(), "furin-route-scan-count-"));
+  const pagesDir = join(projectRoot, "src/pages");
+  mkdirSync(pagesDir, { recursive: true });
+  writeFileSync(join(pagesDir, "index.ts"), "export const route = 1;\n");
+  const instance = { pagesDir, prefix: "", style: "tanstack" as const };
+  const reportRouteConfig = createRouteConfigReporter(instance, new DevDiagnosticStore());
+  let touched = 0;
+  const watcher = registerDevRouteTopologyWatcher({
+    instance,
+    // The dev runtime's readers of a save, as `server/dev/runtime.ts` wires them.
+    onRouteFilesTouched: () => {
+      scaffoldEmptyRoutes(instance);
+      reportRouteConfig();
+      touched += 1;
+    },
+    onTopologyChange: () => undefined,
+  });
+  await watcher.refresh();
+  const readdir = spyOn(fsModule, "readdirSync");
+  const pagesScans = () =>
+    readdir.mock.calls.filter(([directory]) => String(directory) === pagesDir.replaceAll("\\", "/"))
+      .length;
+  try {
+    writeFileSync(join(pagesDir, "index.ts"), "export const route = 2;\n");
+    await watcher.refresh();
+    expect(touched).toBe(1);
+    expect(pagesScans()).toBe(1);
+  } finally {
+    readdir.mockRestore();
     watcher.close();
     rmSync(projectRoot, { force: true, recursive: true });
   }

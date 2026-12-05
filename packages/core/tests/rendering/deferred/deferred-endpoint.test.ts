@@ -277,10 +277,12 @@ describe("SPA navigation data (?_furin=data)", () => {
       new Request("http://localhost/query-types?page=nope&active=true&_furin=data")
     );
 
-    expect(res.status).toBe(422);
-    expect(res.headers.get("content-type")).toContain("application/problem+json");
-    // The page's own Elysia route validates the query before any loader runs.
-    expect(await res.json()).toMatchObject({ on: "query", status: 422 });
+    // The page's own Elysia route validates the query before any loader runs;
+    // the failure reaches the client as navigation data for its error boundary.
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.text()).toContain("Invalid query");
   });
 
   test("answers an unknown path with an empty uncacheable 404", async () => {
@@ -530,10 +532,11 @@ describe("SPA navigation data (?_furin=data)", () => {
 
     const res = await app.handle(new Request("http://localhost/number/nope?_furin=data"));
 
-    expect(res.status).toBe(422);
-    expect(res.headers.get("content-type")).toContain("application/problem+json");
-    // The page's own Elysia route validates params before any loader runs.
-    expect(await res.json()).toMatchObject({ on: "params", status: 422 });
+    // The page's own Elysia route validates params before any loader runs;
+    // the failure reaches the client as navigation data for its not-found boundary.
+    expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.text()).toContain("notFound");
     expect(loaderRuns).toBe(0);
   });
 
