@@ -1,0 +1,19 @@
+packages/core/src/server/sync/adapter.ts
+  s_537b60077bf132::t_6b51f1cf5d0d6a 65-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c503fee3a4fbea2ba75e67f639b36766b51164a5",
+  "prompts": {},
+  "sessions": {
+    "s_537b60077bf132": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362122b4-b0c9-49ac-90c6-2c00827a7983",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
