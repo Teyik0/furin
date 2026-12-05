@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { type Exports, parse } from "cjs-module-lexer";
 import MagicString from "magic-string";
+import { LINK_MODULE_PATH } from "../../build/shared.ts";
 import { transformIsomorphicFunctions } from "../../plugin/transform-isomorphic.ts";
 import { detectLangFromPath, detectLoaderFromPath } from "../../server/lang-detect.ts";
 import { parseSource } from "../../shared/parser.ts";
@@ -51,9 +52,18 @@ function isCommonJsModule(source: string, path: string): boolean {
   return !program.body.some((statement) => ESM_EXPORTS.has(statement.type));
 }
 
-/** Registers every export of a client module for SSR's Flight client. */
+/**
+ * Registers every export of a client module for SSR's Flight client. Furin's
+ * own Link entry also re-exports the browser router: `Link` is all a server
+ * component can render from it, and naming it lets the bundler drop the rest.
+ */
 function clientRegistration(sourcePath: string, path: string, prefix: string): string {
-  return `import * as ${prefix}Implementation from ${JSON.stringify(path)};
+  const implementation =
+    toPosixPath(sourcePath) === toPosixPath(LINK_MODULE_PATH)
+      ? `import { Link as ${prefix}Link } from ${JSON.stringify(path)};
+const ${prefix}Implementation = { Link: ${prefix}Link };`
+      : `import * as ${prefix}Implementation from ${JSON.stringify(path)};`;
+  return `${implementation}
 import { registerClientModule as ${prefix}RegisterClientModule } from ${JSON.stringify(CLIENT_REFERENCE_RUNTIME_PATH)};
 ${prefix}RegisterClientModule(${JSON.stringify(clientModuleId(sourcePath))}, ${prefix}Implementation);`;
 }
