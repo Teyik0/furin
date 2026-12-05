@@ -314,6 +314,20 @@ test("refuses a dirty git work tree unless forced, and renames through git mv", 
   expect(tree(join(root, "src/pages"))).toContain("about/page.tsx");
 });
 
+test("a failed git add still finishes the migration and says what to stage", () => {
+  const root = copyFixture();
+  commitFixture(root);
+  // Another git process holds the index.
+  writeFileSync(join(root, ".git/index.lock"), "");
+
+  expect(() =>
+    migrate({ cwd: root, dryRun: false, force: false, pagesDir: "src/pages", style: "nextjs" })
+  ).toThrow("git add failed");
+
+  expect(read(root, "about/page.tsx")).toContain('defineRoute("/about/")');
+  expect(read(root, "about/page.tsx")).toContain('from "../_hero"');
+});
+
 test("leaves a file whose target path is taken", () => {
   const root = writeTree({
     "src/pages/$id.tsx": page("/$id"),

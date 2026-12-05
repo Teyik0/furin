@@ -763,14 +763,12 @@ export function migrate(options: MigrateOptions): MigrationReport {
   for (const [from, to] of moves) {
     moveFile(pagesDir, `${from}${MOVING}`, to);
   }
+  let staging: { error: string; ok: boolean } = { error: "", ok: true };
   if (inGit && moves.size > 0) {
     // What `git mv` does for each tracked file, in one call: stage the removal and the new path.
     const tracked = new Set(git(pagesDir, ["ls-files", "-z"]).output.split("\0"));
     const staged = [...moves].filter(([from]) => tracked.has(from)).flat();
-    const added = git(pagesDir, ["--literal-pathspecs", "add", "--", ...staged]);
-    if (!added.ok) {
-      throw new Error(`[furin] git add failed: ${added.error}`);
-    }
+    staging = git(pagesDir, ["--literal-pathspecs", "add", "--", ...staged]);
   }
   for (const [path, fileEdits] of edits) {
     let source = readFileSync(join(pagesDir, path), "utf8");
@@ -780,6 +778,12 @@ export function migrate(options: MigrateOptions): MigrationReport {
     writeFileSync(join(pagesDir, path), source);
   }
   removeEmptyFolders(pagesDir, moves.keys());
+  if (!staging.ok) {
+    // The files are moved and rewritten: only the staging of the renames is missing.
+    throw new Error(
+      `[furin] ${options.pagesDir} is migrated, but git add failed, so the renames are not staged: ${staging.error}`
+    );
+  }
   return report;
 }
 
