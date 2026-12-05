@@ -130,6 +130,28 @@ async function registerConfigPlugins(cwd: string): Promise<void> {
   }
 }
 
+/**
+ * Whether saved sources can change the client boundaries. A source is
+ * fingerprinted when it is saved, never at startup: one edited after
+ * discovery has no fingerprint yet, so its first save rediscovers.
+ *
+ * @internal exported for testing
+ */
+export function createBoundaryChangeDetector(
+  fingerprintOf: (path: string, route: boolean) => string | undefined
+): (changedSources: readonly string[], routePaths: ReadonlySet<string>) => boolean {
+  const fingerprints = new Map<string, string | undefined>();
+  return (changedSources, routePaths) => {
+    let changed = false;
+    for (const path of changedSources) {
+      const fingerprint = fingerprintOf(path, routePaths.has(path));
+      changed ||= fingerprint === undefined || fingerprints.get(path) !== fingerprint;
+      fingerprints.set(path, fingerprint);
+    }
+    return changed;
+  };
+}
+
 /** Serves a runtime from its page sources with Bun native HMR. */
 export async function createDevRuntime(
   instance: FurinInstance,
@@ -222,15 +244,14 @@ export async function createDevRuntime(
   // A save re-bundles the server graph only when it can change the
   // boundaries, and re-parses only the files it changed.
   let clientBoundaries: Awaited<ReturnType<typeof discoverClientBoundaries>> | undefined;
-  const boundaryFingerprints = new Map<string, string | undefined>();
-  const fingerprintOf = (path: string, route: boolean): string | undefined => {
+  const boundariesChanged = createBoundaryChangeDetector((path, route): string | undefined => {
     try {
       return boundaryFingerprint(readFileSync(path, "utf8"), path, route);
     } catch {
       // Missing or unparsable: an undefined fingerprint makes discovery decide.
       return undefined;
     }
-  };
+  });
   const writeCurrentDevFiles = async (
     snapshot: DevelopmentRouteSnapshot,
     changedSources: readonly string[]
@@ -245,20 +266,10 @@ export async function createDevRuntime(
       ]),
     ].toSorted();
     const nextPaths = JSON.stringify(paths);
-    const routePaths = new Set(paths);
-    let rediscover = clientBoundaries === undefined || serverSourcePaths !== nextPaths;
-    for (const path of changedSources) {
-      const fingerprint = fingerprintOf(path, routePaths.has(path));
-      rediscover ||= fingerprint === undefined || boundaryFingerprints.get(path) !== fingerprint;
-      boundaryFingerprints.set(path, fingerprint);
-    }
-    if (rediscover || clientBoundaries === undefined) {
+    // Fingerprint every saved source, even when the route set already forces discovery.
+    const sourcesChanged = boundariesChanged(changedSources, new Set(paths));
+    if (sourcesChanged || clientBoundaries === undefined || serverSourcePaths !== nextPaths) {
       clientBoundaries = await discoverClientBoundaries(paths, undefined);
-      for (const path of paths) {
-        if (!boundaryFingerprints.has(path)) {
-          boundaryFingerprints.set(path, fingerprintOf(path, true));
-        }
-      }
     }
     await registerServerBoundaries([
       ...clientBoundaries,
