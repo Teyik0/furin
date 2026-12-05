@@ -1,0 +1,26 @@
+packages/core/tests/build/config/cli-config.test.ts
+  s_114b5ed0b26ef0::t_956786404af27f 216-228
+packages/core/src/config.ts
+  s_114b5ed0b26ef0::t_a1e4af04625368 120
+  s_114b5ed0b26ef0::t_740808755ee926 113-114
+packages/core/src/cli/config.ts
+  s_114b5ed0b26ef0::t_a53046c61bee86 106-122,196-198
+  s_114b5ed0b26ef0::t_a1e4af04625368 12
+  s_114b5ed0b26ef0::t_2325788478fba2 123-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e03efab1d8aafd2f3f4f68cb096c9ef2f6793256",
+  "prompts": {},
+  "sessions": {
+    "s_114b5ed0b26ef0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "62ecac8c-3c85-4f65-b893-e271e834a267",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
