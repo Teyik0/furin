@@ -1,0 +1,24 @@
+.github/workflows/ci.yaml
+  s_8847ab09be226b::t_befbc4b453cb76 308-309,313,360,365
+  s_8847ab09be226b::t_c612a209495e93 361
+packages/core/src/server/dev/runtime.ts
+  s_8847ab09be226b::t_97245dc5876361 122-125
+doctor.config.ts
+  s_8847ab09be226b::t_97245dc5876361 26-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e36b354d7e248737e4622aa6e66cbad784ff023c",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
