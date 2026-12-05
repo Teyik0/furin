@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement, createContext as mainCreateContext, useState as mainUseState } from "react";
 import { renderToString } from "react-dom/server";
+import { QueryStore } from "../../../src/client/query-store.ts";
 import { resolveRouteElement } from "../../../src/client/route-element.tsx";
 import { registerDevPagePlugin } from "../../../src/server/dev-page-plugin.ts";
 import { withDocumentState } from "../../../src/server/render/document.tsx";
@@ -210,7 +211,8 @@ describe("furin-dev-page React singleton", () => {
                 stylesheets: [],
               },
               undefined,
-              undefined
+              undefined,
+              new QueryStore(undefined, undefined)
             )
           )
         ).not.toThrow();

@@ -2,6 +2,7 @@ import type { Context } from "elysia";
 import { createElement, type ReactNode } from "react";
 import type { DocumentAssets } from "../../client/document.tsx";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
+import { QueryStore } from "../../client/query-store.ts";
 import { resolveRouteElement, selectRouteBoundary } from "../../client/route-element.tsx";
 import { RouterContext } from "../../client/router/context.ts";
 import { normalizeHref, toLogical } from "../../client/router/link-utils.ts";
@@ -19,8 +20,10 @@ import {
   type RouteMatchFailure,
 } from "../../shared/route-matches.ts";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
+import type { QuerySeed } from "../../shared/sync-query.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { loaderQueryStore } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
 import { generateIndexHtml } from "./shell.ts";
@@ -53,6 +56,8 @@ export interface PreparedRender {
   headData: HeadOptions | undefined;
   headers: Record<string, string>;
   loader_ms: number;
+  /** The loaders' reads: `useQuery` renders them and the document hands consumed ones off. */
+  queries: QueryStore;
   ssrContext: RouterContextValue;
   status: number;
   /**
@@ -160,6 +165,8 @@ export async function prepareRender(
   }
 
   const { deferredPromises, headers } = loaderResult;
+  const queries = loaderQueryStore(loaderResult) ?? new QueryStore(undefined, undefined);
+  queries.hydrate((loaderResult.syncData as { __furinQueries?: QuerySeed[] }).__furinQueries ?? []);
   assertDeferredModeAllowed(route, deferredPromises);
 
   const assets = withRouteAssets(await resolveDocumentAssets(ctx), route.pattern);
@@ -249,6 +256,7 @@ export async function prepareRender(
     headData,
     headers,
     loader_ms,
+    queries,
     ssrContext,
     status,
     syncData,

@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { type Context, Elysia } from "elysia";
 import { renderToString } from "react-dom/server";
+import { QueryStore } from "../../../src/client/query-store.ts";
 import { furinSync as furinSyncClient, useQuery } from "../../../src/client.ts";
 import { autoInvalidateRegistry } from "../../../src/server/auto-invalidate/registry.ts";
 import { createMemoryPageCache } from "../../../src/server/cache/page-cache.ts";
@@ -19,6 +20,7 @@ import { createDeferredRouteFrameStream } from "../../../src/server/render/route
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
 import { __setDevMode } from "../../../src/server/runtime-env.ts";
 import { furinSync } from "../../../src/server/sync/plugin.ts";
+import { loaderQueryStore } from "../../../src/server/sync/query-context.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../../src/server/sync/sqlite/index.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
 import { queryTag } from "../../../src/shared/sync-query.ts";
@@ -76,7 +78,8 @@ test("loader live reads hydrate useQuery on the server and register URL dependen
         <View />,
         { frameworkModules: [], scripts: [], styles: [] } as never,
         undefined,
-        result.syncData
+        result.syncData,
+        loaderQueryStore(result) ?? new QueryStore(undefined, undefined)
       )
     );
     expect(html).toContain("From the loader");

@@ -5,7 +5,7 @@ const url = "http://localhost/cards";
 const identity = { id: "board.cards", scope: { boardId: "alpha" }, session: "alice" };
 const SECURE_REQUEST_KEY = /#furin-query:[a-f0-9]{32}:1$/;
 test("invalid header coercion reaches the query error instead of crashing key generation", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   const invalid = {
     toString: () => {
       throw new Error("invalid header");
@@ -13,6 +13,7 @@ test("invalid header coercion reaches the query error instead of crashing key ge
   };
   const reference = {
     client: store,
+    path: "/cards",
     url,
     load: async () => ({ data: String(invalid), error: null }),
   };
@@ -48,15 +49,20 @@ test("request-scoped seeds stay isolated when browser UUID APIs are unavailable"
         configurable: true,
         value: secureRandom,
       });
-      const server = new QueryStore(undefined);
-      const reference = { client: server, url, load: async () => result("Alice", "alice") };
+      const server = new QueryStore(undefined, undefined);
+      const reference = {
+        client: server,
+        path: "/cards",
+        url,
+        load: async () => result("Alice", "alice"),
+      };
       const options = { headers: { Authorization: "private-alice" } };
       const serverKey = server.readKey(reference, options);
       if (secureRandom) {
         expect(serverKey).toMatch(SECURE_REQUEST_KEY);
       }
       server.observe(serverKey, result("Alice", "alice"), server.generation());
-      const browser = new QueryStore(undefined);
+      const browser = new QueryStore(undefined, undefined);
       browser.hydrate(server.dehydrate());
       const browserKey = browser.readKey({ ...reference, client: browser }, options);
       expect(browserKey).not.toBe(serverKey);
@@ -80,7 +86,7 @@ test("request-scoped seeds stay isolated when browser UUID APIs are unavailable"
 });
 
 test("a dependency-only seed leaves its GET stale so consumers fetch the full response", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   let loads = 0;
   store.bind(url, () => {
     loads += 1;
@@ -94,8 +100,13 @@ test("a dependency-only seed leaves its GET stale so consumers fetch the full re
 });
 
 test("request-specific seeds retain isolated identities without serializing credentials", () => {
-  const store = new QueryStore(undefined);
-  const reference = { client: store, url, load: async () => result("Alice", "alice") };
+  const store = new QueryStore(undefined, undefined);
+  const reference = {
+    client: store,
+    path: "/cards",
+    url,
+    load: async () => result("Alice", "alice"),
+  };
   const aliceKey = store.readKey(reference, { headers: { Authorization: "Bearer private-alice" } });
   store.observe(aliceKey, result("Alice", "alice"), store.generation());
   expect(store.dehydrate()).toMatchObject([{ url: aliceKey, data: "Alice", identity }]);
@@ -109,7 +120,7 @@ test("request-specific seeds retain isolated identities without serializing cred
     { url: bobKey, data: "Bob", identity: { session: "bob" } },
   ]);
   expect(JSON.stringify(store.dehydrate())).not.toContain("private-bob");
-  const browser = new QueryStore(undefined);
+  const browser = new QueryStore(undefined, undefined);
   browser.hydrate(store.dehydrate(), "https://browser.example");
   expect(browser.snapshot("https://browser.example/cards").data).toBeUndefined();
   const browserReference = {
@@ -124,8 +135,13 @@ test("request-specific seeds retain isolated identities without serializing cred
 });
 
 test("a principal change clears reads sharing the same credential options and rejects their late response", () => {
-  const store = new QueryStore(undefined);
-  const reference = { client: store, url, load: async () => result("Alice", "alice") };
+  const store = new QueryStore(undefined, undefined);
+  const reference = {
+    client: store,
+    path: "/cards",
+    url,
+    load: async () => result("Alice", "alice"),
+  };
   const headers = () => ({ Authorization: "current token" });
   const key = store.readKey(reference, { headers });
   const other = store.readKey({ ...reference, url: "http://localhost/profile" }, { headers });
@@ -145,8 +161,13 @@ test("a principal change clears reads sharing the same credential options and re
 });
 
 test("a session change lets an independent active query recover from an obsolete response", async () => {
-  const store = new QueryStore(undefined);
-  const reference = { client: store, url, load: async () => result("Alice", "alice") };
+  const store = new QueryStore(undefined, undefined);
+  const reference = {
+    client: store,
+    path: "/cards",
+    url,
+    load: async () => result("Alice", "alice"),
+  };
   const shared = store.readKey(reference, { headers: () => ({ Authorization: "current token" }) });
   const independent = store.readKey(reference, { headers: { Authorization: "independent" } });
   store.observe(shared, result("Alice", "alice"), store.generation());
@@ -173,7 +194,7 @@ test("a session change lets an independent active query recover from an obsolete
 });
 
 test("a stale read cannot confirm an optimistic increment twice", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   const stale = Promise.withResolvers<ReturnType<typeof result>>();
   let reads = 0;
@@ -196,7 +217,7 @@ test("a stale read cannot confirm an optimistic increment twice", async () => {
 });
 
 test("late streamed hydration cannot replace a newer committed mutation or another session", () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   const hydrate = store.captureHydration();
   const projection = store.begin();
@@ -210,8 +231,26 @@ test("late streamed hydration cannot replace a newer committed mutation or anoth
   expect(store.snapshot(url).data).toBe(2);
 });
 
+test("navigation seeds of a read first seen during the request yield to an invalidation", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  const hydrate = browser.captureHydration();
+  browser.invalidate([identity]);
+  hydrate([{ url, identity, data: "Before", path: "/cards" }], "https://app.example");
+  expect(browser.snapshot(url).data).toBeUndefined();
+  const key = browser.readKey(
+    {
+      client: browser,
+      path: "/cards",
+      url: "https://app.example/api/cards",
+      load: async () => result("After", "alice"),
+    },
+    undefined
+  );
+  expect(browser.snapshot(key).data).toBeUndefined();
+});
+
 test("a completed GET supersedes an older streamed snapshot", () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   const hydrate = store.captureHydration();
   store.observe(url, result(1, "alice"), store.generation());
@@ -220,7 +259,7 @@ test("a completed GET supersedes an older streamed snapshot", () => {
 });
 
 test("rollback removes only its own contribution and holds reads until other writes settle", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   let reads = 0;
   store.bind(url, () => {
@@ -242,7 +281,7 @@ test("rollback removes only its own contribution and holds reads until other wri
 });
 
 test("scoped invalidation refreshes all variants of one board and leaves another board fresh", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   let reads = 0;
   for (const path of [`${url}?filter=done`, `${url}?filter=todo`, `${url}/other`]) {
     const response = result(path, "alice");
@@ -269,7 +308,7 @@ test("scoped invalidation refreshes all variants of one board and leaves another
 });
 
 test("an invalidation omitting a param refreshes every value of it; numbers name URL params", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   const reads: string[] = [];
   const read = (boardId: string, column: string) => {
     const path = `http://localhost/boards/${boardId}/columns/${column}`;
@@ -308,7 +347,7 @@ test("an invalidation omitting a param refreshes every value of it; numbers name
 });
 
 test("a different principal clears the old session and discards its in-flight responses", () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   const oldGeneration = store.generation();
   store.observe(url, result("Alice", "alice"), oldGeneration);
   store.observe(`${url}/private`, result("Alice private", "alice"), oldGeneration);
@@ -319,7 +358,7 @@ test("a different principal clears the old session and discards its in-flight re
 });
 
 test("a session change releases mutation projections", () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   const projection = store.begin();
   let removed = 0;
@@ -333,7 +372,7 @@ test("a session change releases mutation projections", () => {
 });
 
 test("hydration remaps an in-process Eden origin and avoids a duplicate initial GET", async () => {
-  const store = new QueryStore("https://app.example");
+  const store = new QueryStore("https://app.example", undefined);
   store.hydrate([{ url, identity, data: ["SSR"], local: true }], "https://app.example");
   let reads = 0;
   store.bind("https://app.example/cards", () => {
@@ -346,13 +385,13 @@ test("hydration remaps an in-process Eden origin and avoids a duplicate initial 
 });
 
 test("hydration preserves external origins when serialized again", () => {
-  const store = new QueryStore("https://app.example");
+  const store = new QueryStore("https://app.example", undefined);
   store.hydrate([{ url: "https://api.example/cards", identity, data: [], local: false }]);
   expect(store.dehydrate()).toMatchObject([{ url: "https://api.example/cards", local: false }]);
 });
 
 test("journal retention resets revalidate observed reads even without loader dependencies", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result("Before", "alice"), store.generation());
   store.bind(url, () => Promise.resolve(result("After", "alice")));
   store.subscribe(url, () => undefined);
@@ -362,7 +401,7 @@ test("journal retention resets revalidate observed reads even without loader dep
 });
 
 test("an invalidation during error recovery schedules the newest read", async () => {
-  const store = new QueryStore(undefined);
+  const store = new QueryStore(undefined, undefined);
   store.observe(url, result(0, "alice"), store.generation());
   const stale = Promise.withResolvers<ReturnType<typeof result>>();
   let reads = 0;
@@ -384,4 +423,142 @@ test("an invalidation during error recovery schedules the newest read", async ()
   await Bun.sleep(0);
   expect(reads).toBe(3);
   expect(store.snapshot(url).data).toBe(2);
+});
+
+test("a loader seed reaches a browser client on another base by its path, once", () => {
+  const server = new QueryStore(undefined, undefined);
+  const load = async () => result("Alice", "alice");
+  const serverReference = {
+    client: server,
+    path: "/cards",
+    url: "http://api.internal/cards",
+    load,
+  };
+  const serverKey = server.readKey(serverReference, { query: { take: 5 } });
+  server.observe(serverKey, result("Alice", "alice"), server.generation());
+
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.hydrate(server.dehydrate(), "https://app.example");
+  const browserReference = {
+    client: browser,
+    path: "/cards",
+    url: "https://app.example/api/cards",
+    load,
+  };
+  const browserKey = browser.readKey(browserReference, { query: { take: 5 } });
+  // A second read of the same path in this store, through another API client and base.
+  const otherApi = new QueryStore("https://app.example", undefined);
+  const secondKey = browser.readKey(
+    { ...browserReference, client: otherApi, url: "https://other.example/cards" },
+    { query: { take: 5 } }
+  );
+
+  expect(browser.snapshot(browserKey).data).toBe("Alice");
+  expect(browser.snapshot(secondKey).data).toBeUndefined();
+});
+
+function browserReading(blocks: { data: unknown; session: string }[]) {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receiveFrom(() =>
+    blocks.splice(0).map(({ data, session }) => ({
+      data,
+      identity: { ...identity, session },
+      path: "/cards",
+    }))
+  );
+  const read = () =>
+    browser.readKey(
+      {
+        client: browser,
+        path: "/cards",
+        url: "https://app.example/api/cards",
+        load: async () => result("GET", "alice"),
+      },
+      undefined
+    );
+  return { browser, read };
+}
+
+test("a document handoff an invalidation predates is not adopted, even unread", () => {
+  const { browser, read } = browserReading([{ data: "Before", session: "alice" }]);
+  browser.invalidate([identity]);
+  expect(browser.snapshot(read()).data).toBeUndefined();
+});
+
+test("a document handoff of an unrelated read survives an invalidation", () => {
+  const { browser, read } = browserReading([{ data: "Alice", session: "alice" }]);
+  browser.invalidate([{ id: "board.columns", scope: {} }]);
+  expect(browser.snapshot(read()).data).toBe("Alice");
+});
+
+test("a session change discards the previous session's queued handoffs", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receive([{ data: "Alice", identity, path: "/cards" }]);
+  browser.observe(`${url}/session`, result("Bob", "bob"), browser.generation());
+  const key = browser.readKey(
+    {
+      client: browser,
+      path: "/cards",
+      url: "https://app.example/api/cards",
+      load: async () => result("GET", "bob"),
+    },
+    undefined
+  );
+  expect(browser.snapshot(key).data).toBeUndefined();
+});
+
+test("a document handoff of another session than the store's is not adopted", () => {
+  const { browser, read } = browserReading([{ data: "Alice", session: "alice" }]);
+  browser.observe(`${url}/session`, result("Bob", "bob"), browser.generation());
+  expect(browser.snapshot(read()).data).toBeUndefined();
+});
+
+test("a server read a consumer rendered before it loaded is never handed off", () => {
+  const server = new QueryStore(undefined, undefined);
+  const key = server.readKey(
+    { client: server, path: "/cards", url, load: async () => result("Alice", "alice") },
+    undefined
+  );
+  server.consume(key);
+  server.observe(key, result("Alice", "alice"), server.generation());
+  server.consume(key);
+  expect(server.drainHandoffs()).toEqual([]);
+});
+
+test("the page's own cookie, forwarded as tuples or absent, keeps the default variant", () => {
+  const load = async () => result([], "a");
+  const signedIn = new QueryStore(undefined, "session=alice");
+  expect(
+    signedIn.readKey(
+      { client: signedIn, path: "/cards", url, load },
+      { headers: [["Cookie", "session=alice"]] }
+    )
+  ).toBe(url);
+  const anonymous = new QueryStore(undefined, undefined);
+  const reference = { client: anonymous, path: "/cards", url, load };
+  expect(anonymous.readKey(reference, { headers: { cookie: undefined } })).toBe(url);
+  expect(anonymous.readKey(reference, { headers: { cookie: "session=bob" } })).not.toBe(url);
+});
+
+test("pending handoffs are bounded, oldest first", () => {
+  const browser = new QueryStore("https://app.example", undefined);
+  browser.receive(
+    Array.from({ length: 101 }, (_, index) => ({
+      data: index,
+      identity: undefined,
+      path: `/cards/${index}`,
+    }))
+  );
+  const read = (index: number) =>
+    browser.readKey(
+      {
+        client: browser,
+        path: `/cards/${index}`,
+        url: `https://app.example/api/cards/${index}`,
+        load: async () => result(0, "a"),
+      },
+      undefined
+    );
+  expect(browser.snapshot(read(0)).data).toBeUndefined();
+  expect(browser.snapshot(read(100)).data).toBe(100);
 });

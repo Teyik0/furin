@@ -24,7 +24,19 @@ export interface QuerySeed {
   data: unknown;
   identity: QueryReadIdentity;
   local?: boolean;
+  /** The read's path and query under its client's base: browser clients on another base adopt it. */
+  path?: string;
   url: string;
+}
+
+/**
+ * A read the server-rendered UI consumed. The browser's matching read adopts it by its path under
+ * the client's base, so a server client on another base (an internal API URL) needs no mapping.
+ */
+export interface QueryHandoff {
+  data: unknown;
+  identity: QueryReadIdentity | undefined;
+  path: string;
 }
 
 export interface QueryBinding {

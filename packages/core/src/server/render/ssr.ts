@@ -6,6 +6,7 @@ import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
+import { buildQueryHandoffBlock } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import {
   renderElementWithShellFallback,
@@ -70,6 +71,7 @@ export async function renderSSR(
       assets,
       headData,
       requiresTransport ? undefined : initialDataPayload,
+      prepared.queries,
       nonce,
       jsonCompatible
     ),
@@ -81,6 +83,7 @@ export async function renderSSR(
         assets,
         headData,
         shellErrorPayload(digest, message),
+        prepared.queries,
         nonce,
         true
       ),
@@ -161,7 +164,8 @@ export async function renderSSR(
             renderAbort.signal
           );
         },
-        () => documentFooter
+        () => documentFooter,
+        () => buildQueryHandoffBlock(prepared.queries)
       );
       await writer.close();
     } catch (error) {

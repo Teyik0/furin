@@ -5,7 +5,7 @@ import { getLogger, runInSyntheticRenderScope } from "../context-logger.ts";
 import { mergeRouteSchemas } from "../router/schema-merge.ts";
 import { parseRouteParams, parseRouteQuery } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
-import { resolvePath, streamToString } from "./assemble.ts";
+import { resolvePath, streamToString, withQueryHandoffs } from "./assemble.ts";
 import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { hasMixedLoaderModes, runPublicLoaders, runSegmentPublicLoaders } from "./loaders.ts";
 import { withNavigationHead } from "./navigation-head.ts";
@@ -34,7 +34,7 @@ export async function renderBufferedResult(
   const payload = renderPayload(prepared, undefined);
   const { shellError, stream } = await renderPreparedDocument(prepared, root, payload, {});
   await stream.allReady;
-  const html = await streamToString(stream);
+  const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
   return {
     headers,
     html,

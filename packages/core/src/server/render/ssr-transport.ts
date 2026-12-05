@@ -50,6 +50,51 @@ function scriptsMarkerEnd(html: string): number | undefined {
   return closeIndex === -1 ? undefined : closeIndex + "</script>".length;
 }
 
+/**
+ * React writes each flush synchronously, in chunks that can end inside a tag. Chunks read before
+ * the next macrotask belong to one flush, which ends between elements: a safe place to insert.
+ */
+export async function* reactFlushes(
+  reader: ReadableStreamDefaultReader<Uint8Array>
+): AsyncGenerator<Uint8Array> {
+  let next = reader.read();
+  for (;;) {
+    // biome-ignore lint/performance/noAwaitInLoops: ReadableStream chunks must be consumed in order.
+    const first = await next;
+    if (first.done) {
+      return;
+    }
+    const chunks = [first.value];
+    let done = false;
+    for (;;) {
+      next = reader.read();
+      const flushEnd = Promise.withResolvers<undefined>();
+      const timer = setTimeout(() => flushEnd.resolve(undefined), 0);
+      // biome-ignore lint/performance/noAwaitInLoops: chunks of one flush arrive in order.
+      const read = await Promise.race([next, flushEnd.promise]);
+      clearTimeout(timer);
+      if (read === undefined) {
+        break;
+      }
+      if (read.done) {
+        done = true;
+        break;
+      }
+      chunks.push(read.value);
+    }
+    const flush = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
+    let offset = 0;
+    for (const chunk of chunks) {
+      flush.set(chunk, offset);
+      offset += chunk.length;
+    }
+    yield flush;
+    if (done) {
+      return;
+    }
+  }
+}
+
 export async function pipeDocumentStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   writer: WritableStreamDefaultWriter<Uint8Array>,
@@ -57,25 +102,24 @@ export async function pipeDocumentStream(
   beforeEntry: string,
   hasEntryModule: boolean,
   beforeBodyClose: () => Promise<void>,
-  documentFooter: () => string
+  documentFooter: () => string,
+  /** Written before each React flush: the reads its markup consumed while React rendered it. */
+  handoffScript: () => string
 ): Promise<void> {
   const decoder = new TextDecoder();
   let pending = "";
   let entryHandled = false;
+  let shellHandoffs = "";
   let deferredWrites: Promise<void> | undefined;
-  for (;;) {
-    // biome-ignore lint/performance/noAwaitInLoops: ReadableStream chunks must be consumed in order.
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
+  for await (const value of reactFlushes(reader)) {
     const chunk = decoder.decode(value, { stream: true });
     if (entryHandled) {
-      await writer.write(enc.encode(chunk));
+      await writer.write(enc.encode(handoffScript() + chunk));
       continue;
     }
 
     pending += chunk;
+    shellHandoffs += handoffScript();
     const scriptsEndIndex = scriptsMarkerEnd(pending);
     if (scriptsEndIndex !== undefined) {
       const entryMarker = pending.indexOf('data-furin-entry=""');
@@ -83,7 +127,7 @@ export async function pipeDocumentStream(
       const shellEnd = entryEnd === -1 ? scriptsEndIndex : entryEnd + "</script>".length;
       const shell = injectAfterEntry(
         pending.slice(0, shellEnd),
-        beforeEntry,
+        beforeEntry + shellHandoffs,
         shellEnd,
         hasEntryModule
       );
@@ -101,7 +145,9 @@ export async function pipeDocumentStream(
   }
   const finalChunk = decoder.decode();
   if (!entryHandled) {
-    await writer.write(enc.encode(pending + finalChunk + beforeEntry));
+    await writer.write(
+      enc.encode(pending + finalChunk + beforeEntry + shellHandoffs + handoffScript())
+    );
     await beforeBodyClose();
     await writer.write(enc.encode(documentFooter()));
     return;

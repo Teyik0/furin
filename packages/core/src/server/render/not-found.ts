@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { type DocumentAssets, FurinDocumentFallback } from "../../client/document.tsx";
+import { QueryStore } from "../../client/query-store.ts";
 import { resolveRouteElement } from "../../client/route-element.tsx";
 import { normalizeHref, toLogical } from "../../client/router/link-utils.ts";
 import type { RouterContextValue } from "../../client/router/types.ts";
@@ -134,6 +135,7 @@ export async function renderRootNotFound(
         assets,
         undefined,
         data,
+        new QueryStore(undefined, undefined),
         nonce
       ),
       { nonce }
@@ -159,6 +161,7 @@ export async function renderRootNotFound(
         assets,
         undefined,
         data,
+        new QueryStore(undefined, undefined),
         nonce
       ),
       { nonce }

@@ -176,13 +176,16 @@ export function renderPreparedDocument(
 ): Promise<ShellFallbackResult> {
   const { assets, element, headData } = prepared;
   return renderElementWithShellFallback(
-    withDocumentState(element, assets, headData, data),
+    withDocumentState(element, assets, headData, data, prepared.queries),
     root.error,
     prepared.ssrContext,
     (fallback, digest, message) =>
-      withDocumentState(createElement(FurinDocumentFallback, null, fallback), assets, headData, {
-        ...fallbackData,
-        ...shellErrorPayload(digest, message),
-      })
+      withDocumentState(
+        createElement(FurinDocumentFallback, null, fallback),
+        assets,
+        headData,
+        { ...fallbackData, ...shellErrorPayload(digest, message) },
+        prepared.queries
+      )
   );
 }

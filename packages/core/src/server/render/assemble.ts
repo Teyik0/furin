@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: readable streams must be consumed sequentially
-import type { toCrossJSON } from "seroval";
+import { toCrossJSON } from "seroval";
+import type { QueryStore } from "../../client/query-store.ts";
 import { applyLinkParams } from "../../client/router/link-utils.ts";
 import { getSyncClientConfig } from "../sync/config.ts";
 import { safeJson } from "./shell";
@@ -152,6 +153,27 @@ window.__FURIN_ROUTE_FRAME_STREAM__ = {
 
 export function buildRouteFramePushScript(payload: string, nonce?: string): string {
   return `<script${nonceAttribute(nonce)}>window.__FURIN_ROUTE_FRAME_STREAM__.push(${safeJson(payload)})</script>`;
+}
+
+/**
+ * Hands the reads the server UI consumed to the browser query store, ahead of the markup using
+ * them. A data block, not a script: cached documents carry no CSP nonce.
+ */
+export function buildQueryHandoffBlock(queries: QueryStore): string {
+  const handoffs = queries.drainHandoffs();
+  return handoffs.length === 0
+    ? ""
+    : `<script type="application/json" data-furin-queries="">${safeJson(toCrossJSON(handoffs))}</script>`;
+}
+
+/** A buffered document hands off every consumed read at once, before its body closes. */
+export function withQueryHandoffs(html: string, queries: QueryStore): string {
+  const block = buildQueryHandoffBlock(queries);
+  const end = html.lastIndexOf("</body>");
+  if (block === "" || end < 0) {
+    return html + block;
+  }
+  return html.slice(0, end) + block + html.slice(end);
 }
 
 export function buildRouteFrameCloseScript(nonce?: string): string {

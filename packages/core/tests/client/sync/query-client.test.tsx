@@ -14,6 +14,7 @@ import { withDocumentState } from "../../../src/server/render/document.tsx";
 import { runLoaders } from "../../../src/server/render/loaders.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
 import { furinSync as furinSyncServer } from "../../../src/server/sync/plugin.ts";
+import { loaderQueryStore } from "../../../src/server/sync/query-context.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../../src/server/sync/sqlite/index.ts";
 import type { QuerySeed } from "../../../src/shared/sync-query.ts";
 import { installDom, uninstallDom } from "../../support/dom.ts";
@@ -124,11 +125,12 @@ test.each([
           stylesheets: [],
         },
         undefined,
-        loaded.syncData
+        loaded.syncData,
+        loaderQueryStore(loaded) ?? new QueryStore(undefined, undefined)
       )
     );
     expect(html).toBe("<span>Loading</span>");
-    const queries = new QueryStore(undefined);
+    const queries = new QueryStore(undefined, undefined);
     queries.hydrate(loaded.syncData.__furinQueries as QuerySeed[], window.location.origin);
     const ready = Promise.withResolvers<void>();
     const browserApi = treaty<typeof app>(window.location.origin, {
