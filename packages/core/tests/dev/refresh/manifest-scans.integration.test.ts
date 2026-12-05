@@ -1,7 +1,7 @@
 import { afterAll, expect, spyOn, test } from "bun:test";
 // biome-ignore lint/performance/noNamespaceImport: a spy on the default export misses named imports.
 import * as fsModule from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Elysia } from "elysia";
 import { createTmpApp, writeAppFile } from "../../support/app-fixtures.ts";
 
@@ -41,7 +41,7 @@ test("a dev save scans the pages directory once for the watcher and the runtime"
     path: fsModule.PathLike,
     options: { withFileTypes: true }
   ) => {
-    if (String(path) === pagesDir) {
+    if (resolve(String(path)) === resolve(pagesDir)) {
       scans += 1;
     }
     return readdirSync(path, options);

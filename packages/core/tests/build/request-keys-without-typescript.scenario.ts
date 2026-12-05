@@ -9,8 +9,9 @@ import { resolve } from "node:path";
 plugin({
   name: "typescript-not-installed",
   setup(build) {
-    build.onResolve({ filter: /^typescript(\/|$)/ }, ({ path }) => {
-      throw new Error(`Cannot find package '${path}'`);
+    // onLoad: Bun 1.4.4 does not run onResolve for a package that resolves.
+    build.onLoad({ filter: /[\\/]node_modules[\\/]typescript[\\/]/ }, () => {
+      throw new Error("Cannot find package 'typescript'");
     });
   },
 });

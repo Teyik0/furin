@@ -9,10 +9,14 @@ const SERVER_URL_RE = /Server running at (http:\/\/localhost:\d+)/;
 const tmpApps: TmpApp[] = [];
 const servers: RunningCli[] = [];
 
-afterEach(() => {
-  while (servers.length > 0) {
-    servers.pop()?.kill("SIGKILL");
-  }
+afterEach(async () => {
+  // Windows refuses to remove the directory of a server that has not exited yet.
+  await Promise.all(
+    servers.splice(0).map((server) => {
+      server.kill("SIGKILL");
+      return server.exitCode;
+    })
+  );
   while (tmpApps.length > 0) {
     tmpApps.pop()?.cleanup();
   }

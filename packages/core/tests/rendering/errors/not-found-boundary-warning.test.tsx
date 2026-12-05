@@ -87,9 +87,10 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
       return;
     }
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain(join(pagesDir, "missing.tsx"));
+    // Route source paths are posix on every platform.
+    expect(warnings[0]).toContain(join(pagesDir, "missing.tsx").replaceAll("\\", "/"));
     expect(warnings[0]).toContain(".notFound(");
-    expect(warnings[0]).toContain(join(pagesDir, "__root.tsx"));
+    expect(warnings[0]).toContain(join(pagesDir, "__root.tsx").replaceAll("\\", "/"));
   });
 
   test("notFound() under a .notFound() boundary does not warn", async () => {

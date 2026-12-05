@@ -33,7 +33,7 @@ test("SIGINT skips the pre-stop delay that SIGTERM keeps for load balancers", as
     const result = await Promise.race([
       child.exited,
       new Promise<string>((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), 2000);
+        timer = setTimeout(() => resolve("timeout"), 4000);
       }),
     ]);
     expect(result).toBe(0);

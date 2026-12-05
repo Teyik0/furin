@@ -5,13 +5,14 @@
  */
 import { plugin } from "bun";
 
-const OPENTELEMETRY = /^@opentelemetry\//;
+const OPENTELEMETRY = /[\\/]node_modules[\\/]@opentelemetry[\\/]/;
 
 plugin({
   name: "opentelemetry-not-installed",
   setup(build) {
-    build.onResolve({ filter: OPENTELEMETRY }, ({ path }) => {
-      throw new Error(`Cannot find package '${path}'`);
+    // onLoad: Bun 1.4.4 does not run onResolve for a package that resolves.
+    build.onLoad({ filter: OPENTELEMETRY }, () => {
+      throw new Error("Cannot find package '@opentelemetry/api'");
     });
   },
 });

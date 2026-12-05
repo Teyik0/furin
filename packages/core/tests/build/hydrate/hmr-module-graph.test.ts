@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { getHmrDataSignature } from "../../../src/plugin/transform-client.ts";
 
 const temporaryDirectories: string[] = [];
@@ -58,7 +58,7 @@ test("routes sharing an unchanged server import graph read each module once", ()
       getHmrDataSignature(sources[index] ?? "", path);
     }
   });
-  expect(reads.filter((path) => path.includes("/lib/"))).toHaveLength(5);
+  expect(reads.filter((path) => path.includes(`${sep}lib${sep}`))).toHaveLength(5);
 });
 
 test("an edited server module is read again and changes the signature", () => {
@@ -70,5 +70,5 @@ test("an edited server module is read again and changes the signature", () => {
   const reads = readsDuring(() => {
     expect(getHmrDataSignature(source, path)).not.toBe(before);
   });
-  expect(reads.filter((read) => read.includes("/lib/"))).toEqual([join(root, "lib", "m2.ts")]);
+  expect(reads.filter((read) => read.includes(`${sep}lib${sep}`))).toEqual([join(root, "lib", "m2.ts")]);
 });

@@ -376,7 +376,8 @@ test("the development worker exits when the furin dev process is killed", async 
     if (worker && alive(worker)) {
       process.kill(worker, "SIGKILL");
     }
-    await rm(root, { recursive: true, force: true });
+    // Windows refuses to remove the cwd of a worker that is still exiting.
+    await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
   }
 }, 15_000);
 
@@ -421,7 +422,8 @@ test.each([
     } finally {
       child?.kill("SIGKILL");
       await child?.exited;
-      await rm(root, { recursive: true, force: true });
+      // Windows refuses to remove the cwd of a worker that is still exiting.
+      await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
     }
   },
   15_000

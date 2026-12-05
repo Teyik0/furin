@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Glob } from "bun";
 
-const SRC = new URL("../../src", import.meta.url).pathname;
+const SRC = resolve(import.meta.dir, "../../src");
 const tsxTranspiler = new Bun.Transpiler({ loader: "tsx" });
 const tsTranspiler = new Bun.Transpiler({ loader: "ts" });
 const PREFIXED_ELYSIA_RE = /new Elysia\(\{\s*prefix\b/;
@@ -15,6 +16,7 @@ function filesMatching(pattern: RegExp): string[] {
       const transpiler = file.endsWith(".tsx") ? tsxTranspiler : tsTranspiler;
       return pattern.test(transpiler.transformSync(readFileSync(`${SRC}/${file}`, "utf8")));
     })
+    .map((file) => file.replaceAll("\\", "/"))
     .toSorted();
 }
 
