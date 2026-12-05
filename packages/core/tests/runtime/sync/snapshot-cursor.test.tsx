@@ -1,0 +1,63 @@
+import { afterAll, expect, test } from "bun:test";
+import { defineRootRoute, defineRoute, HeadContent, Scripts } from "../../../src/furin.ts";
+import { __resetCompileContext } from "../../../src/server/internal.ts";
+import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
+import type { SyncAdapter, SyncNotifier } from "../../../src/server/sync/adapter.ts";
+import { mountProductionApp } from "../../support/production-app.ts";
+
+const previousDevMode = IS_DEV;
+__setDevMode(false);
+afterAll(() => {
+  __resetCompileContext();
+  __setDevMode(previousDevMode);
+});
+
+const rootRoute = defineRootRoute()
+  .config({ mode: "ssr" })
+  .layout(({ children }) => (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  ));
+
+test("a rendered page carries the journal cursor read before its loaders ran", async () => {
+  let cursor = 1099;
+  const adapter: SyncAdapter = {
+    abortMutation: () => Promise.resolve(),
+    appendInvalidations: () => Promise.resolve(String(cursor)),
+    beginMutation: () => Promise.reject(new Error("not used")),
+    completeMutation: () => Promise.reject(new Error("not used")),
+    currentCursor: () => Promise.resolve(String(cursor)),
+    readChanges: () => Promise.reject(new Error("not used")),
+    renewMutation: () => Promise.reject(new Error("not used")),
+    scope: "host-local",
+  };
+  const notifier: SyncNotifier = {
+    publish: () => Promise.resolve(),
+    subscribe: () => Promise.resolve({ unsubscribe: () => Promise.resolve() }),
+  };
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(() => {
+      // A write committed while the loader reads: the snapshot may or may not include it.
+      cursor += 1;
+      return { value: "board" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const { app } = await mountProductionApp({
+    buildId: crypto.randomUUID(),
+    pages: [{ pattern: "/", route: page }],
+    root: rootRoute,
+    sync: { adapter, notifier, principal: () => "alice" },
+  });
+  const html = await (await app.handle(new Request("http://localhost:3000/"))).text();
+  expect(html).toContain(
+    '<script id="__FURIN_SYNC__" type="application/json">{"path":"/_furin/sync","cursor":"1099"}</script>'
+  );
+});

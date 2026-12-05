@@ -196,7 +196,7 @@ test.serial("browser log ingest accepts browser events when enabled", async () =
 
   expect(res.status).toBe(204);
   expect(await event).toMatchObject({
-    browser: { msg: "browser log" },
+    browser: { events: [{ msg: "browser log" }] },
     service: "furin:browser",
   });
 });
@@ -256,4 +256,48 @@ test.serial("browser log ingest stops reading an oversized chunked body", async 
   expect(res.status).toBe(413);
   expect(cancelled).toBe(true);
   expect(pulls).toBeLessThan(20);
+});
+
+test.serial("browser log ingest keeps every event of a batch apart", async () => {
+  __setDevMode(true);
+  const capture = captureEvlogEvents();
+  const app = new Elysia().use(
+    await furin({
+      style: "tanstack",
+      clientLogging: true,
+      logger: { drain: capture.drain },
+      pagesDir: fixturesDir,
+    })
+  );
+  const event = capture.next();
+  const batch = [
+    { event: { level: "error", msg: "checkout crashed", stack: "Error at pay()" } },
+    { event: { level: "info", msg: "page viewed" } },
+  ];
+  await app.handle(
+    new Request("http://localhost/_furin/ingest", {
+      body: JSON.stringify(batch),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    })
+  );
+  expect((await event).browser).toEqual({ events: batch.map((entry) => entry.event) });
+});
+
+test.serial("browser log ingest refuses cross-site and non-JSON writes", async () => {
+  __setDevMode(true);
+  const app = await createTestApp(true);
+  const post = (headers: HeadersInit) =>
+    app.handle(
+      new Request("http://localhost/_furin/ingest", {
+        body: JSON.stringify([{ event: { level: "error", msg: "forged" } }]),
+        headers,
+        method: "POST",
+      })
+    );
+  expect(
+    (await post({ "content-type": "application/json", origin: "https://evil.example" })).status
+  ).toBe(403);
+  expect((await post({ "content-type": "text/plain" })).status).toBe(415);
+  expect((await post({ "content-type": "application/json; charset=utf-8" })).status).toBe(204);
 });

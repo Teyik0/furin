@@ -196,3 +196,48 @@ export async function expandStaticPaths(
     .map((params) => ({ params, path: resolvePath(route.pattern, params) }))
     .filter(({ path }) => matchRoute(path)?.route === route);
 }
+
+/** Maximum concurrent staticParams() and render calls of a static render pass. */
+const STATIC_RENDER_CONCURRENCY = 4;
+
+export interface StaticRenderPass<T> {
+  /** Dynamic routes without staticParams(). */
+  missingParams: ResolvedRoute[];
+  /** Routes whose staticParams() threw. */
+  paramsFailures: { error: unknown; route: ResolvedRoute }[];
+  /** One result per rendered path, in route then path order. */
+  rendered: T[];
+}
+
+/**
+ * Expands every target's static paths (dropping paths another route owns)
+ * and renders them through one bounded pool. Shared by build-time SSG
+ * snapshots, runtime SSG warm-up and static export.
+ */
+export async function renderStaticPaths<T>(
+  targets: ResolvedRoute[],
+  matchRoute: (pathname: string) => { route: ResolvedRoute } | null,
+  origin: string,
+  render: (route: ResolvedRoute, path: StaticPath) => Promise<T>
+): Promise<StaticRenderPass<T>> {
+  const pass: StaticRenderPass<T> = { missingParams: [], paramsFailures: [], rendered: [] };
+  const expanded = await mapWithConcurrency(targets, STATIC_RENDER_CONCURRENCY, async (route) => {
+    try {
+      return { paths: await expandStaticPaths(route, matchRoute, origin), route };
+    } catch (error) {
+      pass.paramsFailures.push({ error, route });
+      return { paths: [], route };
+    }
+  });
+  const tasks = expanded.flatMap(({ paths, route }) => {
+    if (paths === undefined) {
+      pass.missingParams.push(route);
+      return [];
+    }
+    return paths.map((path) => ({ path, route }));
+  });
+  pass.rendered = await mapWithConcurrency(tasks, STATIC_RENDER_CONCURRENCY, ({ path, route }) =>
+    render(route, path)
+  );
+  return pass;
+}

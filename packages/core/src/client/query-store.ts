@@ -110,7 +110,6 @@ export class QueryStore {
   private readonly requestScope = createRequestId();
   private nextRequest = 0;
   private nextOptionObject = 0;
-  private readonly listeners = new Set<() => void>();
   private revisionValue = 0;
   private readonly projections = new Set<QueryProjection>();
   private session: string | undefined;
@@ -248,17 +247,9 @@ export class QueryStore {
     for (const listener of entry.listeners) {
       listener();
     }
-    for (const listener of this.listeners) {
-      listener();
-    }
   }
 
   revision = (): number => this.revisionValue;
-
-  subscribeAll = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
 
   observe(url: string, result: ReadResult, epoch: number, version?: number): void {
     const existing = this.entries.get(this.key(url));
@@ -384,7 +375,6 @@ export class QueryStore {
     this.entries.clear();
     this.requests = [];
     this.projections.clear();
-    this.listeners.clear();
   }
 
   setError(url: string, error: unknown): void {
@@ -490,6 +480,22 @@ export class QueryStore {
       if (
         (entry.identity && queryTags(entry.identity).some((tag) => tags.has(tag))) ||
         (!entry.identity && entry.load && identities.length > 0)
+      ) {
+        affected = true;
+        this.invalidateEntry(url, entry);
+      }
+    }
+    return affected;
+  }
+
+  /** Another principal's change: the reads served with one of its keyed tokens. */
+  invalidateTokens(tokens: readonly string[]): boolean {
+    const keys = new Set(tokens);
+    let affected = false;
+    for (const [url, entry] of this.entries) {
+      if (
+        entry.identity?.tokens?.some((token) => keys.has(token)) ||
+        (!entry.identity && entry.load)
       ) {
         affected = true;
         this.invalidateEntry(url, entry);

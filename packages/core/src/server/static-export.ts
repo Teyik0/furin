@@ -1,9 +1,8 @@
 import type { RuntimeParams } from "../client/internal/runtime-types.ts";
-import { mapWithConcurrency } from "../shared/utils/index.ts";
 import { createInstance, withInstance } from "./instance.ts";
 import { getCompileContext } from "./internal.ts";
 import { prerenderSSG } from "./render/ssg.ts";
-import { expandStaticPaths, type StaticPath } from "./render/static-params.ts";
+import { renderStaticPaths, type StaticPath } from "./render/static-params.ts";
 import { setProductionPreloadManifest, setProductionTemplateContent } from "./render/template.ts";
 import { loadProdRoutes } from "./router/discovery.ts";
 import { buildRouteMatcher } from "./router/patterns.ts";
@@ -12,9 +11,6 @@ import type { ResolvedRoute } from "./router/types.ts";
 
 // Runs inside the temporary static-export bundle, in a child process: the
 // build only receives serializable pages and writes them to disk itself.
-
-/** Maximum concurrent staticParams() and render calls (mirrors warmSSGCache). */
-const STATIC_CONCURRENCY = 4;
 
 const STATIC_RENDER_ORIGIN = "http://localhost";
 
@@ -106,32 +102,30 @@ export async function exportStaticPages(options: StaticExportOptions): Promise<S
   };
 
   await withInstance(runtime, async () => {
-    const expanded = await mapWithConcurrency(ssgRoutes, STATIC_CONCURRENCY, async (route) => {
-      try {
-        return { paths: await expandStaticPaths(route, matchRoute, STATIC_RENDER_ORIGIN), route };
-      } catch (err) {
-        result.paramsFailures.push({
-          error: describeError(err),
-          params: undefined,
-          path: route.pattern,
-          pattern: route.pattern,
-        });
-        return { paths: [], route };
-      }
-    });
-    const tasks = expanded.flatMap(({ paths, route }) => {
-      if (paths === undefined) {
-        result.missingParams.push(route.pattern);
-        return [];
-      }
-      return paths.map((path) => ({ path, route }));
-    });
-    const rendered = await mapWithConcurrency(tasks, STATIC_CONCURRENCY, ({ path, route }) =>
-      renderPage(route, path, () =>
-        prerenderSSG(route, path.params, root, STATIC_RENDER_ORIGIN, options.basePath, searchRoutes)
-      )
+    const pass = await renderStaticPaths(
+      ssgRoutes,
+      matchRoute,
+      STATIC_RENDER_ORIGIN,
+      (route, path) =>
+        renderPage(route, path, () =>
+          prerenderSSG(
+            route,
+            path.params,
+            root,
+            STATIC_RENDER_ORIGIN,
+            options.basePath,
+            searchRoutes
+          )
+        )
     );
-    for (const page of rendered) {
+    result.missingParams = pass.missingParams.map((route) => route.pattern);
+    result.paramsFailures = pass.paramsFailures.map(({ error, route }) => ({
+      error: describeError(error),
+      params: undefined,
+      path: route.pattern,
+      pattern: route.pattern,
+    }));
+    for (const page of pass.rendered) {
       if ("error" in page) {
         result.renderFailures.push(page);
       } else {

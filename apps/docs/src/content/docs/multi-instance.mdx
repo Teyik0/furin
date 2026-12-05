@@ -56,6 +56,8 @@ Inside the pages tree, URLs stay logical:
 
 The admin bundle renders `/admin/users` and sends route-data requests below `/admin`. Keep page code independent of its deployment prefix.
 
+The prefixed spelling works too: the generated route ids of a prefixed mount start with its prefix, so `<Link to="/admin/users">`, `navigate("/admin/users")` and `prefetch("/admin/users")` also go to `/admin/users`, and the link is active there. A path already under the mount's prefix is never prefixed again. As a consequence, a route whose own path starts with the prefix (`/admin` mounting a page at `/admin/settings`) must be written with its full physical path, `/admin/admin/settings`.
+
 Use a plain anchor for navigation between separate Furin instances:
 
 ```tsx

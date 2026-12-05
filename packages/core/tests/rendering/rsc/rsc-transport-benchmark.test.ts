@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { benchmarkRscTransport } from "../../../src/rsc/transport-benchmark";
+import { benchmarkRscTransport } from "../../../scripts/rsc-transport-benchmark.ts";
 
 describe("RSC initial transport benchmark", () => {
   test.each([1, 10, 100])("selects inert templates for %i composites", (composites) => {

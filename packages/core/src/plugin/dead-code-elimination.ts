@@ -1,5 +1,6 @@
 import type MagicString from "magic-string";
 import type {
+  ClassDeclaration,
   ImportDeclaration,
   Node,
   Program,
@@ -12,6 +13,7 @@ import type {
 } from "yuku-parser";
 import { unwrapTSExpression } from "../server/lang-detect.ts";
 import { isNode } from "../shared/utils/ast-walk.ts";
+import { hasShadowingDeclaration } from "./binding-scope.ts";
 import {
   type EditedModule,
   isRemoved,
@@ -50,7 +52,7 @@ interface ModuleUnit {
 }
 
 interface ModuleReferences {
-  /** Every identifier name used outside import declarations. */
+  /** Every top-level binding name used outside import declarations. */
   names: Set<string>;
   units: ModuleUnit[];
 }
@@ -59,11 +61,18 @@ interface ModuleReferences {
  * One module being pruned: `program` is the AST of `source.original`, and
  * every edit already applied to `source` that dropped code is in `removed`.
  */
+/**
+ * What happens to the initializer of a binding the transform orphaned:
+ * `drop` when the stripped code was its only consumer (a browser bundle must
+ * not run server setup), `keep` when the module must still initialize as
+ * written (build discovery evaluates it for its route metadata).
+ */
+export type OrphanedEffects = "drop" | "keep";
+
 interface DeadCodeState {
   /** References of the module before the transform stripped anything. */
   before: ModuleReferences;
-  /** Bindings the transform knows to be server-only, whatever their initializer. */
-  forced: ReadonlySet<string>;
+  orphanedEffects: OrphanedEffects;
   program: Program;
   removed: SourceRange[];
   /** Names referenced by code the transform inserted into `source`. */
@@ -118,26 +127,33 @@ function excludeDeclaredIdentifiers(node: Node, excluded: Set<Node>): void {
   }
 }
 
-function collectReferences(
-  value: unknown,
-  removed: readonly SourceRange[],
-  excluded: Set<Node>,
-  references: Set<string>
-): void {
+/** What one reference walk reads and fills. */
+interface ReferenceWalk {
+  /** Scopes between the walk root and the current node. */
+  ancestors: Node[];
+  excluded: Set<Node>;
+  /** Top-level bindings: the only names DCE removes, so the only ones recorded. */
+  moduleNames: ReadonlySet<string>;
+  references: Set<string>;
+  removed: readonly SourceRange[];
+}
+
+function collectReferences(value: unknown, walk: ReferenceWalk): void {
   if (!value || typeof value !== "object") {
     return;
   }
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectReferences(item, removed, excluded, references);
+      collectReferences(item, walk);
     }
     return;
   }
+  const { ancestors, excluded, references } = walk;
   if (
     !isNode(value) ||
     excluded.has(value) ||
     TYPE_SCOPE_NODES.has(value.type) ||
-    isRemoved(value, removed)
+    isRemoved(value, walk.removed)
   ) {
     return;
   }
@@ -158,21 +174,61 @@ function collectReferences(
     excluded.add(node.typeAnnotation);
   }
   excludeDeclaredIdentifiers(node, excluded);
-  if (node.type === "Identifier" || node.type === "JSXIdentifier") {
+  // A local declaration shadowing a module binding is not a reference to it.
+  if (
+    (node.type === "Identifier" || node.type === "JSXIdentifier") &&
+    walk.moduleNames.has(node.name) &&
+    !references.has(node.name) &&
+    !hasShadowingDeclaration(node.name, ancestors)
+  ) {
     references.add(node.name);
   }
+  ancestors.push(node);
   for (const [key, child] of Object.entries(node)) {
     if (!WALK_SKIPPED_KEYS.has(key)) {
-      collectReferences(child, removed, excluded, references);
+      collectReferences(child, walk);
     }
   }
+  ancestors.pop();
 }
 
-/** Identifier names a node references outside `removed`, excluding property keys and types. */
-export function referencedNames(node: Node, removed: readonly SourceRange[]): Set<string> {
+function moduleBindingNames(program: Program): Set<string> {
+  const names = new Set<string>();
+  for (const statement of program.body) {
+    if (statement.type === "ImportDeclaration") {
+      for (const specifier of statement.specifiers) {
+        names.add(specifier.local.name);
+      }
+    }
+  }
+  for (const unit of moduleUnits(program)) {
+    for (const name of unit.names) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+function referencesOf(
+  node: Node,
+  removed: readonly SourceRange[],
+  moduleNames: ReadonlySet<string>
+): Set<string> {
   const references = new Set<string>();
-  collectReferences(node, removed, new Set(), references);
+  collectReferences(node, { ancestors: [], excluded: new Set(), moduleNames, references, removed });
   return references;
+}
+
+/**
+ * Top-level bindings of `program` a node references outside `removed`,
+ * excluding property keys, types and locally shadowed names.
+ */
+export function referencedNames(
+  program: Program,
+  node: Node,
+  removed: readonly SourceRange[]
+): Set<string> {
+  return referencesOf(node, removed, moduleBindingNames(program));
 }
 
 function collectPatternNames(node: Node | null, names: string[]): void {
@@ -213,7 +269,10 @@ function moduleUnits(program: Program): Omit<ModuleUnit, "references">[] {
       }
       continue;
     }
-    const id = declaration?.type === "FunctionDeclaration" ? declaration.id : null;
+    const id =
+      declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration"
+        ? declaration.id
+        : null;
     units.push({
       declaration: null,
       exported,
@@ -229,9 +288,9 @@ function collectModuleReferences(
   removed: readonly SourceRange[]
 ): ModuleReferences {
   const names = new Set<string>();
+  const moduleNames = moduleBindingNames(program);
   const units = moduleUnits(program).map((unit) => {
-    const references = new Set<string>();
-    collectReferences(unit.node, removed, new Set(), references);
+    const references = referencesOf(unit.node, removed, moduleNames);
     for (const name of references) {
       names.add(name);
     }
@@ -297,6 +356,26 @@ function isPatternSideEffectFree(node: Node | null): boolean {
   }
 }
 
+/** Declaring the class runs no code: no decorators, static blocks or effectful static values. */
+function isClassSideEffectFree(node: ClassDeclaration): boolean {
+  return (
+    node.decorators.length === 0 &&
+    isSideEffectFree(node.superClass) &&
+    node.body.body.every(
+      (member) =>
+        member.type === "TSIndexSignature" ||
+        (member.type !== "StaticBlock" &&
+          member.decorators.length === 0 &&
+          (!member.computed || isSideEffectFree(member.key)) &&
+          !(
+            member.type === "PropertyDefinition" &&
+            member.static &&
+            !isSideEffectFree(member.value)
+          ))
+    )
+  );
+}
+
 function isDeadBinding(unit: ModuleUnit, after: ModuleReferences, state: DeadCodeState): boolean {
   if (
     unit.exported ||
@@ -305,18 +384,21 @@ function isDeadBinding(unit: ModuleUnit, after: ModuleReferences, state: DeadCod
   ) {
     return false;
   }
-  if (unit.names.some((name) => state.forced.has(name))) {
-    return true;
-  }
   // A binding unused before the transform is kept: the user may rely on its
   // initialization. Only bindings the transform orphaned are candidates.
-  return (
-    unit.names.some((name) => referencedOutsideDeclaration(state.before, name)) &&
-    (unit.declaration === null ||
-      (unit.node.type === "VariableDeclarator" &&
-        isPatternSideEffectFree(unit.node.id) &&
-        isSideEffectFree(unit.node.init)))
-  );
+  if (!unit.names.some((name) => referencedOutsideDeclaration(state.before, name))) {
+    return false;
+  }
+  // Dropping effects too is babel-dead-code-elimination's rule.
+  if (state.orphanedEffects === "drop") {
+    return true;
+  }
+  const { node } = unit;
+  if (node.type === "VariableDeclarator") {
+    return isPatternSideEffectFree(node.id) && isSideEffectFree(node.init);
+  }
+  const declaration = node.type === "ClassDeclaration" ? node : null;
+  return declaration === null || isClassSideEffectFree(declaration);
 }
 
 /** Removes one declarator, or its whole declaration once it is the last one left. */
@@ -450,7 +532,7 @@ function pruneDeadImports(state: DeadCodeState): void {
 export function pruneOrphanedImports(module: ModuleTransform): void {
   pruneDeadImports({
     before: collectModuleReferences(module.program, []),
-    forced: new Set(),
+    orphanedEffects: "keep",
     program: module.program,
     removed: module.removed,
     retained: new Set(),
@@ -460,17 +542,16 @@ export function pruneOrphanedImports(module: ModuleTransform): void {
 
 /**
  * Prunes the top-level bindings, then the imports, the module's edits
- * orphaned. `forced` bindings are server-only whatever their initializer;
- * `retained` names are referenced by code the transform inserted.
+ * orphaned. `retained` names are referenced by code the transform inserted.
  */
 export function pruneOrphanedCode(
   module: ModuleTransform,
-  forced: ReadonlySet<string>,
-  retained: ReadonlySet<string>
+  retained: ReadonlySet<string>,
+  orphanedEffects: OrphanedEffects
 ): void {
   const state: DeadCodeState = {
     before: collectModuleReferences(module.program, []),
-    forced,
+    orphanedEffects,
     program: module.program,
     removed: module.removed,
     retained,

@@ -99,7 +99,6 @@ export function bun(
         buildId: output.buildId,
         clientDir: toPosixPath(join(targetDir, "client")),
         generatedAt: new Date().toISOString(),
-        rscManifestPath: toPosixPath(join(targetDir, "rsc", "manifest.json")),
         serverPath: toPosixPath(join(targetDir, output.server.entry)),
         targetDir,
         templatePath: toPosixPath(join(targetDir, "client", "index.html")),

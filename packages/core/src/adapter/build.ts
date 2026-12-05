@@ -21,7 +21,7 @@ import {
   writeBuildMetafile,
 } from "../build/shared.ts";
 import type { BuildAppOptions } from "../build/types.ts";
-import { buildRscGraph, type ClientReference } from "../rsc/build/index.ts";
+import { buildFlightCodec } from "../rsc/build/index.ts";
 import type { AppPrerender } from "../server/prerender.ts";
 import { clientDirNameForPrefix } from "../shared/prefix.ts";
 import { prerenderFromBundle } from "./prerender.ts";
@@ -119,7 +119,6 @@ async function bundleServer(
   adapter: FurinAdapter,
   apps: RuntimeTargetApp[],
   appEntry: string,
-  clientReferences: readonly ClientReference[],
   rootDir: string,
   targetDir: string,
   buildRoot: string,
@@ -137,7 +136,6 @@ async function bundleServer(
     plugins: serverBundlePlugins({
       appEntry,
       apps,
-      clientReferences,
       platformAssets: adapter.capabilities.assets === "platform" ? adapter.name : undefined,
       rootDir,
       userPlugins: options.plugins,
@@ -214,13 +212,7 @@ export async function buildAdapterTarget(
   );
   const rootIndex = apps.findIndex((app) => app.prefix === "");
   const { buildId } = builds[rootIndex === -1 ? 0 : rootIndex] as RuntimeAppBuild;
-  const rscManifest = await buildRscGraph(
-    apps,
-    targetDir,
-    buildId,
-    pluginsForPhase(options.plugins, "rsc"),
-    options.serverExternalPackages
-  );
+  await buildFlightCodec(targetDir, pluginsForPhase(options.plugins, "rsc"));
 
   const projectPublicDir = join(rootDir, "public");
   const publicDir = existsSync(projectPublicDir) ? projectPublicDir : undefined;
@@ -244,7 +236,6 @@ export async function buildAdapterTarget(
     adapter,
     apps,
     appEntry,
-    rscManifest.clientReferences,
     rootDir,
     targetDir,
     buildRoot,

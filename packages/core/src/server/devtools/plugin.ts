@@ -7,6 +7,7 @@ import {
   type DevtoolsRoute,
   type DevtoolsSnapshot,
 } from "../../devtools/protocol.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import {
   type DevLoaderCacheEntry,
   getAllDevISRLoaderEntries,
@@ -23,7 +24,7 @@ import { createDevtoolsRequestPlugin } from "./request-context.ts";
 let clientSource: string | undefined;
 
 function toRelativePath(path: string): string {
-  const projected = relative(process.cwd(), path).replaceAll("\\", "/");
+  const projected = toPosixPath(relative(process.cwd(), path));
   return projected === ".." || projected.startsWith("../") ? basename(path) : projected;
 }
 

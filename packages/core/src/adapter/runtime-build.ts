@@ -21,23 +21,13 @@ import type { RootLayout } from "../server/router/types.ts";
 
 // import.meta.resolve() runs at runtime (not inlined at bundle time), resolves
 // through package exports, and is the Web-standard API. The main entry is
-// `src/furin.ts` (or `dist/furin.js`), so we strip two path segments to reach
-// the package root.
+// `src/furin.ts` (Bun runs the published sources), so we strip two path
+// segments to reach the package root.
 const _pkgRoot = dirname(dirname(fileURLToPath(import.meta.resolve("@teyik0/furin"))));
-const _pkgSrcDir = existsSync(join(_pkgRoot, "src", "furin.ts"))
-  ? join(_pkgRoot, "src")
-  : join(_pkgRoot, "dist");
-// The published package always ships `src/` (see package.json "files"), and the
-// "bun" export condition resolves to the TypeScript sources, so the fingerprint
-// inputs are always the `.ts` files. Some of these inputs (e.g. entry-template)
-// are never emitted to `dist/` as `.js`, so detecting the extension off the dist
-// copy would point at files that don't exist and silently weaken the build ID.
+const _pkgSrcDir = join(_pkgRoot, "src");
 const _ext = ".ts";
 
-/**
- * Typed runtime modules are bundled from the TypeScript sources the package
- * always ships, also when this module runs from `dist/`.
- */
+/** Typed runtime modules are bundled from the TypeScript sources the package ships. */
 export function frameworkSourceModule(path: string): string {
   return join(_pkgRoot, "src", path);
 }
@@ -212,6 +202,7 @@ export async function createBuildFingerprint(
         pattern: route.pattern,
         requestKeys: route.requestKeys?.toSorted(),
         requestKeysByLoader: route.requestKeysByLoader?.map((keys) => keys.toSorted()),
+        loaderKeysByLoader: route.loaderKeysByLoader?.map((keys) => keys?.toSorted() ?? null),
       })
     )
     .sort(compareCodeUnits);
@@ -252,6 +243,7 @@ export function buildCompileMetadata(routes: BuildRouteInput[]) {
   for (const route of routes) {
     routeMetadata[toPosixPath(route.path)] = {
       layouts: route.layouts.map((layout) => ({ ...layout, path: toPosixPath(layout.path) })),
+      loaderKeysByLoader: route.loaderKeysByLoader,
       requestKeys: route.requestKeys,
       requestKeysByLoader: route.requestKeysByLoader,
       segmentBoundaries: route.segmentBoundaries.map((boundary) => ({

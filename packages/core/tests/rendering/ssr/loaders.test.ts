@@ -42,6 +42,90 @@ function warnings(event: WideEvent): string[] {
   return logs.filter((log) => log.level === "warn").map((log) => log.message);
 }
 
+describe("runLoaders parent fields", () => {
+  test("a parent field resolves once its last possible producer settles", async () => {
+    const slowLayout = Promise.withResolvers<void>();
+    let pageSawUser: unknown;
+    const route = {
+      loaderKeysByLoader: [["user"], ["org"]],
+      mode: "ssr",
+      page: {
+        loader: async ({ user }: { user: Promise<string> }) => {
+          pageSawUser = await user;
+          return {};
+        },
+      },
+      path: "/waterfall.tsx",
+      pattern: "/waterfall",
+      routeChain: [
+        { __type: "FURIN_ROUTE", loader: () => ({ user: "ada" }) },
+        {
+          __type: "FURIN_ROUTE",
+          loader: async () => {
+            await slowLayout.promise;
+            return { org: "acme" };
+          },
+        },
+      ],
+      segmentBoundaries: [],
+    } as unknown as ResolvedRoute;
+
+    const result = runLoaders(route, createMockLoaderContext({ path: "/waterfall" }));
+    await Bun.sleep(0);
+    expect(pageSawUser).toBe("ada");
+    slowLayout.resolve();
+    expect((await result).type).toBe("data");
+  });
+});
+
+describe("runLoaders context keys", () => {
+  test("fails when a loader reads a context key an ancestor returned as a field", async () => {
+    const route = {
+      mode: "ssr",
+      page: {
+        loader: async ({ headers }: { headers: Promise<string[]> }) => ({
+          count: (await headers).length,
+        }),
+      },
+      path: "/shadowed.tsx",
+      pattern: "/shadowed",
+      routeChain: [{ __type: "FURIN_ROUTE", loader: () => ({ headers: ["x-one"] }) }],
+      segmentBoundaries: [],
+    } as unknown as ResolvedRoute;
+
+    const result = await runLoaders(route, createMockLoaderContext({ path: "/shadowed" }));
+
+    expect(result.type).toBe("error");
+    if (result.type === "error") {
+      expect((result.error as Error).message).toContain('"headers"');
+    }
+  });
+
+  test("allows an ancestor to pass a context value through unchanged", async () => {
+    const user = { id: "ada" };
+    const route = {
+      mode: "ssr",
+      page: { loader: ({ user: current }: { user: typeof user }) => ({ id: current.id }) },
+      path: "/passthrough.tsx",
+      pattern: "/passthrough",
+      routeChain: [
+        {
+          __type: "FURIN_ROUTE",
+          loader: ({ user: current }: { user: typeof user }) => ({ user: current }),
+        },
+      ],
+      segmentBoundaries: [],
+    } as unknown as ResolvedRoute;
+
+    const result = await runLoaders(
+      route,
+      createMockLoaderContext({ path: "/passthrough", user } as Partial<Context>)
+    );
+
+    expect(result.type).toBe("data");
+  });
+});
+
 describe("runLoaders requestLoader", () => {
   test("rejects request fields shadowed by the SSR loader context", async () => {
     const route = {

@@ -185,7 +185,8 @@ Route modules receive a client transform before Bun bundles them. The transform:
 
 - removes server-only builder stages such as `loader`, `requestLoader`, `head`,
   `params`, `query`, and `staticParams`;
-- records the route component's hook-call signature;
+- records the route component's hook-call signature, including the hooks of
+  custom hooks declared in the same file;
 - wraps imported route components so they participate in React refresh; and
 - installs a self-accepting `import.meta.hot.accept()` callback.
 
@@ -201,7 +202,9 @@ behind that wrapper rather than replacing the wrapper itself.
 
 If the hook signature is unchanged, React can preserve compatible local state.
 If the signature changes, Furin replaces the inner boundary and React remounts
-that component. Rebuilding the route table removes obsolete registry entries
+that component. A component that calls a custom hook imported from another
+module also remounts when Bun re-evaluates its unchanged route because an
+import changed, since that edit may have changed the hook's hooks. Rebuilding the route table removes obsolete registry entries
 without replacing surviving entries.
 
 ### Commit code and data together

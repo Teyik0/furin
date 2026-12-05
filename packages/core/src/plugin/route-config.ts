@@ -4,6 +4,7 @@ import type { CallExpression, Node, ObjectExpression, ObjectProperty, Program } 
 import type { DevDiagnosticStore } from "../server/dev/diagnostics.ts";
 import { detectLangFromPath, unwrapTSExpression } from "../server/lang-detect.ts";
 import { parseSource } from "../shared/parser.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { collectDefineRouteBindings, exportedRouteChain } from "./route-chains.ts";
 import {
   type ManifestRoute,
@@ -341,7 +342,7 @@ export function validateRouteConfig(spec: RouteInstanceSpec): RouteConfigIssue[]
 }
 
 function displayPath(file: string): string {
-  const projected = relative(process.cwd(), file).replaceAll("\\", "/");
+  const projected = toPosixPath(relative(process.cwd(), file));
   return projected.startsWith("../") ? file : projected;
 }
 

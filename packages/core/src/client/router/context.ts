@@ -1,6 +1,7 @@
 import { type Context, createContext, use, useCallback, useContext, useMemo } from "react";
 import {
   applyLinkParams,
+  logicalTo,
   navigationHrefPolicy,
   type RuntimeRouteTarget,
   resolveRouteTarget,
@@ -95,10 +96,21 @@ function targetSearch(target: RuntimeRouteTarget, routes: StableRouter["searchRo
   );
 }
 
+/** `next` with its path read as logical (see `logicalTo`). */
+function logicalTarget<Target extends RuntimeRouteTarget>(
+  next: string | Target,
+  basePath: string
+): string | Target {
+  return typeof next === "string"
+    ? logicalTo(next, basePath)
+    : { ...next, to: logicalTo(next.to, basePath) };
+}
+
 export function useTypedNavigation(context: StableRouter): Pick<Router, "navigate" | "prefetch"> {
-  const { navigate: navigateHref, prefetch: prefetchHref, searchRoutes } = context;
+  const { basePath, navigate: navigateHref, prefetch: prefetchHref, searchRoutes } = context;
   const navigate: RouterNavigate = useCallback(
-    (next: string | (RuntimeRouteTarget & TargetNavigationOptions), opts?: NavigationOptions) => {
+    (input: string | (RuntimeRouteTarget & TargetNavigationOptions), opts?: NavigationOptions) => {
+      const next = logicalTarget(input, basePath);
       const href = typeof next === "string" ? next : resolveRouteTarget(next, searchRoutes);
       const policy = navigationHrefPolicy(
         href,
@@ -121,13 +133,14 @@ export function useTypedNavigation(context: StableRouter): Pick<Router, "navigat
         shallow: next.shallow,
       });
     },
-    [navigateHref, searchRoutes]
+    [basePath, navigateHref, searchRoutes]
   );
   const prefetch: Prefetch = useCallback(
     (
-      next: string | (RuntimeRouteTarget & { staleTime?: number }),
+      input: string | (RuntimeRouteTarget & { staleTime?: number }),
       opts?: { staleTime?: number }
     ) => {
+      const next = logicalTarget(input, basePath);
       const href = typeof next === "string" ? next : resolveRouteTarget(next, searchRoutes);
       const policy = navigationHrefPolicy(
         href,
@@ -143,7 +156,7 @@ export function useTypedNavigation(context: StableRouter): Pick<Router, "navigat
           : { search: targetSearch(next, searchRoutes), staleTime: next.staleTime }
       );
     },
-    [prefetchHref, searchRoutes]
+    [basePath, prefetchHref, searchRoutes]
   );
   return { navigate, prefetch };
 }

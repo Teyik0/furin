@@ -1,3 +1,3 @@
-import { sqliteSyncAdapter } from "../../../dist/server/sync/sqlite/index.js";
+import { sqliteSyncAdapter } from "@teyik0/furin/sync/sqlite";
 
 console.log(sqliteSyncAdapter);

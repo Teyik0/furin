@@ -1006,3 +1006,73 @@ test("a reconnect burst never subscribes sources above the connection limit", as
     await app.stop();
   }
 });
+
+test("a production socket opens behind a TLS-terminating proxy and refuses another site", async () => {
+  const app = new Elysia()
+    .use(
+      createBrowserEventsPlugin({
+        development: false,
+        sync: { adapter, notifier, principal: userPrincipal },
+      })
+    )
+    .listen(0);
+  const url = `ws://127.0.0.1:${app.server?.port}/_furin/events?user=alice`;
+  const open = (headers: Record<string, string>) => {
+    const socket = new WebSocket(url, { headers } as unknown as string[]);
+    return new Promise<{ opened: boolean; socket: WebSocket }>((resolve) => {
+      socket.addEventListener("open", () => resolve({ opened: true, socket }), { once: true });
+      socket.addEventListener("error", () => resolve({ opened: false, socket }), { once: true });
+    });
+  };
+  const sockets: WebSocket[] = [];
+  try {
+    const proxied = await open({
+      host: "app.example.com",
+      origin: "https://app.example.com",
+      "x-forwarded-proto": "https",
+    });
+    const forwardedHost = await open({
+      host: "internal:3000",
+      origin: "https://app.example.com",
+      "x-forwarded-host": "app.example.com",
+    });
+    const crossSite = await open({ host: "app.example.com", origin: "https://evil.example" });
+    sockets.push(proxied.socket, forwardedHost.socket, crossSite.socket);
+    expect([proxied.opened, forwardedHost.opened, crossSite.opened]).toEqual([true, true, false]);
+  } finally {
+    for (const socket of sockets) {
+      socket.close();
+    }
+    await app.stop();
+  }
+});
+
+test("production SSE serves more than 100 principals and still caps each one", async () => {
+  const app = new Elysia().use(
+    createSseBrowserEventsPlugin({
+      development: false,
+      sync: { adapter, notifier, principal: userPrincipal },
+    })
+  );
+  const connections = await Promise.all(
+    Array.from({ length: 101 }, (_, index) =>
+      app.handle(new Request(`http://localhost/_furin/events?user=user-${index}`))
+    )
+  );
+  const late = connections.pop()?.body?.getReader();
+  try {
+    expect(new TextDecoder().decode((await late?.read())?.value)).toBe(": connected\n\n");
+    connections.push(
+      ...(await Promise.all(
+        Array.from({ length: 9 }, () =>
+          app.handle(new Request("http://localhost/_furin/events?user=user-0"))
+        )
+      ))
+    );
+    const overflow = await app.handle(new Request("http://localhost/_furin/events?user=user-0"));
+    expect(await overflow.text()).toBe("retry: 5000\n\n");
+  } finally {
+    await late?.cancel();
+    await Promise.all(connections.map((response) => response.body?.cancel()));
+  }
+});

@@ -118,6 +118,8 @@ Use `embed` for the simplest single-artifact rollout. Use disk mode when a CDN, 
 
 The Vercel adapter emits the [Build Output API v3](https://vercel.com/docs/build-output-api) directly. It uses the [Vercel Bun runtime](https://vercel.com/docs/functions/runtimes/bun) (in Beta on Vercel), serves browser and `public/` assets from the CDN, and keeps SSR, SSG, ISR, API routes, streaming, and SPA navigation in one Furin application.
 
+The adapter's Function handler imports `@vercel/functions`, an optional peer dependency of Furin. Add it to the application with `bun add @vercel/functions`; `vercel()` fails with that instruction when it is missing.
+
 Application `@elysia/static` mounts are not supported by this target and fail the build rather than deploying a missing runtime directory. Place files under `public/` to serve them through the CDN.
 
 ### Server entry
@@ -202,7 +204,7 @@ bunx vercel deploy --prebuilt
 | `isr` | Prerender Function whose expiration matches `revalidate`, with a build-time fallback for request-independent URLs |
 | SSG/ISR with `requestLoader` (PPR) | Cached public HTML shell chained to a private streaming Function continuation |
 
-Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and ISR URLs returned by `staticParams()` receive individual build-time fallbacks. Routes with a declared `query` schema remain on-demand so the fallback cannot ignore query-dependent input. For PPR routes, only the public shell is prerendered: `requestLoader` does not execute during this phase. `revalidatePath()` and `revalidateTag()` invalidate the corresponding `Vercel-Cache-Tag`, while `waitUntil()` keeps background ISR regeneration alive after the response is sent.
+Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and ISR URLs returned by `staticParams()` receive individual build-time fallbacks. Routes with a declared `query` schema remain on-demand so the fallback cannot ignore query-dependent input. For PPR routes, only the public shell is prerendered: `requestLoader` does not execute during this phase. `revalidatePath()` and `revalidateTag()` invalidate the corresponding `Vercel-Cache-Tag`, which carries the path, the route's `tags` and the query tags the render read, while `waitUntil()` keeps background ISR regeneration alive after the response is sent.
 
 SPA navigation data requests (`<page>?_furin=data`) are routed to the Bun Function instead of the prerendered document, and successful SSG/ISR payloads without a `requestLoader` are cached by the CDN with the document's revalidation window. JSON-only results use a compact envelope; rich values, shared references, deferred data, and RSC keep the lossless CrossJSON/Route Frame transports. The document and all query-specific navigation payloads share one cache tag, so `revalidatePath()` and `revalidateTag()` purge them together.
 

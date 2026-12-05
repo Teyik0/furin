@@ -17,6 +17,11 @@ export interface SearchStore {
   flush: () => void;
   getServerSnapshot: () => SearchStoreSnapshot;
   getSnapshot: () => SearchStoreSnapshot;
+  /**
+   * Shows `search` as the current search, optimistically, until a new page
+   * commits or the returned function is called (the navigation settled).
+   */
+  setPending: (search: SearchParamsInput) => () => void;
   setSnapshot: (next: SearchStoreSnapshot) => void;
   subscribe: (listener: SearchStoreListener) => () => void;
 }
@@ -33,9 +38,15 @@ function searchSnapshotChanged(a: SearchStoreSnapshot, b: SearchStoreSnapshot): 
 
 export function createSearchStore(initialSnapshot: SearchStoreSnapshot): SearchStore {
   let snapshot = initialSnapshot;
+  let pending: SearchStoreSnapshot | undefined;
   let version = 0;
   let flushedVersion = 0;
   const listeners = new Set<SearchStoreListener>();
+  const notify = () => {
+    for (const listener of [...listeners]) {
+      listener();
+    }
+  };
 
   return {
     flush: () => {
@@ -43,17 +54,27 @@ export function createSearchStore(initialSnapshot: SearchStoreSnapshot): SearchS
         return;
       }
       flushedVersion = version;
-      for (const listener of [...listeners]) {
-        listener();
-      }
+      notify();
     },
     getServerSnapshot: () => snapshot,
-    getSnapshot: () => snapshot,
+    getSnapshot: () => pending ?? snapshot,
+    setPending: (search) => {
+      const shown = { ...snapshot, search };
+      pending = shown;
+      notify();
+      return () => {
+        if (pending === shown) {
+          pending = undefined;
+          notify();
+        }
+      };
+    },
     setSnapshot: (next) => {
       if (!searchSnapshotChanged(snapshot, next)) {
         return;
       }
       snapshot = next;
+      pending = undefined;
       version += 1;
     },
     subscribe: (listener) => {

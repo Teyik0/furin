@@ -5,27 +5,6 @@ import type { PipelineContext } from "../context.ts";
 
 type TokenMap = Record<string, string>;
 
-/**
- * Fetches the latest published version of a package from the npm registry.
- * Returns null on network error or unexpected response — caller should fallback.
- */
-async function fetchLatestVersion(packageName: string): Promise<string | null> {
-  try {
-    const encoded = packageName.replace("/", "%2F");
-    const res = await fetch(`https://registry.npmjs.org/${encoded}/latest`, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!res.ok) {
-      return null;
-    }
-    const { version } = (await res.json()) as { version: string };
-    return typeof version === "string" ? `^${version}` : null;
-  } catch {
-    return null;
-  }
-}
-
 function buildTokenMap(catalog: PackageCatalog, furinVersion: string): TokenMap {
   return {
     "{{BIOME_VERSION}}": catalog["@biomejs/biome"],
@@ -58,17 +37,16 @@ function resolveVersions(deps: Record<string, string>, tokenMap: TokenMap): Reco
   );
 }
 
-export async function stage4Deps(ctx: PipelineContext): Promise<void> {
+export function stage4Deps(ctx: PipelineContext): void {
   if (!ctx.manifest) {
     throw new Error("Manifest not loaded — stage2Selection must run first.");
   }
 
   const catalog = getPackageCatalog();
 
-  // Fetch the latest published version of @teyik0/furin from npm.
-  // Fall back to the version this scaffolder was built with if the registry is unreachable.
-  const liveVersion = await fetchLatestVersion("@teyik0/furin");
-  const furinVersion = liveVersion ?? `^${BUNDLED_FURIN_VERSION}`;
+  // Pin the Furin release this scaffolder was built with: its templates use that
+  // release's APIs, and npm's `latest` tag does not follow prereleases.
+  const furinVersion = `^${BUNDLED_FURIN_VERSION}`;
 
   // Expose on context so Stage 1 and the EJS vars can reference it.
   ctx.furinVersion = furinVersion;

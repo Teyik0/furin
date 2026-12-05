@@ -4,11 +4,15 @@ import { readBoundedBytes } from "../bounded-body.ts";
 import { instrumentationLoggerExclusions } from "../devtools/instrumentation.ts";
 import { createFurinEvlog, type FurinEvlogOptions, setFurinEvlogOptions } from "../evlog.ts";
 import type { FurinInstance } from "../instance.ts";
+import { createCsrfCheck } from "../security/csrf.ts";
 
 const MAX_BROWSER_INGEST_BYTES = 64 * 1024;
 const MAX_BROWSER_INGEST_EVENTS = 100;
 
 export type FurinLoggerOptions = FurinEvlogOptions;
+
+const JSON_CONTENT_TYPE = /^application\/json\s*(?:;|$)/i;
+const crossSite = createCsrfCheck(undefined);
 
 const PROTOTYPE_POLLUTION_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
@@ -42,6 +46,17 @@ async function readBrowserIngest(request: Request): Promise<BrowserIngestRead> {
     return { body: JSON.parse(new TextDecoder().decode(bytes), dropPrototypeKeys), kind: "ok" };
   } catch {
     return { kind: "invalid" };
+  }
+}
+
+function refusedIngest(request: Request) {
+  const refused = crossSite(request);
+  if (refused) {
+    return refused;
+  }
+  // A JSON body is not a CORS-safelisted type: another site must pass a preflight first.
+  if (!JSON_CONTENT_TYPE.test(request.headers.get("content-type") ?? "")) {
+    return problem(415, { detail: "Browser event payload must be application/json." });
   }
 }
 
@@ -87,6 +102,10 @@ export function createLoggerPlugin(
   }
 
   return app.post("/_furin/ingest", { parse: "none" }, async ({ log, request, status }) => {
+    const refused = refusedIngest(request);
+    if (refused) {
+      return refused;
+    }
     const parsed = await readBrowserIngest(request);
     if (parsed.kind === "oversized") {
       return problem(413, { detail: "Browser event payload exceeds 64 KiB." });
@@ -98,20 +117,20 @@ export function createLoggerPlugin(
     if (!Array.isArray(body)) {
       return problem("Bad Request", { detail: "Browser event payload must be a JSON array." });
     }
-    const batch = (body as DrainContext[]).slice(0, MAX_BROWSER_INGEST_EVENTS);
-    for (const entry of batch) {
+    const events: DrainContext["event"][] = [];
+    for (const entry of (body as DrainContext[]).slice(0, MAX_BROWSER_INGEST_EVENTS)) {
       if (!entry || typeof entry !== "object" || !("event" in entry)) {
         log.set({ msg: "[furin] ingest: skipping malformed entry" });
         continue;
       }
       const { event } = entry;
-      if (!event || typeof event !== "object") {
-        continue;
+      if (event && typeof event === "object") {
+        events.push(event);
       }
-      // Nest browser input under one key so it cannot overwrite server fields
-      // (status, path, environment, user, ...).
-      log.set({ browser: event, service: "furin:browser" });
     }
+    // One list under one key: browser input cannot overwrite server fields (status, path,
+    // user, ...) and evlog's deep merge cannot blend one event into another.
+    log.set({ browser: { events }, service: "furin:browser" });
     return status("No Content");
   }) as unknown as Elysia;
 }

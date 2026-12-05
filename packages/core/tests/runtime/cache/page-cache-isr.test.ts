@@ -28,11 +28,12 @@ import {
   withInstance,
 } from "../../../src/server/instance.ts";
 import { handleISR } from "../../../src/server/render/index.ts";
+import { handleISRData } from "../../../src/server/render/isr.ts";
 import { scanPages } from "../../../src/server/router/discovery.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { notFound } from "../../../src/shared/not-found.ts";
-import { queryTag } from "../../../src/shared/sync-query.ts";
+import { queryTag, queryTags } from "../../../src/shared/sync-query.ts";
 import { waitFor } from "../../support/wait.ts";
 
 const originalDevMode = IS_DEV;
@@ -212,7 +213,7 @@ test("stale ISR refreshes the shared entry", (done) => {
   scenario.then(() => done(), done);
 }, 15_000);
 
-test("background discovery cannot drop query tags from a shared ISR entry", async () => {
+test("background regeneration keeps the query tags it discovered on the shared ISR entry", async () => {
   __setDevMode(false);
   const result = await scanFixture();
   const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
@@ -267,7 +268,7 @@ test("background discovery cannot drop query tags from a shared ISR entry", asyn
     );
     await waitForPendingISRRevalidations();
     expect(reads).toBe(1);
-    expect((await cache.read(identity))?.payload).toBe(STALE_PAYLOAD);
+    expect((await cache.read(identity))?.payload).not.toBe(STALE_PAYLOAD);
     await cache.invalidate({ kind: "tags", scope: "", tags: [queryTag(query)] });
     expect(await cache.read(identity)).toBeNull();
   } finally {
@@ -425,7 +426,7 @@ test("revalidateTag invalidates shared ISR entries", async () => {
   }
 });
 
-test("ISR discovers Eden dependencies without loader tags and invalidates the shared entry", async () => {
+test("ISR stores a page on its first render with the query tags it discovered", async () => {
   __setDevMode(false);
   const result = await scanFixture();
   const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
@@ -454,20 +455,104 @@ test("ISR discovers Eden dependencies without loader tags and invalidates the sh
   const render = (context: Context) =>
     withInstance(instance, () => handleISR(route, context, result.root, instance.buildId));
   try {
-    const discovery = createContext("/isr-page");
-    await render(discovery);
-    expect(discovery.set.headers["cache-control"]).toBe("no-store");
+    const first = createContext("/isr-page");
+    await render(first);
+    expect(first.set.headers["cache-control"]).toContain("s-maxage=");
     await render(createContext("/isr-page"));
     await render(createContext("/isr-page"));
-    expect(reads).toBe(2);
+    expect(reads).toBe(1);
 
     value = 2;
+    // The shared entry itself must carry the discovered tag, not just this process's registry.
+    withInstance(instance, () => autoInvalidateRegistry.reset());
     expect(await revalidateTag(queryTag(identity))).toBe(true);
     const fresh = await render(createContext("/isr-page"));
     expect(fresh).toContain('data-timestamp="2"');
-    expect(reads).toBe(3);
+    expect(reads).toBe(2);
   } finally {
     resetPageCacheAdapter(instance);
+    __resetCacheState();
+  }
+});
+
+test("revalidateTag reaches the shared cache through its tag index only", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (!matched) {
+    throw new Error("Route /isr-page not found");
+  }
+  const route: ResolvedRoute = { ...matched, mode: "isr", tags: ["posts"] };
+  const instance = registerInstance(createInstance("", "/tag-index/pages"));
+  instance.buildId = "build-a";
+  const memory = createMemoryPageCache();
+  const invalidations: string[] = [];
+  setPageCacheAdapter(instance, {
+    ...memory,
+    invalidate: (input) => {
+      invalidations.push(input.kind);
+      return memory.invalidate(input);
+    },
+  });
+  try {
+    await withInstance(instance, () =>
+      handleISR(route, createContext("/isr-page"), result.root, instance.buildId)
+    );
+    withInstance(instance, () =>
+      autoInvalidateRegistry.registerLoaderTags("/isr-page", ["posts"], "eden-queries")
+    );
+
+    expect(await revalidateTag("posts")).toBe(true);
+    expect(invalidations).toEqual(["tags"]);
+  } finally {
+    resetPageCacheAdapter(instance);
+    __resetCacheState();
+  }
+});
+
+test("ISR responses tag the physical path and every tag the render read", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (!matched) {
+    throw new Error("Route /isr-page not found");
+  }
+  const identity = { id: "board.cards", scope: { boardId: "alpha" }, session: "public" };
+  const api = treaty(
+    new Elysia().get("/cards", ({ set }) => {
+      set.headers["x-furin-query"] = JSON.stringify(identity);
+      return { timestamp: 1 };
+    })
+  ).use(furinSync);
+  const route: ResolvedRoute = {
+    ...matched,
+    mode: "isr",
+    page: { ...matched.page, loader: async () => (await api.cards.get.live()).data ?? {} },
+    tags: ["cards"],
+  };
+  const instance = registerInstance(createInstance("/shop", "/cache-tag/pages"));
+  instance.buildId = "build-a";
+  const expected = ["/shop/isr-page", "cards", ...queryTags(identity)]
+    .map((value) => value.replaceAll(",", "%2C"))
+    .join(",");
+  try {
+    const miss = createContext("/shop/isr-page");
+    await withInstance(instance, () => handleISR(route, miss, result.root, instance.buildId));
+    expect(miss.set.headers["cache-tag"]).toBe(expected);
+    const hit = createContext("/shop/isr-page");
+    await withInstance(instance, () => handleISR(route, hit, result.root, instance.buildId));
+    expect(hit.set.headers["cache-tag"]).toBe(expected);
+    const data = await withInstance(instance, () =>
+      handleISRData(
+        route,
+        createContext("/shop/isr-page"),
+        result.root,
+        instance.buildId,
+        undefined
+      )
+    );
+    expect(data.type === "payload" && data.headers["cache-tag"]).toBe(expected);
+  } finally {
     __resetCacheState();
   }
 });
@@ -516,6 +601,105 @@ test("ISR renders fresh with no-store when the shared cache is unavailable", asy
 
   expect(loaderCalls).toBe(1);
   expect(ctx.set.headers["cache-control"]).toBe("no-store");
+});
+
+test("a page cache that stops answering degrades to a fresh no-store render quickly", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  const hang = (): Promise<never> => new Promise<never>(() => undefined);
+  const instance = createInstance("", "/hung-cache/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    acquire: hang,
+    commit: hang,
+    invalidate: hang,
+    read: hang,
+    release: hang,
+  });
+  const ctx = createContext("/isr-page");
+  const started = performance.now();
+  try {
+    const html = await withInstance(instance, () =>
+      handleISR(matched, ctx, result.root, instance.buildId)
+    );
+    expect(html).toContain("ISR Page");
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(ctx.set.headers["cache-control"]).toBe("no-store");
+}, 5000);
+
+test("a failing page cache is skipped after repeated failures", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  let calls = 0;
+  const unavailable = (): Promise<never> => {
+    calls += 1;
+    return Promise.reject(new Error("cache unavailable"));
+  };
+  const instance = createInstance("", "/failing-cache/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    acquire: unavailable,
+    commit: unavailable,
+    invalidate: unavailable,
+    read: unavailable,
+    release: unavailable,
+  });
+  try {
+    for (let request = 0; request < 10; request += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each request must observe the previous failures.
+      await withInstance(instance, () =>
+        handleISR(matched, createContext("/isr-page"), result.root, instance.buildId)
+      );
+    }
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
+
+  expect(calls).toBe(3);
+});
+
+test("a lease granted after the request gave up is released", async () => {
+  __setDevMode(false);
+  const result = await scanFixture();
+  const matched = result.routes.find((candidate) => candidate.pattern === "/isr-page");
+  if (matched === undefined) {
+    throw new Error("Route /isr-page not found");
+  }
+  const memory = createMemoryPageCache();
+  const released = Promise.withResolvers<void>();
+  const instance = createInstance("", "/late-lease/pages");
+  instance.buildId = "build-a";
+  setPageCacheAdapter(instance, {
+    ...memory,
+    acquire: async (input) => {
+      await Bun.sleep(400);
+      return memory.acquire(input);
+    },
+    release: async (input) => {
+      await memory.release(input);
+      released.resolve();
+    },
+  });
+  try {
+    await withInstance(instance, () =>
+      handleISR(matched, createContext("/isr-page"), result.root, instance.buildId)
+    );
+    await released.promise;
+  } finally {
+    resetPageCacheAdapter(instance);
+  }
 });
 
 test("concurrent ISR misses share one render", (done) => {

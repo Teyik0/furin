@@ -1,5 +1,6 @@
 import type { AnyElysia } from "elysia";
 import type { ClientPreloadManifest } from "../build/preload-manifest.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import type { SsgCacheEntry } from "./cache/index.ts";
 import {
   hasPendingISRRevalidations as hasPendingISR,
@@ -91,6 +92,7 @@ export interface CompileContext {
     {
       /** Layouts wrapping the page, shallow → deep, from the route manifest. */
       layouts: Array<{ path: string; pattern: string }>;
+      loaderKeysByLoader?: (string[] | null)[];
       requestKeys?: string[];
       requestKeysByLoader?: string[][];
       segmentBoundaries: Array<{
@@ -147,7 +149,7 @@ export function collectPrerenders(render: boolean): Promise<AppPrerender[]> {
 const _compileContexts = new Map<string, CompileContext>();
 
 function normalizeContextKey(path: string): string {
-  return path.replaceAll("\\", "/");
+  return toPosixPath(path);
 }
 
 function pagesDirOf(ctx: CompileContext): string {

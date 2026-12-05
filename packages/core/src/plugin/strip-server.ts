@@ -14,9 +14,13 @@ export function isPackageModule(path: string): boolean {
  */
 export function stripServerCode(
   path: string,
-  source: string
+  source: string,
+  mode: "dev" | "build"
 ): { contents: string; loader: Bun.Loader } {
   // TS/TSX output: Bun's bundler applies the project tsconfig, including the
   // JSX automatic runtime, from the file extension's loader.
-  return { contents: transformForClient(source, path).code, loader: detectLoaderFromPath(path) };
+  return {
+    contents: transformForClient(source, path, mode).code,
+    loader: detectLoaderFromPath(path),
+  };
 }

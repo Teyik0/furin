@@ -18,7 +18,7 @@ describe("stage5Generation", () => {
     const targetDir = mkdtempSync(resolve(tmpdir(), "create-furin-generation-"));
     tempDirs.push(targetDir);
 
-    const sourcePath = resolve(import.meta.dir, "../templates/simple/src/server.ts.ejs");
+    const sourcePath = resolve(import.meta.dir, "../templates/shared/src/server.ts.ejs");
     const ctx = createContext({
       routeStyle: "tanstack",
       fileTree: [
@@ -49,7 +49,7 @@ describe("stage5Generation", () => {
     tempDirs.push(parentDir);
     const targetDir = resolve(parentDir, "app");
 
-    const sourcePath = resolve(import.meta.dir, "../templates/simple/src/server.ts.ejs");
+    const sourcePath = resolve(import.meta.dir, "../templates/shared/src/server.ts.ejs");
     const ctx = createContext({
       routeStyle: "tanstack",
       fileTree: [
@@ -77,7 +77,7 @@ describe("stage5Generation", () => {
     tempDirs.push(parentDir, externalDir);
     const targetDir = resolve(parentDir, "app");
     symlinkSync(externalDir, targetDir, "dir");
-    const sourcePath = resolve(import.meta.dir, "../templates/simple/src/server.ts.ejs");
+    const sourcePath = resolve(import.meta.dir, "../templates/shared/src/server.ts.ejs");
     const ctx = createContext({
       routeStyle: "tanstack",
       fileTree: [{ kind: "ejs", relativePath: "server.ts", sourcePath }],
@@ -95,7 +95,7 @@ describe("stage5Generation", () => {
     const targetDir = mkdtempSync(resolve(tmpdir(), "create-furin-generation-"));
     tempDirs.push(targetDir);
 
-    const sourcePath = resolve(import.meta.dir, "../templates/simple/src/server.ts.ejs");
+    const sourcePath = resolve(import.meta.dir, "../templates/shared/src/server.ts.ejs");
     const ctx = createContext({
       routeStyle: "tanstack",
       fileTree: [
@@ -126,7 +126,7 @@ describe("stage5Generation", () => {
     const targetDir = mkdtempSync(resolve(tmpdir(), "create-furin-generation-"));
     tempDirs.push(targetDir);
 
-    const sourcePath = resolve(import.meta.dir, "../templates/simple/public/favicon.ico");
+    const sourcePath = resolve(import.meta.dir, "../templates/shared/public/favicon.ico");
     const ctx = createContext({
       routeStyle: "tanstack",
       fileTree: [
@@ -188,6 +188,8 @@ describe("stage5Generation", () => {
     expect(generated.engines.bun).toBe(">=1.4.0");
     expect(generated.scripts.dev).toBe("bun --hot src/server.ts");
     expect(generated.scripts.fix).toBe("ultracite fix");
+    expect(generated.scripts.test).toBe("bun test");
+    expect(generated.scripts.tscheck).toBe("bun check");
     expect(generated.dependencies).toEqual(dependencies);
     expect(generated.devDependencies).toEqual(devDependencies);
     expect(Object.values(generated.devDependencies).every((version) => version !== "")).toBe(true);

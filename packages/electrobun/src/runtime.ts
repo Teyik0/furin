@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import type { ElysiaConfig } from "elysia/types";
+import { type Bootstrap, createBootstrap, type DesktopSession, localOrigin } from "./bootstrap";
 import type { ApplicationRuntime } from "./capabilities";
 import { getBrowserUrl } from "./desktop-bridge";
 import {
@@ -31,157 +32,6 @@ export function getExternalUrl(
   }
 }
 
-export interface DesktopSession {
-  name: string;
-  value: string;
-}
-
-export function desktopOrigin(serverUrl: URL): string {
-  const url = new URL(serverUrl);
-  if (url.hostname === "0.0.0.0") {
-    url.hostname = "127.0.0.1";
-  } else if (url.hostname === "[::]") {
-    url.hostname = "[::1]";
-  }
-  return url.origin;
-}
-
-export function createSessionGuard(
-  session: DesktopSession,
-  origin: () => string,
-  bootstrapOrigin?: () => string | undefined,
-  bootstrapAllows?: (destination: string) => boolean
-) {
-  return (request: Request): Response | undefined => {
-    const url = new URL(request.url);
-    const expected = origin();
-    const requestOrigin = request.headers.get("origin");
-    const site = request.headers.get("sec-fetch-site");
-    const referer = request.headers.get("referer");
-    let refererOrigin: string | undefined;
-    if (referer) {
-      try {
-        refererOrigin = new URL(referer).origin;
-      } catch {
-        return new Response("Forbidden", { status: 403 });
-      }
-    }
-    // Only the private listener's initial document redirect may cross ports.
-    const bootstrapNavigation =
-      request.method === "GET" &&
-      (bootstrapAllows?.(`${url.pathname}${url.search}`) ??
-        (url.pathname === "/" && url.search === "")) &&
-      request.headers.get("sec-fetch-mode") === "navigate" &&
-      request.headers.get("sec-fetch-dest") === "document" &&
-      site === "same-site" &&
-      refererOrigin !== undefined &&
-      referer === `${refererOrigin}/` &&
-      refererOrigin === bootstrapOrigin?.();
-    if (
-      url.origin !== expected ||
-      (requestOrigin && requestOrigin !== expected) ||
-      site === "cross-site" ||
-      (refererOrigin !== undefined && refererOrigin !== expected && !bootstrapNavigation) ||
-      (site === "same-site" && !requestOrigin && !bootstrapNavigation)
-    ) {
-      return new Response("Forbidden", { status: 403 });
-    }
-    if (
-      !request.headers
-        .get("cookie")
-        ?.split(";")
-        .some((part) => part.trim() === `${session.name}=${session.value}`)
-    ) {
-      return new Response("Forbidden", { status: 403 });
-    }
-  };
-}
-
-function startSessionBootstrap(session: DesktopSession, appOrigin: string) {
-  const { hostname } = new URL(appOrigin);
-  const path = `/${crypto.randomUUID()}`;
-  let origin = "";
-  let stopped = false;
-  const tokens = new Map<string, { destination: URL; spent: boolean; issued: number }>();
-  tokens.set(path, { destination: new URL("/", appOrigin), spent: false, issued: Date.now() });
-  const prune = () => {
-    for (const [key, token] of tokens) {
-      if (Date.now() - token.issued > 60_000) {
-        tokens.delete(key);
-      }
-    }
-    while (tokens.size > 128) {
-      const first = tokens.keys().next().value;
-      if (first) {
-        tokens.delete(first);
-      }
-    }
-  };
-  const server = Bun.serve({
-    hostname: hostname.startsWith("[") ? hostname.slice(1, -1) : hostname,
-    port: 0,
-    fetch(request) {
-      prune();
-      const url = new URL(request.url);
-      const token = tokens.get(url.pathname);
-      if (token?.spent || [...tokens.values()].every((value) => value.spent)) {
-        return new Response("Gone", { status: 410, headers: { "cache-control": "no-store" } });
-      }
-      const requestOrigin = request.headers.get("origin");
-      if (
-        request.method !== "GET" ||
-        url.origin !== origin ||
-        !token ||
-        url.search !== "" ||
-        (requestOrigin && requestOrigin !== origin && requestOrigin !== appOrigin) ||
-        request.headers.get("sec-fetch-site") === "cross-site"
-      ) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      token.spent = true;
-      return new Response(null, {
-        status: 303,
-        headers: {
-          location: token.destination.href,
-          "set-cookie": `${session.name}=${session.value}; HttpOnly; SameSite=Strict; Path=/`,
-          "cache-control": "no-store",
-          "referrer-policy": "origin",
-        },
-      });
-    },
-  });
-  origin = `http://${hostname}:${server.port}`;
-  return {
-    origin,
-    url: `${origin}${path}`,
-    allows(destination: string) {
-      prune();
-      return [...tokens.values()].some(
-        (token) =>
-          token.spent && `${token.destination.pathname}${token.destination.search}` === destination
-      );
-    },
-    createWindowUrl(target?: string) {
-      if (stopped) {
-        throw new Error("Desktop backend is stopped.");
-      }
-      const next = new URL(target ?? "/", appOrigin);
-      if (next.origin !== appOrigin || next.username || next.password) {
-        throw new Error("Desktop bootstrap destination must use the app origin.");
-      }
-      const key = `/${crypto.randomUUID()}`;
-      tokens.set(key, { destination: next, spent: false, issued: Date.now() });
-      prune();
-      return `${origin}${key}`;
-    },
-    stop() {
-      stopped = true;
-      tokens.clear();
-      return server.stop(true);
-    },
-  };
-}
-
 export interface DesktopApp {
   "~config"?: Pick<ElysiaConfig<string, "local">, "serve">;
   listen: (
@@ -203,9 +53,11 @@ export interface DesktopAppModule {
 
 /** In-process host capabilities. Never expose the cookie to browser scripts or logs. */
 export interface DesktopBackend {
-  /** Empty when the window receives its session natively instead of through the bootstrap. */
+  /** Always empty: every bootstrap is redeemed on the app origin. */
   bootstrapOrigin: string;
   cookie: string;
+  /** A one-use system-browser link granting its own session, never the window's credential. */
+  createBrowserUrl: (destination?: string) => string;
   createWindowUrl: (destination?: string) => string;
   origin: string;
   /** Present only for a TLS listener: install it in the window's cookie store before navigation. */
@@ -259,43 +111,42 @@ export function withShutdownDeadline<T>(pending: Promise<T>): Promise<T> {
 
 function createBackend(
   origin: string,
-  session: DesktopSession,
-  bootstrap: ReturnType<typeof startSessionBootstrap> | undefined,
+  bootstrap: Bootstrap,
   stop: () => Promise<void>,
   isStopped: () => boolean
 ): DesktopBackend {
-  const cookie = `${session.name}=${session.value}`;
-  const createWindowUrl = (destination?: string) => {
+  const destination = (path?: string) => {
     if (isStopped()) {
       throw new Error("Desktop backend is stopped.");
     }
-    if (bootstrap) {
-      return bootstrap.createWindowUrl(destination);
-    }
-    const next = new URL(destination ?? "/", origin);
+    const next = new URL(path ?? "/", origin);
     if (next.origin !== origin || next.username || next.password) {
       throw new Error("Desktop window destination must use the app origin.");
     }
-    return next.href;
+    return next;
   };
-  if (bootstrap) {
+  const createBrowserUrl = (path?: string) => bootstrap.issue(destination(path), "browser");
+  if (origin.startsWith("http:")) {
+    const createWindowUrl = (path?: string) => bootstrap.issue(destination(path), "window");
     return {
       origin,
-      bootstrapOrigin: bootstrap.origin,
-      url: bootstrap.url,
-      cookie,
+      bootstrapOrigin: "",
+      url: createWindowUrl("/"),
+      cookie: bootstrap.cookie,
+      createBrowserUrl,
       createWindowUrl,
       stop,
     };
   }
-  // A cross-scheme bootstrap redirect is cross-site; the host installs this cookie natively.
+  // The host installs this cookie natively, before the first TLS navigation.
   return {
     origin,
     bootstrapOrigin: "",
     url: `${origin}/`,
-    cookie,
-    session: { ...session, secure: true },
-    createWindowUrl,
+    cookie: bootstrap.cookie,
+    session: { ...bootstrap.session, secure: true },
+    createBrowserUrl,
+    createWindowUrl: (path) => destination(path).href,
     stop,
   };
 }
@@ -333,7 +184,7 @@ function listenDesktop(
   if (!listening.server?.port) {
     throw new Error("Elysia did not create a desktop server.");
   }
-  return desktopOrigin(listening.server.url);
+  return localOrigin(listening.server.url);
 }
 
 export async function startDesktopBackend(
@@ -351,9 +202,12 @@ export async function startDesktopBackend(
   const deadline = Date.now() + 30_000;
   let module: DesktopAppModule | undefined;
   let app: DesktopApp | undefined;
-  let bootstrap: ReturnType<typeof startSessionBootstrap> | undefined;
+  let origin = "";
+  const bootstrap = createBootstrap(crypto.randomUUID(), () => origin);
   let stopped: Promise<void> | undefined;
   const stop = (): Promise<void> => {
+    // Quitting ends every system-browser session at once.
+    bootstrap.close();
     stopped ??= withShutdownDeadline(
       (async () => {
         try {
@@ -362,23 +216,11 @@ export async function startDesktopBackend(
           await (app ? getDesktopState(app) : entry.state)?.stop();
         }
       })()
-    ).finally(async () => {
-      await bootstrap?.stop();
-    });
+    );
     return stopped;
   };
-  const session = {
-    name: `furin_desktop_${crypto.randomUUID().replaceAll("-", "")}`,
-    value: crypto.randomUUID(),
-  };
-  let origin = "";
-  const guard = createSessionGuard(
-    session,
-    () => origin,
-    () => bootstrap?.origin,
-    (destination) => bootstrap?.allows(destination) ?? false
-  );
-  const entry: DesktopEntry = { guard, mode, runtime };
+  const { guard, redeem: webBootstrap } = bootstrap;
+  const entry: DesktopEntry = { guard, mode, runtime, webBootstrap };
   const startup = new AbortController();
   const listeningReady = Promise.withResolvers<void>();
   try {
@@ -420,7 +262,7 @@ export async function startDesktopBackend(
     return await withDeadline(
       withCancellation(
         (async () => {
-          const validate = await activateDesktopApp(activeApp, guard, mode);
+          const validate = await activateDesktopApp(activeApp, guard, webBootstrap, mode);
           startup.signal.throwIfAborted();
           nativeSignal?.throwIfAborted();
           startup.signal.throwIfAborted();
@@ -434,15 +276,12 @@ export async function startDesktopBackend(
             if (!server?.port) {
               throw new Error("Desktop requires a TCP listener with a port.");
             }
-            origin = desktopOrigin(server.url);
+            origin = localOrigin(server.url);
           } else {
             origin = listenDesktop(activeApp, mode, validate, listeningReady);
             await listeningReady.promise;
           }
-          if (origin.startsWith("http:")) {
-            bootstrap = startSessionBootstrap(session, origin);
-          }
-          const backend = createBackend(origin, session, bootstrap, stop, () => !!stopped);
+          const backend = createBackend(origin, bootstrap, stop, () => !!stopped);
           await state?.ready?.();
           startup.signal.throwIfAborted();
           nativeSignal?.throwIfAborted();

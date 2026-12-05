@@ -7,6 +7,7 @@ import { vercel } from "../../../src/adapter/vercel.ts";
 import { buildApp } from "../../../src/build/index.ts";
 import { ssgRouteCache } from "../../../src/server/cache/ssg.ts";
 import { __resetTemplateState } from "../../../src/server/render/template.ts";
+import { queryTags } from "../../../src/shared/sync-query.ts";
 import {
   createTmpApp,
   keyPagesForPrefix,
@@ -432,6 +433,91 @@ export const route = defineRoute("/catalog/")
     expect(await run("deny")).toBe("401");
     expect(await run("reject")).toBe("import-rejected:guard plugin failed");
   });
+
+  test("tags an ISR prerender with the query tags its render read", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/cards-api.ts",
+      [
+        'import { treaty } from "@elysia/eden";',
+        'import { furinSync } from "@teyik0/furin/client";',
+        'import { Elysia } from "elysia";',
+        "",
+        'export const cards = new Elysia({ name: "cards" }).get("/cards", ({ set }) => {',
+        '  set.headers["x-furin-query"] = JSON.stringify({ id: "cards", scope: {}, session: "public" });',
+        "  return { count: 1 };",
+        "});",
+        "export const api = treaty(cards).use(furinSync);",
+        "",
+      ].join("\n")
+    );
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      [
+        'import { furin } from "@teyik0/furin";',
+        'import { Elysia } from "elysia";',
+        'import { cards } from "./cards-api.ts";',
+        "",
+        'export default new Elysia({ name: "app" })',
+        "  .use(cards)",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: generated source text
+        '  .use(await furin({ style: "tanstack", pagesDir: `${import.meta.dir}/pages` }));',
+        "",
+      ].join("\n")
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/cards.tsx",
+      [
+        'import { defineRoute } from "@teyik0/furin";',
+        "",
+        'export const route = defineRoute("/cards")',
+        '  .config({ mode: "isr", revalidate: 90, tags: ["deck"] })',
+        "  .loader(async () => {",
+        '    const { api } = await import("../cards-api.ts");',
+        "    return { count: (await api.cards.get.live()).data?.count ?? 0 };",
+        "  })",
+        "  .page(({ count }) => <main>{count}</main>);",
+        "",
+      ].join("\n")
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+    const handlerUrl = pathToFileURL(
+      join(app.path, ".vercel/output/functions/__server.func/index.js")
+    ).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `globalThis[Symbol.for("@vercel/request-context")] = {
+          get: () => ({ addCacheTag: async () => undefined, waitUntil: () => undefined }),
+        };
+        const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const response = await handler.fetch(new Request("http://furin.test/cards-isr?__furin_path=/cards"));
+        console.log("__FURIN_RESULT__" + response.headers.get("vercel-cache-tag"));
+        process.exit(0);`,
+      ],
+      { cwd: app.path, stderr: "pipe", stdout: "pipe" }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const result = stdout.split("\n").find((line) => line.startsWith("__FURIN_RESULT__"));
+    if (result === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+
+    expect(result.slice("__FURIN_RESULT__".length).split(",")).toEqual([
+      "/cards",
+      "deck",
+      ...queryTags({ id: "cards", scope: {} }).map((tag) => tag.replaceAll(",", "%2C")),
+    ]);
+  }, 60_000);
 
   test("treats a root requestLoader as PPR without running it during the build", async () => {
     const app = createVercelApp();

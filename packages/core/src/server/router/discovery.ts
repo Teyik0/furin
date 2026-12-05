@@ -10,7 +10,11 @@ import {
 } from "../../plugin/route-manifest.ts";
 import type { ErrorComponent } from "../../shared/error.ts";
 import type { NotFoundComponent } from "../../shared/not-found.ts";
-import { collectRouteChainFromRoute, validateRouteChain } from "../../shared/utils/index.ts";
+import {
+  collectRouteChainFromRoute,
+  toPosixPath,
+  validateRouteChain,
+} from "../../shared/utils/index.ts";
 import { isDevelopment } from "../instance.ts";
 import { type CompileContext, type CompiledModule, getCompileContext } from "../internal.ts";
 import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
@@ -106,6 +110,7 @@ export function loadProdRoutes(ctx: CompileContext): {
 
     routes.push({
       layouts,
+      loaderKeysByLoader: meta?.loaderKeysByLoader,
       mode,
       page,
       path,
@@ -167,10 +172,6 @@ export function invalidNestedLayoutError(layoutPath: string): Error {
  * backslashes. `existsSync` and dynamic `import()` both accept forward slashes
  * on Windows, so the normalised form is safe for filesystem and module access.
  */
-function toPosixPath(path: string): string {
-  return path.replaceAll("\\", "/");
-}
-
 function routeRelativePath(pagesDir: string, absolutePath: string): string {
   const dir = toPosixPath(pagesDir).replace(/\/+$/g, "");
   const path = toPosixPath(absolutePath);

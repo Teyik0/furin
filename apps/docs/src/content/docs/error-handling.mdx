@@ -66,7 +66,7 @@ export const route = defineRoute("/blog")
 | `error.status` | HTTP status; thrown Responses and Eden problems retain their status, while other errors become `500` |
 | `reset()` | Clears the client boundary and reloads the current route; it is a no-op during server rendering |
 
-Thrown `Error` messages are not exposed directly. Ordinary failures become `Something went wrong`; the complete error and matching digest stay in server logs. A deliberately thrown `Response` may supply a public body and status. Throwing an Eden error whose value is an Elysia Problem Detail preserves its HTTP status and uses the problem's `detail` (or `title`) as the public message:
+Thrown `Error` messages are not exposed directly. Ordinary failures become `Something went wrong`; the complete error and matching digest stay in server logs. This includes an error thrown inside a `<Suspense>` boundary after the page shell has streamed: Furin logs it on the request logger and React sends the same digest to the client. A deliberately thrown `Response` may supply a public body and status. Throwing an Eden error whose value is an Elysia Problem Detail preserves its HTTP status and uses the problem's `detail` (or `title`) as the public message:
 
 ```ts
 const { data: content, error } = await api().content.get();
@@ -76,7 +76,7 @@ return { content };
 
 The nearest error boundary handles this failure, including a 404 API response. Use `notFound()` when the page itself should render its not-found boundary. Failed renders are never cached; see [SPA And Cached Routes](#spa-and-cached-routes).
 
-Without an authored boundary, Furin renders its built-in safe error screen inside the root layout. If the root document itself cannot render, a framework-owned minimal document is the last resort.
+Without an authored boundary, Furin renders its built-in safe error screen inside the root layout, as a panel within your layouts' chrome. If the root document itself cannot render, a framework-owned minimal document is the last resort, and the built-in screen then covers the whole page.
 
 ## Boundary Scope
 

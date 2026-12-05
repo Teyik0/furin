@@ -42,7 +42,7 @@ const config: KnipConfig = {
     },
     "packages/electrobun": {
       // Copied into the SDK fixture and launched by path, rather than imported.
-      entry: ["src/dev-server.ts", "src/native-open.ts"],
+      entry: ["src/native-open.ts"],
     },
     "packages/core": {
       entry: [
@@ -63,7 +63,6 @@ const config: KnipConfig = {
         "src/server/static-export.ts",
         // Launched by `furin dev` as its worker.
         "src/cli/dev-worker.ts",
-        "src/server/sync/postgres/migrate.ts",
         "tests/**/*.{ts,tsx}",
         "tests/fixtures/sync-prisma/schema.prisma",
       ],

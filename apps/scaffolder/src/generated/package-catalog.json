@@ -1,5 +1,4 @@
 {
-  "@teyik0/furin": "0.1.0-alpha.4",
   "@biomejs/biome": "^2.4.12",
   "ultracite": "^7.6.0",
   "@radix-ui/react-slot": "^1.2.3",

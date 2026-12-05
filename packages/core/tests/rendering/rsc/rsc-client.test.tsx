@@ -61,3 +61,15 @@ test("CompositeComponent hydrates in the client graph without becoming an async 
     await uninstallDom();
   }
 });
+
+test("the browser furin/rsc entry exports cache() as a plain call-through", async () => {
+  const { cache } = await import("../../../src/rsc-client.ts");
+  let calls = 0;
+  const read = cache((id: string) => {
+    calls += 1;
+    return id;
+  });
+
+  expect([read("a"), read("a")]).toEqual(["a", "a"]);
+  expect(calls).toBe(2);
+});

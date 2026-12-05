@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { RedisClient } from "bun";
-import type { PageCacheIdentity } from "../../../src/server/cache/page-cache.ts";
+import { type PageCacheIdentity, withRenderedTags } from "../../../src/server/cache/page-cache.ts";
 import { redisPageCache } from "../../../src/server/cache/redis/index.ts";
 
 describe("Redis page cache validation", () => {
@@ -19,6 +19,31 @@ describe("Redis page cache validation", () => {
     );
     client.close();
   });
+});
+
+test("reconnects a Redis client that stopped reconnecting on its own", async () => {
+  let connects = 0;
+  // Bun's client fails every command once it reaches `maxRetries`, until `connect()` is called.
+  const client = {
+    connect: () => {
+      connects += 1;
+      return Promise.reject(new Error("Connection refused"));
+    },
+    connected: false,
+    send: () => Promise.reject(new Error("Connection has failed")),
+  } as unknown as RedisClient;
+  const cache = redisPageCache({ client, namespace: "reconnect" });
+  const identity: PageCacheIdentity = {
+    buildId: "build-a",
+    key: "/posts",
+    mode: "isr",
+    path: "/posts",
+    scope: "",
+    tags: [],
+  };
+
+  await expect(cache.read(identity)).rejects.toThrow("Connection has failed");
+  expect(connects).toBe(1);
 });
 
 const redisUrl = process.env.FURIN_PAGE_CACHE_REDIS_URL;
@@ -226,6 +251,79 @@ describeWithRedis("Redis page cache", () => {
     });
     expect(await cache.read(identity)).toBeNull();
   });
+
+  test("a commit indexes the tags its render discovered", async () => {
+    const lease = await cache.acquire({ identity, leaseMs: 30_000 });
+    if (lease === null) {
+      throw new Error("Expected the render lease");
+    }
+    const entry = { cachedAt: 1, payload: "fresh", revalidate: 60 };
+    expect(
+      await cache.commit({ entry, identity: withRenderedTags(identity, ["query:cards"]), lease })
+    ).toBe("stored");
+    expect(await cache.read(identity)).toEqual(entry);
+
+    expect(await cache.invalidate({ kind: "tags", scope: "shop", tags: ["query:cards"] })).toEqual({
+      invalidated: true,
+      paths: ["/posts"],
+    });
+    expect(await cache.read(identity)).toBeNull();
+  });
+
+  test("a discovered tag invalidated during the render supersedes the commit", async () => {
+    const lease = await cache.acquire({ identity, leaseMs: 30_000 });
+    if (lease === null) {
+      throw new Error("Expected the render lease");
+    }
+    await cache.invalidate({ kind: "tags", scope: "shop", tags: ["query:cards"] });
+
+    expect(
+      await cache.commit({
+        entry: { cachedAt: 1, payload: "stale", revalidate: 60 },
+        identity: withRenderedTags(identity, ["query:cards"]),
+        lease,
+      })
+    ).toBe("superseded");
+    expect(await cache.read(identity)).toBeNull();
+  });
+
+  test("path invalidation cost does not grow with unrelated entries", async () => {
+    const post = (index: number): PageCacheIdentity => ({
+      ...identity,
+      key: `/posts/${index}`,
+      path: `/posts/${index}`,
+      tags: [],
+    });
+    for (let batch = 0; batch < 5000; batch += 1000) {
+      // biome-ignore lint/performance/noAwaitInLoops: bounded batches keep the client queue small.
+      await Promise.all(
+        Array.from({ length: 1000 }, async (_, offset) => {
+          const lease = await cache.acquire({ identity: post(batch + offset), leaseMs: 30_000 });
+          if (lease === null) {
+            throw new Error("Expected the render lease");
+          }
+          await cache.commit({
+            entry: { cachedAt: 1, payload: "post", revalidate: 60 },
+            identity: post(batch + offset),
+            lease,
+          });
+        })
+      );
+    }
+    await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "page" });
+    const started = performance.now();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: each invalidation is timed on its own.
+      await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "page" });
+      await cache.invalidate({ kind: "path", path: "/about", scope: "shop", type: "layout" });
+    }
+
+    expect((performance.now() - started) / 20).toBeLessThan(20);
+    expect(
+      await cache.invalidate({ kind: "path", path: "/posts", scope: "shop", type: "layout" })
+    ).toMatchObject({ invalidated: true });
+    expect(await cache.read(post(42))).toBeNull();
+  }, 30_000);
 
   test("allows only one replica to regenerate an entry", async () => {
     const first = await cache.acquire({ identity, leaseMs: 30_000 });

@@ -1,6 +1,3 @@
-import {
-  postgresSyncAdapter,
-  postgresSyncNotifier,
-} from "../../../dist/server/sync/postgres/index.js";
+import { postgresSyncAdapter, postgresSyncNotifier } from "@teyik0/furin/sync/postgres";
 
 console.log(postgresSyncAdapter, postgresSyncNotifier);

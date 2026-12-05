@@ -63,7 +63,7 @@ head: () => ({
 
 Application CSS should normally be imported from route or component code so Bun can include it in the asset graph. Use `links` for external stylesheets or resource hints.
 
-In production builds, CSS the root layout imports is linked on every page, while CSS a layout, page or boundary imports is linked only on the routes that render it. A client-side navigation loads the target route's stylesheets before showing the page, then turns off the stylesheets of the routes it left.
+In production builds, CSS the root layout imports is linked on every page, while CSS a layout, page or boundary imports is linked only on the routes that render it. A client-side navigation loads the target route's stylesheets before showing the page (waiting at most 3 seconds: a slower stylesheet applies when it arrives), then turns off the stylesheets of the routes it left.
 
 ### JSON-LD
 
@@ -92,7 +92,7 @@ head: () => ({
 });
 ```
 
-`children` is raw HTML. Never interpolate user-controlled or unsanitized loader data. Route head scripts are document metadata, not a reliable SPA analytics lifecycle; track navigations from client code instead.
+`children` is the element's text: React escapes a closing `</script>` or `</style>` inside it, so the content cannot break out of its element. It still runs as script or applies as CSS, so never interpolate user-controlled or unsanitized loader data. Route head scripts are document metadata, not a reliable SPA analytics lifecycle; track navigations from client code instead.
 
 ## Root Requirement
 

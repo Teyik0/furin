@@ -9,6 +9,7 @@ import {
 import type { CacheEntry } from "./types.ts";
 
 const HASH_FRAGMENT_RE = /#.*$/;
+const QUERY_OR_HASH_RE = /[?#]/;
 /** Strips one or more trailing slashes — used by `buildDataEndpoint` in static mode. */
 export const TRAILING_SLASHES_RE = /\/+$/;
 
@@ -268,8 +269,7 @@ export function shouldInterceptClick(
   anchor: { href: string; target: string; hasAttribute: (name: string) => boolean },
   event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean },
   basePath: string,
-  currentOrigin: string,
-  currentPathname: string
+  currentOrigin: string
 ): string | null {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
     return null;
@@ -299,15 +299,26 @@ export function shouldInterceptClick(
     return null;
   }
 
-  // Hash-only navigation on the same page — let the browser handle scrolling.
-  if (normalizePath(url.pathname) === normalizePath(currentPathname) && url.hash) {
-    return null;
-  }
-
   if (!isWithinPrefix(normalizePath(url.pathname), normalizePath(basePath))) {
     return null;
   }
   return normalizeHref(toLogical(url.pathname, basePath)) + url.search + url.hash;
+}
+
+/**
+ * The logical href a navigation `to` names. A prefixed mount's generated
+ * route keys carry its prefix (`/admin/menu`), so a `to` already under
+ * `basePath` is read as physical and stripped; any other `to` (`/menu`) is
+ * logical already. A route whose logical path itself starts with the prefix
+ * is therefore reached by its full physical path (`/admin/admin/x`).
+ */
+export function logicalTo(to: string, basePath: string): string {
+  const pathEnd = to.search(QUERY_OR_HASH_RE);
+  const pathname = pathEnd === -1 ? to : to.slice(0, pathEnd);
+  if (!(basePath && isWithinPrefix(pathname, basePath))) {
+    return to;
+  }
+  return toLogical(pathname, basePath) + to.slice(pathname.length);
 }
 
 /** Strips basePath prefix from a physical pathname, returning the logical path. */

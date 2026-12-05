@@ -487,6 +487,8 @@ export interface RouterProviderProps {
   prefetchCacheSize: number;
   root: RuntimeRoute | null;
   routes: ClientRoute[];
+  /** Internal journal cursor read before the server rendered this page, from `__FURIN_SYNC__`. */
+  syncCursor?: string | undefined;
   /** Internal durable changes base path emitted by `furin({ sync })`. */
   syncPath?: string | undefined;
   /** Internal remote Sync API base URL emitted by `furin({ sync: { remote } })`; wins over `syncPath`. */
