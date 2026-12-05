@@ -1,0 +1,85 @@
+packages/core/src/cli/migrate.ts
+  s_730c3ad9995b5f::t_d205650300e392 209,372-391,396,422-442,444-445,466-474,477,483,496-500,511-512,514-516,530,534,536,544-545,547-554,556,558,560-561,563,578-585,587-603,607,613,617,619,623-632,634-641,644-652,654,658-659,661-662,667,675-698
+  s_730c3ad9995b5f::t_ddedf750b40cf0 503,507
+  s_730c3ad9995b5f::t_4b178d2bc50863 704-706,712-713,744-745,751-754
+  s_730c3ad9995b5f::t_743c7c6ba75bd9 525-529,531-533,535,537-543,546
+  s_730c3ad9995b5f::t_d41e90fc92c184 737-741
+  s_730c3ad9995b5f::t_259849cbabbbb4 290,329-365
+  s_730c3ad9995b5f::t_c2b3fb2bd5a4b7 15-19,86-87,149-153,487-489,565-570,746-750
+  s_730c3ad9995b5f::t_07293088148479 476,478-479,485-486,490-493,501-502,504,506,508
+  s_730c3ad9995b5f::t_627b0a747a7d3a 766,771
+  s_730c3ad9995b5f::t_eca37c19a0082a 509,513
+  s_730c3ad9995b5f::t_1bff48a26cd1e5 714,716,761,764-765,767-770,772-773
+  s_730c3ad9995b5f::t_e0d4baf6134b5c 89,307-328,392-395,443,664,755
+  s_730c3ad9995b5f::t_3f4ac28affdc5d 446-465,510
+  s_730c3ad9995b5f::t_ab6989590d2b3f 1-14,20-85,88,90-148,154-208,210-289,291-306,366-371,398-421,475,480,482,484,494-495,517-524,555,557,559,562,564,571-576,673-674,699-702,715,717-736,742-743,756-760,762-763,774-784
+  s_730c3ad9995b5f::t_c06b1e7c4dd1ea 397,621-622,633
+  s_730c3ad9995b5f::t_dec12778638bd1 703,707-711
+  s_730c3ad9995b5f::t_fb394c4159de80 785-824
+  s_730c3ad9995b5f::t_f915e284575f3c 481,505,577,586,604-606,608-612,614-616,618,620,642-643,653,655-657,660,663,665-666,668-672
+packages/core/src/cli/index.ts
+  s_730c3ad9995b5f::t_fb394c4159de80 11,263-301,311,331-336
+  s_730c3ad9995b5f::t_a0ad3f69aa470d 337
+packages/core/tests/cli/migrate.test.ts
+  s_730c3ad9995b5f::t_a5bd56c6fb8a6c 1,11,13-38,67-69,71-72,74-120
+  s_730c3ad9995b5f::t_d78ffc19e4ee31 73,125,161,229,252,266,269,301,309,321,353,383,396-416,420-433
+  s_730c3ad9995b5f::t_9921bd8bd2ad54 376,378-382,384-395,434
+  s_730c3ad9995b5f::t_d41e90fc92c184 435-442
+  s_730c3ad9995b5f::t_4b178d2bc50863 286,308
+  s_730c3ad9995b5f::t_c2b3fb2bd5a4b7 206-209,287-293,332-342,417-419
+  s_730c3ad9995b5f::t_743c7c6ba75bd9 330-331,343
+  s_730c3ad9995b5f::t_fb394c4159de80 70,122,158,225,262,313,346,377
+  s_730c3ad9995b5f::t_627b0a747a7d3a 2-10,12,39-51,311-312,314-320,322-329
+  s_730c3ad9995b5f::t_d0491dc57e7fe4 121,123-124,126-156
+  s_730c3ad9995b5f::t_659d5ef067bfb4 52-66,281-285,294-300,302-303,305-307,310
+  s_730c3ad9995b5f::t_66323975958990 224,226-228,230-251,253-261,263-265,267-268,270-280,344
+  s_730c3ad9995b5f::t_1200255e7affc8 157,159-160,162-205,210-223
+  s_730c3ad9995b5f::t_2959617786faf4 304
+  s_730c3ad9995b5f::t_b9436a22dd12c7 345,347-352,354-375
+packages/core/tests/fixtures/migrate-legacy/src/components/person-link.tsx
+  s_730c3ad9995b5f::t_9933bff00ba9ce 1-4
+packages/core/tests/fixtures/migrate-legacy/src/pages/(marketing)/_route.tsx
+  s_730c3ad9995b5f::t_91b46ed19dcf5a 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/(marketing)/pricing.tsx
+  s_730c3ad9995b5f::t_611e5e3b846059 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/_hero.tsx
+  s_730c3ad9995b5f::t_99d3c97845801a 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/about.tsx
+  s_730c3ad9995b5f::t_79fc5e8aeb03d4 1-4
+packages/core/tests/fixtures/migrate-legacy/src/pages/docs/[...slug].tsx
+  s_730c3ad9995b5f::t_07f60fd0eede8d 1-6
+packages/core/tests/fixtures/migrate-legacy/src/pages/error.tsx
+  s_730c3ad9995b5f::t_530ecaa901392a 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/index.tsx
+  s_730c3ad9995b5f::t_d5cc1ed39661f6 1-4
+packages/core/tests/fixtures/migrate-legacy/src/pages/legacy.tsx
+  s_730c3ad9995b5f::t_2912b85c089791 1-4
+packages/core/tests/fixtures/migrate-legacy/src/pages/personnes/[id].tsx
+  s_730c3ad9995b5f::t_844fe03aff9ee7 1-7
+packages/core/tests/fixtures/migrate-legacy/src/pages/personnes/[id]/edit.tsx
+  s_730c3ad9995b5f::t_5bdd78b17c9231 1-8
+packages/core/tests/fixtures/migrate-legacy/src/pages/personnes/_card.tsx
+  s_730c3ad9995b5f::t_8958e76abf2131 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/personnes/_route.tsx
+  s_730c3ad9995b5f::t_f53adb1904ae45 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/personnes/index.tsx
+  s_730c3ad9995b5f::t_8267430730e545 1-3
+packages/core/tests/fixtures/migrate-legacy/src/pages/root.tsx
+  s_730c3ad9995b5f::t_cfb4d5a5668ad9 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e3f7882330048c1a6054032fa4d6a8460a9ad35e",
+  "prompts": {},
+  "sessions": {
+    "s_730c3ad9995b5f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b085c2a7-d764-4f40-bf3c-cd9d888fd0ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
