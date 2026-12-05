@@ -1,0 +1,25 @@
+packages/core/tests/client/sync/atomic-sync.test.ts
+  s_ac99274ae91376::t_bd79b28bc12f6f 881-882,886-888
+  s_ac99274ae91376::t_37af66d44de2d0 9,871-880,884-885,889-892
+  s_ac99274ae91376::t_05c2ba2b178660 893
+  s_ac99274ae91376::t_71f69b2e4f66ee 883
+  s_ac99274ae91376::t_0eb056cb93f3d0 894-895
+packages/core/src/server/auto-invalidate/runtime.ts
+  s_ac99274ae91376::t_1a29a3f9d0c5bb 44-45,47-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fe78f4bad3842bafe7d6195c34be6345c81407f2",
+  "prompts": {},
+  "sessions": {
+    "s_ac99274ae91376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a668ea6-6e79-4281-b18e-4a09525a8ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
