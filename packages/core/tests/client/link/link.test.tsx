@@ -379,6 +379,15 @@ describe("Link", () => {
     ).toBe("#");
   });
 
+  test("activeProps and inactiveProps cannot replace the computed href", () => {
+    for (const props of [
+      { activeProps: () => ({ href: "data:text/html,x" }), to: "/" },
+      { inactiveProps: () => ({ href: "data:text/html,x" }), to: "/blog" },
+    ]) {
+      expect(getHref(renderToStaticMarkup(createElement(Link, props, "Link")))).toBe(props.to);
+    }
+  });
+
   test("renders without children", () => {
     const html = renderToStaticMarkup(createElement(Link, { to: "/empty" as string }));
     expect(html).toContain('data-furin-link="true"');

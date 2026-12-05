@@ -89,7 +89,8 @@ function resolveLinkState<To extends RouteTo>(
   resolvedChildren: React.ReactNode;
 } {
   const resolvedChildren = typeof children === "function" ? children({ isActive }) : children;
-  const extraProps: React.AnchorHTMLAttributes<HTMLAnchorElement> = {
+  // The computed href stays authoritative, as for the Link's own props.
+  const { href: _href, ...extraProps }: React.AnchorHTMLAttributes<HTMLAnchorElement> = {
     ...(inactiveProps && !isActive ? inactiveProps() : {}),
     ...(activeProps ? activeProps({ isActive }) : {}),
   };
