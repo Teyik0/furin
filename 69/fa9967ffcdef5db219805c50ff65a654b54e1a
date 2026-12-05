@@ -1,0 +1,62 @@
+packages/core/src/server/render/loaders.ts
+  s_8847ab09be226b::t_8f749b58b401aa 16,87-88,103,206-220,226-227,231,233-235,237,264,315-316,319,356-377,381,386,424,444,469,494-495,497-511,515,535,543
+packages/core/tests/rendering/ssr/query-loaders.test.tsx
+  s_8847ab09be226b::t_8f749b58b401aa 15-19,28,455-503
+  s_8847ab09be226b::t_3ca0daf8e3c3a7 504
+packages/core/src/server/router/defined-route.ts
+  s_8847ab09be226b::t_8f749b58b401aa 26,69
+packages/core/tests/runtime/plugin/layout-keep.test.tsx
+  s_8847ab09be226b::t_8f749b58b401aa 1-92,111-212,226-424
+  s_8847ab09be226b::t_7d5656e5d19e5c 93-110,213-219,221-225
+  s_8847ab09be226b::t_fce223771afd44 220
+packages/core/src/server/render/layout-keep.ts
+  s_8847ab09be226b::t_fce223771afd44 49-51,62,64
+  s_8847ab09be226b::t_8f749b58b401aa 1-48,52-61,63,65-110
+packages/core/tests/contract/layout-stale-time.test.ts
+  s_8847ab09be226b::t_8f749b58b401aa 1-59
+packages/core/src/server/router/plugin.ts
+  s_8847ab09be226b::t_8f749b58b401aa 19,23,101-102
+packages/core/src/client/router/page-fetch.ts
+  s_8847ab09be226b::t_8f749b58b401aa 5,10,119-120,124,148-154,157,220-226,247-254,268-275,283
+packages/core/src/client/internal/runtime-types.ts
+  s_8847ab09be226b::t_8f749b58b401aa 50-51
+packages/core/tests/client/navigation/page-fetch.test.ts
+  s_8847ab09be226b::t_8f749b58b401aa 7-8,54,61,69,74,84
+packages/core/src/client/router/navigation-controller.ts
+  s_8847ab09be226b::t_8f749b58b401aa 10,42-43,46-47,247,250,677-681,687-688,718,721
+packages/core/src/define-route.ts
+  s_8847ab09be226b::t_8f749b58b401aa 208-214,236,602-616,788-792,795-797,913,998,1088-1092,1124
+packages/core/src/server/sync/query-context.ts
+  s_8847ab09be226b::t_8f749b58b401aa 93-110
+packages/core/src/client/router/layout-keep.ts
+  s_8847ab09be226b::t_8f749b58b401aa 1-116
+packages/core/src/shared/route-matches.ts
+  s_8847ab09be226b::t_8f749b58b401aa 27,30-45
+  s_8847ab09be226b::t_0b895e3ac41ee3 46
+apps/docs/src/content/docs/data-loading.mdx
+  s_8847ab09be226b::t_8f749b58b401aa 214-251
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_8847ab09be226b::t_8f749b58b401aa 294-339
+packages/core/src/client/router/provider.tsx
+  s_8847ab09be226b::t_8f749b58b401aa 25,136-139,156,191,203-204
+packages/core/src/client/router/types.ts
+  s_8847ab09be226b::t_8f749b58b401aa 509-512
+packages/core/tests/client/navigation/layout-keep.test.tsx
+  s_8847ab09be226b::t_8f749b58b401aa 1-280
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "69fa9967ffcdef5db219805c50ff65a654b54e1a",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
