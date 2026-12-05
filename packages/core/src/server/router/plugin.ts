@@ -233,7 +233,7 @@ function applyNavigationDataCache(
   }
 
   const { pathname } = new URL(requestUrl);
-  response.headers.set("cache-tag", pathname);
+  response.headers.set("cache-tag", cacheTagHeader(pathname, []));
   response.headers.set("cache-control", navigationDataCacheControl(route));
   return response;
 }
@@ -336,7 +336,7 @@ function cachedRouteDataResponse(
   } else {
     headers.set("cache-control", payload.cacheControl);
     if (!headers.has("cache-tag")) {
-      headers.set("cache-tag", new URL(requestUrl).pathname);
+      headers.set("cache-tag", cacheTagHeader(new URL(requestUrl).pathname, []));
     }
   }
   return new Response(payload.ndjson, { headers });
