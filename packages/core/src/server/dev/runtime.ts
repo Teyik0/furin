@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
@@ -207,7 +207,7 @@ export async function createDevRuntime(
   });
 
   const { releaseDevRouteTypes, writeDevFiles } = await import("../../build/hydrate.ts");
-  const { discoverClientBoundaries, registerServerBoundaries } = await import(
+  const { boundaryFingerprint, discoverClientBoundaries, registerServerBoundaries } = await import(
     "../../rsc/build/discover.ts"
   );
   const { routeModuleSourceVersion } = await import("../router/source-version.ts");
@@ -216,6 +216,27 @@ export async function createDevRuntime(
   let serverSourceVersion = 0;
   let serverDataSignatures = new Map<string, string>();
   let serverSourcePaths: string | undefined;
+  // A save re-bundles the server graph only when it can change the
+  // boundaries, and re-parses only the files it changed.
+  let clientBoundaries: Awaited<ReturnType<typeof discoverClientBoundaries>> | undefined;
+  const boundaryFingerprints = new Map<string, string | undefined>();
+  const fingerprintOf = (path: string, route: boolean): string | undefined => {
+    try {
+      return boundaryFingerprint(readFileSync(path, "utf8"), path, route);
+    } catch {
+      // Missing or unparsable: an undefined fingerprint makes discovery decide.
+      return undefined;
+    }
+  };
+  const signatureCache = new Map<string, { signature: string; stamp: string }>();
+  const fileStamp = (path: string): string => {
+    try {
+      const stats = statSync(path, { bigint: true });
+      return `${stats.mtimeNs}:${stats.size}`;
+    } catch {
+      return "missing";
+    }
+  };
   const writeCurrentDevFiles = async (
     snapshot: DevelopmentRouteSnapshot,
     changedSources: readonly string[]
@@ -229,7 +250,22 @@ export async function createDevRuntime(
         ]),
       ]),
     ].toSorted();
-    const clientBoundaries = await discoverClientBoundaries(paths, undefined);
+    const nextPaths = JSON.stringify(paths);
+    const routePaths = new Set(paths);
+    let rediscover = clientBoundaries === undefined || serverSourcePaths !== nextPaths;
+    for (const path of changedSources) {
+      const fingerprint = fingerprintOf(path, routePaths.has(path));
+      rediscover ||= fingerprint === undefined || boundaryFingerprints.get(path) !== fingerprint;
+      boundaryFingerprints.set(path, fingerprint);
+    }
+    if (rediscover || clientBoundaries === undefined) {
+      clientBoundaries = await discoverClientBoundaries(paths, undefined);
+      for (const path of paths) {
+        if (!boundaryFingerprints.has(path)) {
+          boundaryFingerprints.set(path, fingerprintOf(path, true));
+        }
+      }
+    }
     await registerServerBoundaries([
       ...clientBoundaries,
       ...clientBoundaries
@@ -242,19 +278,25 @@ export async function createDevRuntime(
           path: `${boundary.path}?furin-server&t=${routeModuleSourceVersion(boundary.path)}`,
         })),
     ]);
-    const nextPaths = JSON.stringify(paths);
     const nextSignatures = new Map(
       paths.map((path) => {
+        const stamp = fileStamp(path);
+        const cached = signatureCache.get(path);
+        if (cached?.stamp === stamp) {
+          return [path, cached.signature] as const;
+        }
         let signature: string;
         try {
           signature = getHmrDataSignature(readFileSync(path, "utf8"), path);
           if (signature.startsWith("external:")) {
-            signature = graph.sourceVersion(path);
+            // Depends on other modules: never cached by this file's stamp.
+            return [path, graph.sourceVersion(path)] as const;
           }
         } catch {
           // A broken route still needs a client entry for its diagnostic.
-          signature = graph.sourceVersion(path);
+          return [path, graph.sourceVersion(path)] as const;
         }
+        signatureCache.set(path, { signature, stamp });
         return [path, signature] as const;
       })
     );

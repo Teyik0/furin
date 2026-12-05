@@ -150,6 +150,26 @@ function stripRouteView(source: string, path: string): string {
   return module.source.toString();
 }
 
+/**
+ * What one module contributes to `discoverClientBoundaries()`: its client
+ * status and the imports discovery follows from it. The discovered boundaries
+ * can only change when this changes for some module of the graph.
+ */
+export function boundaryFingerprint(source: string, path: string, route: boolean): string {
+  const client = isClientModule(source, path);
+  const followed = transformIsomorphicFunctions(
+    route ? stripRouteView(source, path) : source,
+    path,
+    "server"
+  ).code;
+  const imports = new Bun.Transpiler({ loader: detectLoaderFromPath(path) })
+    .scanImports(followed)
+    .map(({ path: specifier }) => specifier)
+    .toSorted();
+  const reexports = client ? [...reexportedDependencies(source, path)].toSorted() : [];
+  return JSON.stringify([client, imports, reexports]);
+}
+
 /** Scan the unstripped server graph: loader-only imports also need browser chunks. */
 export async function discoverClientBoundaries(
   entrypoints: string[],
