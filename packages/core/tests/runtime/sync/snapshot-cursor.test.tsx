@@ -61,3 +61,35 @@ test("a rendered page carries the journal cursor read before its loaders ran", a
     '<script id="__FURIN_SYNC__" type="application/json">{"path":"/_furin/sync","cursor":"1099"}</script>'
   );
 });
+
+test("an error document also carries the journal cursor read before its loaders ran", async () => {
+  const adapter: SyncAdapter = {
+    abortMutation: () => Promise.resolve(),
+    appendInvalidations: () => Promise.resolve("42"),
+    beginMutation: () => Promise.reject(new Error("not used")),
+    completeMutation: () => Promise.reject(new Error("not used")),
+    currentCursor: () => Promise.resolve("42"),
+    readChanges: () => Promise.reject(new Error("not used")),
+    renewMutation: () => Promise.reject(new Error("not used")),
+    scope: "host-local",
+  };
+  const notifier: SyncNotifier = {
+    publish: () => Promise.resolve(),
+    subscribe: () => Promise.resolve({ unsubscribe: () => Promise.resolve() }),
+  };
+  const page = defineRoute("/broken")
+    .config({ mode: "ssr" })
+    .loader(() => {
+      throw new Error("database down");
+    })
+    .page(() => <main>never</main>);
+  const { app } = await mountProductionApp({
+    buildId: crypto.randomUUID(),
+    pages: [{ pattern: "/broken", route: page }],
+    root: rootRoute,
+    sync: { adapter, notifier, principal: () => "alice" },
+  });
+  const response = await app.handle(new Request("http://localhost:3000/broken"));
+  expect(response.status).toBe(500);
+  expect(await response.text()).toContain('{"path":"/_furin/sync","cursor":"42"}');
+});
