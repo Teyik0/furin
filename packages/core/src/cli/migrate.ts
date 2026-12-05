@@ -822,7 +822,7 @@ export function formatMigrationReport(report: MigrationReport, dryRun: boolean):
   if (dryRun) {
     lines.push("Dry run: nothing was changed.");
   } else if (report.renames.length + report.ids.length + report.imports.length > 0) {
-    lines.push("Review the result with git diff; git checkout and git clean undo it.");
+    lines.push("Review the result with git diff; git reset --hard and git clean -fd undo it.");
   }
   return lines.join("\n").trimEnd();
 }
