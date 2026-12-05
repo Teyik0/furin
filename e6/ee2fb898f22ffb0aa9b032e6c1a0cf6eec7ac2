@@ -1,0 +1,19 @@
+apps/scaffolder/src/generated/package-catalog.json
+  s_8847ab09be226b::t_926ce36fb1866d 2-3,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e6ee2fb898f22ffb0aa9b032e6c1a0cf6eec7ac2",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
