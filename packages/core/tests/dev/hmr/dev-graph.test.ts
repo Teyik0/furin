@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+// biome-ignore lint/performance/noNamespaceImport: a spy on the default export misses named imports.
+import * as fsModule from "node:fs";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -193,6 +195,32 @@ test("DevGraph versions an entry when a transitive dependency changes", () => {
     expect(first).toBe("1");
     expect(second).toBe("2");
   } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+});
+
+test("DevGraph stats each source once when it records a new module's imports", () => {
+  const directory = mkdtempSync(join(tmpdir(), "furin-dev-graph-"));
+  // A route that reaches a deep import chain, like a package barrel.
+  const paths = Array.from({ length: 20 }, (_, index) => join(directory, `module-${index}.tsx`));
+  for (const path of paths) {
+    writeFileSync(path, "export {};\n");
+  }
+  const graph = new DevGraph<null>(null);
+  // Each importer versions its imports before they load and record theirs.
+  graph.sourceVersion(paths[0] as string);
+  for (const [index, path] of paths.slice(0, -1).entries()) {
+    graph.recordImports(path, [paths[index + 1] as string]);
+    graph.sourceVersion(paths[index + 1] as string);
+  }
+  const statSync = spyOn(fsModule, "statSync");
+
+  try {
+    graph.recordImports(paths.at(-1) as string, []);
+
+    expect(statSync.mock.calls.length).toBeLessThanOrEqual(paths.length);
+  } finally {
+    statSync.mockRestore();
     rmSync(directory, { force: true, recursive: true });
   }
 });

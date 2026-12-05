@@ -321,11 +321,14 @@ export class DevGraph<Snapshot> {
         }
       }
     }
+    // Ancestors share most of their dependencies: stat each source once.
+    const ownFingerprints = new Map<string, string>();
     const unchanged = this.#dependencies.has(path)
       ? []
       : [...ancestors].flatMap((modulePath) => {
           const revision = this.#moduleRevisions.get(modulePath);
-          return revision?.fingerprint === this.#sourceFingerprint(modulePath, new Set())
+          return revision !== undefined &&
+            revision.fingerprint === this.#sourceFingerprint(modulePath, new Set(), ownFingerprints)
             ? [[modulePath, revision] as const]
             : [];
         });
@@ -347,7 +350,7 @@ export class DevGraph<Snapshot> {
       dependents.add(path);
     }
     for (const [modulePath, revision] of unchanged) {
-      revision.fingerprint = this.#sourceFingerprint(modulePath, new Set());
+      revision.fingerprint = this.#sourceFingerprint(modulePath, new Set(), ownFingerprints);
     }
   }
 
@@ -375,7 +378,7 @@ export class DevGraph<Snapshot> {
 
   sourceVersion(path: string): string {
     const modulePath = normalizeModulePath(path);
-    const fingerprint = this.#sourceFingerprint(modulePath, new Set());
+    const fingerprint = this.#sourceFingerprint(modulePath, new Set(), new Map());
     const current = this.#moduleRevisions.get(modulePath);
     if (current?.fingerprint === fingerprint) {
       return String(current.revision);
@@ -385,21 +388,28 @@ export class DevGraph<Snapshot> {
     return String(revision);
   }
 
-  #sourceFingerprint(path: string, visited: Set<string>): string {
+  #sourceFingerprint(
+    path: string,
+    visited: Set<string>,
+    ownFingerprints: Map<string, string>
+  ): string {
     if (visited.has(path)) {
       return path;
     }
     visited.add(path);
-    let ownFingerprint: string;
-    try {
-      const stats = statSync(path, { bigint: true });
-      ownFingerprint = `${stats.mtimeNs}:${stats.size}`;
-    } catch {
-      ownFingerprint = "missing";
+    let ownFingerprint = ownFingerprints.get(path);
+    if (ownFingerprint === undefined) {
+      try {
+        const stats = statSync(path, { bigint: true });
+        ownFingerprint = `${stats.mtimeNs}:${stats.size}`;
+      } catch {
+        ownFingerprint = "missing";
+      }
+      ownFingerprints.set(path, ownFingerprint);
     }
     const dependencies = [...(this.#dependencies.get(path) ?? [])]
       .toSorted((left, right) => left.localeCompare(right))
-      .map((dependency) => this.#sourceFingerprint(dependency, visited));
+      .map((dependency) => this.#sourceFingerprint(dependency, visited, ownFingerprints));
     return `${path}:${ownFingerprint}:${dependencies.join(",")}`;
   }
 
