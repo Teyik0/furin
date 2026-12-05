@@ -29,6 +29,8 @@ export interface RuntimeRoute {
   __type: "FURIN_ROUTE";
   /** TanStack style: `.error()` of the route. */
   errorComponent?: ErrorComponent;
+  /** Server only: the layout's `head()`, merged under its descendants' heads. */
+  head?: (ctx: RuntimeData) => HeadOptions;
   layout?: React.FC<RuntimeData & { children: React.ReactNode }>;
   loader?: (ctx: RuntimeData) => Awaitable<RuntimeData>;
   /** Page-only: the part of the validated query its loaders read. */

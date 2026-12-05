@@ -153,7 +153,7 @@ const assertStageAvailability = () => {
     "error" | "head" | "layout" | "loader" | "notFound" | "page" | "pending" | "requestLoader"
   >();
   expectTypeOf<keyof ReturnType<typeof ssg.head>>().toEqualTypeOf<
-    "error" | "notFound" | "page" | "pending"
+    "error" | "layout" | "notFound" | "page" | "pending"
   >();
   const loaded = ssg.loader(() => ({ ready: true }));
   expectTypeOf<keyof typeof loaded>().toEqualTypeOf<

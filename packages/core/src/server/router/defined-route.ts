@@ -52,6 +52,7 @@ export function adaptDefinedLayout(
   return {
     __type: "FURIN_ROUTE",
     errorComponent: route.errorComponent,
+    head: route.head as RuntimeRoute["head"],
     layout: component,
     loader: route.loader as RuntimeRoute["loader"],
     mode: route.mode,

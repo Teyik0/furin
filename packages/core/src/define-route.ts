@@ -811,10 +811,10 @@ interface LoadedRouteStage<State extends ChainState>
   extends Pick<RouteChain<State>, "head" | "layout" | "page">,
     BoundaryStage<LoadedRouteStage<State>> {}
 
-/** `head()` metadata is page-only: a headed route can only finish with `page()`. */
-interface HeadedPageStage<State extends ChainState>
-  extends Pick<RouteChain<State>, "page">,
-    BoundaryStage<HeadedPageStage<State>> {}
+/** After `head()`: finish with `page()` or `layout()`, as the route file's kind allows. */
+interface HeadedRouteStage<State extends ChainState>
+  extends Pick<RouteChain<State>, "layout" | "page">,
+    BoundaryStage<HeadedRouteStage<State>> {}
 
 type ConfiguredStage<State extends ChainState> = State["mode"] extends infer Mode
   ? Mode extends "ssr"
@@ -1001,10 +1001,13 @@ class RouteChain<State extends ChainState> {
     });
   }
 
-  /** Head metadata is page-only: a headed chain can only terminate with `page()`. */
+  /**
+   * TanStack style: document head metadata of this segment, merged with its
+   * ancestors' (the deepest segment wins a shared title, meta key or singleton link).
+   */
   head(
     head: Head<State["params"], State["query"], State["parentData"], State["data"], State["mode"]>
-  ): HeadedPageStage<State> {
+  ): HeadedRouteStage<State> {
     return new RouteChain<State>({ ...this.runtime, head });
   }
 

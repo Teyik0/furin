@@ -52,6 +52,31 @@ function decodeRouteMatches(data: RuntimeData): RouteMatch[] {
   );
 }
 
+function segmentProps(matches: readonly RouteMatch[], context: RuntimeData): RuntimeData[] {
+  const props: RuntimeData[] = [];
+  let inherited: RuntimeData = {};
+  for (const match of matches) {
+    if (match.status !== "success") {
+      break;
+    }
+    inherited = { ...inherited, ...match.loaderData };
+    props.push({ ...inherited, ...context });
+  }
+  return props;
+}
+
+/**
+ * What each layout that loaded receives, root first: its own loader data
+ * merged over its ancestors', plus `params`, `path` and `query`.
+ */
+export function routeSegmentProps(data: RuntimeData): RuntimeData[] {
+  return segmentProps(decodeRouteMatches(data), {
+    params: data.params,
+    path: data.path,
+    query: data.query,
+  });
+}
+
 /**
  * Picks the boundary that renders a failure of segment `index`. A segment's
  * own boundary sits inside its layout, so a layout failure bubbles to a
@@ -131,15 +156,7 @@ export function resolveRouteElement(input: RouteElementInput): ReactNode {
   const { boundaries, chain, data, page } = input;
   const matches = decodeRouteMatches(data);
   const context = { params: data.params, path: data.path, query: data.query };
-  const props: RuntimeData[] = [];
-  let inherited: RuntimeData = {};
-  for (const match of matches) {
-    if (match.status !== "success") {
-      break;
-    }
-    inherited = { ...inherited, ...match.loaderData };
-    props.push({ ...inherited, ...context });
-  }
+  const props = segmentProps(matches, context);
 
   const { pending } = input;
   const index = matches.findIndex((match) => match.status !== "success");
