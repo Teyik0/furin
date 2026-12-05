@@ -66,7 +66,7 @@ export const route = defineRoute("/admin")
   .layout(({ children }) => <AdminShell>{children}</AdminShell>);
 ```
 
-Every page under `/admin` gets one `<title>` (its own, else `Admin | Example`), `robots: noindex`, and the root's description, `og:site_name`, `twitter:card` and icon unless it declares its own. To build a title from a section name, return the section's data from the layout loader and read it in the page's `head()`.
+Every page under `/admin` gets one `<title>` (its own, else `Admin | Example`), `robots: noindex`, and the root's description, `og:site_name`, `twitter:card` and icon unless it declares its own. To build a title from a section name, return the section's data from the layout loader and read it in the page's `head()`. A layout with [`staleTime`](/docs/data-loading#layout-freshness) still loads on a client navigation whose heads read its data, so the title is never built from missing fields.
 
 Furin merges the heads of the segments that loaded, root first. Titles and `meta` follow TanStack Router (the deepest occurrence wins); singleton links follow Next.js metadata, where a page's `icons` or canonical URL replace its layout's:
 

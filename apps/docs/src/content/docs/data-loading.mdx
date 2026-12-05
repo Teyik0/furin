@@ -237,7 +237,7 @@ A layout is kept only when all of these hold:
 - No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
 - It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.
 
-Furin still runs a kept layout's loader when the page or a deeper layout reads one of its fields: the descendant gets real data and the layout's fresh data is sent. A production build knows which fields each layout returns, so only a read of this layout's fields counts; in development, any parent field a descendant waits on can start it.
+Furin still runs a kept layout's loader when the page or a deeper layout reads one of its fields: the descendant gets real data and the layout's fresh data is sent. A `head()` counts as a reader too, the layout's own or a deeper one: a title built from the layout's data is resolved from fresh data, never left blank. A static `head()`, or one that reads only `params`, `path`, `query` or a deeper segment's own fields, leaves the layout kept. A production build knows which fields each layout returns, so only a read of this layout's fields counts; in development, any parent field a descendant waits on can start it.
 
 - `staleTime` belongs to SSR layouts and the root. A page does not accept it (a type error), and SSG and ISR layouts are rejected: they already come from their cache, which keeps working as before.
 - The layout's `requestLoader` always runs: request-private data is never reused across requests.
