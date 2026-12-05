@@ -1,0 +1,19 @@
+packages/core/src/adapter/vercel.ts
+  s_ac99274ae91376::t_e4e84c67b2b50e 520-523
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d6ed2c84773b4a655e874626c38395918000dbea",
+  "prompts": {},
+  "sessions": {
+    "s_ac99274ae91376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a668ea6-6e79-4281-b18e-4a09525a8ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
