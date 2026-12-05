@@ -45,6 +45,8 @@ export interface RuntimeRoute {
   requestLoader?: (ctx: RequestLoaderContext) => Awaitable<object>;
   revalidate?: number;
   sourcePath?: string;
+  /** SSR layouts: how long (ms) a client navigation may keep the data they loaded. */
+  staleTime?: number;
   staticParams?: RuntimeStaticParams;
   tags?: string[];
 }

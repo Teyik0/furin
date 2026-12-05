@@ -22,6 +22,7 @@ interface DefinedRouteTerminal {
   requestLoader?: (...args: never[]) => unknown;
   revalidate?: number;
   schemas?: { params?: unknown; query?: unknown };
+  staleTime?: number;
   staticParams?: (context: never) => Promise<readonly unknown[]> | readonly unknown[];
   tags?: readonly string[];
 }
@@ -63,6 +64,7 @@ export function adaptDefinedLayout(
     requestLoader: route.requestLoader as RuntimeRoute["requestLoader"],
     revalidate: route.revalidate,
     sourcePath,
+    staleTime: route.staleTime,
     staticParams: route.staticParams as RuntimeRoute["staticParams"],
     tags: copyTags(route.tags),
   };
