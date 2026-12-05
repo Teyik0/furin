@@ -92,7 +92,7 @@ head: () => ({
 });
 ```
 
-`children` is raw HTML. Never interpolate user-controlled or unsanitized loader data. Route head scripts are document metadata, not a reliable SPA analytics lifecycle; track navigations from client code instead.
+`children` is the element's text: React escapes a closing `</script>` or `</style>` inside it, so the content cannot break out of its element. It still runs as script or applies as CSS, so never interpolate user-controlled or unsanitized loader data. Route head scripts are document metadata, not a reliable SPA analytics lifecycle; track navigations from client code instead.
 
 ## Root Requirement
 

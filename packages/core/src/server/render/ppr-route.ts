@@ -180,8 +180,7 @@ async function parseSharedPprArtifact(
   if (!isPprArtifact(artifact) || artifact.state.buildId !== buildId) {
     return;
   }
-  await pprPublicResult(artifact.state);
-  return artifact;
+  return { ...artifact, publicResult: await pprPublicResult(artifact.state) };
 }
 
 interface SharedPprInput {
@@ -494,7 +493,10 @@ export async function runPprPublicLoaders(
       : runPublicLoaders(route, ctx);
   }
   const result = await getPprShell(route, ctx, root, buildId, searchRoutes, source);
-  return isPprArtifact(result) ? pprPublicResult(result.state) : result;
+  if (!isPprArtifact(result)) {
+    return result;
+  }
+  return result.publicResult ?? pprPublicResult(result.state);
 }
 
 export async function renderPprRoute(

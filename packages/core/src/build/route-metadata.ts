@@ -25,7 +25,14 @@ interface RouteBuildInfo {
 export interface BuildRoute
   extends Pick<
     ResolvedRoute,
-    "layouts" | "mode" | "path" | "pattern" | "requestKeys" | "requestKeysByLoader" | "tags"
+    | "layouts"
+    | "loaderKeysByLoader"
+    | "mode"
+    | "path"
+    | "pattern"
+    | "requestKeys"
+    | "requestKeysByLoader"
+    | "tags"
   > {
   build: RouteBuildInfo;
   routeChain: { layout: boolean; sourcePath?: string }[];
@@ -74,6 +81,7 @@ export function buildRouteMetadata(route: ResolvedRoute): BuildRoute {
   return {
     build: routeBuildInfo(route),
     layouts: route.layouts,
+    loaderKeysByLoader: route.loaderKeysByLoader,
     mode: route.mode,
     path: route.path,
     pattern: route.pattern,

@@ -116,19 +116,7 @@ export async function renderSSR(
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
   const enc = new TextEncoder();
-  let documentFooter = "";
-  // biome-ignore lint/correctness/noUndeclaredVariables: HTMLRewriter is a Bun runtime global declared by bun-types.
-  const framedDocument = new HTMLRewriter()
-    .on("body,html", {
-      element(documentElement) {
-        documentElement.onEndTag((tag) => {
-          documentFooter += `</${tag.name}>`;
-          tag.remove();
-        });
-      },
-    })
-    .transform(new Response(reactStream));
-  const reader = (framedDocument.body as ReadableStream<Uint8Array>).getReader();
+  const reader = reactStream.getReader();
   const abortOutput = () => {
     writer.abort(renderAbort.signal.reason).catch(() => undefined);
   };
@@ -160,8 +148,7 @@ export async function renderSSR(
             nonce,
             renderAbort.signal
           );
-        },
-        () => documentFooter
+        }
       );
       await writer.close();
     } catch (error) {

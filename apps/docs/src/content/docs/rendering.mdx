@@ -59,7 +59,7 @@ export const route = defineRoute("/blog/$slug")
   .page(({ post }) => <Post value={post} />);
 ```
 
-A pure static export requires `staticParams()` for dynamic SSG routes. The Bun server can still render an uncached concrete SSG path on demand.
+A pure static export requires `staticParams()` for dynamic SSG routes. The Bun server can still render an uncached concrete SSG path on demand. A `staticParams()` value whose path another route owns, such as `{ slug: "new" }` next to a `/blog/new` page, is skipped by the build snapshot, the startup warm-up and the static export alike, so it never replaces that page.
 
 `staticParams()` is a build-time builder stage, so it must appear directly after `config()` and before `requestLoader()` or `loader()`. On nested routes it receives the params already produced by ancestor `staticParams()` stages plus the parent loader fields as typed promises. Parent loaders stay lazy: Furin runs them only when the callback reads one of those fields, and repeated field reads share one execution for the current branch.
 

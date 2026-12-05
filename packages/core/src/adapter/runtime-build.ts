@@ -203,6 +203,7 @@ export async function createBuildFingerprint(
         pattern: route.pattern,
         requestKeys: route.requestKeys?.toSorted(),
         requestKeysByLoader: route.requestKeysByLoader?.map((keys) => keys.toSorted()),
+        loaderKeysByLoader: route.loaderKeysByLoader?.map((keys) => keys?.toSorted() ?? null),
       })
     )
     .sort(compareCodeUnits);
@@ -243,6 +244,7 @@ export function buildCompileMetadata(routes: BuildRouteInput[]) {
   for (const route of routes) {
     routeMetadata[toPosixPath(route.path)] = {
       layouts: route.layouts.map((layout) => ({ ...layout, path: toPosixPath(layout.path) })),
+      loaderKeysByLoader: route.loaderKeysByLoader,
       requestKeys: route.requestKeys,
       requestKeysByLoader: route.requestKeysByLoader,
       segmentBoundaries: route.segmentBoundaries.map((boundary) => ({

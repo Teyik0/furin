@@ -63,6 +63,26 @@ export function splitOneLoaderResult(result: RuntimeData): {
   return { deferred, sync };
 }
 
+/**
+ * Takes ownership of a `defer()` result's promises the moment its loader
+ * resolves: each becomes a native promise whose rejection is marked handled.
+ * Furin may only listen once every sibling loader and the shell settle, or
+ * never (redirect, shell error, PPR postpone); an unhandled rejection in
+ * between would crash the process. Later consumers still see the rejection.
+ */
+export function claimDeferredPromises(result: RuntimeData): RuntimeData {
+  if (isDeferred(result)) {
+    for (const [key, value] of Object.entries(result)) {
+      if (isPromiseLike(value)) {
+        const promise = Promise.resolve(value);
+        promise.catch(() => undefined);
+        Object.assign(result, { [key]: promise });
+      }
+    }
+  }
+  return result;
+}
+
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   return (
     (typeof value === "object" || typeof value === "function") &&
@@ -135,15 +155,48 @@ export function flattenSegments(
   return { allDeferred, allSync, matches };
 }
 
-export function mergeParentData(parent: RuntimeData, own: RuntimeData, path: string): RuntimeData {
-  if (isDevelopment()) {
-    for (const key of Object.keys(own)) {
-      if (Object.hasOwn(parent, key)) {
+/** Warns in development when a deeper layout loader overwrites an ancestor's field. */
+export function warnParentDataCollisions(
+  chainResults: (RuntimeData | undefined)[],
+  path: string
+): void {
+  if (!isDevelopment()) {
+    return;
+  }
+  const seen = new Set<string>();
+  for (const result of chainResults) {
+    for (const key of Object.keys(result ?? {})) {
+      if (seen.has(key)) {
         getLogger().warn(
           `[furin] Loader data collision on "${key}" for ${path}: a deeper loader overwrites the value inherited from its layout chain (deepest wins).`
         );
       }
+      seen.add(key);
     }
   }
-  return { ...parent, ...own };
+}
+
+/**
+ * A loader reads a context key (`status`, `headers`, a derived `user`, …) as
+ * the Elysia value even when an ancestor loader returned a field of that
+ * name. Fails instead of letting the loader run on the wrong value; an
+ * ancestor that passes the context value through unchanged is fine.
+ * `contextReads` holds what each segment read, root → page.
+ */
+export function assertNoShadowedParentFields(
+  chainResults: (RuntimeData | undefined)[],
+  contextReads: ReadonlyMap<string, unknown>[]
+): void {
+  for (const [index, reads] of contextReads.entries()) {
+    for (const [key, value] of reads) {
+      const owner = chainResults
+        .slice(0, index)
+        .findLast((result) => result !== undefined && Object.hasOwn(result, key));
+      if (owner !== undefined && !Object.is(owner[key], value)) {
+        throw new Error(
+          `[furin] A loader read "${key}" from the request context while an ancestor loader returns a field named "${key}". Context keys take precedence over parent loader fields: rename the ancestor's field.`
+        );
+      }
+    }
+  }
 }
