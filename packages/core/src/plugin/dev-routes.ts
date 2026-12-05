@@ -3,16 +3,17 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
 import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { composeRouteTree } from "../server/router/compose.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
 import { toPosixPath } from "../shared/utils/index.ts";
 import { withRouteManifestScan } from "./route-manifest.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
 import {
   buildRouteTree,
+  collectRouteFiles,
   instanceId,
   type RouteFile,
   type RouteInstanceSpec,
-  type RouteTreeNode,
   routeModuleSpecifier,
   routeSnapshotSourcePaths,
 } from "./route-tree.ts";
@@ -371,40 +372,23 @@ async function composableRouteApps(route: RouteFile): Promise<DevRoutesApps | un
   };
 }
 
-async function composeRuntimeNode(node: RouteTreeNode): Promise<DevRoutesApps> {
-  const { pages, prefix } = node;
-  const [layoutApps, pageApps, childApps] = await Promise.all([
-    node.layout ? composableRouteApps(node.layout) : undefined,
-    Promise.all(pages.map((route) => composableRouteApps(route))),
-    Promise.all(node.children.map((child) => composeRuntimeNode(child))),
-  ]);
-  const appScope = layoutApps?.app ?? new Elysia();
-  const shellScope = layoutApps?.shell ?? new Elysia();
-
-  for (const [index, route] of pages.entries()) {
-    const routeApps = pageApps[index];
-    if (routeApps) {
-      appScope.use(new Elysia({ prefix: route.prefix }).use(routeApps.app));
-      if (route.path !== "/*") {
-        shellScope.use(new Elysia({ prefix: route.prefix }).use(routeApps.shell));
-      }
-    }
-  }
-  for (const child of childApps) {
-    appScope.use(child.app);
-    shellScope.use(child.shell);
-  }
-
-  return {
-    app: new Elysia({ prefix }).use(appScope),
-    shell: new Elysia({ prefix }).use(shellScope),
-  };
-}
-
 async function composeRuntimeInstance(instance: RouteInstanceSpec): Promise<DevRoutesApps> {
   const { registerDevPagePlugin } = await import("../server/dev-page-plugin.ts");
   registerDevPagePlugin();
-  return composeRuntimeNode(buildRouteTree(instance, instanceId(instance)));
+  const tree = buildRouteTree(instance, instanceId(instance));
+  const files = collectRouteFiles(tree);
+  const apps = new Map(
+    await Promise.all(
+      files.map(async (route) => [route, await composableRouteApps(route)] as const)
+    )
+  );
+  return {
+    app: composeRouteTree(tree, (route) => apps.get(route)?.app),
+    // The root catch-all is served by the not-found fallback, as in production.
+    shell: composeRouteTree(tree, (route) =>
+      route.path === "/*" ? undefined : apps.get(route)?.shell
+    ),
+  };
 }
 
 /**
