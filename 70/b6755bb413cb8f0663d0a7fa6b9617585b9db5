@@ -1,0 +1,69 @@
+packages/core/tests/rendering/document/page-head-unchanged.test.ts
+  s_37573e996f1135::t_d7c92291a5462d 15-18,41-43,52-54
+  s_37573e996f1135::t_c31cd0a80f9cc6 1-14,19-40,44-51,55-62
+packages/core/src/server/router/defined-route.ts
+  s_37573e996f1135::t_885988864ff377 55
+packages/core/tests/contract/route-head.type.test.ts
+  s_37573e996f1135::t_92e9941a9489f2 1-92
+packages/core/tests/rendering/document/route-heads.test.ts
+  s_37573e996f1135::t_cd40c72981ca15 1-2,10-13,15,19,21,25-27,29-59
+  s_37573e996f1135::t_31f4d4ad8e414a 88-95,103
+  s_37573e996f1135::t_4029e29c87445d 74-81
+  s_37573e996f1135::t_df8373e42b4983 60-73,82-87
+  s_37573e996f1135::t_7a9ea0d8d408af 4,8,96-102,104-110
+  s_37573e996f1135::t_c0647445770a13 3,5-7,9,14,16-18,20,22-24,28
+packages/core/tests/fixtures/pages/route-heads/docs/route.tsx
+  s_37573e996f1135::t_d7c92291a5462d 8
+  s_37573e996f1135::t_24f7a604186bd4 1-7,9-11
+packages/core/src/server/router/plugin.ts
+  s_37573e996f1135::t_8090d8a2cddb9e 521-522
+  s_37573e996f1135::t_de6ec0fa5c1543 140,142,159,506-509,513-514,516-520
+  s_37573e996f1135::t_d7c92291a5462d 33,164
+packages/core/tests/client/navigation/route-head-navigation.test.tsx
+  s_37573e996f1135::t_88debceef78f1c 1-128
+packages/core/tests/contract/define-route-conflicts.test.ts
+  s_37573e996f1135::t_93a7ef51dd126d 220
+packages/core/src/define-route.ts
+  s_37573e996f1135::t_461ad721981e33 814-817,1004-1007,1010
+packages/core/tests/fixtures/pages/route-heads/docs/plain.tsx
+  s_37573e996f1135::t_24f7a604186bd4 1-5
+packages/core/src/server/render/prepare-render.ts
+  s_37573e996f1135::t_8090d8a2cddb9e 202-203
+  s_37573e996f1135::t_edd6240c89ec03 27,197-201,204-208,210,212-213,215-216
+packages/core/tests/fixtures/pages/route-heads/docs/broken.tsx
+  s_37573e996f1135::t_24f7a604186bd4 1-9
+packages/core/tests/fixtures/pages/route-heads/docs/index.tsx
+  s_37573e996f1135::t_24f7a604186bd4 1-13
+packages/core/tests/fixtures/pages/route-heads/__root.tsx
+  s_37573e996f1135::t_abbcb99190290b 1
+  s_37573e996f1135::t_24f7a604186bd4 2-24
+packages/core/src/client/route-element.tsx
+  s_37573e996f1135::t_5b7a48142f8e36 55-79,159
+packages/core/tests/fixtures/pages/route-heads/docs/missing.tsx
+  s_37573e996f1135::t_24f7a604186bd4 1-9
+packages/core/src/client/internal/runtime-types.ts
+  s_37573e996f1135::t_885988864ff377 32-33
+packages/core/src/server/render/not-found.ts
+  s_37573e996f1135::t_8090d8a2cddb9e 20,110,115,117-118,136,161
+packages/core/tests/contract/define-route-inference.type.test.ts
+  s_37573e996f1135::t_93a7ef51dd126d 156
+packages/core/src/server/render/route-head.ts
+  s_37573e996f1135::t_8090d8a2cddb9e 1-5,102-103,109-110
+  s_37573e996f1135::t_99c93294310fe0 6-101,104-108,111-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "70b6755bb413cb8f0663d0a7fa6b9617585b9db5",
+  "prompts": {},
+  "sessions": {
+    "s_37573e996f1135": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b3c8713f-e2c4-4e9a-b64c-c45fbe768376",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
