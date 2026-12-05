@@ -1,0 +1,21 @@
+packages/core/package.json
+  s_8847ab09be226b::t_18c93909731236 244-245
+bun.lock
+  s_8847ab09be226b::t_02be0b2aa12dc8 156-157,470,472,476,478,480
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bd44a549f9221955d50da16c966b3473372a4312",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
