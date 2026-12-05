@@ -44,6 +44,11 @@ const contextKeyLayouts = () => {
     .loader(() => ({ headers: ["x"] }))
     // @ts-expect-error `headers` would read the request headers in child SSR loaders
     .layout(({ children }) => children);
+  // Passing a context value through unchanged reads the same value either way.
+  defineRoute("/context-keys/pass-through")
+    .config({ mode: "ssr" })
+    .loader(({ request }) => ({ request }))
+    .layout(({ children }) => children);
   // A page has no child loader: its fields shadow nothing.
   defineRoute("/context-keys/page")
     .config({ mode: "ssr" })
@@ -51,6 +56,6 @@ const contextKeyLayouts = () => {
     .page(({ status }) => status);
 };
 
-test("a layout loader field named like an Elysia context key is a compile error", () => {
+test("a layout loader field that cannot hold its Elysia context value is a compile error", () => {
   expectTypeOf(contextKeyLayouts).toBeFunction();
 });

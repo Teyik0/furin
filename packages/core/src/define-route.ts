@@ -744,11 +744,20 @@ interface NoLayoutOption {
  * A layout loader field named like a request context key would be shadowed
  * by the context value in its children's SSR loaders.
  */
+type RequestContextValues = RegisteredRequestContext<Register> & { log: RequestLogger };
+
+/** Layout fields a child SSR loader would read from the context instead, with a value they cannot hold. */
+type ShadowingFields<Data> = {
+  [Key in Extract<keyof Data, RequestContextKey>]: Data[Key] extends RequestContextValues[Key]
+    ? never
+    : Key;
+}[Extract<keyof Data, RequestContextKey>];
+
 type LayoutDataCheck<State extends ChainState, ValidComponent> = [
-  Extract<keyof State["data"], RequestContextKey>,
+  ShadowingFields<State["data"]>,
 ] extends [never]
   ? ValidComponent
-  : FurinTypeError<`layout loader field "${Extract<keyof State["data"], RequestContextKey> & string}" is a request context key that child SSR loaders read from the context: rename it`>;
+  : FurinTypeError<`layout loader field "${ShadowingFields<State["data"]> & string}" is a request context key that child SSR loaders read from the context: rename it`>;
 
 /** A terminal the route file's kind does not allow becomes a compile error. */
 type KindCheck<
