@@ -61,8 +61,9 @@ export interface EntryTemplateOptions {
    */
   mode?: "app" | "boot" | "register" | "static";
   /**
-   * Seed each context's SSG cache from the build-time prerender snapshot,
-   * a JSON sidecar next to the emitted bundle.
+   * Seed each context from the build-time prerender snapshot, a JSON sidecar
+   * next to the emitted bundle: its SSG cache, when Furin caches pages, and
+   * the `staticParams()` values the build resolved.
    */
   prerenderSnapshot: boolean;
   /**
@@ -121,9 +122,12 @@ function buildAppContextBlock(
     ? `  routeMetadata: ${JSON.stringify(app.routeMetadata)},`
     : "";
   const adapterLine = app.adapter === undefined ? "" : `  adapter: ${JSON.stringify(app.adapter)},`;
-  const ssgCacheLine = prerenderSnapshot
-    ? `  ssgCache: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}],`
-    : "";
+  const snapshotLines = prerenderSnapshot
+    ? [
+        `  ssgCache: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}]?.ssg,`,
+        `  staticParams: __furinSnapshot[${JSON.stringify(app.prefix ?? "")}]?.staticParams,`,
+      ]
+    : [];
   const preloadManifestLine = app.preloadManifest
     ? `  preloadManifest: ${JSON.stringify(app.preloadManifest)},`
     : "";
@@ -145,7 +149,7 @@ function buildAppContextBlock(
     ...routeEntries,
     "  ],",
     routeMetadataLine,
-    ssgCacheLine,
+    ...snapshotLines,
     preloadManifestLine,
     templateHtmlLine,
     ...(app.extraContext ?? []),

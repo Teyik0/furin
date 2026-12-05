@@ -12,6 +12,8 @@ import { collectSearchDefaults, type SearchParamsInput } from "../shared/search-
 interface RouteBuildInfo {
   documentMode: ResolvedRoute["mode"];
   documentRevalidate: number | undefined;
+  /** `false` when the page declares `config({ dynamicParams: false })`. */
+  dynamicParams: boolean;
   hasLayout: boolean;
   hasRequestLoader: boolean;
   hasStaticParams: boolean;
@@ -65,6 +67,7 @@ export function routeBuildInfo(route: BuildRouteInput): RouteBuildInfo {
   return {
     documentMode: resolveDocumentMode({ ...route, routeChain: chain }),
     documentRevalidate: resolveDocumentRevalidate({ ...route, routeChain: chain }),
+    dynamicParams: route.page.dynamicParams !== false,
     hasLayout: chain.some((entry) => !!entry.layout),
     hasRequestLoader: chain.some((entry) => entry.requestLoader !== undefined),
     hasStaticParams:

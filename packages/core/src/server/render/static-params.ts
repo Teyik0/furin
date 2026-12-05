@@ -177,11 +177,17 @@ export async function resolveStaticParams(
 const staticParamsByPage = new WeakMap<RuntimePage, Promise<RuntimeParams[] | undefined>>();
 const knownPathSets = new WeakMap<RuntimeParams[], Set<string>>();
 
+/** `staticParams()` values by route pattern, as one build resolved them. */
+export interface BuildStaticParams {
+  readonly [pattern: string]: RuntimeParams[];
+}
+
 /**
- * A route's `staticParams()` values. Production calls it once per page and
- * process, as Next.js calls `generateStaticParams` once per build, so the
- * warm-up, `dynamicParams` and `knownPagePaths()` share one call. Development
- * calls it on every read, as `next dev` does. A failed call is not kept.
+ * A route's `staticParams()` values. Production reads the list its build
+ * resolved, as Next.js calls `generateStaticParams` once per build, so the
+ * warm-up, `dynamicParams` and `knownPagePaths()` never call it again. Without
+ * a build list it calls it once per page and process. Development calls it on
+ * every read, as `next dev` does. A failed call is not kept.
  */
 function cachedStaticParams(
   route: ResolvedRoute,
@@ -198,6 +204,30 @@ function cachedStaticParams(
     params.catch(() => staticParamsByPage.delete(page));
   }
   return params;
+}
+
+/** Production: serves `routes` from the `staticParams()` values their build resolved. */
+export function adoptBuildStaticParams(routes: ResolvedRoute[], build: BuildStaticParams): void {
+  for (const route of routes) {
+    const params = build[route.pattern];
+    if (params !== undefined) {
+      staticParamsByPage.set(route.page, Promise.resolve(params));
+    }
+  }
+}
+
+/** Resolves, once per page, the `staticParams()` values a build ships to its server. */
+export async function resolveBuildStaticParams(
+  routes: ResolvedRoute[],
+  origin: string
+): Promise<BuildStaticParams> {
+  const targets = routes.filter(hasStaticParams);
+  const values = await mapWithConcurrency(targets, STATIC_PARAMS_CONCURRENCY, (route) =>
+    cachedStaticParams(route, origin)
+  );
+  return Object.fromEntries(
+    targets.map((route, index) => [route.pattern, values[index] as RuntimeParams[]])
+  );
 }
 
 /**

@@ -349,6 +349,96 @@ export const route = defineRoute("/catalog/")
     runScenario().then(() => done(), done);
   });
 
+  test("sends unknown params of a dynamicParams: false route to the server function, not to a prerender", async () => {
+    const app = createVercelApp();
+    writeAppFile(
+      app.path,
+      "src/pages/docs/$slug.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+const calls = globalThis as { staticParamsCalls?: number };
+export const route = defineRoute("/docs/$slug")
+  .config({ dynamicParams: false, mode: "ssg", params: t.Object({ slug: t.String() }) })
+  .staticParams(() => {
+    calls.staticParamsCalls = (calls.staticParamsCalls ?? 0) + 1;
+    return (process.env.FURIN_TEST_SLUGS ?? "intro").split(",").map((slug) => ({ slug }));
+  })
+  .loader(({ params }) => ({ slug: params.slug }))
+  .notFound(() => <main>no such doc</main>)
+  .page(({ slug }) => <main>Doc {slug}</main>);`
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+
+    const outputDir = join(app.path, ".vercel/output");
+    const functionsDir = join(outputDir, "functions");
+    const config = JSON.parse(readFileSync(join(outputDir, "config.json"), "utf8")) as {
+      routes: { dest?: string; has?: unknown; src?: string }[];
+    };
+    // The first page route a document request matches (navigation data has its own rule).
+    const destination = (path: string) =>
+      config.routes.find(
+        (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
+      )?.dest;
+
+    expect(destination("/docs/intro")).toBe("/docs/intro-ssg?__furin_path=$__furin_path");
+    expect(destination("/docs/unknown")).toBe("/__server");
+    expect(existsSync(join(functionsDir, "docs/[slug]-ssg.func"))).toBe(false);
+    expect(existsSync(join(functionsDir, "docs/[slug]-ssg.prerender-config.json"))).toBe(false);
+    const intro = JSON.parse(
+      readFileSync(join(functionsDir, "docs/intro-ssg.prerender-config.json"), "utf8")
+    );
+    expect(readFileSync(join(functionsDir, "docs", intro.fallback), "utf8")).toContain("Doc ");
+    // Without dynamicParams: false, a dynamic route keeps its pattern prerender.
+    expect(destination("/blog/unknown")).toBe("/blog/[slug]-ssg?__furin_path=$__furin_path");
+    expect(existsSync(join(functionsDir, "blog/[slug]-ssg.prerender-config.json"))).toBe(true);
+
+    // The function answers from the build's list: a slug staticParams() would
+    // return now ("later") stays unknown until the next build.
+    const handlerUrl = pathToFileURL(join(functionsDir, "__server.func/index.js")).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const answer = async (url) => {
+          const response = await handler.fetch(new Request("http://furin.test" + url));
+          return { body: await response.text(), cacheControl: response.headers.get("cache-control"), status: response.status };
+        };
+        const result = {
+          known: await answer("/docs/intro"),
+          later: await answer("/docs/later"),
+          unknown: await answer("/docs/unknown"),
+        };
+        console.log("__FURIN_RESULT__" + JSON.stringify({ ...result, calls: globalThis.staticParamsCalls ?? 0 }));
+        process.exit(0);`,
+      ],
+      {
+        cwd: app.path,
+        env: { ...process.env, FURIN_TEST_SLUGS: "intro,later" },
+        stderr: "pipe",
+        stdout: "pipe",
+      }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("__FURIN_RESULT__"));
+    if (line === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+    const result = JSON.parse(line.slice("__FURIN_RESULT__".length));
+    expect(result.known.status).toBe(200);
+    expect(result.known.body).toContain("Doc ");
+    for (const unknown of [result.unknown, result.later]) {
+      expect(unknown.status).toBe(404);
+      expect(unknown.body).toContain("no such doc");
+      expect(unknown.cacheControl).toContain("no-store");
+    }
+    expect(result.calls).toBe(0);
+  });
+
   test("rejects a server entry that neither exports its app nor calls listen", async () => {
     const app = createTmpApp("cli-app");
     tmpApps.push(app);

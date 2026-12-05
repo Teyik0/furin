@@ -9,6 +9,7 @@ import type { CompileContext, EmbeddedAppData } from "../internal.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
 import { registerPrerenderSource } from "../prerender.ts";
 import { warmSSGCache } from "../render/ssg.ts";
+import { adoptBuildStaticParams } from "../render/static-params.ts";
 import {
   setProductionPreloadManifest,
   setProductionTemplateContent,
@@ -119,6 +120,9 @@ export async function createProdRuntime(
     throw new Error("[furin] No pre-built assets found. Run `bunx furin build` first.");
   }
   const { root, routes } = loadProdRoutes(ctx);
+  if (ctx.staticParams) {
+    adoptBuildStaticParams(routes, ctx.staticParams);
+  }
   const searchRoutes = createSearchRouteMetadata(routes);
   const prodBuildId = ctx.buildId ?? "";
   if (!ctx.nativeRoutes) {
