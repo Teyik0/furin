@@ -1,0 +1,39 @@
+apps/docs/src/content/docs/comparison.mdx
+  s_006f42a1c7d47d::t_90a9f4c1a60dca 3,5,7,9,11,13-48,52-54
+apps/docs/furin-env.d.ts
+  s_006f42a1c7d47d::t_3aa6e2323a213e 187-192,223-228,263,269
+apps/docs/src/pages/docs/testing.tsx
+  s_006f42a1c7d47d::t_6495f6f230a645 1-37
+apps/docs/src/content/docs/testing.mdx
+  s_006f42a1c7d47d::t_477f5b57288fef 5,16,19,194,249
+  s_006f42a1c7d47d::t_8caf9f2fcfd84b 1-4,6-15,17-18,20-193,195-248,250-259
+apps/docs/src/pages/docs/migrating.tsx
+  s_006f42a1c7d47d::t_6495f6f230a645 1-37
+apps/docs/src/content/docs/error-handling.mdx
+  s_006f42a1c7d47d::t_e361f4e318c827 160-161
+apps/docs/src/content/docs/routing.mdx
+  s_006f42a1c7d47d::t_e361f4e318c827 35
+apps/docs/src/content/docs/getting-started.mdx
+  s_006f42a1c7d47d::t_3aa6e2323a213e 56
+apps/docs/src/lib/docs.ts
+  s_006f42a1c7d47d::t_6495f6f230a645 54-62,206-214
+apps/docs/src/content/docs/migrating.mdx
+  s_006f42a1c7d47d::t_c76b602f08d739 1-148,150-152,154-169,171-192
+  s_006f42a1c7d47d::t_6a6acc512fe15f 149,153,170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "89f90bca831f215b09739d4d1eecfe3fc68318bd",
+  "prompts": {},
+  "sessions": {
+    "s_006f42a1c7d47d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7c2e6829-dcfa-411e-a399-a623ae0d5c52",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
