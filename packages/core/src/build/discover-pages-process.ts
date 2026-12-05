@@ -1,9 +1,9 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: share one module graph across mounts, then exit before AOT
 // Discovery observes the same resource guard as AOT, without capturing handlers.
 import "elysia/plugin/aot/unplugin";
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { deserialize } from "node:v8";
+import { deserialize, serialize } from "node:v8";
 import { snapshotRouteRegistry } from "../plugin/route-registry.ts";
 import type { RouteInstanceSpec } from "../plugin/route-tree.ts";
 import {
@@ -14,10 +14,11 @@ import { detectLoaderFromPath } from "../server/lang-detect.ts";
 import { scanPages } from "../server/router/discovery.ts";
 import type { DiscoveredApp } from "./discover-pages.ts";
 import { discoveryModule, discoveryModuleFilter } from "./discovery-module.ts";
-import type {
-  DiscoveryHook,
-  DiscoveryPluginRequest,
-  DiscoveryPluginResponse,
+import {
+  type DiscoveryHook,
+  type DiscoveryPluginRequest,
+  type DiscoveryPluginResponse,
+  RESOLVE_REQUEST_SUFFIX,
 } from "./discovery-plugins.ts";
 import { annotateLoaderKeys } from "./request-keys.ts";
 import { buildRouteMetadata, rootHasRequestLoader } from "./route-metadata.ts";
@@ -60,7 +61,14 @@ function resolveImport(hook: number, args: Bun.OnResolveArgs): Bun.OnResolveResu
   const id = nextId;
   nextId += 1;
   const syncPath = join(dirname(resultPath), `resolve-${id}.bin`);
-  process.send?.({ hook, id, args, syncPath } satisfies DiscoveryPluginRequest);
+  // The request goes through a file: process.send() is flushed by the event loop,
+  // which this blocking wait never yields to (Windows then never sends it).
+  const requestPath = `${syncPath}${RESOLVE_REQUEST_SUFFIX}`;
+  writeFileSync(
+    `${requestPath}.tmp`,
+    serialize({ hook, id, args } satisfies DiscoveryPluginRequest)
+  );
+  renameSync(`${requestPath}.tmp`, requestPath);
   const wait = new Int32Array(new SharedArrayBuffer(4));
   const deadline = Date.now() + 30_000;
   while (!existsSync(syncPath)) {

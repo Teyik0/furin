@@ -15,8 +15,10 @@ export interface DiscoveryPluginRequest {
   args: Omit<Bun.OnLoadArgs, "defer"> | Bun.OnResolveArgs | undefined;
   hook: number;
   id: number;
-  syncPath?: string;
 }
+
+/** A synchronous onResolve writes `<response path><suffix>`; the caller answers at `<response path>`. */
+export const RESOLVE_REQUEST_SUFFIX = ".request";
 
 export type DiscoveryPluginResponse =
   | { id: number; ok: true; value: Bun.OnLoadResult | Bun.OnResolveResult | null }
