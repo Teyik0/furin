@@ -267,6 +267,29 @@ describe("defineRoute", () => {
     );
   });
 
+  test("rejects dynamicParams without staticParams(), on SSR and on layouts", () => {
+    const withoutStaticParams = () =>
+      defineRoute("/blog/:slug")
+        .config({ dynamicParams: false, mode: "ssg" })
+        .page(() => null);
+    const onSsr = () =>
+      defineRoute("/blog/:slug")
+        // @ts-expect-error — dynamicParams needs mode ssg or isr.
+        .config({ dynamicParams: false, mode: "ssr" })
+        .page(() => null);
+    const onLayout = () =>
+      defineRoute("/blog")
+        .config({ dynamicParams: false, mode: "ssg" })
+        .staticParams(() => [])
+        .layout(({ children }) => children);
+
+    expect(withoutStaticParams).toThrow(
+      "[furin] dynamicParams requires staticParams() on the same page"
+    );
+    expect(onSsr).toThrow("[furin] dynamicParams requires mode ssg or isr");
+    expect(onLayout).toThrow("[furin] dynamicParams belongs to page routes");
+  });
+
   test("types request-specific data through the requestLoader stage", async () => {
     const privateRoute = defineRoute("/private")
       .config({

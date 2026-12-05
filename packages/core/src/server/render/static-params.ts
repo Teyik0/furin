@@ -1,6 +1,7 @@
 import type { Context } from "elysia";
 import type {
   RuntimeData,
+  RuntimePage,
   RuntimeParams,
   RuntimeRoute,
   RuntimeStaticParams,
@@ -169,6 +170,35 @@ export async function resolveStaticParams(
     branches = branchValues.flat();
   }
   return branches;
+}
+
+const knownStaticPaths = new WeakMap<RuntimePage, Promise<Set<string>>>();
+
+/**
+ * Whether `config({ dynamicParams: false })` rejects these params because
+ * `staticParams()` does not return them. The list is computed once per page
+ * module, as Next.js computes it once per build: production keeps it for the
+ * process, development adapts a fresh page on every request and so calls
+ * `staticParams()` on each one. A failed `staticParams()` is not kept.
+ */
+export async function isUnknownStaticPath(
+  route: ResolvedRoute,
+  params: RuntimeParams,
+  origin: string
+): Promise<boolean> {
+  const { page } = route;
+  if (page.dynamicParams !== false) {
+    return false;
+  }
+  let paths = knownStaticPaths.get(page);
+  if (paths === undefined) {
+    paths = resolveStaticParams(route, origin).then(
+      (paramSets) => new Set((paramSets ?? []).map((known) => resolvePath(route.pattern, known)))
+    );
+    knownStaticPaths.set(page, paths);
+    paths.catch(() => knownStaticPaths.delete(page));
+  }
+  return !(await paths).has(resolvePath(route.pattern, params));
 }
 
 /**

@@ -53,6 +53,8 @@ export interface RuntimePage {
   __type: "FURIN_PAGE";
   _route: RuntimeRoute;
   component: React.FC<RuntimeData>;
+  /** `config({ dynamicParams: false })`: only `staticParams()` paths render. */
+  dynamicParams?: boolean;
   errorComponent?: ErrorComponent;
   head?: (ctx: RuntimeData) => HeadOptions;
   loader?: (ctx: RuntimeData) => Awaitable<RuntimeData>;

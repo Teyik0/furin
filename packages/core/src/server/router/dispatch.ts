@@ -25,6 +25,7 @@ import {
 import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
 import { renderSSR } from "../render/ssr.ts";
+import { isUnknownStaticPath } from "../render/static-params.ts";
 import { buildRouteMatcher } from "./patterns.ts";
 import {
   renderFailedRouteData,
@@ -230,6 +231,32 @@ function isRefreshablePage(routes: RuntimeRoutes, pathname: string, prefix: stri
   return isWithinPrefix(pathname, prefix) && routes.matches(pathname.slice(prefix.length) || "/");
 }
 
+/**
+ * Invalid params mean the URL names no resource: the not-found boundary,
+ * 404. An invalid query is the caller's error: the error boundary, 400.
+ * No loader runs, so the failure belongs to the first segment that needs
+ * loader data: the layouts above it stay rendered.
+ */
+function invalidInputResult(route: ResolvedRoute, input: InvalidPageInput): LoaderResult {
+  const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
+  const syncData = {
+    [ROUTE_MATCHES_KEY]: Array.from(
+      { length: loaded === -1 ? route.routeChain.length : loaded },
+      () => ({ fields: {}, status: "success" })
+    ),
+  };
+  return input === "params"
+    ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
+    : {
+        error: new Error("Invalid query"),
+        headers: {},
+        message: "Invalid query",
+        status: 400,
+        syncData,
+        type: "error",
+      };
+}
+
 function listenerOrigin(context: FurinNativeRouteContext): string | undefined {
   return (context.server as { url?: { origin: string } } | undefined)?.url?.origin;
 }
@@ -250,12 +277,7 @@ export function createRouteRenderer(
   const { prefix } = instance;
   const matchRoute = buildRouteMatcher(routes);
 
-  /**
-   * Invalid params mean the URL names no resource: the not-found boundary,
-   * 404. An invalid query is the caller's error: the error boundary, 400.
-   * No loader runs, so the failure belongs to the first segment that needs
-   * loader data: the layouts above it stay rendered.
-   */
+  /** Renders the failure of params or a query that did not validate. */
   const renderInvalidInput = (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
@@ -266,24 +288,7 @@ export function createRouteRenderer(
     context.params ??= {};
     context.query ??= {};
     const ctx = context as unknown as Context;
-    const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
-    const syncData = {
-      [ROUTE_MATCHES_KEY]: Array.from(
-        { length: loaded === -1 ? route.routeChain.length : loaded },
-        () => ({ fields: {}, status: "success" })
-      ),
-    };
-    const result: LoaderResult =
-      input === "params"
-        ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
-        : {
-            error: new Error("Invalid query"),
-            headers: {},
-            message: "Invalid query",
-            status: 400,
-            syncData,
-            type: "error",
-          };
+    const result = invalidInputResult(route, input);
     if (isNavigationDataRequest()) {
       return ports.modules.data(route, root, (current) =>
         renderFailedRouteData(current, ctx, result, logicalHref)
@@ -324,14 +329,34 @@ export function createRouteRenderer(
     context.params = parsedParams.params;
     context.query = parsedQuery.query;
     const ctx = context as unknown as Context;
+    const logicalHref = logicalPath + requestUrl.search;
+    // `dynamicParams: false` is read from the current modules: development
+    // re-imports the page per request.
+    const isUnknown = (current: CurrentRoute) =>
+      isUnknownStaticPath(current.route, ctx.params, requestUrl.origin);
     if (isNavigationDataRequest()) {
-      getLogger().set({ path: logicalPath + requestUrl.search, routePattern: route.pattern });
-      return ports.modules.data(route, root, (current) =>
-        renderRouteData(current, ctx, searchRoutes, logicalPath + requestUrl.search, ports)
+      getLogger().set({ path: logicalHref, routePattern: route.pattern });
+      return ports.modules.data(route, root, async (current) =>
+        (await isUnknown(current))
+          ? renderFailedRouteData(
+              current,
+              ctx,
+              invalidInputResult(current.route, "params"),
+              logicalHref
+            )
+          : renderRouteData(current, ctx, searchRoutes, logicalHref, ports)
       );
     }
-    return ports.modules.document(route, root, (current) =>
-      renderResolvedRoute(current, ctx, buildId, searchRoutes, ports)
+    return ports.modules.document(route, root, async (current) =>
+      (await isUnknown(current))
+        ? renderSSR(
+            current.route,
+            ctx,
+            current.root,
+            invalidInputResult(current.route, "params"),
+            searchRoutes
+          )
+        : renderResolvedRoute(current, ctx, buildId, searchRoutes, ports)
     );
   };
 
