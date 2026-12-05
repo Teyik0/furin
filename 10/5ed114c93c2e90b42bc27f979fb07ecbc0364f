@@ -1,0 +1,28 @@
+packages/core/src/server/router/compose.ts
+  s_df77bfae447dae::t_80100220a05044 1-26,34-39
+  s_df77bfae447dae::t_1cd4c01a299753 27,29,31-33
+  s_df77bfae447dae::t_3165c3d712f3eb 28,30
+packages/core/src/plugin/dev-routes.ts
+  s_df77bfae447dae::t_eb38dafbe6b3c5 6,13,378-380,384-391
+  s_df77bfae447dae::t_1cd4c01a299753 381-383
+packages/core/src/plugin/route-registry.ts
+  s_df77bfae447dae::t_4c482f0d6817a0 59-61,63,70-71,131
+  s_df77bfae447dae::t_1cd4c01a299753 67
+  s_df77bfae447dae::t_2df1dd978eb13e 57-58,62,64-66,68-69,149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "105ed114c93c2e90b42bc27f979fb07ecbc0364f",
+  "prompts": {},
+  "sessions": {
+    "s_df77bfae447dae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6bced588-fd44-4e2e-a8b4-adf908997999",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
