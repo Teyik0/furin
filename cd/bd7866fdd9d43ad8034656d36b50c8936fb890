@@ -1,0 +1,22 @@
+examples/task-manager/tests/test-database.test.ts
+  s_8847ab09be226b::t_4aa135a4f3485d 1-6
+examples/task-manager/src/db/index.ts
+  s_8847ab09be226b::t_4aa135a4f3485d 1,12-14,16-17
+  s_8847ab09be226b::t_259385a0831faf 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cdbd7866fdd9d43ad8034656d36b50c8936fb890",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
