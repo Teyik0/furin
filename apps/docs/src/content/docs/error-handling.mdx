@@ -129,7 +129,7 @@ export const route = defineRoute("/blog/$slug/")
   .page(({ post }) => <Post value={post} />);
 ```
 
-`notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`.notFound()` on the root route) also handles URLs that match no page.
+`notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`.notFound()` on the root route) also handles URLs that match no page. When a loader calls `notFound()` with no `.notFound()` on its route or above it, Furin renders its built-in 404 screen and, in development only, logs one warning per route file naming where to declare the boundary.
 
 ## Invalid Params And Query
 

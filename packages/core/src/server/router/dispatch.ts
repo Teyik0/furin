@@ -9,7 +9,7 @@ import type {
 } from "../../define-route.ts";
 import { stripNavigationDataSearch } from "../../shared/navigation-data.ts";
 import { FurinNotFoundError } from "../../shared/not-found.ts";
-import { isWithinPrefix } from "../../shared/prefix.ts";
+import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
 import {
@@ -21,10 +21,12 @@ import {
   markNavigationDataRequest,
   normalizePrefix,
   scopedInstance,
+  withInstance,
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
 import { renderSSR } from "../render/ssr.ts";
+import { isUnknownStaticPath, listKnownPaths } from "../render/static-params.ts";
 import { buildRouteMatcher } from "./patterns.ts";
 import {
   renderFailedRouteData,
@@ -105,6 +107,8 @@ export interface RouteRenderer {
    * not-found document.
    */
   notFound: (context: FurinNativeRouteContext) => Promise<unknown>;
+  /** Logical paths of the table's static pages and of its `staticParams()` values. */
+  paths: () => Promise<string[]>;
 }
 
 /** How a runtime answers page dispatch and SPA navigation requests. */
@@ -150,6 +154,43 @@ export function isFurinPageRequest(request: Request, prefix: string): boolean {
   }
   const path = pathname.slice(mountPrefix.length) || "/";
   return !isFurinAssetPath(path) && routes.matches(path);
+}
+
+/** A page URL Furin knows without a request: see {@link knownPagePaths}. */
+export interface KnownPagePath {
+  /** The URL path, under the mount's prefix, as `<Link>` writes it. */
+  readonly path: string;
+  /** The `furin({ prefix })` of the mount serving it. */
+  readonly prefix: string;
+}
+
+/**
+ * `staticParams()` runs outside a request: its parent loaders get a synthetic
+ * one, and public loaders never read the request.
+ */
+const KNOWN_PATHS_ORIGIN = "http://localhost";
+
+/**
+ * Every page URL of the Furin mounts composed with the current request (all
+ * mounts outside one): each static page, plus the paths `staticParams()`
+ * returns for dynamic ones. A dynamic page without `staticParams()` has no
+ * known URL and is left out. Build a sitemap from it in an Elysia route.
+ */
+export async function knownPagePaths(): Promise<readonly KnownPagePath[]> {
+  const mounts = await Promise.all(
+    allInstances().map(async (instance) => {
+      const routes = runtimeRoutes.get(instance);
+      if (!routes) {
+        return [];
+      }
+      const paths = await withInstance(instance, () => routes.renderer().paths());
+      return paths.map((path) => ({
+        path: physicalPath(instance.prefix, path),
+        prefix: instance.prefix,
+      }));
+    })
+  );
+  return mounts.flat();
 }
 
 /** Paths Furin reserves for its assets and endpoints: never a page, even a catch-all. */
@@ -231,6 +272,32 @@ function isRefreshablePage(routes: RuntimeRoutes, pathname: string, prefix: stri
   return isWithinPrefix(pathname, prefix) && routes.matches(pathname.slice(prefix.length) || "/");
 }
 
+/**
+ * Invalid params mean the URL names no resource: the not-found boundary,
+ * 404. An invalid query is the caller's error: the error boundary, 400.
+ * No loader runs, so the failure belongs to the first segment that needs
+ * loader data: the layouts above it stay rendered.
+ */
+function invalidInputResult(route: ResolvedRoute, input: InvalidPageInput): LoaderResult {
+  const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
+  const syncData = {
+    [ROUTE_MATCHES_KEY]: Array.from(
+      { length: loaded === -1 ? route.routeChain.length : loaded },
+      () => ({ fields: {}, status: "success" })
+    ),
+  };
+  return input === "params"
+    ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
+    : {
+        error: new Error("Invalid query"),
+        headers: {},
+        message: "Invalid query",
+        status: 400,
+        syncData,
+        type: "error",
+      };
+}
+
 function listenerOrigin(context: FurinNativeRouteContext): string | undefined {
   return (context.server as { url?: { origin: string } } | undefined)?.url?.origin;
 }
@@ -251,12 +318,7 @@ export function createRouteRenderer(
   const { prefix } = instance;
   const matchRoute = buildRouteMatcher(routes);
 
-  /**
-   * Invalid params mean the URL names no resource: the not-found boundary,
-   * 404. An invalid query is the caller's error: the error boundary, 400.
-   * No loader runs, so the failure belongs to the first segment that needs
-   * loader data: the layouts above it stay rendered.
-   */
+  /** Renders the failure of params or a query that did not validate. */
   const renderInvalidInput = (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
@@ -267,24 +329,7 @@ export function createRouteRenderer(
     context.params ??= {};
     context.query ??= {};
     const ctx = context as unknown as Context;
-    const loaded = route.routeChain.findIndex((entry) => entry.loader || entry.requestLoader);
-    const syncData = {
-      [ROUTE_MATCHES_KEY]: Array.from(
-        { length: loaded === -1 ? route.routeChain.length : loaded },
-        () => ({ fields: {}, status: "success" })
-      ),
-    };
-    const result: LoaderResult =
-      input === "params"
-        ? { error: new FurinNotFoundError(undefined), headers: {}, syncData, type: "not-found" }
-        : {
-            error: new Error("Invalid query"),
-            headers: {},
-            message: "Invalid query",
-            status: 400,
-            syncData,
-            type: "error",
-          };
+    const result = invalidInputResult(route, input);
     if (isNavigationDataRequest()) {
       return ports.modules.data(route, root, (current) =>
         renderFailedRouteData(current, ctx, result, logicalHref)
@@ -328,16 +373,37 @@ export function createRouteRenderer(
     context.params = parsedParams.params;
     context.query = parsedQuery.query;
     const ctx = context as unknown as Context;
+    const logicalHref = logicalPath + requestUrl.search;
+    // `dynamicParams: false` is read from the current modules: development
+    // re-imports the page per request.
+    const isUnknown = (current: CurrentRoute) =>
+      isUnknownStaticPath(current.route, ctx.params, requestUrl.origin);
     if (isNavigationDataRequest()) {
-      getLogger().set({ path: logicalPath + requestUrl.search, routePattern: route.pattern });
-      return ports.modules.data(route, root, (current) =>
-        renderRouteData(current, ctx, searchRoutes, logicalPath + requestUrl.search, ports)
+      getLogger().set({ path: logicalHref, routePattern: route.pattern });
+      return ports.modules.data(route, root, async (current) =>
+        (await isUnknown(current))
+          ? renderFailedRouteData(
+              current,
+              ctx,
+              invalidInputResult(current.route, "params"),
+              logicalHref
+            )
+          : renderRouteData(current, ctx, searchRoutes, logicalHref, ports)
       );
     }
     return ports.modules.document(
       route,
       root,
-      (current) => renderResolvedRoute(current, ctx, buildId, searchRoutes, ports),
+      async (current) =>
+        (await isUnknown(current))
+          ? renderSSR(
+              current.route,
+              ctx,
+              current.root,
+              invalidInputResult(current.route, "params"),
+              searchRoutes
+            )
+          : renderResolvedRoute(current, ctx, buildId, searchRoutes, ports),
       ctx
     );
   };
@@ -379,6 +445,8 @@ export function createRouteRenderer(
       return render(context, route, nativeParams, ports.routes.validatesParams);
     },
     notFound,
+    paths: async () =>
+      (await listKnownPaths(routes, routes, KNOWN_PATHS_ORIGIN)).map(({ path }) => path),
   };
 }
 

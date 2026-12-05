@@ -168,20 +168,29 @@ interface SharedRouteConfig {
   tags?: readonly string[];
 }
 
+/**
+ * Pages with `staticParams()`: `false` answers any other param value with the
+ * not-found boundary (404) instead of rendering and caching it on demand.
+ */
+interface DynamicParamsConfig {
+  dynamicParams?: boolean;
+}
+
 type RenderingConfig = SharedRouteConfig &
   (
     | {
+        dynamicParams?: never;
         mode: "ssr";
         revalidate?: never;
       }
-    | {
+    | (DynamicParamsConfig & {
         mode: "ssg";
         revalidate?: never;
-      }
-    | {
+      })
+    | (DynamicParamsConfig & {
         mode: "isr";
         revalidate: number;
-      }
+      })
   );
 
 /** Synchronous: a promise would compare equal to any other promise. */
@@ -560,6 +569,28 @@ function assertStaticParamsOutsideConfig(options: object): void {
   }
 }
 
+/** `dynamicParams` limits a page to its own `staticParams()` paths. */
+function assertDynamicParams(metadata: RouteMetadata, kind: RouteKind): void {
+  if (metadata.dynamicParams === undefined) {
+    return;
+  }
+  if (kind === "layout") {
+    throw new TypeError(
+      "[furin] dynamicParams belongs to page routes: declare it on the page config, next to its staticParams()."
+    );
+  }
+  if (metadata.mode !== "ssg" && metadata.mode !== "isr") {
+    throw new TypeError(
+      "[furin] dynamicParams requires mode ssg or isr: an ssr page renders every request and caches nothing."
+    );
+  }
+  if (metadata.staticParams === undefined) {
+    throw new TypeError(
+      "[furin] dynamicParams requires staticParams() on the same page: it limits the page to the paths staticParams() returns."
+    );
+  }
+}
+
 function assertPageRequestLoaderMode(metadata: RouteMetadata, requestLoader: unknown): void {
   if (metadata.mode === "ssr" && requestLoader !== undefined) {
     throw new TypeError(
@@ -934,6 +965,7 @@ function terminalFields(runtime: ChainRuntime) {
     loaderDeps: metadata.loaderDeps,
     remountDeps: metadata.remountDeps,
     staticParams: metadata.staticParams,
+    dynamicParams: metadata.dynamicParams,
     tags: metadata.tags,
     head,
     ...(loader === undefined ? {} : { loader }),
@@ -1020,6 +1052,7 @@ class RouteChain<State extends ChainState> {
   ): PageTerminal<State> {
     const { metadata, paramsSchema, querySchema, requestLoader } = this.runtime;
     assertPageRequestLoaderMode(metadata, requestLoader);
+    assertDynamicParams(metadata, "page");
     const terminal = {
       ...terminalFields(this.runtime),
       component,
@@ -1033,7 +1066,8 @@ class RouteChain<State extends ChainState> {
   layout(
     component: KindCheck<State, "layout", LayoutDataCheck<State, LayoutComponentOf<State>>>
   ): LayoutTerminal<State> {
-    const { paramsSchema, querySchema } = this.runtime;
+    const { metadata, paramsSchema, querySchema } = this.runtime;
+    assertDynamicParams(metadata, "layout");
     return {
       ...terminalFields(this.runtime),
       component,

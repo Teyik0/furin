@@ -68,7 +68,11 @@ export {
   type ServerIsomorphicFn,
 } from "./isomorphic.ts";
 export type { FurinLoggerOptions } from "./server/logging/ingest-plugin.ts";
-export { isFurinPageRequest } from "./server/router/dispatch.ts";
+export {
+  isFurinPageRequest,
+  type KnownPagePath,
+  knownPagePaths,
+} from "./server/router/dispatch.ts";
 export { type FurinCspOptions, furinCsp } from "./server/security/csp.ts";
 export { type FurinCsrfOptions, furinCsrf } from "./server/security/csrf.ts";
 

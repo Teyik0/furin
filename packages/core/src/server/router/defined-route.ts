@@ -8,6 +8,7 @@ import type { RoutePending } from "../../shared/pending.ts";
 interface DefinedRouteTerminal {
   __type: "FURIN_ROUTE";
   component: (...args: never[]) => React.ReactNode;
+  dynamicParams?: boolean;
   elysia: object;
   errorComponent?: ErrorComponent;
   head?: (...args: never[]) => HeadOptions;
@@ -84,6 +85,7 @@ export function adaptDefinedPage(route: DefinedRouteTerminal, parent: RuntimeRou
       requestLoader: route.requestLoader as RuntimeRoute["requestLoader"],
     },
     component,
+    dynamicParams: route.dynamicParams,
     errorComponent: route.errorComponent,
     head,
     loader: route.loader as RuntimePage["loader"],
