@@ -24,13 +24,13 @@ export function createCsrfCheck(
       return;
     }
     const origin = request.headers.get("origin");
-    // Browsers send Origin on every unsafe cross-origin request: without either header,
-    // the caller is not a browser (curl, a server, a test) and carries no ambient cookie risk.
-    if (
-      origin === null
-        ? site === null
-        : isRequestOrigin(request, origin) || allowedOrigins.has(origin)
-    ) {
+    if (origin !== null && allowedOrigins.has(origin)) {
+      return;
+    }
+    // Any other `Sec-Fetch-Site` is the browser's own verdict, which compares schemes and
+    // ignores request headers. Without it, Origin is compared with the host; without either
+    // header, the caller is not a browser (curl, a server, a test) and carries no ambient cookie risk.
+    if (site === null && (origin === null || isRequestOrigin(request, origin))) {
       return;
     }
     return Response.json(
@@ -58,9 +58,10 @@ export function csrfBeforeHandle(
 }
 
 /**
- * Refuses unsafe requests (POST, PUT, PATCH, DELETE, ...) sent by another site:
- * `Sec-Fetch-Site` must be `same-origin` or `none`, or `Origin` must be this host or one of
- * `allowedOrigins`. `furinInvalidate()` and `furinSync()` run it by default.
+ * Refuses unsafe requests (POST, PUT, PATCH, DELETE, ...) sent by another site: `Origin`
+ * must be one of `allowedOrigins`, or `Sec-Fetch-Site` must be `same-origin` or `none`, or,
+ * from a browser that sends no `Sec-Fetch-Site`, `Origin` must be this host.
+ * `furinInvalidate()` and `furinSync()` run it by default.
  */
 export function furinCsrf(options?: FurinCsrfOptions) {
   const check = createCsrfCheck(options);
