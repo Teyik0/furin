@@ -838,7 +838,7 @@ Built-in adapters return the current principal's own changes as written. Another
 
 A tab still sees when someone in its namespace writes, through the cursor. Give each tenant its own `namespace` when tenants must not observe each other's write activity.
 
-Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.
+Bursts of commits are coalesced: each server process wakes its browsers at most once per 100 ms, always with the latest cursor, and each browser runs a reset-driven full refresh, or the root-layout refresh of another principal's change, at most once per second. Both limits fire on the trailing edge, so the final state is always fetched.
 
 The wake-up transport is best-effort. Correctness comes from the durable adapter journal and cursor catch-up, so a missed browser event or notifier outage delays discovery but does not lose committed changes.
 
