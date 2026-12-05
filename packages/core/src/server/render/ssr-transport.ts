@@ -45,6 +45,9 @@ export const DOCUMENT_END = "</body></html>";
 const DOCUMENT_END_BYTES = new TextEncoder().encode(DOCUMENT_END);
 const SCRIPT_CLOSE = "</script>";
 
+/** What a deferred chunk is written through. */
+type ChunkWriter = Pick<WritableStreamDefaultWriter<Uint8Array>, "write">;
+
 /**
  * Passes a React document stream through as bytes while holding back its last
  * bytes, so the caller can write deferred chunks before `</body></html>`.
@@ -52,29 +55,46 @@ const SCRIPT_CLOSE = "</script>";
 export function holdDocumentEnd(writer: WritableStreamDefaultWriter<Uint8Array>): {
   /** Writes the held bytes unless they are the document end; resolves with the end to write last. */
   finish: () => Promise<string>;
+  /**
+   * Writes a chunk of the caller's after everything React wrote and before a
+   * held document end. A `renderToReadableStream` read ends where a React
+   * flush ends (Bun hands a direct stream's bytes over on `flush()` only), so
+   * that point is between two elements.
+   */
+  insert: (chunk: Uint8Array) => Promise<void>;
   write: (chunk: Uint8Array) => Promise<void>;
 } {
   let held = new Uint8Array();
+  const holdsDocumentEnd = () =>
+    held.length === DOCUMENT_END_BYTES.length &&
+    held.every((byte, index) => byte === DOCUMENT_END_BYTES[index]);
+  // Every method updates `held` and queues its writes before it first awaits:
+  // a React chunk and a deferred chunk then never interleave.
+  const release = (): Promise<void> => {
+    if (held.length === 0 || holdsDocumentEnd()) {
+      return Promise.resolve();
+    }
+    const tail = held;
+    held = new Uint8Array();
+    return writer.write(tail);
+  };
   return {
     async finish() {
-      if (
-        held.length === DOCUMENT_END_BYTES.length &&
-        held.every((byte, index) => byte === DOCUMENT_END_BYTES[index])
-      ) {
-        return DOCUMENT_END;
-      }
-      await writer.write(held);
-      return "";
+      await release();
+      return holdsDocumentEnd() ? DOCUMENT_END : "";
+    },
+    async insert(chunk) {
+      await Promise.all([release(), writer.write(chunk)]);
     },
     async write(chunk) {
       const bytes = new Uint8Array(held.length + chunk.length);
       bytes.set(held);
       bytes.set(chunk, held.length);
       const split = Math.max(0, bytes.length - DOCUMENT_END_BYTES.length);
+      held = bytes.slice(split);
       if (split > 0) {
         await writer.write(bytes.subarray(0, split));
       }
-      held = bytes.slice(split);
     },
   };
 }
@@ -103,7 +123,7 @@ export async function pipeDocumentStream(
   enc: TextEncoder,
   beforeEntry: string,
   hasEntryModule: boolean,
-  beforeBodyClose: () => Promise<void>
+  beforeBodyClose: (body: ChunkWriter) => Promise<void>
 ): Promise<void> {
   const body = holdDocumentEnd(writer);
   let shell = Buffer.alloc(0);
@@ -125,7 +145,7 @@ export async function pipeDocumentStream(
     }
     await writer.write(shell.subarray(0, end));
     await writer.write(enc.encode(beforeEntry));
-    deferredWrites = beforeBodyClose();
+    deferredWrites = beforeBodyClose({ write: body.insert });
     deferredWrites.catch(() => undefined);
     await body.write(shell.subarray(end));
   }
@@ -133,7 +153,7 @@ export async function pipeDocumentStream(
     await body.write(shell);
     const documentEnd = await body.finish();
     await writer.write(enc.encode(beforeEntry));
-    await beforeBodyClose();
+    await beforeBodyClose(writer);
     await writer.write(enc.encode(documentEnd));
     return;
   }
@@ -170,7 +190,7 @@ export function buildSsrTransportScripts(
 }
 
 async function writeDeferredSsrChunk(
-  writer: WritableStreamDefaultWriter<Uint8Array>,
+  writer: ChunkWriter,
   enc: TextEncoder,
   key: string,
   promise: Promise<unknown>,
@@ -196,7 +216,7 @@ async function writeDeferredSsrChunk(
 }
 
 export async function writeDeferredSsrChunks(
-  writer: WritableStreamDefaultWriter<Uint8Array>,
+  writer: ChunkWriter,
   enc: TextEncoder,
   deferredPromises: Record<string, Promise<unknown>>,
   usesRouteFrames: boolean,

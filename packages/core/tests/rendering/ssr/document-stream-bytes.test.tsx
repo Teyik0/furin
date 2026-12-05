@@ -65,3 +65,51 @@ test("SSR streams React's bytes and moves the document end without an HTML rewri
   expect(html).toContain("<p>wörld</p>");
   expect(html).toContain("héllo 🎉");
 });
+
+test("a deferred chunk is written after what React wrote, never inside it", async () => {
+  const root = defineRootRoute()
+    .config({ mode: "ssr" })
+    .loader(() =>
+      defer({
+        early: new Promise<string>((resolve) => setTimeout(() => resolve("early"), 5)),
+        late: new Promise<string>((resolve) => setTimeout(() => resolve("x".repeat(8192)), 20)),
+      })
+    )
+    .layout(({ children, early, late }) => (
+      <html lang="en">
+        <head>
+          <HeadContent />
+        </head>
+        <body>
+          <Suspense fallback={<p>Loading</p>}>
+            <Await resolve={early}>{(value) => <h1>{value}</h1>}</Await>
+          </Suspense>
+          <Suspense fallback={<p>Loading</p>}>
+            <Await resolve={late}>{(value) => <h2>{value}</h2>}</Await>
+          </Suspense>
+          {children}
+          <Scripts />
+        </body>
+      </html>
+    ));
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .page(() => <p>page</p>);
+  const { app } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/", route: page }],
+    root,
+  });
+
+  const html = await (await app.handle(new Request("http://localhost/"))).text();
+
+  const beforeDeferredChunks = html
+    .split("<script>window.__FURIN_ROUTE_FRAME_STREAM__.")
+    .slice(0, -1);
+  expect(beforeDeferredChunks).toHaveLength(3);
+  expect(beforeDeferredChunks.map((before) => before.slice(-9))).toEqual([
+    "</script>",
+    "</script>",
+    "</script>",
+  ]);
+});

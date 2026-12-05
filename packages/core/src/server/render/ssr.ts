@@ -151,12 +151,12 @@ async function renderSSRDocument(
         enc,
         hasDeferred || usesRouteFrames ? deferredSetupScript + runtimeScripts : "",
         assets.entryModule !== undefined,
-        async () => {
+        async (body) => {
           if (!hasDeferred) {
             return;
           }
           await writeDeferredSsrChunks(
-            writer,
+            body,
             enc,
             deferredPromises,
             usesRouteFrames,
