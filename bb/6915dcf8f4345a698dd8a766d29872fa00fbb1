@@ -1,0 +1,24 @@
+packages/core/src/server/render/route-head.ts
+  s_8847ab09be226b::t_7dabf5f1e5e5aa 129-131,136
+packages/core/tests/rendering/errors/head-failure-logging.test.tsx
+  s_8847ab09be226b::t_68ce72b503c0d2 65-84
+packages/core/src/server/router/plugin.ts
+  s_8847ab09be226b::t_d2892b340c7171 33
+  s_8847ab09be226b::t_7dabf5f1e5e5aa 518-526
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bb6915dcf8f4345a698dd8a766d29872fa00fbb1",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
