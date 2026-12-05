@@ -28,11 +28,16 @@ import {
   runMixedLoaders,
   runPublicLoaders,
 } from "../render/loaders.ts";
-import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
+import {
+  adaptRootLayout,
+  buildRouteChain,
+  invalidNestedLayoutError,
+  isDefinedRouteTerminal,
+  type RouteChainLayout,
+} from "./defined-route.ts";
 import {
   annotateScannedRequestKeys,
   collectRouteTags,
-  invalidNestedLayoutError,
   isModuleNotFoundError,
 } from "./discovery.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
@@ -220,56 +225,33 @@ function invalidExportFailure(error: Error, file: string): DevTransformFailure {
   return new DevTransformFailure(error, { cause: error });
 }
 
-function patchRouteEntryFromFreshModule(
-  entry: RuntimeRoute | undefined,
-  freshMod: CompiledModule
-): void {
-  const freshRoute = freshMod.route;
-  if (!(entry && freshRoute)) {
-    return;
-  }
-
-  if (isDefinedRouteTerminal(freshRoute) && typeof freshRoute.layout === "function") {
-    const adapted = adaptDefinedLayout(freshRoute, entry.parent);
-    entry.errorComponent = adapted.errorComponent;
-    entry.layout = adapted.layout;
-    entry.loader = adapted.loader;
-    entry.mode = adapted.mode;
-    entry.notFoundComponent = adapted.notFoundComponent;
-    entry.params = adapted.params;
-    entry.query = adapted.query;
-    entry.requestLoader = adapted.requestLoader;
-    entry.revalidate = adapted.revalidate;
-    entry.staticParams = adapted.staticParams;
-    entry.tags = adapted.tags;
-  }
-}
-
 /**
- * Re-imports the page's layouts (`layoutPaths`, shallow → deep, as the route
- * manifest lists them) with a versioned module identity, then patches the
- * layout/loader references on the existing route-chain objects. `chain[0]`
- * is the root, so layout `i` patches `chain[i + 1]`.
+ * Imports the page's layouts (`layoutPaths`, shallow → deep, as the route
+ * manifest lists them) at their current source version. `undefined` when one
+ * was deleted since the scan: the page keeps its scanned chain until the
+ * topology rescan.
  *
  * The optional `importFn` parameter exists only for unit testing. In production
  * it defaults to the real `import()`.
  */
-export async function refreshLayoutChain(
-  chain: RuntimeRoute[],
+export async function importCurrentLayouts(
   layoutPaths: readonly string[],
   importFn: ((specifier: string) => Promise<CompiledModule>) | undefined
-): Promise<void> {
+): Promise<RouteChainLayout[] | undefined> {
   const resolveImport = importFn ?? routeModuleImport;
   const ctx = getCompileContext();
   const freshMods = await Promise.all(
     layoutPaths.map((layoutPath) => importFreshLayoutRouteModule(layoutPath, resolveImport, ctx))
   );
+  const layouts: RouteChainLayout[] = [];
   for (const [index, freshMod] of freshMods.entries()) {
-    // A layout deleted since the scan keeps its entry until the topology rescan.
-    if (freshMod) {
-      patchRouteEntryFromFreshModule(chain[index + 1], freshMod);
+    const path = layoutPaths[index];
+    if (!(freshMod && path)) {
+      return;
     }
+    layouts.push({ path, route: freshMod.route });
   }
+  return layouts;
 }
 
 /**
@@ -310,46 +292,25 @@ export async function resolveCurrentDevRoute(
   const rootMod = await importStampedRouteModule(root.path, routeModuleImport);
   const rootExport = rootMod.route;
   if (isDefinedRouteTerminal(rootExport) && typeof rootExport.layout === "function") {
-    const rootRoute = adaptDefinedLayout(rootExport, undefined, root.path);
-    currentRoot = {
-      error: rootRoute.errorComponent,
-      notFound: rootRoute.notFoundComponent,
-      path: root.path,
-      route: rootRoute,
-    };
+    currentRoot = adaptRootLayout(rootExport, root.path);
   }
 
   const pageMod = await importStampedRouteModule(route.path, routeModuleImport);
-  let page: RuntimePage | undefined;
-  let chain: RuntimeRoute[] | undefined;
-  if (isDefinedRouteTerminal(pageMod.route) && typeof pageMod.route.page === "function") {
-    const currentChain = route.routeChain;
-    await refreshLayoutChain(
-      currentChain,
-      route.layouts.map(({ path }) => path),
-      undefined
-    );
-    const parent = currentChain.at(-2) ?? currentRoot.route;
-    const adaptedPage = adaptDefinedPage(pageMod.route, parent);
-    page = adaptedPage;
-    chain = collectRouteChainFromRoute(adaptedPage._route);
+  // An invalid page export is reported before its layouts load.
+  const layouts =
+    isDefinedRouteTerminal(pageMod.route) && typeof pageMod.route.page === "function"
+      ? await importCurrentLayouts(
+          route.layouts.map(({ path }) => path),
+          undefined
+        )
+      : [];
+  // A layout deleted since the scan keeps the scanned chain until the topology rescan.
+  const page = layouts
+    ? buildRouteChain(currentRoot.route, layouts, pageMod.route)
+    : buildRouteChain(route.routeChain.at(-2) ?? currentRoot.route, [], pageMod.route);
+  if (page) {
+    const chain = collectRouteChainFromRoute(page._route);
     assertLayoutParamsMatch(chain, route.path);
-  }
-  if (page && chain) {
-    // Patch chain[0] (the root) with the freshly-imported root's loader
-    // and layout.  `refreshLayoutChain` deliberately starts at chainIdx=1
-    // because the root is already loaded separately above; without this
-    // patch, chain[0] is the root adapted by the last route scan — a
-    // STALE reference for a nested page between a root layout edit and the
-    // topology watcher's rescan.  Mirroring the pattern used by
-    // patchRouteEntryFromFreshModule.
-    if (chain[0] && currentRoot.route) {
-      chain[0].layout = currentRoot.route.layout;
-      chain[0].loader = currentRoot.route.loader;
-      chain[0].requestLoader = currentRoot.route.requestLoader;
-      chain[0].staticParams = currentRoot.route.staticParams;
-    }
-
     const refreshed = rebuildDevRoute(route, page, chain);
     if (chain.some((entry) => entry.requestLoader)) {
       const version = chain

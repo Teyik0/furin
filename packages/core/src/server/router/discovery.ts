@@ -17,7 +17,12 @@ import {
 } from "../../shared/utils/index.ts";
 import { isDevelopment } from "../instance.ts";
 import { type CompileContext, type CompiledModule, getCompileContext } from "../internal.ts";
-import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
+import {
+  adaptRootLayout,
+  buildRouteChain,
+  isDefinedRouteTerminal,
+  type RouteChainLayout,
+} from "./defined-route.ts";
 import { resolveMode } from "./patterns.ts";
 import { assertLayoutParamsMatch } from "./schema-merge.ts";
 import { routeModuleSourceVersion } from "./source-version.ts";
@@ -78,20 +83,20 @@ export function loadProdRoutes(ctx: CompileContext): {
       `[furin] ${ctx.rootPath}: defineRootRoute().layout() not found in CompileContext.`
     );
   }
-  const rootRoute = adaptDefinedLayout(rootExport, undefined, ctx.rootPath);
-
-  const root: RootLayout = {
-    error: rootRoute.errorComponent,
-    notFound: rootRoute.notFoundComponent,
-    path: ctx.rootPath,
-    route: rootRoute,
-  };
+  const root = adaptRootLayout(rootExport, ctx.rootPath);
 
   const routes: ResolvedRoute[] = [];
   for (const { pattern, path, mode } of ctx.routes) {
     const meta = ctx.routeMetadata?.[path];
     const layouts = meta?.layouts ?? [];
-    const page = resolveCompiledRuntimePage(ctx.modules[path] ?? {}, layouts, root, ctx);
+    const page = buildRouteChain(
+      root.route,
+      layouts.map(({ path: layoutPath }) => ({
+        path: layoutPath,
+        route: ctx.modules[layoutPath]?.route,
+      })),
+      ctx.modules[path]?.route
+    );
     if (!page) {
       throw new Error(`[furin] ${path}: invalid page module in CompileContext.`);
     }
@@ -135,35 +140,6 @@ function routeBoundaryComponent<T>(
 ): T | undefined {
   const route = modulePath ? ctx.modules[modulePath]?.route : undefined;
   return isDefinedRouteTerminal(route) ? (route[field] as T | undefined) : undefined;
-}
-
-function resolveCompiledRuntimePage(
-  module: { route?: unknown },
-  layouts: readonly ResolvedLayout[],
-  root: RootLayout,
-  context: CompileContext
-): RuntimePage | undefined {
-  if (!isDefinedRouteTerminal(module.route) || typeof module.route.page !== "function") {
-    return;
-  }
-  let parent = root.route;
-  for (const { path } of layouts) {
-    const layout = context.modules[path]?.route;
-    if (!isDefinedRouteTerminal(layout) || typeof layout.layout !== "function") {
-      throw invalidNestedLayoutError(path);
-    }
-    parent = adaptDefinedLayout(layout, parent, path);
-  }
-  return adaptDefinedPage(module.route, parent);
-}
-
-export function invalidNestedLayoutError(layoutPath: string): Error {
-  return new Error(
-    `[furin] ${layoutPath}: a layout file must export \`route = defineRoute(id).config({ mode }).layout(({ children }) => ...)\`, with the file's id. For example, in board/route.tsx:
-  export const route = defineRoute("/board")
-    .config({ mode: "ssr" })
-    .layout(({ children }) => <section>{children}</section>);`
-  );
 }
 
 /**
@@ -258,13 +234,7 @@ export async function scanRootLayout(
       `[furin] ${rootPath}: ${rootFile}: defineRootRoute() must end with .layout(({ children }) => ...):\n${ROOT_EXAMPLE}`
     );
   }
-  const rootRoute = adaptDefinedLayout(rootExport, undefined, rootPath);
-  return {
-    error: rootRoute.errorComponent,
-    notFound: rootRoute.notFoundComponent,
-    path: rootPath,
-    route: rootRoute,
-  };
+  return adaptRootLayout(rootExport, rootPath);
 }
 
 async function scanPageFiles(
@@ -299,7 +269,7 @@ async function scanPageFiles(
     const pageMod = (ctx?.modules[absolutePath] ?? (await import(absolutePath))) as {
       route?: unknown;
     };
-    const page = await resolveRuntimePage(pageMod, layouts, root.route);
+    const page = buildRouteChain(root.route, await importLayouts(layouts), pageMod.route);
     if (!page) {
       throw new Error(`[furin] ${relativePath}: no valid defineRoute(id).page() export found`);
     }
@@ -366,34 +336,16 @@ export function routeDefinedBoundaries(
   });
 }
 
-async function resolveRuntimePage(
-  module: { route?: unknown },
-  layouts: readonly ResolvedLayout[],
-  rootRoute: RuntimeRoute
-): Promise<RuntimePage | undefined> {
-  if (!isDefinedRouteTerminal(module.route) || typeof module.route.page !== "function") {
-    return;
-  }
-  const parent = await resolveDefinedLayoutParent(layouts, rootRoute);
-  return adaptDefinedPage(module.route, parent);
-}
-
-async function resolveDefinedLayoutParent(
-  layouts: readonly ResolvedLayout[],
-  rootRoute: RuntimeRoute
-): Promise<RuntimeRoute> {
-  let parent = rootRoute;
+/** The layouts' `route` exports, at their current source version in development. */
+async function importLayouts(layouts: readonly ResolvedLayout[]): Promise<RouteChainLayout[]> {
+  const imported: RouteChainLayout[] = [];
   for (const { path } of layouts) {
     const layoutModule = (await import(
       isDevelopment() ? `${path}?furin-server&t=${routeModuleSourceVersion(path)}` : path
     )) as { route?: unknown };
-    const layout = layoutModule.route;
-    if (!isDefinedRouteTerminal(layout) || typeof layout.layout !== "function") {
-      throw invalidNestedLayoutError(path);
-    }
-    parent = adaptDefinedLayout(layout, parent, path);
+    imported.push({ path, route: layoutModule.route });
   }
-  return parent;
+  return imported;
 }
 
 async function buildDevRoute(
@@ -416,7 +368,7 @@ async function buildDevRoute(
     )) as {
       route?: unknown;
     };
-    const resolvedPage = await resolveRuntimePage(pageMod, layouts, root.route);
+    const resolvedPage = buildRouteChain(root.route, await importLayouts(layouts), pageMod.route);
     if (resolvedPage) {
       page = resolvedPage;
       routeChain = collectRouteChainFromRoute(page._route as RuntimeRoute);
