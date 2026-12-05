@@ -1,0 +1,23 @@
+packages/core/src/server/render/ppr-request.ts
+  s_ac99274ae91376::t_ea39c00235949b 2,101
+packages/core/src/server/router/plugin.ts
+  s_ac99274ae91376::t_ea39c00235949b 236,339
+packages/core/tests/rendering/ssr/ppr.test.tsx
+  s_ac99274ae91376::t_7b717976abab63 1399-1417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "40b7ca648c7aa8f788b641f5990b52afcd563a8a",
+  "prompts": {},
+  "sessions": {
+    "s_ac99274ae91376": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a668ea6-6e79-4281-b18e-4a09525a8ee7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
