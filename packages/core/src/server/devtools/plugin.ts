@@ -7,6 +7,7 @@ import {
   type DevtoolsRoute,
   type DevtoolsSnapshot,
 } from "../../devtools/protocol.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import {
   type DevLoaderCacheEntry,
   getAllDevISRLoaderEntries,
@@ -18,11 +19,12 @@ import { forbiddenDevelopmentRequest } from "../dev/request-security.ts";
 import { currentInstance } from "../instance.ts";
 import type { ResolvedRoute, ResolvedRoutesSource } from "../router/types.ts";
 import { devtoolsEventsSnapshot, devtoolsInstanceId } from "./hub.ts";
+import { createDevtoolsRequestPlugin } from "./request-context.ts";
 
 let clientSource: string | undefined;
 
 function toRelativePath(path: string): string {
-  const projected = relative(process.cwd(), path).replaceAll("\\", "/");
+  const projected = toPosixPath(relative(process.cwd(), path));
   return projected === ".." || projected.startsWith("../") ? basename(path) : projected;
 }
 
@@ -124,4 +126,26 @@ export function createDevtoolsPlugin(
       };
       return snapshot;
     });
+}
+
+function shouldInstrumentRequest(pathname: string, prefix: string): boolean {
+  const internalPaths = [
+    `${prefix}/_furin/dev`,
+    `${prefix}/_furin/devtools`,
+    `${prefix}/_furin/events`,
+  ];
+  return internalPaths.every(
+    (internalPath) => pathname !== internalPath && !pathname.startsWith(`${internalPath}/`)
+  );
+}
+
+// Lives beside the snapshot endpoint, not in instrumentation.ts: the loader
+// cache imports instrumentation, and this plugin reads the loader cache.
+export function createInstrumentationPlugin(
+  routes: ResolvedRoutesSource,
+  syncPath: string | undefined
+): AnyElysia {
+  return new Elysia()
+    .use(createDevtoolsRequestPlugin(shouldInstrumentRequest))
+    .use(createDevtoolsPlugin(routes, syncPath));
 }

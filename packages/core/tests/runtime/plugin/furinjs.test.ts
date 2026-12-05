@@ -782,13 +782,12 @@ test.serial(
           expect(body).toContain("before:number:number");
         })
       );
-      await Promise.all(
-        ["/items/invalid?page=1", navigationPath("/items/invalid?page=1")].map(async (path) => {
-          const response = await fetch(origin + path);
-          await response.arrayBuffer();
-          expect(response.status).toBe(422);
-        })
-      );
+      // Invalid params render the not-found boundary; navigation data carries it.
+      const invalidDocument = await fetch(`${origin}/items/invalid?page=1`);
+      await invalidDocument.arrayBuffer();
+      expect(invalidDocument.status).toBe(404);
+      const invalidData = await fetch(origin + navigationPath("/items/invalid?page=1"));
+      expect(await invalidData.text()).toContain("notFound");
       writeAppFile(app.path, pagePath, pageSource("after"));
       const deadline = Date.now() + 4000;
       let body = "";
@@ -861,7 +860,7 @@ test.serial(
 
     expect(valid.status).toBe(200);
     expect(await valid.text()).toContain("Furin:42:fr");
-    expect(invalid.status).toBe(422);
+    expect(invalid.status).toBe(400);
   }
 );
 

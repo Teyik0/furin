@@ -52,7 +52,7 @@ process.stdout.write("__RESULT__" + JSON.stringify({
   const marker = stdout.lastIndexOf("__RESULT__");
   expect(marker, stdout).toBeGreaterThanOrEqual(0);
   return JSON.parse(stdout.slice(marker + "__RESULT__".length)) as {
-    events: { browser?: { msg?: string }; status?: number }[];
+    events: { browser?: { events?: { msg?: string }[] }; status?: number }[];
     polluted: string | null;
     statuses: number[];
   };
@@ -75,5 +75,5 @@ test("browser events cannot override server wide-event fields", async () => {
   expect(result.statuses).toEqual([204]);
   expect(result.events).toHaveLength(1);
   expect(result.events[0]?.status).toBe(204);
-  expect(result.events[0]?.browser?.msg).toBe("from browser");
+  expect(result.events[0]?.browser?.events?.[0]?.msg).toBe("from browser");
 });

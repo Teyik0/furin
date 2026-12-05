@@ -74,19 +74,6 @@ export const route = defineRoute("/").config({ mode: "ssr" })
       join(fixture.path, "node_modules"),
       join(fixture.path, "dependencies-not-deployed")
     );
-    const transpiler = new Bun.Transpiler({ loader: "js" });
-    const rscFiles = [
-      ...new Bun.Glob("**/*.js").scanSync({ cwd: join(relocated, "rsc"), absolute: true }),
-    ];
-    const rscImports = (
-      await Promise.all(
-        rscFiles.map(async (path) =>
-          transpiler.scan(await Bun.file(path).text()).imports.map((entry) => entry.path)
-        )
-      )
-    ).flat();
-    expect(rscImports).toContain("native-fixture");
-    expect(rscImports).toContain("@fixture/native/asset");
     const child = Bun.spawn(
       [
         process.execPath,

@@ -677,13 +677,14 @@ test("sync changes exposes a refresh cursor without private durable invalidation
     new Request("http://localhost/_furin/sync/changes?after=9&limit=25")
   );
   expect(response.status).toBe(200);
+  // A custom adapter records no provenance: its changes refresh the route, never naming the path.
   expect(await response.json()).toEqual({
-    changes: [],
+    changes: [{ cursor, invalidations: [{ kind: "path", path: "/", type: "layout" }], tokens: [] }],
     cursor,
     hasMore: false,
-    reset: true,
+    reset: false,
   });
-  expect(reads).toEqual([]);
+  expect(reads).toEqual([{ after: "9", limit: 25 }]);
 
   const removedStream = await app.handle(new Request("http://localhost/_furin/sync"));
   expect(removedStream.status).toBe(404);

@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { Elysia } from "elysia";
+import { invalidateSync } from "../../../src/furin.ts";
 import { createBrowserEventsPlugin } from "../../../src/server/browser-events/plugin.ts";
 import type { FurinSyncOptions } from "../../../src/server/sync/config.ts";
 import { furinSync as serverSync } from "../../../src/server/sync/plugin.ts";
@@ -118,6 +119,19 @@ test("a standalone subscriber receives the initial value and subsequent journale
   await api.state.post(undefined, {});
   await until(() => values.at(-1) === 1);
   expect(client.getConnectionState().status).toBe("connected");
+  stop();
+});
+
+test("a change journaled for no principal refreshes a read served with its token", async () => {
+  const { api, client, reads, sync } = fixture();
+  let state: number | undefined;
+  const stop = client.subscribe(api.state.get.live(), ({ data }) => {
+    state = data?.value;
+  });
+  await until(() => state === 0);
+  // Without a principal, the client receives only the keyed tokens of the change.
+  await invalidateSync(sync, "/state");
+  await until(() => reads.state === 2);
   stop();
 });
 

@@ -158,7 +158,7 @@ test("an Electrobun release outside the supported range fails with both versions
   }
 });
 
-test("a devkit whose electrobun/main is not the generated bootstrap's module is rejected", async () => {
+test("the generated bootstrap follows the devkit's electrobun/main export", async () => {
   const root = await mkdtemp(join(tmpdir(), "furin-sdk-contract-"));
   try {
     const generated = join(root, ".furin/electrobun");
@@ -168,9 +168,30 @@ test("a devkit whose electrobun/main is not the generated bootstrap's module is 
       join(devkit, "package.json"),
       JSON.stringify({ exports: { "./main": "./api/main/index.ts" } })
     );
-    await writeFile(join(devkit, "api/main/index.ts"), "export default {};");
+    await writeFile(
+      join(devkit, "api/main/index.ts"),
+      'export const moved = true; export default { kind: "moved" };'
+    );
+    await prepareSdkResolution(generated);
+    const sdk = await import(join(generated, "sdk.ts"));
+    expect(sdk.moved).toBe(true);
+    expect(sdk.default).toEqual({ kind: "moved" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a devkit without electrobun/main fails with the supported range", async () => {
+  const root = await mkdtemp(join(tmpdir(), "furin-sdk-missing-"));
+  try {
+    const generated = join(root, ".furin/electrobun");
+    await mkdir(join(generated, ".hutch/devkit"), { recursive: true });
+    await writeFile(
+      join(generated, ".hutch/devkit/package.json"),
+      JSON.stringify({ exports: { "./bun": "./api/bun/index.ts" } })
+    );
     await expect(prepareSdkResolution(generated)).rejects.toThrow(
-      "Electrobun devkit no longer exposes electrobun/main at ./api/sdks/main/index.ts"
+      "Electrobun devkit no longer exposes electrobun/main; Furin supports electrobun ~2.0.2"
     );
   } finally {
     await rm(root, { recursive: true, force: true });

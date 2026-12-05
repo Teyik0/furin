@@ -234,7 +234,6 @@ export { archive, city, parent, rest, search };
       "board/layout.tsx",
       "board/[boardId]/page.tsx",
       "docs/[...slug]/page.tsx",
-      "board/error.tsx",
     ]) {
       mkdirSync(join(pagesDir, file, ".."), { recursive: true });
       writeFileSync(join(pagesDir, file), 'throw new Error("imported");\n');

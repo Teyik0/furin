@@ -1,5 +1,5 @@
 import type { AdapterTargetManifest } from "../adapter/types.ts";
-import type { FurinTarget, StaticExportConfig } from "../config";
+import type { FurinPlugin, FurinTarget, StaticExportConfig } from "../config";
 import type { RouteStyle } from "../plugin/route-manifest.ts";
 import type { RouteRegistrySnapshot } from "../plugin/route-registry.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
@@ -30,7 +30,7 @@ export interface BuildClientOptions {
   outDir: string;
   /** The app whose route registry the client bundle embeds. */
   pages?: { pagesDir: string; style: RouteStyle };
-  plugins?: Bun.BunPlugin[];
+  plugins?: FurinPlugin[];
   /** Record route chunks in the preload manifest. Defaults to true. */
   preloadRouteChunks?: boolean;
   /** Enable Bun's native Rust React Compiler. Defaults to true. */
@@ -59,7 +59,6 @@ export interface TargetBuildManifest {
   buildId: string;
   clientDir: string | null;
   generatedAt: string;
-  rscManifestPath?: string;
   serverPath: string | null;
   targetDir: string;
   templatePath: string | null;
@@ -122,7 +121,7 @@ export interface BuildAppOptions {
   compile?: "server" | "embed";
   /** Package barrels Bun should parse on demand in production client bundles. */
   optimizeImports?: string[];
-  plugins?: Bun.BunPlugin[];
+  plugins?: FurinPlugin[];
   /** Module preloading (furin.config.ts `preload`). */
   preload?: { routeChunks?: boolean };
   /** Enable Bun's native Rust React Compiler for client bundles. Defaults to true. */

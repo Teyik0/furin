@@ -10,7 +10,7 @@ export interface PendingOptions {
   ms?: number;
 }
 
-/** A route's `.pending()` (TanStack style) or a directory's `loading.tsx` (Next.js style). */
+/** A route's `.pending()`. */
 export interface RoutePending extends PendingOptions {
   component: PendingComponent;
 }

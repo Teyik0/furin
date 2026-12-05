@@ -15,6 +15,7 @@ import {
   transformDevSource,
 } from "../../../src/server/dev-page-plugin.ts";
 import { createTmpApp } from "../../support/app-fixtures.ts";
+import { runProcess } from "../../support/process.ts";
 
 const MDX_FILTER = /\.mdx$/;
 
@@ -255,6 +256,35 @@ test("a deleted page finishes an in-flight load from its last transformed source
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }
+});
+
+test("development loads Furin's own sources as published, outside the app's import graph", async () => {
+  const proc = await runProcess(
+    [
+      process.execPath,
+      "-e",
+      `
+import { expect } from "bun:test";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { moduleVersionGraph } from "./src/server/dev/graph.ts";
+import { registerDevPagePlugin } from "./src/server/dev-page-plugin.ts";
+registerDevPagePlugin();
+const directory = realpathSync(mkdtempSync(join(tmpdir(), "furin-dev-own-sources-")));
+writeFileSync(join(directory, "helper.ts"), "export const value = 1;");
+writeFileSync(join(directory, "entry.ts"), 'export { value } from "./helper.ts";');
+await import(join(directory, "entry.ts"));
+await import("./src/client/link.tsx");
+const graph = moduleVersionGraph();
+expect(graph.dependsOn(join(directory, "entry.ts"), join(directory, "helper.ts"))).toBe(true);
+expect(graph.dependsOn(join(process.cwd(), "src/client/link.tsx"), join(process.cwd(), "src/client/router/index.ts"))).toBe(false);
+`,
+    ],
+    { cwd: resolve(import.meta.dir, "../../.."), timeoutMs: 14_000 }
+  );
+  expect(proc.stderr).not.toContain("error:");
+  expect(proc.exitCode).toBe(0);
 });
 
 describe("WORKSPACE_SOURCE_FILTER", () => {

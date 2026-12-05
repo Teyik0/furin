@@ -38,7 +38,12 @@ function renderFailure(store: DevDiagnosticStore) {
 
 test("dev error response embeds diagnostics and the shared browser event client", async () => {
   const event = renderFailure(new DevDiagnosticStore());
-  const response = renderDevDiagnosticResponse(event, "/admin");
+  const response = renderDevDiagnosticResponse(
+    event,
+    "/admin",
+    new Request("http://localhost/admin"),
+    null
+  );
   const html = await response.text();
 
   expect(response.status).toBe(500);

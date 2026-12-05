@@ -7,6 +7,7 @@ import {
   getHistorySearch,
   saveScrollPosition,
 } from "./history.ts";
+import { keepableLayouts, type LayoutKeepRequest } from "./layout-keep.ts";
 import {
   normalizeHref,
   shouldAutoRefreshPath,
@@ -38,8 +39,12 @@ export interface NavigationControllerConfig {
   fetchPage: (request: {
     /** Match of the committed page, read when the fetch needs it. */
     currentMatch: () => LoadedClientRoute | null;
+    /** Cache generation the fetch starts at. */
+    generation: number;
     hmrRefresh: boolean;
     href: string;
+    /** Layouts of the committed page the server may keep. */
+    keep: LayoutKeepRequest | undefined;
     signal: AbortSignal | undefined;
   }) => Promise<PageResult>;
   maxCacheSize: number;
@@ -239,20 +244,19 @@ export class NavigationController {
       promise: this.#config
         .fetchPage({
           currentMatch: this.#currentMatch,
+          generation,
           hmrRefresh: false,
           href,
+          keep: keepableLayouts(this.#snapshot.state, generation, Date.now()),
           signal: this.#contextAbort.signal,
         })
         .then((result) => ({ generation, result, revision: undefined })),
       staleTime: staleTime ?? this.#config.defaultStaleTime,
     };
     this.#store(href, entry);
-    // Failures, errors and not-found pages are transient: never serve them later.
+    // Only pages are ever reused: drop redirects, failures, errors and not-found pages.
     entry.promise.then(({ result }) => {
-      if (
-        !(result.kind === "page" || result.kind === "redirect") &&
-        this.#cache.get(href) === entry
-      ) {
+      if (result.kind !== "page" && this.#cache.get(href) === entry) {
         this.#cache.delete(href);
       }
     });
@@ -458,6 +462,10 @@ export class NavigationController {
   }
 
   async #run(href: string, kind: NavigationKind): Promise<void> {
+    if (this.#isSameDocument(href, kind)) {
+      this.#commitInPlace(href, kind, undefined);
+      return;
+    }
     const search = kind.type === "push" ? kind.request.search : getHistorySearch(history.state);
     const shallow = kind.type === "push" && kind.request.shallow === true;
     if (
@@ -590,6 +598,16 @@ export class NavigationController {
     return { fetched: true, page: await this.#fetchConfirmed(href, signal, hmrRefresh) };
   }
 
+  /** A move within the committed page (a fragment, or back/forward onto its URL): nothing to load. */
+  #isSameDocument(href: string, kind: NavigationKind): boolean {
+    const committed = this.#snapshot.href;
+    return kind.type === "pop"
+      ? href === committed
+      : kind.request.hmrRefresh !== true &&
+          href.includes("#") &&
+          stripHashFromHref(href) === committed;
+  }
+
   /** Whether the committed page can take `href` without loading: same path, and loader deps kept or `shallow`. */
   #inPlace(href: string, search: SearchParamsInput, shallow: boolean): boolean {
     const { href: committedHref, state } = this.#snapshot;
@@ -624,8 +642,13 @@ export class NavigationController {
     }
   }
 
-  /** Publishes the committed page under the new URL and search; supersedes pending navigations. */
-  #commitInPlace(href: string, kind: NavigationKind, search: SearchParamsInput): void {
+  /**
+   * Publishes the committed page under the new URL and search (kept when
+   * `undefined`); supersedes pending navigations.
+   */
+  #commitInPlace(href: string, kind: NavigationKind, search: SearchParamsInput | undefined): void {
+    const { state } = this.#snapshot;
+    const recorded = search ?? state.data.query;
     this.#beginUserNavigation()();
     this.#version += 1;
     this.#pendingAbort?.abort();
@@ -639,24 +662,30 @@ export class NavigationController {
               resetScroll: kind.request.resetScroll ?? href.includes("#"),
             },
             href,
-            search
+            recorded
           )
-        : this.#commitPop(kind.key, href, href, search);
+        : this.#commitPop(kind.key, href, href, recorded);
     this.#publish({
       ...this.#snapshot,
       href: committedHref,
       isNavigating: false,
       pending: undefined,
-      state: withSearch(this.#snapshot.state, search),
+      state: search ? withSearch(state, search) : state,
     });
   }
 
-  /** A cached page is reusable only when nothing it depends on changed since its fetch. */
+  /**
+   * A cached page is reusable only when nothing it depends on changed since its
+   * fetch, and the layout data it kept is still within `staleTime` with no
+   * invalidation since.
+   */
   #isReusable(href: string, page: FetchedPage): boolean {
     const { result } = page;
     return (
       result.kind === "page" &&
       result.reusable() &&
+      (result.state.keptUntil === undefined ||
+        (Date.now() < result.state.keptUntil && page.generation === this.#generation.current)) &&
       this.#optimistic.publishable(href, page.revision ?? this.#optimistic.revision(href)) &&
       this.#generation.isFresh(href, result.state, page.generation)
     );
@@ -686,8 +715,10 @@ export class NavigationController {
       const generation = this.#generation.current;
       const result = await this.#config.fetchPage({
         currentMatch: this.#currentMatch,
+        generation,
         hmrRefresh,
         href,
+        keep: keepableLayouts(this.#snapshot.state, generation, Date.now()),
         signal,
       });
       if (this.#optimistic.publishable(href, revision)) {
@@ -752,9 +783,6 @@ export class NavigationController {
     if (state.title) {
       document.title = state.title;
     }
-    if (kind.type === "pop" && !kind.key) {
-      window.scrollTo({ behavior: "instant", top: 0 });
-    }
     return true;
   }
 
@@ -765,7 +793,9 @@ export class NavigationController {
     if (request.resetScroll ?? true) {
       this.#pendingScroll = { href: physical, type: "reset" };
     }
-    if (request.replace) {
+    // Navigating to the current URL replaces its entry rather than stacking a duplicate.
+    const { hash, pathname, search: query } = window.location;
+    if (request.replace || physical === pathname + query + hash) {
       history.replaceState(
         {
           ...historyStateObject(),
@@ -786,24 +816,32 @@ export class NavigationController {
     return normalizeHref(toLogical(url.pathname, basePath)) + url.search;
   }
 
-  /** Adopts the popped entry (canonicalised after redirects) and returns the committed logical href. */
+  /**
+   * Adopts the popped entry (canonicalised after redirects) and returns the
+   * committed logical href. An entry the browser made itself (a fragment
+   * navigation) has no key: it gets one, and scrolls to its fragment.
+   */
   #commitPop(
     key: string | undefined,
     effective: string,
     requestedHref: string,
     search: unknown
   ): string {
-    if (effective !== requestedHref) {
+    const adopted = key ?? generateHistoryKey();
+    if (effective !== requestedHref || key === undefined) {
       history.replaceState(
-        { ...historyStateObject(), _furinSearch: search },
+        { ...historyStateObject(), _furinKey: adopted, _furinSearch: search },
         "",
-        this.#config.basePath + effective
+        effective === requestedHref ? undefined : this.#config.basePath + effective
       );
     }
-    this.#renderedHistoryKey = key;
-    if (key) {
-      this.#pendingScroll = { key, type: "restore" };
-    }
+    this.#renderedHistoryKey = adopted;
+    this.#pendingScroll = key
+      ? { key, type: "restore" }
+      : {
+          href: window.location.pathname + window.location.search + window.location.hash,
+          type: "reset",
+        };
     return normalizeHref(effective);
   }
 }

@@ -111,6 +111,41 @@ describe("tanstack style", () => {
     });
   });
 
+  test("a trailing underscore on a param leaves the param layout and keeps the param name", () => {
+    touch("__root.tsx", "posts.$id.tsx", "posts.$id.index.tsx", "posts.$id_.edit.tsx");
+    const manifest = scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" });
+    expect(
+      manifest.routes
+        .filter((route) => route.id === "/posts/$id_/edit")
+        .map(({ params, parentPath, pattern }) => ({ params, parentPath, pattern }))
+    ).toEqual([
+      {
+        params: [{ name: "id", optional: false }],
+        parentPath: undefined,
+        pattern: "/posts/:id/edit",
+      },
+    ]);
+  });
+
+  test.each([
+    "files.{$id}.json.tsx",
+    "posts.post-{$id}.tsx",
+    "posts.{-$id}[.]txt.tsx",
+    "{$id}/index.tsx",
+  ])("a brace param other than {-$name} is rejected: %s", (file) => {
+    touch("__root.tsx", file);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
+      "path param prefixes, suffixes and {$name} are not supported. Use $name for a param or {-$name} for an optional one."
+    );
+  });
+
+  test("a .lazy route file is rejected", () => {
+    touch("__root.tsx", "posts.tsx", "posts.lazy.tsx");
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
+      `[furin] ${pagesDir}/posts.lazy.tsx: .lazy route files are not supported. Furin already loads each route file on demand: move its component into posts.tsx.`
+    );
+  });
+
   test("optional params, splats, groups and escapes", () => {
     touch(
       "__root.tsx",
@@ -146,7 +181,6 @@ describe("tanstack style", () => {
     touch("__root.tsx", "error.tsx");
     const manifest = scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" });
     expect(manifest.rootPath).toBe(`${pagesDir}/__root.tsx`);
-    expect(manifest.boundaries).toEqual([]);
     expect(manifest.routes.map(({ pattern }) => pattern)).toEqual(["/error"]);
   });
 
@@ -196,29 +230,87 @@ describe("nextjs style", () => {
     ]);
   });
 
-  test("error, not-found and loading files declare directory boundaries", () => {
-    touch(
-      "layout.tsx",
-      "error.tsx",
-      "page.tsx",
-      "blog/not-found.tsx",
-      "blog/error.tsx",
-      "blog/loading.tsx",
-      "blog/page.tsx"
+  test.each([
+    ["error.tsx", ".error()"],
+    ["not-found.tsx", ".notFound()"],
+    ["loading.tsx", ".pending()"],
+  ])("%s is rejected with the route method that replaces it", (file, method) => {
+    touch("layout.tsx", "page.tsx", "blog/page.tsx", `blog/${file}`);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/blog/${file}: boundary files are not supported. Declare it with ${method} on the route of this folder (layout.tsx or page.tsx).`
     );
-    expect(scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" }).boundaries).toEqual([
-      {
-        directory: pagesDir,
-        errorPath: `${pagesDir}/error.tsx`,
-        notFoundPath: undefined,
-        pendingPath: undefined,
-      },
-      {
-        directory: `${pagesDir}/blog`,
-        errorPath: `${pagesDir}/blog/error.tsx`,
-        notFoundPath: `${pagesDir}/blog/not-found.tsx`,
-        pendingPath: `${pagesDir}/blog/loading.tsx`,
-      },
+  });
+
+  test("a parallel-route slot folder is rejected instead of becoming a public URL", () => {
+    touch("layout.tsx", "page.tsx", "@modal/login/page.tsx");
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/@modal: parallel routes are not supported. Render the slot's view from the layout.tsx or page.tsx of this folder.`
+    );
+  });
+
+  test.each(["feed/(.)photo", "feed/(..)photo", "a/(...)", "a/b/(..)(..)photo"])(
+    "an intercepting route folder %s is rejected",
+    (folder) => {
+      touch("layout.tsx", "page.tsx", `${folder}/page.tsx`);
+      expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+        `${pagesDir}/${folder}: intercepting routes are not supported. Open the view as a modal from the page that links to it, for example behind a search param.`
+      );
+    }
+  );
+
+  test.each([
+    [
+      "template.tsx",
+      "use layout.tsx, and remountDeps in the page's .config() to reset state on navigation.",
+    ],
+    ["default.tsx", "it only fills parallel-route slots, which Furin does not support: remove it."],
+    ["global-error.tsx", "declare .error() on the root layout (the top-level layout.tsx)."],
+    [
+      "forbidden.tsx",
+      "check access in the route's loader, then redirect or throw and render the failure with .error().",
+    ],
+    [
+      "unauthorized.tsx",
+      "check access in the route's loader, then redirect or throw and render the failure with .error().",
+    ],
+    ["sitemap.ts", 'serve it from your Elysia app, for example .get("/sitemap.xml", handler).'],
+    ["robots.ts", 'serve it from your Elysia app, for example .get("/robots.txt", handler).'],
+    [
+      "manifest.ts",
+      'serve it from your Elysia app, for example .get("/manifest.webmanifest", handler).',
+    ],
+    [
+      "opengraph-image.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "twitter-image.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "icon.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+    [
+      "apple-icon.tsx",
+      "put the image in public/ (or serve it from Elysia) and link it from the page's head().",
+    ],
+  ])("the App Router file %s is rejected with its Furin equivalent", (file, equivalent) => {
+    touch("layout.tsx", "page.tsx", "blog/page.tsx", `blog/${file}`);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "nextjs" })).toThrow(
+      `${pagesDir}/blog/${file}: ${file.slice(0, file.lastIndexOf("."))} files are not supported: ${equivalent}`
+    );
+  });
+
+  test("colocated files named like Object.prototype members are not route files", () => {
+    touch("layout.tsx", "page.tsx", "constructor.tsx", "toString.ts");
+    expect(routesOf("nextjs").map(({ id }) => id)).toEqual(["/"]);
+  });
+
+  test("a %5F folder prefix serves a literal underscore segment", () => {
+    touch("layout.tsx", "%5Fdocs/page.tsx");
+    expect(routesOf("nextjs").map(({ id, pattern }) => ({ id, pattern }))).toEqual([
+      { id: "/[_]docs/", pattern: "/_docs" },
     ]);
   });
 
@@ -235,6 +327,16 @@ describe("review: collisions and catch-all layouts", () => {
     touch("__root.tsx", "index.tsx", "{-$lang}/index.tsx");
     expect(() => scanRouteManifest({ pagesDir, prefix: "", style: "tanstack" })).toThrow(
       "Duplicate route pattern"
+    );
+  });
+
+  test.each([
+    ["nextjs", ["layout.tsx", "[id]/[id]/page.tsx"], "[id]/[id]/page.tsx"],
+    ["tanstack", ["__root.tsx", "$id/{-$id}.tsx"], "$id/{-$id}.tsx"],
+  ] as const)("%s: a param name repeated in one path is rejected", (style, files, page) => {
+    touch(...files);
+    expect(() => scanRouteManifest({ pagesDir, prefix: "", style })).toThrow(
+      `[furin] ${pagesDir}/${page}: the parameter "id" appears twice in its path. Rename one of them.`
     );
   });
 

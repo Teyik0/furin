@@ -73,38 +73,6 @@ export const route = defineRootRoute().config({ mode: "ssr" }).page(() => null);
   });
 });
 
-describe("convention file diagnostics", () => {
-  test("reports an error.tsx without a default export", async () => {
-    const pagesDir = createPagesDir({
-      "error.tsx": "export function ErrorPage() { return null; }",
-      "layout.tsx": VALID_ROOT,
-    });
-
-    const error = await rootOf(pagesDir, "nextjs").catch((caught: unknown) => caught);
-
-    expect(String(error)).toContain(
-      `[furin] ${pagesDir}/error.tsx: error.tsx must default-export a React component (found exports: ErrorPage).`
-    );
-    expect(String(error)).toContain(
-      "export default function ErrorPage({ error, reset }: ErrorProps)"
-    );
-  });
-
-  test("reports a not-found.tsx without a default export", async () => {
-    const pagesDir = createPagesDir({
-      "layout.tsx": VALID_ROOT,
-      "not-found.tsx": "export const NotFound = () => null;",
-    });
-
-    const error = await rootOf(pagesDir, "nextjs").catch((caught: unknown) => caught);
-
-    expect(String(error)).toContain(
-      `[furin] ${pagesDir}/not-found.tsx: not-found.tsx must default-export a React component (found exports: NotFound).`
-    );
-    expect(String(error)).toContain("export default function NotFound()");
-  });
-});
-
 describe("nested layout diagnostics", () => {
   const initialDevMode = IS_DEV;
 

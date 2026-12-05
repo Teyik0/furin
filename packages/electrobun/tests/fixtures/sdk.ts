@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { prepareSdkResolution } from "../../src/sdk-resolution";
 
 /** Headless implementation of the documented SDK boundary, not of the Furin host. */
 export async function installSdk(
@@ -158,6 +159,7 @@ export async function installSdk(
     join(projection, "index.ts"),
     `export * from ${JSON.stringify(join(directory, "main.ts"))};\nexport {default} from ${JSON.stringify(join(directory, "main.ts"))};\n`
   );
+  await prepareSdkResolution(join(root, ".furin/electrobun"));
 }
 
 export function sdkRunHeader(root: string): string {

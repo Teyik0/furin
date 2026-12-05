@@ -1,5 +1,5 @@
-import type { FileRoutes } from "@teyik0/furin/routes";
-import { type Context, Elysia, ValidationError } from "elysia";
+import type { FileRoutes, Register } from "@teyik0/furin/routes";
+import { type AnyElysia, type Context, Elysia, ValidationError } from "elysia";
 import type { RequestLogger } from "evlog";
 import type { HeadOptions, RenderingMode } from "./client.ts";
 import { applySchemaDefaults, coerceRouteInput } from "./server/router/schemas.ts";
@@ -28,9 +28,20 @@ export interface FurinNativeRouteContext {
  */
 export type FurinRouteKey = object | string;
 
+/**
+ * `furin({ beforeHandle })`: runs before every page document and navigation
+ * data request of a mount, before loaders and the page cache. A returned
+ * value (a redirect, a status) answers the request instead.
+ */
+export type FurinPageGuard = (context: RegisteredRequestContext<Register>) => unknown;
+
+/** Page input that failed validation, rendered through the route's boundaries. */
+export type InvalidPageInput = "params" | "query";
+
 export type FurinRouteDispatcher = (
   context: FurinNativeRouteContext,
-  route: FurinRouteKey
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
 ) => unknown;
 
 interface LoaderData {
@@ -157,20 +168,29 @@ interface SharedRouteConfig {
   tags?: readonly string[];
 }
 
+/**
+ * Pages with `staticParams()`: `false` answers any other param value with the
+ * not-found boundary (404) instead of rendering and caching it on demand.
+ */
+interface DynamicParamsConfig {
+  dynamicParams?: boolean;
+}
+
 type RenderingConfig = SharedRouteConfig &
   (
     | {
+        dynamicParams?: never;
         mode: "ssr";
         revalidate?: never;
       }
-    | {
+    | (DynamicParamsConfig & {
         mode: "ssg";
         revalidate?: never;
-      }
-    | {
+      })
+    | (DynamicParamsConfig & {
         mode: "isr";
         revalidate: number;
-      }
+      })
   );
 
 /** Synchronous: a promise would compare equal to any other promise. */
@@ -185,6 +205,13 @@ export type DefineRouteConfig<Params = NoFields, Query = NoFields> = RenderingCo
    */
   loaderDeps?: (query: Query) => LoaderDependencies;
   remountDeps?: RemountDeps<Params, Query>;
+  /**
+   * SSR layouts and the root: how long (ms) a client navigation to another
+   * page under this layout, with the same params and query deps, keeps the
+   * layout data it already holds instead of running its loader again.
+   * Default `0`: the loader runs on every navigation.
+   */
+  staleTime?: number;
 };
 
 type ConfigFor<Params, Query> = DefineRouteConfig<Params, Query>;
@@ -206,6 +233,7 @@ interface ErasedStaticParamsContext {
 
 type RouteMetadata = RenderingConfig & {
   loaderDeps?: (query: never) => LoaderDependencies;
+  staleTime?: number;
   remountDeps?: (context: never) => readonly RemountDependency[];
   staticParams?: (context: ErasedStaticParamsContext) => Awaitable<readonly unknown[]>;
 };
@@ -217,6 +245,24 @@ type PublicLoaderContext<Params, Query> = {
   log: RequestLogger;
 } & Pick<Context, "redirect">;
 
+/**
+ * @internal The request context of the application registered through
+ * `Register`: its global derive and resolve, decorators and store.
+ */
+export type RegisteredRequestContext<Registry> = Context<
+  NoFields,
+  Registry extends { app: infer App extends AnyElysia }
+    ? {
+        decorator: App["~Singleton"]["decorator"];
+        derive: App["~Singleton"]["derive"];
+        store: App["~Singleton"]["store"];
+      }
+    : { decorator: NoFields; derive: NoFields; store: NoFields }
+>;
+
+/** Names an SSR loader reads from the request context, never from parent data. */
+type RequestContextKey = keyof RegisteredRequestContext<Register> | "log";
+
 type LoaderContext<
   Params,
   Query,
@@ -227,7 +273,7 @@ type LoaderContext<
       params: Params;
       query: Query;
       log: RequestLogger;
-    } & Omit<Context<{ params: Params; query: Query }>, "params" | "query">
+    } & Omit<RegisteredRequestContext<Register>, "params" | "query">
   : PublicLoaderContext<Params, Query>) &
   PromisedData<Mode extends "ssr" ? SsrLoaderParentData<ParentData> : PublicParentData<ParentData>>;
 
@@ -347,14 +393,33 @@ export function getFurinRenderer(context: object): FurinRouteDispatcher | undefi
 const OUTSIDE_FURIN_ERROR =
   "[furin] route.elysia must be mounted through furin(); it has no renderer outside the Furin plugin.";
 
+function renderPage(
+  context: object,
+  route: FurinRouteKey,
+  invalidInput: InvalidPageInput | undefined
+): unknown {
+  const renderer = getFurinRenderer(context);
+  if (!renderer) {
+    throw new Error(OUTSIDE_FURIN_ERROR);
+  }
+  return renderer(context as unknown as FurinNativeRouteContext, route, invalidInput);
+}
+
 /** A page's native handler, bound to the page it renders. */
 function routeHandler(route: FurinRouteKey) {
-  return (context: object): unknown => {
-    const renderer = getFurinRenderer(context);
-    if (!renderer) {
-      throw new Error(OUTSIDE_FURIN_ERROR);
+  return (context: object): unknown => renderPage(context, route, undefined);
+}
+
+/**
+ * A page's params or query that fail validation (its own schemas or a
+ * layout's) render through its boundaries instead of problem JSON.
+ */
+function invalidInputHandler(route: FurinRouteKey) {
+  return (context: { error: unknown }): unknown => {
+    const { error } = context;
+    if (error instanceof ValidationError && (error.type === "params" || error.type === "query")) {
+      return renderPage(context, route, error.type);
     }
-    return renderer(context as unknown as FurinNativeRouteContext, route);
   };
 }
 
@@ -373,18 +438,47 @@ function renameSplatParam(context: { params: ElysiaPathParams | undefined }): vo
   }
 }
 
+/**
+ * A page answers HEAD with its GET hooks: Elysia has no HEAD fallback, and
+ * Bun drops a HEAD response's body. The route's type keeps GET only.
+ */
+function withHead<App extends AnyElysia>(app: App, route: FurinRouteKey, hooks: object): App {
+  (app as AnyElysia).head("", hooks as never, routeHandler(route) as never);
+  return app;
+}
+
 function registerPlain(route: FurinRouteKey) {
-  return new Elysia().get("", { transform: renameSplatParam }, routeHandler(route));
+  const hooks = { error: invalidInputHandler(route), transform: renameSplatParam };
+  return withHead(new Elysia().get("", hooks, routeHandler(route)), route, hooks);
+}
+
+/** The development shell's schema-free page route (Elysia validates nothing). */
+export function registerShellPage(route: FurinRouteKey): AnyElysia {
+  return registerPlain(route);
 }
 
 function registerSchema<
   ParamsSchema extends FurinSchema,
   QuerySchema extends FurinSchema | undefined,
 >(route: FurinRouteKey, paramsSchema: ParamsSchema, querySchema: QuerySchema) {
-  return new Elysia().get(
-    "",
-    { params: paramsSchema, query: querySchema, transform: renameSplatParam },
-    routeHandler(route)
+  return withHead(
+    new Elysia().get(
+      "",
+      {
+        error: invalidInputHandler(route),
+        params: paramsSchema,
+        query: querySchema,
+        transform: renameSplatParam,
+      },
+      routeHandler(route)
+    ),
+    route,
+    {
+      error: invalidInputHandler(route),
+      params: paramsSchema,
+      query: querySchema,
+      transform: renameSplatParam,
+    }
   );
 }
 
@@ -392,10 +486,14 @@ function registerQuery<QuerySchema extends FurinSchema>(
   route: FurinRouteKey,
   querySchema: QuerySchema
 ) {
-  return new Elysia().get(
-    "",
-    { query: querySchema, transform: renameSplatParam },
-    routeHandler(route)
+  return withHead(
+    new Elysia().get(
+      "",
+      { error: invalidInputHandler(route), query: querySchema, transform: renameSplatParam },
+      routeHandler(route)
+    ),
+    route,
+    { error: invalidInputHandler(route), query: querySchema, transform: renameSplatParam }
   );
 }
 
@@ -476,6 +574,43 @@ function withStaticParams<Params, ParentParams, ParentData extends LoaderData>(
 function assertStaticParamsOutsideConfig(options: object): void {
   if ("staticParams" in options) {
     throw new TypeError("[furin] staticParams() must be chained after config().");
+  }
+}
+
+/** `dynamicParams` limits a page to its own `staticParams()` paths. */
+function assertDynamicParams(metadata: RouteMetadata, kind: RouteKind): void {
+  if (metadata.dynamicParams === undefined) {
+    return;
+  }
+  if (kind === "layout") {
+    throw new TypeError(
+      "[furin] dynamicParams belongs to page routes: declare it on the page config, next to its staticParams()."
+    );
+  }
+  if (metadata.mode !== "ssg" && metadata.mode !== "isr") {
+    throw new TypeError(
+      "[furin] dynamicParams requires mode ssg or isr: an ssr page renders every request and caches nothing."
+    );
+  }
+  if (metadata.staticParams === undefined) {
+    throw new TypeError(
+      "[furin] dynamicParams requires staticParams() on the same page: it limits the page to the paths staticParams() returns."
+    );
+  }
+}
+
+function assertLayoutStaleTime(options: RouteMetadata): void {
+  const { staleTime } = options;
+  if (staleTime === undefined) {
+    return;
+  }
+  if (!(Number.isFinite(staleTime) && staleTime >= 0)) {
+    throw new TypeError("[furin] staleTime must be a number of milliseconds, 0 or more.");
+  }
+  if (options.mode !== "ssr") {
+    throw new TypeError(
+      "[furin] staleTime keeps SSR layout data: SSG and ISR layouts already come from their cache."
+    );
   }
 }
 
@@ -650,14 +785,40 @@ interface NoLoaderDepsOption {
   loaderDeps?: FurinTypeError<"loaderDeps belongs to page routes: declare it on the page config">;
 }
 
+/** `staleTime` keeps layout data: a page reloads on every navigation. */
+interface NoStaleTimeOption {
+  staleTime?: FurinTypeError<"staleTime belongs to layouts: a page reloads on every navigation">;
+}
+
 type KindConfigOption<Kind extends RouteKind> = [Kind] extends ["layout"]
   ? NoLoaderDepsOption
-  : unknown;
+  : [Kind] extends ["page"]
+    ? NoStaleTimeOption
+    : unknown;
 
 /** Keyed routes take their parent layout from the pages tree. */
 interface NoLayoutOption {
   layout?: FurinTypeError<"defineRoute(id) reads the parent layout from the pages tree: remove layout">;
 }
+
+/**
+ * A layout loader field named like a request context key would be shadowed
+ * by the context value in its children's SSR loaders.
+ */
+type RequestContextValues = RegisteredRequestContext<Register> & { log: RequestLogger };
+
+/** Layout fields a child SSR loader would read from the context instead, with a value they cannot hold. */
+type ShadowingFields<Data> = {
+  [Key in Extract<keyof Data, RequestContextKey>]: Data[Key] extends RequestContextValues[Key]
+    ? never
+    : Key;
+}[Extract<keyof Data, RequestContextKey>];
+
+type LayoutDataCheck<State extends ChainState, ValidComponent> = [
+  ShadowingFields<State["data"]>,
+] extends [never]
+  ? ValidComponent
+  : FurinTypeError<`layout loader field "${ShadowingFields<State["data"]> & string}" is a request context key that child SSR loaders read from the context: rename it`>;
 
 /** A terminal the route file's kind does not allow becomes a compile error. */
 type KindCheck<
@@ -711,10 +872,10 @@ interface LoadedRouteStage<State extends ChainState>
   extends Pick<RouteChain<State>, "head" | "layout" | "page">,
     BoundaryStage<LoadedRouteStage<State>> {}
 
-/** `head()` metadata is page-only: a headed route can only finish with `page()`. */
-interface HeadedPageStage<State extends ChainState>
-  extends Pick<RouteChain<State>, "page">,
-    BoundaryStage<HeadedPageStage<State>> {}
+/** After `head()`: finish with `page()` or `layout()`, as the route file's kind allows. */
+interface HeadedRouteStage<State extends ChainState>
+  extends Pick<RouteChain<State>, "layout" | "page">,
+    BoundaryStage<HeadedRouteStage<State>> {}
 
 type ConfiguredStage<State extends ChainState> = State["mode"] extends infer Mode
   ? Mode extends "ssr"
@@ -749,6 +910,7 @@ type RouteTerminal<State extends ChainState> = {
   };
   loaderDeps: RouteMetadata["loaderDeps"];
   remountDeps: RouteMetadata["remountDeps"];
+  staleTime: number | undefined;
   requestLoader: RequestLoader<State["params"], State["query"], State["requestData"]> | undefined;
   revalidate: number | undefined;
   staticParams: RouteMetadata["staticParams"];
@@ -833,7 +995,9 @@ function terminalFields(runtime: ChainRuntime) {
     revalidate: metadata.revalidate,
     loaderDeps: metadata.loaderDeps,
     remountDeps: metadata.remountDeps,
+    staleTime: metadata.staleTime,
     staticParams: metadata.staticParams,
+    dynamicParams: metadata.dynamicParams,
     tags: metadata.tags,
     head,
     ...(loader === undefined ? {} : { loader }),
@@ -901,10 +1065,13 @@ class RouteChain<State extends ChainState> {
     });
   }
 
-  /** Head metadata is page-only: a headed chain can only terminate with `page()`. */
+  /**
+   * TanStack style: document head metadata of this segment, merged with its
+   * ancestors' (the deepest segment wins a shared title, meta key or singleton link).
+   */
   head(
     head: Head<State["params"], State["query"], State["parentData"], State["data"], State["mode"]>
-  ): HeadedPageStage<State> {
+  ): HeadedRouteStage<State> {
     return new RouteChain<State>({ ...this.runtime, head });
   }
 
@@ -917,6 +1084,12 @@ class RouteChain<State extends ChainState> {
   ): PageTerminal<State> {
     const { metadata, paramsSchema, querySchema, requestLoader } = this.runtime;
     assertPageRequestLoaderMode(metadata, requestLoader);
+    assertDynamicParams(metadata, "page");
+    if (metadata.staleTime !== undefined) {
+      throw new TypeError(
+        "[furin] staleTime belongs to layouts: a page reloads on every navigation."
+      );
+    }
     const terminal = {
       ...terminalFields(this.runtime),
       component,
@@ -927,8 +1100,11 @@ class RouteChain<State extends ChainState> {
     return terminal as unknown as PageTerminal<State>;
   }
 
-  layout(component: KindCheck<State, "layout", LayoutComponentOf<State>>): LayoutTerminal<State> {
-    const { paramsSchema, querySchema } = this.runtime;
+  layout(
+    component: KindCheck<State, "layout", LayoutDataCheck<State, LayoutComponentOf<State>>>
+  ): LayoutTerminal<State> {
+    const { metadata, paramsSchema, querySchema } = this.runtime;
+    assertDynamicParams(metadata, "layout");
     return {
       ...terminalFields(this.runtime),
       component,
@@ -945,6 +1121,7 @@ interface ConfigOptions {
 
 function configure(options: RouteMetadata & ConfigOptions): unknown {
   assertStaticParamsOutsideConfig(options);
+  assertLayoutStaleTime(options);
   return new RouteChain({
     errorComponent: undefined,
     head: undefined,

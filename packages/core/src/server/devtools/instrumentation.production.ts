@@ -1,6 +1,3 @@
-import { type AnyElysia, Elysia } from "elysia";
-import type { ResolvedRoutesSource } from "../router/types.ts";
-
 interface CacheAccessInput {
   cache: "isr-loader" | "ssg-loader";
   operationId: string | null;
@@ -58,13 +55,6 @@ export function currentInstrumentationRequest(): void {
 
 export function instrumentationLoggerExclusions(_prefix: string): string[] {
   return [];
-}
-
-export function createInstrumentationPlugin(
-  _routes: ResolvedRoutesSource,
-  _syncPath: string | undefined
-): AnyElysia {
-  return new Elysia({ name: "furin-production-instrumentation" });
 }
 
 export function injectInstrumentationClient(html: string, _prefix: string): string {

@@ -1,5 +1,9 @@
 import { type Context, Elysia, ElysiaStatus } from "elysia";
-import { type QueryReadIdentity, serializeQueryHeader } from "../../shared/sync-query.ts";
+import {
+  type QueryReadIdentity,
+  queryTags,
+  serializeQueryHeader,
+} from "../../shared/sync-query.ts";
 import {
   appendPendingInvalidationHeader,
   isSuccessfulMutationResponse,
@@ -9,6 +13,7 @@ import { peekPendingInvalidations } from "../cache/invalidation.ts";
 import { getLogger } from "../context-logger.ts";
 import { ensureRequestScope } from "../instance.ts";
 import { IS_DEV } from "../runtime-env.ts";
+import { csrfBeforeHandle } from "../security/csrf.ts";
 import type {
   MutationLease,
   StoredResponse,
@@ -25,10 +30,11 @@ import {
   normalizedInvalidations,
   pendingPathInvalidations,
 } from "./atomic.ts";
+import { verifiedSyncPrincipal } from "./connection.ts";
 import { MutationLeaseLost } from "./execution-error.ts";
 import { createMutationFingerprint } from "./fingerprint.ts";
 import { installMutationHandlers, prepareMutationHandler } from "./mutation-handler.ts";
-import { principalHash } from "./principal-journal.ts";
+import { principalHash, queryToken } from "./principal-journal.ts";
 import {
   appendQueryInvalidations,
   isInternalRead,
@@ -168,6 +174,9 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
         throw new Error("[furin] Call mutation() once and return its result from the handler.");
       }
       atomicCalls.add(ctx.request);
+      // The transaction locks the reservation until commit: renewing from another connection
+      // would only wait on that lock, holding a pool connection.
+      clearTimeout(active.renewal);
       try {
         return await executeAtomicMutation(
           {
@@ -230,7 +239,8 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const renewAfter = Math.max(1000, Math.floor(result.lease.leaseMs / 3));
     const scheduleRenewal = () => {
       active.renewal = setTimeout(async () => {
-        if (activeMutations.get(ctx.request) === active) {
+        // A hung renewal must not stop the next one; a transaction owning the lease stops both.
+        if (activeMutations.get(ctx.request) === active && !atomicCalls.has(ctx.request)) {
           scheduleRenewal();
         }
         await runtime()
@@ -375,6 +385,10 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       mutation: (requestOwners.get(ctx.request) ?? owner).mutationFor(ctx) as SyncMutation<Adapter>,
       invalidate: requestInvalidate(ctx.request),
     }))
+    .onBeforeHandle(
+      "global",
+      csrfBeforeHandle(options.csrf, (request) => requestOwners.get(request) === owner)
+    )
     .onBeforeHandle("global", (context) => {
       if (
         requestOwners.get(context.request) === owner &&
@@ -411,13 +425,17 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       ) {
         return;
       }
-      const principal = await options.principal(ctx as Context);
-      if (principal.length === 0) {
-        throw new Error("[furin] Sync principal must not be empty.");
+      // A signed-out read is simply not live.
+      const principal = await verifiedSyncPrincipal(options, ctx as Context);
+      if (principal === undefined) {
+        return;
       }
+      const { adapter } = runtime();
+      const url = urlIdentity(ctx);
       const identity: QueryReadIdentity = {
-        ...urlIdentity(ctx),
-        session: principalHash(runtime().adapter, principal),
+        ...url,
+        session: principalHash(adapter, principal),
+        tokens: queryTags(url).map((tag) => queryToken(adapter, tag)),
       };
       ctx.set.headers["x-furin-query"] = serializeQueryHeader(identity);
     })

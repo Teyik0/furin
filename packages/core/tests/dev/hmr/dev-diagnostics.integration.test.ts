@@ -231,6 +231,16 @@ describe.serial("development diagnostics", () => {
     expect(html).toContain("/_furin/dev/overlay.js");
   }, 20_000);
 
+  test("a request the dev guard rejects gets a generic 500 without the diagnostic", async () => {
+    const response = await fetch(`http://localhost:${port}/`, {
+      headers: { host: `attacker.example:${port}` },
+    });
+    const html = await response.text();
+    expect(response.status).toBe(500);
+    expect(html).not.toContain("__FURIN_DEV_DIAGNOSTIC__");
+    expect(html).not.toContain("module exploded");
+  });
+
   test("the browser event socket replays the active diagnostic", async () => {
     const events = await openDiagnosticSocket(port);
     const event = await events.next("error");

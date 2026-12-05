@@ -84,18 +84,55 @@ export const accountApi = new Elysia({ prefix: "/api/account" })
 
 Plugin order matters when hooks or macros must exist before a route is declared. Keep related dependencies and routes inside one plugin where possible. Use Elysia's `local`, `plugin`, and `global` lifecycle scope intentionally; a global hook can affect pages and sibling plugins.
 
-For a guarded page, use `beforeHandle` to return a redirect or denial. SPA navigation fetches the page URL itself with `?_furin=data`, and Furin removes that marker before routing, so the same page route and Elysia guard run before loaders for both document requests and SPA navigation. The browser follows an HTTP redirect to another Furin page as a client navigation. A `derive` hook can add context such as `user`, but returning a redirect from `derive` does not stop Elysia's handler.
+### Guarding pages
 
-A parent Elysia guard also runs for public assets and framework endpoints. Use `isFurinPageRequest(request, prefix)` from `@teyik0/furin` when the guard should protect only registered pages in a mount. This covers both document requests and SPA navigation without listing Furin's internal URLs in your application.
+Guard pages with `furin({ beforeHandle })`. It runs before every page document and SPA navigation data request of that mount, before any loader and before the page cache, and returning a value (`redirect()`, `status()`) answers the request instead. It never runs for Furin's assets and endpoints (`/_client/*`, `/_furin/*`, `/public/*`), so the sign-in page's scripts load, and it also covers root catch-all pages and pages added while the development server runs:
 
-Only use this guard as an access boundary for registered SSR page routes. Root catch-all pages and pages added at runtime in development can be rendered through Furin's 404 fallback without running the parent guard. SSG and ISR output can be served from a cache without reaching Elysia. Authorize sensitive loaders and API routes directly in those cases.
+```ts
+import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+
+new Elysia().use(
+  await furin({
+    prefix: "/admin",
+    style: "nextjs",
+    pagesDir: "./src/admin",
+    beforeHandle: async ({ redirect, request }) => {
+      const { pathname } = new URL(request.url);
+      if (pathname !== "/admin/login" && !(await getSession(request))) {
+        return redirect("/admin/login");
+      }
+    },
+  })
+);
+```
+
+SPA navigation fetches the page URL itself with `?_furin=data`, and Furin removes that marker before routing, so the guard sees the page URL for both document requests and SPA navigation. The browser follows an HTTP redirect to another Furin page as a client navigation.
+
+A parent Elysia `beforeHandle` around the mount works too and also runs before every loader. It runs for assets and framework endpoints as well: use `isFurinPageRequest(request, prefix)` from `@teyik0/furin` when it should protect only the pages of a mount. A `derive` hook can add context such as `user`, but returning a redirect from `derive` does not stop Elysia's handler. Root catch-all pages and pages added at runtime in development render through Furin's 404 fallback without running a parent hook; `furin({ beforeHandle })` covers them.
+
+Do not guard a subtree with a layout loader: loaders run in parallel, so the page loader has already run when the layout redirects (see [Layout Data And Parallelism](/docs/data-loading#layout-data-and-parallelism)). SSG and ISR output can be served from a CDN cache without reaching Elysia, and authorize sensitive loaders and API routes directly.
 
 ## Cookie-Authenticated Mutations And CSRF
 
-> [!WARNING]
-> Furin does not add CSRF protection to arbitrary Elysia routes. For mutations authenticated with cookies, install an Elysia-compatible CSRF plugin on the API instance before declaring those routes (see [Elysia's plugin overview](https://elysiajs.com/plugins/overview) for community options), and verify its compatibility with the Elysia version used by your app. CSRF protection does not grant access — authenticate and authorize each mutation.
+Furin's mutation helpers reject cross-site requests by default. `furinInvalidate()` and `furinSync()` (including `furin({ sync })`) answer `403` to an unsafe request (`POST`, `PUT`, `PATCH`, `DELETE`, ...) that another site sends: the request passes when its `Origin` is one of `allowedOrigins`, or when `Sec-Fetch-Site` is `same-origin` or `none`. A browser too old to send `Sec-Fetch-Site` passes when its `Origin` names the host it was sent to (`X-Forwarded-Host`, then `Host`, so it holds behind a TLS-terminating proxy). A request with neither header does not come from a browser (curl, a server, a test) and passes.
 
-Keep cross-origin webhooks and token-authenticated endpoints in separate plugins so their policies can differ. Use `HttpOnly`, `Secure`, and `SameSite=Lax` or `Strict` for session cookies, but do not rely on `SameSite` alone. Do not perform mutations with `GET`.
+Install `furinCsrf()` to protect your other cookie-authenticated Elysia routes the same way:
+
+```ts
+import { furinCsrf, furinInvalidate } from "@teyik0/furin";
+
+export const api = new Elysia({ prefix: "/api" })
+  // Every unsafe request reaching this server, except the filtered ones.
+  .use(furinCsrf({ filter: (request) => !new URL(request.url).pathname.startsWith("/api/webhooks") }))
+  .use(furinInvalidate({ csrf: { allowedOrigins: ["https://admin.example.com"] } }));
+```
+
+- `allowedOrigins` lists other sites allowed to send unsafe requests, such as the Furin app calling a Sync API served on another origin (`furinSync({ ..., csrf: { allowedOrigins: ["https://app.example.com"] } })`). When the app and the API are on different sites, the session cookie must reach the API: set it `SameSite=None; Secure`.
+- `filter` returns `false` for a request that skips the check, such as a signed webhook.
+- `csrf: false` turns the default check off on `furinInvalidate()` or `furinSync()`.
+
+CSRF protection does not grant access: authenticate and authorize each mutation. Keep cross-origin webhooks and token-authenticated endpoints in separate plugins so their policies can differ. Use `HttpOnly`, `Secure`, and `SameSite=Lax` or `Strict` for session cookies, but do not rely on `SameSite` alone. Do not perform mutations with `GET`.
 
 ## Typed Browser Client
 

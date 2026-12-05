@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { RedisClient, SQL } from "bun";
@@ -6,6 +7,7 @@ import type { SyncAdapter } from "../../../src/server/sync/adapter.ts";
 import { furinSync } from "../../../src/server/sync/plugin.ts";
 import { postgresSyncAdapter } from "../../../src/server/sync/postgres/index.ts";
 import { redisSyncAdapter } from "../../../src/server/sync/redis/index.ts";
+import { migrateSqliteSync, sqliteSyncAdapter } from "../../../src/server/sync/sqlite/index.ts";
 import { createSyncChangesPlugin } from "../../../src/server/sync/stream.ts";
 import { queryTag } from "../../../src/shared/sync-query.ts";
 
@@ -29,6 +31,7 @@ async function verifyPrincipalCatchUp(fixture: JournalFixture): Promise<void> {
     .use(furinSync(options))
     .use(createSyncChangesPlugin(options))
     // The mutation invalidates the GET at its own URL, which names its owner.
+    .get("/update/:owner", () => ({ success: true }))
     .post("/update/:owner", () => ({ success: true }));
   const ownTag = (owner: string) => queryTag({ id: "/update/:owner", scope: { owner } });
   const write = (principal: string, key: string) =>
@@ -59,21 +62,45 @@ async function verifyPrincipalCatchUp(fixture: JournalFixture): Promise<void> {
     reset: false,
   });
   expect(second.cursor).not.toBe(first.cursor);
+  // Another principal's writes reach bob as keyed tokens, never as raw scopes or a reset.
   const bob = await (await read("bob", fixture.initialCursor)).text();
-  expect(JSON.parse(bob)).toEqual({
-    changes: [],
-    cursor: second.cursor,
-    hasMore: false,
-    reset: true,
-  });
+  expect(JSON.parse(bob)).toMatchObject({ hasMore: true, reset: false });
   expect(bob).not.toContain("alice");
+  const aliceTokens = JSON.parse(bob).changes[0].tokens as string[];
+  const bobRead = await app.handle(
+    new Request("http://localhost/update/alice", { headers: { authorization: "bob" } })
+  );
+  const bobIdentity = JSON.parse(bobRead.headers.get("x-furin-query") ?? "{}");
+  expect(aliceTokens.some((token) => bobIdentity.tokens.includes(token))).toBe(true);
+  const unrelated = await app.handle(
+    new Request("http://localhost/update/carol", { headers: { authorization: "bob" } })
+  );
+  const carolTokens = JSON.parse(unrelated.headers.get("x-furin-query") ?? "{}").tokens as string[];
+  expect(aliceTokens.some((token) => carolTokens.includes(token))).toBe(false);
   expect((await write("bob", "three")).status).toBe(200);
   const alice = await (await read("alice", second.cursor)).text();
-  expect(JSON.parse(alice)).toMatchObject({ changes: [], hasMore: false, reset: true });
+  expect(JSON.parse(alice)).toMatchObject({
+    changes: [{ invalidations: [] }],
+    hasMore: false,
+    reset: false,
+  });
   expect(alice).not.toContain("bob");
   const anonymous = await app.handle(new Request("http://localhost/_furin/sync/changes"));
   expect(anonymous.status).toBe(401);
 }
+
+test("SQLite catch-up filters principal provenance through real HTTP", async () => {
+  const database = new Database(":memory:");
+  migrateSqliteSync(database);
+  try {
+    await verifyPrincipalCatchUp({
+      adapter: sqliteSyncAdapter({ database, namespace: "principal-journal" }),
+      initialCursor: "0",
+    });
+  } finally {
+    database.close();
+  }
+});
 
 test.skipIf(process.env.FURIN_SYNC_POSTGRES_URL === undefined)(
   "PostgreSQL catch-up filters principal provenance through real HTTP",

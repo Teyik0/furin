@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { createTmpApp } from "../support/app-fixtures.ts";
+import { createTmpApp, writeAppFile } from "../support/app-fixtures.ts";
 import { runCli } from "../support/process.ts";
 
 const ROUTE_MAP_ENTRY = '"/blog/:slug": typeof import("./src/pages/blog/$slug").route;';
@@ -24,6 +24,31 @@ test("furin typegen writes furin-env.d.ts without starting the app", async () =>
     const content = readFileSync(join(app.path, "furin-env.d.ts"), "utf8");
     expect(content).toContain(ROUTE_MAP_ENTRY);
     expect(content).toContain(FILE_ROUTES_ENTRY);
+  } finally {
+    app.cleanup();
+  }
+});
+
+test("furin typegen reads literal furin() mounts without evaluating the server entry", async () => {
+  const app = createTmpApp("cli-app");
+  try {
+    rmSync(join(app.path, "furin-env.d.ts"));
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import Elysia from "elysia";
+
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+
+export default new Elysia().use(await furin({ pagesDir: \`\${import.meta.dir}/pages\`, style: "tanstack" }));`
+    );
+
+    const result = await runCli(["typegen"], { cwd: app.path });
+
+    expect(result.stderr).toBe("");
+    expect(result.exitCode).toBe(0);
+    expect(readFileSync(join(app.path, "furin-env.d.ts"), "utf8")).toContain(ROUTE_MAP_ENTRY);
   } finally {
     app.cleanup();
   }

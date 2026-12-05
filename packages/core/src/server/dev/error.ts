@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import type { DevErrorPayload, DevErrorPhase, DevGraph, DevGraphEvent } from "./graph.ts";
 import { stackSourceLocation } from "./stack-location.ts";
 
@@ -85,7 +86,7 @@ export function createDevErrorPayload(error: unknown, context: DevErrorContext):
 }
 
 function displaySourcePath(path: string): string {
-  const projected = relative(process.cwd(), path).replaceAll("\\", "/");
+  const projected = toPosixPath(relative(process.cwd(), path));
   return projected.startsWith("../") ? path : projected;
 }
 

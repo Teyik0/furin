@@ -334,11 +334,11 @@ describe("resolveRouteElement — client-side boundary interleaving", () => {
 
   // ── Failed page match ──────────────────────────────────────────────────────
   //
-  // When the payload marks the page segment as failed, the selected error.tsx
+  // When the payload marks the page segment as failed, the selected .error()
   // replaces the subtree of its boundary: it renders inside the layouts above
   // the boundary, without the deeper layouts or the page.
 
-  test("a failed page match renders the selected error.tsx inside the boundary's layout", () => {
+  test("a failed page match renders the selected .error() inside the boundary's layout", () => {
     const E: ErrorComponent = () => createElement("p", null, "err");
     Object.defineProperty(E, "name", { value: "E" });
     const rootRoute = makeRoute({ layout: namedLayout("Root") });
@@ -359,7 +359,7 @@ describe("resolveRouteElement — client-side boundary interleaving", () => {
 
     expect(typeChain(element)).toEqual(["Root", "E"]);
 
-    // Verify the deepest element is the error.tsx and carries the payload.
+    // Verify the deepest element is the .error() and carries the payload.
     let node: ReactNode = element;
     let deepest: ReactElement | null = null;
     while (isValidElement(node)) {

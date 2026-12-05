@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: plugin registration order determines module resolution
 import type { FurinPlugin } from "../config.ts";
+import { pluginsForPhase } from "./shared.ts";
 
 export type DiscoveryHook = { id: number } & (
   | { method: "module"; specifier: string }
@@ -27,10 +28,7 @@ export async function discoveryPlugins(plugins: readonly FurinPlugin[]) {
   const callbacks: ((
     args: DiscoveryPluginRequest["args"]
   ) => Promise<Bun.OnLoadResult | Bun.OnResolveResult | null>)[] = [];
-  for (const plugin of plugins) {
-    if (plugin.buildOnly) {
-      continue;
-    }
+  for (const plugin of pluginsForPhase(plugins, "runtime")) {
     try {
       await Bun.plugin({
         name: plugin.name,

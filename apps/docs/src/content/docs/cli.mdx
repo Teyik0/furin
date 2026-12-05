@@ -1,6 +1,6 @@
 # CLI Reference
 
-The Furin CLI develops, builds production artifacts, previews static exports and generates route types.
+The Furin CLI develops, builds production artifacts, previews static exports, generates route types and migrates Furin 0.8 pages.
 
 ```sh
 furin help
@@ -8,6 +8,7 @@ furin dev
 furin build
 furin preview
 furin typegen
+furin migrate
 ```
 
 Generated projects map `bun run dev` to `bun --hot src/server.ts`, `bun run build` to `furin build --target bun --compile embed`, and `bun run start` to the built `.furin/build/bun/server` executable.
@@ -15,14 +16,15 @@ Generated projects map `bun run dev` to `bun --hot src/server.ts`, `bun run buil
 ## `furin dev`
 
 ```sh
-furin dev [--web | --desktop] [--port number]
+furin dev [--web | --desktop] [--port number] [--host hostname]
 ```
 
-Development runs the configured server entry (`serverEntry`, default `src/server.ts`) with Bun hot reloading. In desktop projects that hot worker serves the backend and launches the native shell as a separate process. The entry keeps ownership of its listener: call `.listen()` in it as usual, and Furin honors its hostname, TLS, port, and Elysia start/stop hooks.
+Development runs the configured server entry (`serverEntry`, default `src/server.ts`) with Bun hot reloading. In desktop projects that hot worker serves the backend and launches the native shell as a separate process. The entry keeps ownership of its listener: call `.listen()` in it as usual, and Furin honors its TLS, port, and Elysia start/stop hooks. The listener binds to `127.0.0.1` whatever hostname the entry passes, because development error pages carry stack traces and error messages; pass `--host` to expose it on your network.
 
 | Flag | Meaning |
 |---|---|
 | `--port` | Override the source listener's port (or `PORT`). In desktop projects, only valid with `--web` |
+| `--host` | Bind the listener to this hostname instead of `127.0.0.1` (for example `0.0.0.0` to test from a phone). Remote browsers get the app only: the error overlay, development error pages and DevTools still answer only to the local machine. In desktop projects, only valid with `--web` |
 | `--web` | Web mode: no native shell |
 | `--desktop` | Desktop mode: start the native app without opening a browser owner session |
 
@@ -50,7 +52,7 @@ furin build [options]
 | `--config` | Path | Auto-discovered | Use another config file |
 | `--compile` | `server` or `embed` | No executable; inherits `bun.compile` when configured | Produce a Bun executable |
 | `--output` | `app` or `server` | `server`, or `bun.output` when configured | Bun only: `app` emits an inert `app.js` without a listener entry (not combinable with `--compile`), `server` emits a bootable `server.js` |
-| `--external` | Package name (repeatable) | None | Bun only: package to keep external in the server and RSC bundles |
+| `--external` | Package name (repeatable) | None | Bun only: package to keep external in the server bundle |
 | `--analyze` | Boolean flag | `false` | Write Bun metafiles under `.furin/build/analysis`: client and server for server targets, client only for `static` and `package` |
 
 `--compile` without a value means `server`; `--compile=embed` is also accepted.
@@ -102,11 +104,17 @@ furin typegen [options]
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--pagesDir` | Config `pagesDir`, config `apps`, then the `furin()` mounts of the evaluated server entry | Pages directory of the root-mounted app |
+| `--pagesDir` | Config `pagesDir`, config `apps`, then the `furin()` mounts of the server entry | Pages directory of the root-mounted app |
 | `--style` | Config `style` | Routing style of `--pagesDir`; required with it |
 | `--config` | Auto-discovered | Alternate config file |
 
 It writes the same file as the development server and `furin build`: `FileRoutes` covers the route files of every mounted app, and `RouteMap` the patterns of the root-mounted app (prefix `""`).
+
+### Environment needed by `typegen` and `build`
+
+- **Mounts.** When every `furin()` call in the server entry passes `pagesDir`, `prefix` and `style` as string literals (`` `${import.meta.dir}/pages` `` counts as one), Furin reads them from the source and never runs the entry. Otherwise it evaluates the entry in a child process, so its top-level code (env validation, database clients) runs and needs its env. Mounts made in a module the entry imports are found only by evaluation; list them in `apps` in `furin.config.ts` to skip it.
+- **Routes.** Both commands import every route module, and the modules those import, in a child process. Keep env reads out of their top level, or provide the env.
+- **`build` only.** Elysia AOT evaluates the built server entry, and prerendering runs SSG and ISR loaders, so a server build needs the env those read.
 
 ## `furin preview`
 
@@ -130,6 +138,45 @@ furin preview --port 4173
 
 Preview handles clean HTML routes and the generated `404.html` fallback. It is a validation server, not a production application runtime.
 
+## `furin migrate`
+
+Convert a pages directory written for Furin 0.8 (`root.tsx`, `_route.tsx` layouts, `index.tsx`, `[id].tsx`, ids such as `"/personnes/[id]"`) to one of the two [routing styles](/docs/routing):
+
+```sh
+furin migrate --style nextjs --dry-run
+furin migrate --style nextjs
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--style` | Required | `nextjs` or `tanstack` |
+| `--pagesDir` | `src/pages` | The 0.8 pages directory, relative to the current directory |
+| `--dry-run` | Off | Print the renames, id rewrites, import rewrites and manual steps, and change nothing |
+| `--force` | Off | Run in a git work tree with uncommitted changes |
+
+For every route file, `furin migrate` computes its new path and its new `defineRoute` id by running the route scanner on the converted tree, so it writes the ids the dev server, `furin build` and `furin typegen` expect. Then it:
+
+- renames the files (`index.tsx` → `page.tsx`, `about.tsx` → `about/page.tsx`, `_route.tsx` → `layout.tsx` in the Next.js style; `[id]` → `$id`, `[...slug]` → `$`, `_route.tsx` → `route.tsx`, `root.tsx` → `__root.tsx` in the TanStack style), and stages the renames in git when the files are tracked;
+- rewrites the id string passed to `defineRoute(...)` (the app prefix the 0.8 ids carry is kept);
+- rewrites the relative imports the moves broke, in every script under the pages directory.
+
+In a git work tree it refuses to run with uncommitted changes unless you pass `--force`, so `git reset --hard` and `git clean -fd` undo it. `git checkout` alone does not: the renames are staged. Running it again on a migrated tree changes nothing.
+
+It never guesses. These are left untouched and listed at the end with the step to do by hand:
+
+| Left untouched | Manual step |
+|---|---|
+| `error.tsx`, `not-found.tsx` | Declare `.error()` or `.notFound()` with the file's component on the route it names (the root layout for top-level files), then delete the file. See [Error Handling](/docs/error-handling). |
+| `_`-prefixed modules and folders, with `--style tanstack` | TanStack reads them as pathless layouts: rename them with a `-` prefix and update their imports, or move them out of the pages directory. The Next.js style keeps them private as they are. |
+| A route whose `defineRoute` id is not a string literal, or is not its 0.8 id | Move it and write the id printed in the report. |
+| A file whose new path is already taken | Free the path, then run `furin migrate` again. |
+| A file the target style would serve at another URL or as another kind (for example `release.notes.tsx` in the TanStack style) | Rename it by hand. |
+| A top-level `_route.tsx` | Merge its layout into the root layout. |
+| Catch-all routes | The param is `params._splat` instead of `params["*"]` in the params schema, loader, `staticParams()` and `<Link params>`. |
+| A string elsewhere in the project that spells a rewritten id (`"/personnes/[id]"`) | Replace it with the new id printed in the report. URLs given to `<Link>` don't change. |
+
+Imports of route files from outside the pages directory are not rewritten.
+
 ## Development Without The CLI
 
 ```sh
@@ -137,3 +184,9 @@ bun --hot src/server.ts
 ```
 
 This is what `bun run dev` runs in generated projects. Route discovery, `furin-env.d.ts` generation, React Fast Refresh, server re-imports, diagnostics, and DevTools are activated by `furin()` itself, so both workflows get them. `furin dev` adds entry resolution from the config, a `--port` override, a fallback listener for entries that only default-export their app, and desktop mode selection. In desktop projects, the [desktop preload](/docs/desktop/installation#initialize) registered in `bunfig.toml` hands direct `bun --hot` off to `furin dev`.
+
+## Programmatic Builds And Internal Entry Points
+
+`@teyik0/furin/build` exports `buildApp(options)`, the function `furin build` calls; it takes the resolved build options instead of command-line flags. Its other exports, `buildClient()` and `writeRouteTypes()`, are building blocks of that build whose signatures follow Furin's internals and can change in any release.
+
+`@teyik0/furin/internal` is not a public API. The entries Furin generates import it by package name, so it stays exported, but its exports can change in any release: do not import it from application code.

@@ -1,12 +1,20 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readdirSync } from "node:fs";
 import { extname } from "node:path";
 import { expandOptionalSegments } from "../shared/route-specificity.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 
 /**
  * File-routing convention of one `furin()` app. Both styles produce the same
  * manifest, keyed by TanStack Start ids, so switching style only renames files.
  */
 export type RouteStyle = "nextjs" | "tanstack";
+
+/** Each style's conventional pages directory: Next.js `app/`, TanStack Start `routes/`. */
+export const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
+  nextjs: "src/app",
+  tanstack: "src/routes",
+};
 
 export interface RouteInstanceSpec {
   pagesDir: string;
@@ -33,17 +41,7 @@ export interface ManifestRoute {
   sourcePath: string;
 }
 
-/** The Next.js-style `error` / `not-found` / `loading` files declared in one directory. */
-export interface ManifestBoundary {
-  directory: string;
-  errorPath: string | undefined;
-  notFoundPath: string | undefined;
-  pendingPath: string | undefined;
-}
-
 export interface RouteManifest {
-  /** Directory boundaries, shallow → deep. Always empty in the TanStack style. */
-  boundaries: ManifestBoundary[];
   /** Root layout module (`__root.tsx`, or `layout.tsx` at the top of a Next.js app). */
   rootPath: string;
   /** Layouts and pages in deterministic depth-first order. */
@@ -66,7 +64,6 @@ interface Candidate {
 }
 
 interface StyleScan {
-  boundaries: ManifestBoundary[];
   candidates: Candidate[];
   rootPath: string;
 }
@@ -78,6 +75,9 @@ const SOURCE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
 const PARAM_SEGMENT = /(^|\/):[^/]+/g;
 /** `[...slug]` and the optional `[[...slug]]`. */
 const NEXT_CATCH_ALL = /^\[\[?\.\.\.([^\]]+)\]\]?$/;
+const NEXT_UNDERSCORE = /%5F/gi;
+/** Intercepting route markers: `(.)`, `(..)`, `(..)(..)` and `(...)`. */
+const NEXT_INTERCEPTING = /^\(\.{1,3}\)/;
 
 /** Posix paths on every platform: consumers compare and slice them by "/". */
 function child(directory: string, name: string): string {
@@ -143,23 +143,33 @@ function tanstackSegment(raw: string, sourcePath: string): Segment {
   if (raw === "$") {
     return { raw, type: "splat" };
   }
-  if (raw.startsWith("{-$") && raw.endsWith("}")) {
+  // `posts_` and `$postId_` leave their layout: same URL segment, different id.
+  const unnested = raw.endsWith("_") ? raw.slice(0, -1) : raw;
+  if (unnested.startsWith("{-$") && unnested.endsWith("}")) {
     return {
-      name: paramName(raw.slice(3, -1), raw, sourcePath),
+      name: paramName(unnested.slice(3, -1), raw, sourcePath),
       optional: true,
       raw,
       type: "param",
     };
   }
-  if (raw.startsWith("$")) {
-    return { name: paramName(raw.slice(1), raw, sourcePath), optional: false, raw, type: "param" };
+  if (unnested.replace(BRACKET_ESCAPE, "").includes("{")) {
+    throw new Error(
+      `[furin] ${sourcePath}: path param prefixes, suffixes and {$name} are not supported. Use $name for a param or {-$name} for an optional one.`
+    );
+  }
+  if (unnested.startsWith("$")) {
+    return {
+      name: paramName(unnested.slice(1), raw, sourcePath),
+      optional: false,
+      raw,
+      type: "param",
+    };
   }
   if (raw.startsWith("_")) {
     return { raw, type: "pathless" };
   }
-  // `posts_` leaves the `posts` layout: same URL segment, different id.
-  const value = (raw.endsWith("_") ? raw.slice(0, -1) : raw).replace(BRACKET_ESCAPE, "$1");
-  return { raw, type: "static", value };
+  return { raw, type: "static", value: unnested.replace(BRACKET_ESCAPE, "$1") };
 }
 
 /** A TanStack route file: `index`, `route` and flat `a.$b` names under `segments`. */
@@ -168,6 +178,11 @@ function tanstackCandidate(base: string, segments: Segment[], sourcePath: string
   const last = tokens.at(-1);
   const index = last === "index";
   const routeFile = last === "route";
+  if (last === "lazy" && tokens.length > 1) {
+    throw new Error(
+      `[furin] ${sourcePath}: .lazy route files are not supported. Furin already loads each route file on demand: move its component into ${tokens.slice(0, -1).join(".")}${extname(sourcePath)}.`
+    );
+  }
   const own = (index || routeFile ? tokens.slice(0, -1) : tokens).map((token) =>
     tanstackSegment(token, sourcePath)
   );
@@ -205,7 +220,6 @@ function scanTanstack(pagesDir: string): StyleScan {
   };
   walk(pagesDir, []);
   return {
-    boundaries: [],
     candidates,
     rootPath: findModule(pagesDir, "__root") ?? child(pagesDir, "__root.tsx"),
   };
@@ -214,6 +228,16 @@ function scanTanstack(pagesDir: string): StyleScan {
 // ── Next.js App Router ──────────────────────────────────────────────────────
 
 function nextSegment(name: string, sourcePath: string): Segment {
+  if (name.startsWith("@")) {
+    throw new Error(
+      `[furin] ${sourcePath}: parallel routes are not supported. Render the slot's view from the layout.tsx or page.tsx of this folder.`
+    );
+  }
+  if (NEXT_INTERCEPTING.test(name)) {
+    throw new Error(
+      `[furin] ${sourcePath}: intercepting routes are not supported. Open the view as a modal from the page that links to it, for example behind a search param.`
+    );
+  }
   if (name.startsWith("(") && name.endsWith(")")) {
     return { raw: name, type: "group" };
   }
@@ -226,16 +250,53 @@ function nextSegment(name: string, sourcePath: string): Segment {
     const name_ = paramName(name.slice(1, -1), name, sourcePath);
     return { name: name_, optional: false, raw: `$${name_}`, type: "param" };
   }
-  return { raw: name, type: "static", value: name };
+  // `%5F` is the App Router's escape for a literal `_`; TanStack ids spell it `[_]`.
+  return {
+    raw: name.replaceAll(NEXT_UNDERSCORE, "[_]"),
+    type: "static",
+    value: name.replaceAll(NEXT_UNDERSCORE, "_"),
+  };
 }
 
 interface NextScanState {
-  boundary: ManifestBoundary;
   candidates: Candidate[];
   rootPath: string | undefined;
 }
 
-/** Records one App Router file: a page, a layout, the root layout or a boundary. */
+/** App Router boundary files, and the route method each one is declared with in Furin. */
+const NEXT_BOUNDARY_METHODS = new Map([
+  ["error", ".error()"],
+  ["loading", ".pending()"],
+  ["not-found", ".notFound()"],
+]);
+
+const METADATA_IMAGE =
+  "put the image in public/ (or serve it from Elysia) and link it from the page's head().";
+const ACCESS_FILE =
+  "check access in the route's loader, then redirect or throw and render the failure with .error().";
+const metadataRoute = (path: string): string =>
+  `serve it from your Elysia app, for example .get(${JSON.stringify(path)}, handler).`;
+
+/** Other App Router files Furin has no convention for, and what to use instead. */
+const NEXT_UNSUPPORTED_FILES = new Map([
+  ["apple-icon", METADATA_IMAGE],
+  ["default", "it only fills parallel-route slots, which Furin does not support: remove it."],
+  ["forbidden", ACCESS_FILE],
+  ["global-error", "declare .error() on the root layout (the top-level layout.tsx)."],
+  ["icon", METADATA_IMAGE],
+  ["manifest", metadataRoute("/manifest.webmanifest")],
+  ["opengraph-image", METADATA_IMAGE],
+  ["robots", metadataRoute("/robots.txt")],
+  ["sitemap", metadataRoute("/sitemap.xml")],
+  [
+    "template",
+    "use layout.tsx, and remountDeps in the page's .config() to reset state on navigation.",
+  ],
+  ["twitter-image", METADATA_IMAGE],
+  ["unauthorized", ACCESS_FILE],
+]);
+
+/** Records one App Router file: a page, a layout or the root layout. */
 function addNextFile(
   state: NextScanState,
   base: string | undefined,
@@ -246,6 +307,16 @@ function addNextFile(
     throw new Error(
       `[furin] ${sourcePath}: route handlers are not supported. Declare API routes on your Elysia app instead.`
     );
+  }
+  const boundaryMethod = base === undefined ? undefined : NEXT_BOUNDARY_METHODS.get(base);
+  if (boundaryMethod !== undefined) {
+    throw new Error(
+      `[furin] ${sourcePath}: boundary files are not supported. Declare it with ${boundaryMethod} on the route of this folder (layout.tsx or page.tsx).`
+    );
+  }
+  const equivalent = base === undefined ? undefined : NEXT_UNSUPPORTED_FILES.get(base);
+  if (equivalent !== undefined) {
+    throw new Error(`[furin] ${sourcePath}: ${base} files are not supported: ${equivalent}`);
   }
   if (base === "layout" && segments.at(-1)?.type === "splat") {
     throw new Error(
@@ -262,27 +333,12 @@ function addNextFile(
     });
   } else if (base === "layout") {
     state.rootPath ??= sourcePath;
-  } else if (base === "error") {
-    state.boundary.errorPath ??= sourcePath;
-  } else if (base === "not-found") {
-    state.boundary.notFoundPath ??= sourcePath;
-  } else if (base === "loading") {
-    state.boundary.pendingPath ??= sourcePath;
   }
 }
 
 function scanNext(pagesDir: string): StyleScan {
-  const candidates: Candidate[] = [];
-  const boundaries: ManifestBoundary[] = [];
-  let rootPath: string | undefined;
+  const state: NextScanState = { candidates: [], rootPath: undefined };
   const walk = (directory: string, segments: Segment[]): void => {
-    const boundary: ManifestBoundary = {
-      directory,
-      errorPath: undefined,
-      notFoundPath: undefined,
-      pendingPath: undefined,
-    };
-    const state: NextScanState = { boundary, candidates, rootPath };
     for (const entry of sortedEntries(directory)) {
       const sourcePath = child(directory, entry.name);
       if (!entry.isDirectory()) {
@@ -292,15 +348,12 @@ function scanNext(pagesDir: string): StyleScan {
         walk(sourcePath, [...segments, nextSegment(entry.name, sourcePath)]);
       }
     }
-    rootPath ??= state.rootPath;
-    if (boundary.errorPath || boundary.notFoundPath || boundary.pendingPath) {
-      boundaries.push(boundary);
-    }
   };
   walk(pagesDir, []);
-  // Parents first: the walk pushes a directory's boundary after its children.
-  boundaries.sort((left, right) => left.directory.length - right.directory.length);
-  return { boundaries, candidates, rootPath: rootPath ?? child(pagesDir, "layout.tsx") };
+  return {
+    candidates: state.candidates,
+    rootPath: state.rootPath ?? child(pagesDir, "layout.tsx"),
+  };
 }
 
 // ── Shared tree ─────────────────────────────────────────────────────────────
@@ -345,6 +398,18 @@ function assertSplatLast(candidate: Candidate): void {
   }
 }
 
+function assertUniqueParams(candidate: Candidate): void {
+  const seen = new Set<string>();
+  for (const { name } of routeParams(candidate.segments)) {
+    if (seen.has(name)) {
+      throw new Error(
+        `[furin] ${candidate.sourcePath}: the parameter ${JSON.stringify(name)} appears twice in its path. Rename one of them.`
+      );
+    }
+    seen.add(name);
+  }
+}
+
 /** Collision keys of a page: one per concrete variant, params renamed `:param`. */
 function patternKeys(pattern: string): string[] {
   const keys = expandOptionalSegments(pattern).map((variant) =>
@@ -386,6 +451,7 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
   const layouts = new Map<string, string>();
   const kinds = candidates.map((candidate, index): ManifestRoute["kind"] => {
     assertSplatLast(candidate);
+    assertUniqueParams(candidate);
     const key = keys[index] ?? "";
     const isLayout = !candidate.index && (candidate.forcedLayout || hasDescendant(key, candidate));
     if (!isLayout) {
@@ -428,7 +494,18 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
     return { id, kind, params: routeParams(segments), parentPath, pattern, sourcePath };
   });
 
-  return { boundaries: scan.boundaries, rootPath: scan.rootPath, routes };
+  return { rootPath: scan.rootPath, routes };
+}
+
+const scanScope = new AsyncLocalStorage<Map<string, RouteManifest>>();
+
+/**
+ * Runs `work` with one shared walk per pages directory: every reader inside
+ * it gets the manifest of the first scan. For work that leaves the route file
+ * set unchanged, such as the readers of one development save.
+ */
+export function withRouteManifestScan<T>(work: () => Promise<T>): Promise<T> {
+  return scanScope.run(new Map(), work);
 }
 
 /**
@@ -436,10 +513,18 @@ function buildManifest(scan: StyleScan, pagesDir: string, prefix: string): Route
  * discovery, typegen, route-config checks, dev topology).
  */
 export function scanRouteManifest({ pagesDir, prefix, style }: RouteInstanceSpec): RouteManifest {
-  const directory = pagesDir.replaceAll("\\", "/");
-  return buildManifest(
+  const directory = toPosixPath(pagesDir);
+  const scans = scanScope.getStore();
+  const key = JSON.stringify([directory, prefix, style]);
+  const scanned = scans?.get(key);
+  if (scanned) {
+    return scanned;
+  }
+  const manifest = buildManifest(
     style === "nextjs" ? scanNext(directory) : scanTanstack(directory),
     directory,
     prefix
   );
+  scans?.set(key, manifest);
+  return manifest;
 }

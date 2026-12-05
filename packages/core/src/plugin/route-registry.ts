@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path";
+import { toPosixPath } from "../shared/utils/index.ts";
 import {
   loadRouteModule,
   type RouteModuleInfo,
@@ -8,7 +9,7 @@ import {
 import {
   buildRouteTree,
   collectRouteFiles,
-  instanceKey,
+  instanceId,
   type RouteFile,
   type RouteInstanceSpec,
   type RouteTreeNode,
@@ -50,36 +51,24 @@ export function composableRouteModuleSpecifier(instance: RouteInstanceSpec): str
 }
 
 function instanceNamespace(instance: RouteInstanceSpec): string {
-  return `${ROUTES_NAMESPACE_PREFIX}-${Bun.hash(instanceKey(instance)).toString(16)}`;
+  return `${ROUTES_NAMESPACE_PREFIX}-${instanceId(instance)}`;
 }
 
-function emitRouteNode(
-  node: RouteTreeNode,
-  indentation: string,
-  includeRootCatchAll: boolean
-): string {
-  const childIndentation = `${indentation}  `;
-  const head = `new Elysia({ prefix: ${JSON.stringify(node.prefix)} })`;
-  const content: string[] = [];
-  for (const route of node.pages.filter((file) => includeRootCatchAll || file.path !== "/*")) {
-    content.push(
-      `${childIndentation}.use(new Elysia({ prefix: ${JSON.stringify(route.prefix)} }).use(${route.id}.elysia))`
-    );
-  }
-  for (const child of node.children) {
-    content.push(`${childIndentation}.use(`);
-    content.push(emitRouteNode(child, `${childIndentation}  `, includeRootCatchAll));
-    content.push(`${childIndentation})`);
-  }
-  if (node.layout) {
-    return [
-      `${head}.use(`,
-      `${childIndentation}${node.layout.id}.elysia`,
-      ...content.map((line) => `  ${line}`),
-      `${childIndentation})`,
-    ].join("\n");
-  }
-  return [head, ...content].join("\n");
+const COMPOSE_MODULE_PATH = toPosixPath(join(import.meta.dir, "../server/router/compose.ts"));
+
+const ROUTE_BINDING_RE = /"route":"(\w+)"/g;
+
+/** The tree `composeRouteTree()` reads, each file as its mount prefix and imported route. */
+function composedTreeSource(node: RouteTreeNode, includeRootCatchAll: boolean): string {
+  const file = ({ id, prefix }: RouteFile) => ({ prefix, route: id });
+  const data = (current: RouteTreeNode): object => ({
+    children: current.children.map(data),
+    layout: current.layout && file(current.layout),
+    pages: current.pages.filter((page) => includeRootCatchAll || page.path !== "/*").map(file),
+    prefix: current.prefix,
+  });
+  // Route ids are identifiers: each becomes a reference to its import.
+  return JSON.stringify(data(node)).replace(ROUTE_BINDING_RE, '"route":$1');
 }
 
 interface GeneratedServerInstance {
@@ -122,14 +111,14 @@ async function generateServerInstance(
       ? instance.routeRegistry.complete
       : instance.routeRegistry.composable;
   }
-  const instanceId = Bun.hash(instanceKey(instance)).toString(16);
-  const tree = buildRouteTree(instance, instanceId);
+  const id = instanceId(instance);
+  const tree = buildRouteTree(instance, id);
   await retainComposableRoutes(tree);
   const imports = collectRouteFiles(tree)
     .sort((left, right) => left.sourcePath.localeCompare(right.sourcePath))
     .map((route) => {
       const specifier = materialized
-        ? resolve(route.sourcePath).replaceAll("\\", "/")
+        ? toPosixPath(resolve(route.sourcePath))
         : routeFileSpecifier(route);
       routeFilesBySpecifier.set(specifier, {
         routePath: route.path,
@@ -139,8 +128,8 @@ async function generateServerInstance(
     })
     .join("\n");
   return {
-    appExpression: emitRouteNode(tree, "", includeRootCatchAll),
-    exportName: `furinApp_${instanceId}`,
+    appExpression: `composeRouteTree(${composedTreeSource(tree, includeRootCatchAll)}, ({ route }) => route.elysia)`,
+    exportName: `furinApp_${id}`,
     imports,
   };
 }
@@ -157,7 +146,7 @@ async function serverRegistrySource(
       generateServerInstance(instance, routeFilesBySpecifier, materialized, includeRootCatchAll)
     )
   );
-  return `import { Elysia } from "elysia";
+  return `import { composeRouteTree } from ${JSON.stringify(COMPOSE_MODULE_PATH)};
 ${generated.map(({ imports }) => imports).join("\n")}
 
 ${generated
@@ -177,7 +166,7 @@ export async function materializedRouteModuleSource(instance: RegistryInstance):
   const routeFilesBySpecifier = new Map<string, RouteModuleInfo>();
   const source = await serverRegistrySource([instance], routeFilesBySpecifier, true, false);
   await validateRouteModules(routeFilesBySpecifier.values());
-  const exportName = `furinApp_${Bun.hash(instanceKey(instance)).toString(16)}`;
+  const exportName = `furinApp_${instanceId(instance)}`;
   return `${source}\nexport { ${exportName} as furinApp };\n`;
 }
 
@@ -191,7 +180,7 @@ async function clientRoutesSource(instance: RegistryInstance): Promise<string> {
   if (instance.routeRegistry) {
     return instance.routeRegistry.client;
   }
-  const tree = buildRouteTree(instance, Bun.hash(instanceKey(instance)).toString(16));
+  const tree = buildRouteTree(instance, instanceId(instance));
   const routes = collectRouteFiles(tree)
     .filter((route) => route.path !== "")
     .sort((left, right) => left.path.localeCompare(right.path));
@@ -235,7 +224,7 @@ function primaryInstance(instances: RegistryInstance[]): RegistryInstance {
 }
 
 function serverProxySource(instance: RouteInstanceSpec, includeRootCatchAll: boolean): string {
-  const exportName = `furinApp_${Bun.hash(instanceKey(instance)).toString(16)}`;
+  const exportName = `furinApp_${instanceId(instance)}`;
   const registry = includeRootCatchAll
     ? ROUTES_REGISTRY_SPECIFIER
     : COMPOSABLE_ROUTES_REGISTRY_SPECIFIER;

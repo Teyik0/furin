@@ -407,45 +407,22 @@ export const route = defineRoute("/board")
     ]);
   });
 
-  test("reports .error() / .notFound() / .pending() in the nextjs style, which declares boundaries as files", () => {
+  test("accepts .error() / .notFound() / .pending() in the nextjs style", () => {
     const pagesDir = createPages({
       "about/page.tsx": `import { defineRoute } from "@teyik0/furin";
 
-const AboutError = () => null;
+const Fallback = () => null;
 export const route = defineRoute("/about/")
   .config({ mode: "ssg" })
-  .error(AboutError)
-  .page(() => null);
-`,
-      "contact/page.tsx": `import { defineRoute } from "@teyik0/furin";
-
-const ContactNotFound = () => null;
-export const route = defineRoute("/contact/")
-  .config({ mode: "ssg" })
-  .notFound(ContactNotFound)
+  .error(Fallback)
+  .notFound(Fallback)
+  .pending(Fallback)
   .page(() => null);
 `,
       "layout.tsx": ROOT,
-      "pricing/page.tsx": `import { defineRoute } from "@teyik0/furin";
-
-const PricingSkeleton = () => null;
-export const route = defineRoute("/pricing/")
-  .config({ mode: "ssg" })
-  .pending(PricingSkeleton)
-  .page(() => null);
-`,
     });
 
-    expect(
-      validateRouteConfig({ pagesDir, prefix: "", style: "nextjs" }).map(({ message }) => message)
-    ).toEqual([
-      ".error() is the TanStack style. In the nextjs style, default-export the component from an error.tsx next to this route.",
-      ".notFound() is the TanStack style. In the nextjs style, default-export the component from a not-found.tsx next to this route.",
-      ".pending() is the TanStack style. In the nextjs style, default-export the component from a loading.tsx next to this route.",
-    ]);
-    expect(validateRouteConfig({ pagesDir, prefix: "", style: "tanstack" })).not.toContainEqual(
-      expect.objectContaining({ message: expect.stringContaining(".error()") })
-    );
+    expect(validateRouteConfig({ pagesDir, prefix: "", style: "nextjs" })).toEqual([]);
   });
 
   test("suggests t.Optional for an optional path param", () => {

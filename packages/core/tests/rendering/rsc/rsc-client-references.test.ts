@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { buildClient } from "../../../src/build/client.ts";
 import { generateClientReferenceEntry } from "../../../src/build/hydrate.ts";
@@ -12,7 +12,6 @@ import {
   registerServerBoundaries,
 } from "../../../src/rsc/build/discover.ts";
 import { flightLoaderPlugin } from "../../../src/rsc/build/flight-loader.ts";
-import { buildRscGraph } from "../../../src/rsc/build/index.ts";
 import { registerClientLoader, requireClientModule } from "../../../src/rsc/client-references.ts";
 import { createTmpApp, writeAppFile } from "../../support/app-fixtures.ts";
 import { getFreePort } from "../../support/hmr.ts";
@@ -102,7 +101,7 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
       } = await buildAndRun(
         entry,
         {
-          plugins: [clientReferencesPlugin(undefined)],
+          plugins: [clientReferencesPlugin()],
         },
         undefined
       );
@@ -150,7 +149,7 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
       } = await buildAndRun(
         entry,
         {
-          plugins: [clientReferencesPlugin(undefined)],
+          plugins: [clientReferencesPlugin()],
           splitting,
         },
         undefined
@@ -275,7 +274,7 @@ console.log(await new Response(await renderToReadableStream(page)).text());`
     } = await buildAndRun(
       join(directory, "entry.tsx"),
       {
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
         splitting: true,
       },
       undefined
@@ -331,7 +330,7 @@ console.log(JSON.stringify({
     } = await buildAndRun(
       join(directory, "entry.tsx"),
       {
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
         splitting: true,
       },
       undefined
@@ -374,7 +373,7 @@ console.log(await new Response(await renderToReadableStream(<CompositeComponent 
     } = await buildAndRun(
       join(directory, "entry.tsx"),
       {
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
         splitting: true,
       },
       undefined
@@ -412,7 +411,7 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
     } = await buildAndRun(
       join(directory, "entry.tsx"),
       {
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
       },
       undefined
     );
@@ -425,79 +424,28 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
   });
 });
 
-test.each([
-  { registered: "every export", names: undefined },
-  { registered: "the referenced exports", names: ["Counter", "Title"] },
-])(
-  "SSR registers a client reexport whose source module is evaluated first in a cycle ($registered)",
-  async ({ names }) => {
-    await withTempDirectory(async (directory) => {
-      await Bun.write(
-        join(directory, "counter.tsx"),
-        `import { Component, useState } from "react";
+test("SSR registers a client reexport whose source module is evaluated first in a cycle", async () => {
+  await withTempDirectory(async (directory) => {
+    await Bun.write(
+      join(directory, "counter.tsx"),
+      `import { Component, useState } from "react";
 import { suffix } from "./boundary.tsx";
 export const Counter = () => { const [count] = useState(0); return <b>{count + suffix}</b>; };
 export class Title extends Component { render() { return <i>{suffix}</i>; } }`
-      );
-      await Bun.write(
-        join(directory, "boundary.tsx"),
-        `"use client";
+    );
+    await Bun.write(
+      join(directory, "boundary.tsx"),
+      `"use client";
 export { Counter, Title } from "./counter.tsx";
 export const suffix = "!";`
-      );
-      await Bun.write(
-        join(directory, "entry.tsx"),
-        `import "./counter.tsx";
+    );
+    await Bun.write(
+      join(directory, "entry.tsx"),
+      `import "./counter.tsx";
 import { renderServerComponent } from "@teyik0/furin/rsc";
 import { renderToReadableStream } from "react-dom/server";
 import { Counter, Title } from "./boundary.tsx";
 const tree = await renderServerComponent(<><Counter /><Title /></>);
-console.log(await new Response(await renderToReadableStream(tree)).text());`
-      );
-      const {
-        build,
-        result: { exitCode, stderr, stdout },
-      } = await buildAndRun(
-        join(directory, "entry.tsx"),
-        {
-          plugins: [
-            clientReferencesPlugin(
-              names?.map((name) => ({
-                chunks: [],
-                id: clientModuleId(join(directory, "boundary.tsx")),
-                name,
-              }))
-            ),
-          ],
-        },
-        undefined
-      );
-      expect(build.success).toBe(true);
-      expect({ exitCode, stdout: stdout.trim(), stderr }).toEqual({
-        exitCode: 0,
-        stdout: "<b>0!</b><i>!</i>",
-        stderr: "",
-      });
-    });
-  }
-);
-
-test("SSR registers only the client exports the RSC graph references", async () => {
-  await withTempDirectory(async (directory) => {
-    const counter = join(directory, "counter.tsx");
-    await Bun.write(
-      counter,
-      `"use client";
-import { useState } from "react";
-export function Counter() { const [count] = useState(0); return <b>{count}</b>; }
-export function Unused() { return <i>UNREFERENCED_CLIENT_EXPORT</i>; }`
-    );
-    await Bun.write(
-      join(directory, "entry.tsx"),
-      `import { renderServerComponent } from "@teyik0/furin/rsc";
-import { renderToReadableStream } from "react-dom/server";
-import { Counter } from "./counter.tsx";
-const tree = await renderServerComponent(<Counter />);
 console.log(await new Response(await renderToReadableStream(tree)).text());`
     );
     const {
@@ -506,17 +454,14 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
     } = await buildAndRun(
       join(directory, "entry.tsx"),
       {
-        plugins: [
-          clientReferencesPlugin([{ chunks: [], id: clientModuleId(counter), name: "Counter" }]),
-        ],
+        plugins: [clientReferencesPlugin()],
       },
       undefined
     );
     expect(build.success).toBe(true);
-    expect(await build.outputs[0]?.text()).not.toContain("UNREFERENCED_CLIENT_EXPORT");
     expect({ exitCode, stdout: stdout.trim(), stderr }).toEqual({
       exitCode: 0,
-      stdout: "<b>0</b>",
+      stdout: "<b>0!</b><i>!</i>",
       stderr: "",
     });
   });
@@ -555,7 +500,7 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
       } = await buildAndRun(
         join(directory, "entry.tsx"),
         {
-          plugins: [clientReferencesPlugin(undefined)],
+          plugins: [clientReferencesPlugin()],
           splitting,
         },
         undefined
@@ -567,169 +512,6 @@ console.log(await new Response(await renderToReadableStream(tree)).text());`
     });
   }
 );
-
-test("the react-server graph replaces a client boundary with references and emits its manifest", async () => {
-  await withTempDirectory(async (directory) => {
-    await Bun.write(
-      join(directory, "counter.tsx"),
-      `"use client";
-import { useState } from "react";
-export default function Counter() {
-  const [count] = useState(0);
-  return <button>CLIENT_IMPLEMENTATION_MARKER {count}</button>;
-}`
-    );
-    await Bun.write(
-      join(directory, "root.tsx"),
-      'import Counter from "./counter.tsx"; export const tree = <Counter />;'
-    );
-    const manifest = await buildRscGraph(
-      [{ root: { path: join(directory, "root.tsx"), route: {} as never }, routes: [] }],
-      join(directory, "output"),
-      "client-reference-build",
-      undefined
-    );
-    expect(manifest.clientReferences.some((reference) => reference.name === "default")).toBe(true);
-    const files = await Array.fromAsync(
-      new Bun.Glob("**/*.js").scan({ cwd: join(directory, "output/rsc"), absolute: true })
-    );
-    const code = (await Promise.all(files.map((path) => Bun.file(path).text()))).join("\n");
-    expect(code).not.toContain("CLIENT_IMPLEMENTATION_MARKER");
-  });
-});
-
-test.each([
-  {
-    name: "default",
-    source: 'module.exports = function Counter() { return "CJS_IMPLEMENTATION"; };',
-  },
-  {
-    name: "Counter",
-    source: 'exports.Counter = function Counter() { return "CJS_IMPLEMENTATION"; };',
-  },
-  {
-    name: "Counter",
-    source: 'module.exports.Counter = function Counter() { return "CJS_IMPLEMENTATION"; };',
-  },
-  {
-    name: "Counter",
-    source: 'module.exports = { Counter: function Counter() { return "CJS_IMPLEMENTATION"; } };',
-  },
-])("the react-server graph preserves a CommonJS $name reference", async ({ name, source }) => {
-  await withTempDirectory(async (directory) => {
-    const counter = join(directory, "counter.js");
-    const root = join(directory, "root.tsx");
-    await Bun.write(counter, `"use client"; ${source}`);
-    await Bun.write(
-      root,
-      `import ${name === "default" ? "Counter" : "{ Counter }"} from "./counter.js"; export const tree = <Counter />;`
-    );
-    const manifest = await buildRscGraph(
-      [{ root: { path: root, route: {} as never }, routes: [] }],
-      join(directory, "output"),
-      "commonjs-reference",
-      undefined
-    );
-    expect(manifest.clientReferences).toContainEqual({
-      id: clientModuleId(counter),
-      name,
-      chunks: [],
-    });
-    const files = await Array.fromAsync(
-      new Bun.Glob("**/*.js").scan({ cwd: join(directory, "output/rsc"), absolute: true })
-    );
-    const code = (await Promise.all(files.map((path) => Bun.file(path).text()))).join("\n");
-    expect(code).not.toContain("CJS_IMPLEMENTATION");
-  });
-});
-
-async function buildClientReferenceNames(
-  files: { [name: string]: string },
-  root: string
-): Promise<string[]> {
-  return await withTempDirectory(async (directory) => {
-    await Promise.all(
-      Object.entries({ ...files, "root.tsx": root }).map(([name, source]) =>
-        Bun.write(join(directory, name), source)
-      )
-    );
-    const manifest = await buildRscGraph(
-      [{ root: { path: join(directory, "root.tsx"), route: {} as never }, routes: [] }],
-      join(directory, "output"),
-      "client-reference-names",
-      undefined
-    );
-    return manifest.clientReferences.map(({ name }) => name);
-  });
-}
-
-test.each([
-  {
-    imports: 'import { A } from "./barrel.ts"; export const tree = <A />;',
-    names: ["A"],
-    kind: "a named import through an export * barrel",
-  },
-  {
-    imports: 'import Client from "./client.tsx"; export const tree = <Client />;',
-    names: ["default"],
-    kind: "a default import",
-  },
-  {
-    imports: 'import * as Client from "./client.tsx"; export const components = Client;',
-    names: ["A", "B", "default"],
-    kind: "a namespace import",
-  },
-])("the react-server graph references the client exports of $kind", async ({ imports, names }) => {
-  const referenced = await buildClientReferenceNames(
-    {
-      "barrel.ts": 'export * from "./client.tsx";',
-      "client.tsx": `"use client";
-export function A() { return null; }
-export function B() { return null; }
-export default function Client() { return null; }`,
-    },
-    imports
-  );
-  expect(referenced.toSorted()).toEqual([...names]);
-});
-
-test("the react-server graph does not treat an ES module that probes for module as CommonJS", async () => {
-  const names = await buildClientReferenceNames(
-    {
-      "counter.js": `"use client";
-export function Counter() { return null; }
-if (typeof module !== "undefined" && module.hot) { module.hot.accept(); }`,
-    },
-    'import { Counter } from "./counter.js"; export const tree = <Counter />;'
-  );
-  expect(names).toEqual(["Counter"]);
-});
-
-test("the react-server graph names CommonJS exports defined with Object.defineProperty", async () => {
-  const names = await buildClientReferenceNames(
-    {
-      "counter.js": `"use client";
-function Counter() { return null; }
-Object.defineProperty(exports, "__esModule", { value: true });
-Object.defineProperty(exports, "Counter", { enumerable: true, get: function () { return Counter; } });`,
-    },
-    'import CounterModule, { Counter } from "./counter.js"; export const tree = <Counter module={CounterModule} />;'
-  );
-  expect(names.toSorted()).toEqual(["Counter", "default"]);
-});
-
-test("the react-server graph names CommonJS exports reexported with __exportStar", async () => {
-  const names = await buildClientReferenceNames(
-    {
-      "counter.js": "exports.Counter = function Counter() { return null; };",
-      "index.js": `"use client";
-var __exportStar = function (m, exports) { for (var p in m) exports[p] = m[p]; };
-__exportStar(require("./counter.js"), exports);`,
-    },
-    'import IndexModule, { Counter } from "./index.js"; export const tree = <Counter module={IndexModule} />;'
-  );
-  expect(names.toSorted()).toEqual(["Counter", "default"]);
-});
 
 test("SSR client registration does not classify shadowed module and exports as CommonJS", async () => {
   await withTempDirectory(async (directory) => {
@@ -748,7 +530,7 @@ test("SSR client registration does not classify shadowed module and exports as C
     } = await buildAndRun(
       entry,
       {
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
       },
       undefined
     );
@@ -808,19 +590,6 @@ export const route = defineRoute("/").config({ mode: "isr", revalidate: 300 })
         );
         expect({ errors, status }).toEqual({ errors: "", status: 0 });
         expect(output).toContain("Production client build complete");
-        // The server bundle registers only the client exports its RSC graph references.
-        const metafile = (await Bun.file(
-          join(app.path, ".furin/build/analysis/bun-server.json")
-        ).json()) as Bun.BuildMetafile;
-        const bundled = Object.values(metafile.outputs).flatMap((bundle) =>
-          Object.entries(bundle.inputs)
-            .filter(([, input]) => input.bytesInOutput > 0)
-            .map(([path]) => path.replaceAll("\\", "/"))
-        );
-        expect(bundled.some((path) => path.includes("client/link.tsx"))).toBe(true);
-        expect(
-          bundled.filter((path) => path.includes("client/router/navigation-controller"))
-        ).toEqual([]);
       }
       const port = await getFreePort();
       const server = startProcess(
@@ -843,7 +612,7 @@ export const route = defineRoute("/").config({ mode: "isr", revalidate: 300 })
       );
       try {
         const response = await waitForHttp(`http://localhost:${port}/`, {
-          timeoutMs: 5000,
+          timeoutMs: 15_000,
           intervalMs: 250,
         });
         const html = await response.text();
@@ -910,7 +679,7 @@ console.log(JSON.stringify({ html, bytes: [...getRscSourceState(tree).bytes] }))
         join(directory, "server.tsx"),
         {
           define: { "process.env.NODE_ENV": JSON.stringify(mode) },
-          plugins: [clientReferencesPlugin(undefined)],
+          plugins: [clientReferencesPlugin()],
         },
         { NODE_ENV: mode }
       );
@@ -994,7 +763,7 @@ console.log(JSON.stringify({ html, bytes: [...getRscSourceState(tree).bytes] }))
       join(directory, "server.tsx"),
       {
         define: { "process.env.NODE_ENV": JSON.stringify("development") },
-        plugins: [clientReferencesPlugin(undefined)],
+        plugins: [clientReferencesPlugin()],
       },
       { NODE_ENV: "development" }
     );
@@ -1061,3 +830,78 @@ await uninstallDom();`
     expect(JSON.parse(result)).toEqual({ text: ["0", "0", "1"], errors: [] });
   });
 });
+
+test.each(["development", "production"])(
+  "a client component hidden from the react-server condition registers like in development (%s)",
+  async (mode) => {
+    const app = createTmpApp("cli-app");
+    try {
+      writeAppFile(
+        app.path,
+        "node_modules/conditional-widget/package.json",
+        JSON.stringify({
+          exports: { ".": { "react-server": "./server.js", default: "./client.jsx" } },
+          name: "conditional-widget",
+          type: "module",
+        })
+      );
+      writeAppFile(
+        app.path,
+        "node_modules/conditional-widget/server.js",
+        "export default function Widget() { return null; }"
+      );
+      writeAppFile(
+        app.path,
+        "node_modules/conditional-widget/client.jsx",
+        `"use client";
+import { useState } from "react";
+export default function Widget() {
+  const [count] = useState(7);
+  return <b>widget:{count}</b>;
+}`
+      );
+      writeAppFile(
+        app.path,
+        "src/pages/index.tsx",
+        `import { defineRoute } from "@teyik0/furin";
+import { CompositeComponent, createCompositeComponent } from "@teyik0/furin/rsc";
+import Widget from "conditional-widget";
+export const route = defineRoute("/").config({ mode: "ssr" })
+  .loader(async () => ({ tree: await createCompositeComponent(() => <section><Widget /></section>) }))
+  .page(({ tree }) => <CompositeComponent src={tree} />);`
+      );
+      if (mode === "production") {
+        const result = await runCli(["build", "--target", "bun"], { cwd: app.path });
+        expect(result.exitCode, result.stderr + result.stdout).toBe(0);
+        expect(existsSync(join(app.path, ".furin/build/bun/rsc"))).toBe(false);
+      }
+      const port = await getFreePort();
+      const server = startProcess(
+        [
+          process.execPath,
+          join(app.path, mode === "production" ? ".furin/build/bun/server.js" : "src/server.ts"),
+        ],
+        { cwd: app.path, env: { NODE_ENV: mode, PORT: String(port) } }
+      );
+      try {
+        const response = await waitForHttp(`http://localhost:${port}/`, {
+          intervalMs: 250,
+          timeoutMs: 15_000,
+        });
+        const html = await response.text();
+        expect({ html: html.includes("widget:<!-- -->7"), status: response.status }).toEqual({
+          html: true,
+          status: 200,
+        });
+      } catch (error) {
+        throw new Error(server.getStderr().slice(0, 6000) || String(error), { cause: error });
+      } finally {
+        server.kill("SIGKILL");
+        await server.exitCode;
+      }
+    } finally {
+      app.cleanup();
+    }
+  },
+  { timeout: 60_000 }
+);

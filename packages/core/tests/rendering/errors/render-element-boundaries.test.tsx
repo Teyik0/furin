@@ -13,7 +13,7 @@
  *
  * Boundaries sit INSIDE the layout at their depth (so the layout is preserved
  * when a deeper child throws) and OUTSIDE all deeper content. Directories
- * with no `error.tsx` / `not-found.tsx` are skipped — no wrapper inserted.
+ * with no `.error()` / `.notFound()` are skipped — no wrapper inserted.
  */
 import { describe, expect, test } from "bun:test";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
@@ -185,7 +185,7 @@ describe("resolveRouteElement — boundary interleaving", () => {
     ]);
   });
 
-  test("boundary with only notFound (no error.tsx) inserts just FurinNotFoundBoundary", () => {
+  test("boundary with only notFound (no .error()) inserts just FurinNotFoundBoundary", () => {
     const NF: NotFoundComponent = () => <p>404</p>;
     const boundaries: SegmentBoundary[] = [{ depth: 0, notFound: NF, path: "/pages" }];
     const route = makeRoute({

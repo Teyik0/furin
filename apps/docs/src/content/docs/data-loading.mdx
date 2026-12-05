@@ -37,6 +37,21 @@ import { SQL } from "bun";
 export const db = new SQL();
 ```
 
+The reverse marker, `import "@teyik0/furin/client-only"`, guards a module that must only run in the browser, such as one that touches `window` at import time: a server or React Server Components build that imports it fails.
+
+### Shared model packages
+
+In a monorepo, client routes often import schemas, types or helpers from another workspace package, such as the API's model modules. The marker applies to every module of the browser graph, wherever it lives, so mark the infrastructure modules of any package that client routes import: its database client, environment reader, payment or email SDK clients. Then a model file that imports one of them by mistake fails the browser build, which cannot resolve the marker, instead of shipping that module to the browser:
+
+```ts
+// packages/api/src/env.ts
+import "@teyik0/furin/server-only";
+
+export const env = { databaseUrl: Bun.env.DATABASE_URL ?? "" };
+```
+
+Keep the modules that client routes import, such as schemas, free of imports from those infrastructure modules, and use `import type` for types only: type imports are erased and never reach the bundle.
+
 ## Reading Data In Descendant Components
 
 Use `getRouteApi()` with a generated route pattern to read the active page's loader snapshot and validated params without passing them through every component:
@@ -83,6 +98,13 @@ export const route = defineRoute("/dashboard/settings")
 
 If the child does not read a parent field, its work stays parallel. Layout results are merged from root to leaf and the page result is applied last. Reusing a key overwrites the parent value; development logs a collision, so prefer unique field names.
 
+Because the loaders start together, a layout loader is not an access check for the pages below it. When it redirects a signed-out user, the response is the redirect, but the page loader has already started. Guard a subtree with an Elysia `beforeHandle` hook, which runs before every loader (see [Middleware, Guards, And Scope](/docs/api-routes#middleware-guards-and-scope)), or check access in each loader that reads private data.
+
+An ancestor field settles as soon as the deepest ancestor that can return it settles. A production build reads each layout loader's return type to learn which fields it can return, so awaiting `user` from the root layout does not wait for a slower layout below it that never returns `user`. A loader whose return type has no fixed set of keys (for example `any`) counts as able to return every field. In development, Furin checks the ancestors from the deepest up and stops at the first one that returned the field.
+
+> [!WARNING]
+> **A layout loader is not a guard.** Loaders run in parallel, so a page loader starts before its layout's loader decides to `redirect()` or throw. The response is still the layout's redirect, but the page loader has already run: its queries, upstream calls and side effects happened for a request the layout rejected. Guard a subtree with an Elysia hook before the Furin mount instead (`beforeHandle`, or `furin({ beforeHandle })` for pages only, see [Guarding pages](/docs/api-routes#guarding-pages)): it runs before every loader of the chain, for documents and SPA navigation data alike, and authorize sensitive loaders and APIs directly.
+
 ## Loader Context
 
 For SSR routes, `loader()` receives the Elysia context plus typed route values and ancestor promises:
@@ -94,7 +116,37 @@ For SSR routes, `loader()` receives the Elysia context plus typed route values a
 | `request` | Incoming Web `Request` |
 | `cookie`, `headers`, `set`, `redirect` | Elysia request/response helpers |
 | `log` | Request-scoped evlog logger |
+| `store`, decorators, global `derive`/`resolve` fields | Your application's context, typed once it is [registered](#typed-application-context) |
 | ancestor fields | `Promise<T>` values from layout loaders |
+
+Context properties take precedence over ancestor fields of the same name. A layout loader that returns `status` or `headers`, or a name a parent plugin derives, cannot reach a descendant loader under that name: when a descendant loader reads it, the request fails with an error naming the field. Passing a context value through unchanged, as in `loader: ({ user }) => ({ user })`, is allowed.
+
+### Typed application context
+
+Register your Elysia application once, and SSR loaders and `furin({ beforeHandle })` see its decorators, store and global `derive`/`resolve` fields with their types:
+
+```ts
+// src/server.ts
+const app = new Elysia()
+  .decorate("db", db)
+  .derive("global", async ({ request }) => ({ user: await getSession(request) }))
+  .use(await furin({ style: "tanstack" }));
+
+declare module "@teyik0/furin" {
+  interface Register {
+    app: typeof app;
+  }
+}
+```
+
+```tsx
+export const route = defineRoute("/dashboard/")
+  .config({ mode: "ssr" })
+  .loader(async ({ db, user }) => ({ projects: await db.projects(user.id) }))
+  .page(({ projects }) => <Projects value={projects} />);
+```
+
+TypeScript also rejects a layout whose loader returns a context key with a value of another type (`status: "active"`, or `user` above as a string). Passing the context value through, as in `({ user }) => ({ user })`, still compiles.
 
 On SSG and ISR segments, `loader()` exposes only public route values (`params`, `query`, `path`, `log`, `redirect`, and public ancestor fields). Request-bound properties (`request`, `cookie`, `headers`, and `set`) are absent from its TypeScript context and throw if accessed dynamically, including in development. An SSR layout keeps its request context when it serves an SSG or ISR child; the child's public loader cannot access the layout's private fields, and the combined document is served without public caching.
 
@@ -159,6 +211,44 @@ export const route = defineRoute("/products")
 
 This mirrors TanStack Router's `loaderDeps`. For a one-off in-place update that a route does not declare, see [shallow navigation](/docs/link-navigation#search-changes-without-reloading).
 
+## Layout Freshness
+
+By default, every client navigation runs the loaders of the whole chain again: going from `/dashboard/a` to `/dashboard/b` reloads the dashboard layout, the page waits for it, and its data travels again. When a layout's data can be a little old, give it a `staleTime` in milliseconds:
+
+```tsx
+// src/routes/dashboard/route.tsx
+import { defineRoute } from "@teyik0/furin";
+
+export const route = defineRoute("/dashboard")
+  .config({ mode: "ssr", staleTime: 60_000 })
+  .loader(async ({ request }) => {
+    const session = await getSession(request);
+    return { organization: await getOrganization(session.organizationId) };
+  })
+  .layout(({ children, organization }) => <Shell org={organization}>{children}</Shell>);
+```
+
+A client navigation to another page under this layout then keeps the layout data the browser already holds: the server skips that loader and leaves its fields out of the response, and the layout renders the data it rendered before. The rest of the request is unchanged: the page and the other layouts load, Elysia hooks and `furin({ beforeHandle })` run.
+
+A layout is kept only when all of these hold:
+
+- Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout. The age counts from the start of the request that loaded it, the earliest moment its loader could have read the data, so a response slower than `staleTime` arrives already stale.
+- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so is the query the page's loaders depend on: the destination page's `loaderDeps` when it declares them, otherwise the whole validated query.
+- No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
+- It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.
+
+Furin still runs a kept layout's loader when the page or a deeper layout reads one of its fields: the descendant gets real data and the layout's fresh data is sent. A `head()` counts as a reader too, the layout's own or a deeper one: a title built from the layout's data is resolved from fresh data, never left blank. A static `head()`, or one that reads only `params`, `path`, `query` or a deeper segment's own fields, leaves the layout kept. A production build knows which fields each layout returns, so only a read of this layout's fields counts; in development, any parent field a descendant waits on can start it.
+
+- `staleTime` belongs to SSR layouts and the root. A page does not accept it (a type error), and SSG and ISR layouts are rejected: they already come from their cache, which keeps working as before.
+- The layout's `requestLoader` always runs: request-private data is never reused across requests.
+- A layout whose loader reads a Sync query is never kept, so its live bindings and invalidations keep working.
+- Without `staleTime`, or with `0`, the layout reloads on every navigation as before.
+
+> [!WARNING]
+> **A kept layout loader checks nothing.** Its loader does not run, so a session or permission check inside it does not run either, for up to `staleTime`. Authorize in an Elysia hook before the Furin mount or in `furin({ beforeHandle })` (see [Guarding pages](/docs/api-routes#guarding-pages)): those run on every navigation data request, kept layouts included. After signing in or out without a full reload, call `router.refresh()` so the next navigation reloads every layout.
+
+This is TanStack Router's per-route `staleTime` applied on the server, in the same milliseconds as `preloadStaleTime`. Unlike Next.js partial rendering, it is opt-in per layout, and the request still passes your guards.
+
 ## Request-Private Data
 
 `requestLoader()` reads per-request data beside a cached public result. Use it on SSG/ISR pages or on layouts shared with them; an SSR page reads the request directly in `loader()` instead. Each returned field reaches `page()` and `layout()` as its own promise:
@@ -204,6 +294,6 @@ An SSR page cannot declare its own `requestLoader()`: use `loader()` for request
 - Use Elysia's redirect response from a loader for navigation redirects.
 - Call `notFound()` when the URL is valid but the resource is missing.
 - Set response headers through the Elysia context on SSR routes.
-- Throwing from any public loader selects the nearest `error.tsx`; rejecting a request-loader field is observed by React's Suspense/error boundaries.
+- Throwing from any public loader selects the nearest `.error()` boundary; rejecting a request-loader field is observed by React's Suspense/error boundaries.
 
 For progressive public data, continue with [Deferred Data](/docs/defer).

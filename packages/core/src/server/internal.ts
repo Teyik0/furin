@@ -1,5 +1,6 @@
 import type { AnyElysia } from "elysia";
 import type { ClientPreloadManifest } from "../build/preload-manifest.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import type { SsgCacheEntry } from "./cache/index.ts";
 import {
   hasPendingISRRevalidations as hasPendingISR,
@@ -15,6 +16,7 @@ import { markExternalPrerenderRequest as markExternalPrerender } from "./externa
 import { __clearInstanceRegistry } from "./instance.ts";
 import { type AppPrerender, collectPrerenders as collect } from "./prerender.ts";
 import { restorePprResumeRequest as restoreResumeRequest } from "./render/ppr-request.ts";
+import type { BuildStaticParams } from "./render/static-params.ts";
 
 // ── Compile-time context for compiled binaries ──────────────────────────────
 // The generated compile entry calls `__setCompileContext()` before importing
@@ -26,10 +28,8 @@ export interface EmbeddedAppData {
   publicDir?: string;
 }
 
-/** Namespace of a bundled page, layout or convention module. */
+/** Namespace of a bundled page or layout module. */
 export interface CompiledModule {
-  /** Convention component (`error.tsx`, `not-found.tsx`). */
-  readonly default?: unknown;
   /** `defineRoute(id)` export of a page or layout. */
   readonly route?: unknown;
 }
@@ -86,8 +86,6 @@ export interface CompileContext {
   prefix?: string;
   /** Chunk URLs to modulepreload, produced by the client build. */
   preloadManifest?: ClientPreloadManifest;
-  /** Root-level conventions discovered at compile time. */
-  rootConventions?: { errorPath?: string; notFoundPath?: string };
   rootPath: string;
   /** Per-route metadata including pre-computed segment boundaries. */
   routeMetadata?: Record<
@@ -95,13 +93,13 @@ export interface CompileContext {
     {
       /** Layouts wrapping the page, shallow → deep, from the route manifest. */
       layouts: Array<{ path: string; pattern: string }>;
+      loaderKeysByLoader?: (string[] | null)[];
       requestKeys?: string[];
       requestKeysByLoader?: string[][];
       segmentBoundaries: Array<{
         depth: number;
         path: string;
         errorPath?: string;
-        fromRoute?: true;
         notFoundPath?: string;
         pendingPath?: string;
       }>;
@@ -109,6 +107,8 @@ export interface CompileContext {
   >;
   routes: CompileContextRoute[];
   ssgCache?: Record<string, SsgCacheEntry>;
+  /** `staticParams()` values the build resolved, by route pattern. */
+  staticParams?: BuildStaticParams;
   /** Production HTML template embedded by filesystem-free deployment adapters. */
   templateHtml?: string;
 }
@@ -152,7 +152,7 @@ export function collectPrerenders(render: boolean): Promise<AppPrerender[]> {
 const _compileContexts = new Map<string, CompileContext>();
 
 function normalizeContextKey(path: string): string {
-  return path.replaceAll("\\", "/");
+  return toPosixPath(path);
 }
 
 function pagesDirOf(ctx: CompileContext): string {

@@ -1,8 +1,8 @@
+import { issueBootstrap } from "./bootstrap";
 import type { OpenEvent } from "./capabilities";
 import type { DesktopDevelopmentSettings } from "./cli";
 import type { DesktopCommand } from "./commands";
 import type { BackendInfo, ShellRequest } from "./desktop-dev";
-import { mintWindowUrl } from "./dev-bootstrap";
 import { createChannelPeer } from "./dev-channel";
 import type { DesktopBackend } from "./runtime";
 
@@ -44,12 +44,19 @@ export async function getDesktopDevelopment() {
       const request = (body: ShellRequest) => peer.request(body);
       const info = (await request({ type: "backend" })) as BackendInfo;
       const createWindowUrl = (destination?: string) =>
-        mintWindowUrl(info.key, info.origin, destination, true);
+        issueBootstrap(info.key, info.origin, new URL(destination ?? "/", info.origin), "window");
       const backend: DesktopBackend = {
         origin: info.origin,
         bootstrapOrigin: "",
         url: createWindowUrl("/"),
         cookie: "",
+        createBrowserUrl: (destination) =>
+          issueBootstrap(
+            info.key,
+            info.origin,
+            new URL(destination ?? "/", info.origin),
+            "browser"
+          ),
         createWindowUrl,
         // The hot worker owns the backend lifetime; the shell never stops it.
         stop: () => Promise.resolve(),

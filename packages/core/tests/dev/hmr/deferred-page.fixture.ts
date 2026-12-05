@@ -125,7 +125,7 @@ try {
   expect(redirect.headers.get("location")).toBe("/");
   expect(contentLoads).toBe(0);
   const invalid = await app.handle(new Request("http://localhost/heavy?q=x"));
-  expect(invalid.status).toBe(422);
+  expect(invalid.status).toBe(400);
   const data = await app.handle(new Request("http://localhost/heavy?_furin=data"));
   expect(data.status).toBe(200);
   expect(await data.text()).toContain("loader intact");

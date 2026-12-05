@@ -1,0 +1,39 @@
+import { type AnyElysia, Elysia } from "elysia";
+
+/** A layout or page file, mounted at `prefix` under its node. */
+export interface ComposedRoute {
+  prefix: string;
+}
+
+/** A layout and everything it wraps: the shape of `buildRouteTree()`. */
+export interface ComposedRouteNode<Route extends ComposedRoute> {
+  children: readonly ComposedRouteNode<Route>[];
+  layout?: Route | undefined;
+  pages: readonly Route[];
+  prefix: string;
+}
+
+/**
+ * The Elysia app of a route tree, for production (called by the generated
+ * route registry) and development. Pages and child nodes mount inside their
+ * layout's app, so the layout's hooks wrap them; `app` returns `undefined`
+ * for a file that serves no route.
+ */
+export function composeRouteTree<Route extends ComposedRoute>(
+  node: ComposedRouteNode<Route>,
+  app: (route: Route) => AnyElysia | undefined
+): AnyElysia {
+  const layout = node.layout && app(node.layout);
+  const pages = node.pages.reduce(
+    (parent, page) => {
+      const pageApp = app(page);
+      return pageApp ? parent.use(new Elysia({ prefix: page.prefix }).use(pageApp)) : parent;
+    },
+    layout ?? new Elysia({ prefix: node.prefix })
+  );
+  const scope = node.children.reduce(
+    (parent, child) => parent.use(composeRouteTree(child, app)),
+    pages
+  );
+  return layout ? new Elysia({ prefix: node.prefix }).use(scope) : scope;
+}

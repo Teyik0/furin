@@ -13,7 +13,11 @@ import {
 } from "../../../src/server/cache/page-cache-state.ts";
 import { currentInstance } from "../../../src/server/instance.ts";
 import { withDocumentState } from "../../../src/server/render/document.tsx";
-import { runLoaders, runMixedLoaders } from "../../../src/server/render/loaders.ts";
+import {
+  runLoaders,
+  runMixedLoaders,
+  runNavigationLoaders,
+} from "../../../src/server/render/loaders.ts";
 import { clearMixedPublicCache } from "../../../src/server/render/mixed-cache.ts";
 import { withRequestLoaderData } from "../../../src/server/render/request-loaders.ts";
 import { createDeferredRouteFrameStream } from "../../../src/server/render/route-frame-transport.ts";
@@ -23,6 +27,7 @@ import { furinSync } from "../../../src/server/sync/plugin.ts";
 import { loaderQueryStore } from "../../../src/server/sync/query-context.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../../src/server/sync/sqlite/index.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
+import type { SerializedRouteMatch } from "../../../src/shared/route-matches.ts";
 import { queryTag } from "../../../src/shared/sync-query.ts";
 
 test("loader live reads hydrate useQuery on the server and register URL dependencies", async () => {
@@ -289,6 +294,46 @@ test("a public segment cache does not retain concurrent request GET data", async
   }
 });
 
+test("concurrent cold requests share one public segment load", async () => {
+  let publicLoads = 0;
+  const route = {
+    mode: "ssr",
+    path: "/shared-segment.tsx",
+    pattern: "/shared-segment",
+    routeChain: [],
+    page: {
+      mode: "isr",
+      revalidate: 3600,
+      loader: async () => {
+        publicLoads += 1;
+        await Bun.sleep(20);
+        return { title: "Public" };
+      },
+    },
+  } as unknown as ResolvedRoute;
+  const context = () =>
+    ({
+      request: new Request("http://localhost/shared-segment"),
+      path: "/shared-segment",
+      params: {},
+      query: {},
+      set: { headers: {} },
+    }) as unknown as Context;
+  try {
+    __setDevMode(false);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => runMixedLoaders(route, context()))
+    );
+    expect(publicLoads).toBe(1);
+    for (const result of results) {
+      expect(result.type === "data" && result.syncData.title).toBe("Public");
+    }
+  } finally {
+    __setDevMode(true);
+    clearMixedPublicCache();
+  }
+});
+
 test("PPR request GET dependencies and prop bindings stream before unrelated private fields settle", async () => {
   const fast = Promise.withResolvers<void>();
   const slow = Promise.withResolvers<string>();
@@ -409,4 +454,54 @@ test("request GET sessions preserve independent public query seeds", async () =>
   } finally {
     autoInvalidateRegistry.unregisterPath("/query-sessions");
   }
+});
+
+test("a layout whose loader reads a Sync query is never offered for keeping", async () => {
+  __setDevMode(true);
+  const database = new Database(":memory:");
+  migrateSqliteSync(database);
+  const app = new Elysia()
+    .use(
+      furinSync({
+        adapter: sqliteSyncAdapter({ database, namespace: "query-loader-keep" }),
+        principal: () => "alice",
+      })
+    )
+    .get("/boards/:boardId/cards", () => [{ title: "From the layout" }]);
+  const api = treaty(app).use(furinSyncClient);
+  const layout = (loader: () => Promise<object>) => ({
+    __type: "FURIN_ROUTE",
+    loader,
+    mode: "ssr",
+    staleTime: 60_000,
+  });
+  const route = {
+    layouts: [{ path: "/board/route.tsx", pattern: "/board" }],
+    mode: "ssr",
+    page: { loader: () => ({}) },
+    pattern: "/board/alpha",
+    routeChain: [
+      layout(() => Promise.resolve({ user: "ada" })),
+      layout(async () => ({
+        cards: (await api.boards({ boardId: "alpha" }).cards.get.live()).data,
+      })),
+      { __type: "FURIN_ROUTE" },
+    ],
+  } as unknown as ResolvedRoute;
+  const context = {
+    request: new Request("http://localhost/board/alpha"),
+    path: "/board/alpha",
+    params: {},
+    query: {},
+    set: { headers: {} },
+  } as unknown as Context;
+
+  const result = await runNavigationLoaders(route, context, new Set());
+
+  if (result.type !== "data") {
+    throw new Error("Loader failed");
+  }
+  const [root, board] = result.syncData.__furinMatches as SerializedRouteMatch[];
+  expect(root).toMatchObject({ keep: { staleTime: 60_000 } });
+  expect(board).toEqual({ fields: { cards: "cards" }, status: "success" });
 });

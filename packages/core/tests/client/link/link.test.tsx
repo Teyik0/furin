@@ -361,6 +361,33 @@ describe("Link", () => {
     expect(html).toContain(">External</a>");
   });
 
+  test("an uppercase HTTP scheme is external and keeps its href under a basePath", () => {
+    const ctx = makeRouterContext({ basePath: "/furin", currentHref: "/" });
+    const html = renderWithRouter(
+      createElement(Link, { to: "HTTPS://example.com/docs" as string }, "External"),
+      ctx
+    );
+    expect(getHref(html)).toBe("HTTPS://example.com/docs");
+  });
+
+  test.each(["", "/furin"])("a mailto: link keeps its href under basePath '%s'", (basePath) => {
+    const ctx = makeRouterContext({ basePath, currentHref: "/" });
+    const to = "mailto:team@example.com";
+    expect(getHref(renderWithRouter(createElement(Link, { to }, "Contact"), ctx))).toBe(to);
+    expect(
+      getHref(renderWithRouter(createElement(Link, { to: "javascript:alert(1)" }, "Bad"), ctx))
+    ).toBe("#");
+  });
+
+  test("activeProps and inactiveProps cannot replace the computed href", () => {
+    for (const props of [
+      { activeProps: () => ({ href: "data:text/html,x" }), to: "/" },
+      { inactiveProps: () => ({ href: "data:text/html,x" }), to: "/blog" },
+    ]) {
+      expect(getHref(renderToStaticMarkup(createElement(Link, props, "Link")))).toBe(props.to);
+    }
+  });
+
   test("renders without children", () => {
     const html = renderToStaticMarkup(createElement(Link, { to: "/empty" as string }));
     expect(html).toContain('data-furin-link="true"');
@@ -515,6 +542,17 @@ describe("Link", () => {
     expect(html).toContain('data-status="active"');
     // Href is still physical
     expect(html).toContain('href="/furin/docs"');
+  });
+
+  test("B12: a `to` already carrying the mount prefix is not prefixed again", () => {
+    // Generated route keys of a prefixed mount carry its prefix: `/furin/docs`.
+    const ctx = makeRouterContext({ basePath: "/furin", currentHref: "/docs" });
+    const html = renderWithRouter(
+      createElement(Link, { to: "/furin/docs" as RouteTo }, "Docs"),
+      ctx
+    );
+    expect(html).toContain('href="/furin/docs"');
+    expect(html).toContain('data-status="active"');
   });
 
   test("B11b: link is NOT active when currentHref is a different logical path", () => {
@@ -1025,10 +1063,10 @@ describe("buildRouterTree", () => {
 
   test("omits no fallback prop (uses FurinErrorBoundary's built-in default)", () => {
     // The TOP boundary is the LAST line of defense — users who want a custom
-    // global error UI declare a root-level error.tsx, which segmentBoundaries
+    // global error UI declare a root-level .error(), which segmentBoundaries
     // already picks up at depth 0. The top boundary stays with the built-in
     // default so there's always something to render even if user's own
-    // error.tsx throws during its own render.
+    // .error() throws during its own render.
     const tree = buildRouterTree(makeRouterContext(undefined), page, {});
     const boundaryEl = (tree.props as { children: React.ReactElement }).children;
     expect((boundaryEl.props as { fallback?: unknown }).fallback).toBeUndefined();

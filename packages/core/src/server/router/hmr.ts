@@ -28,16 +28,22 @@ import {
   runMixedLoaders,
   runPublicLoaders,
 } from "../render/loaders.ts";
-import { adaptDefinedLayout, adaptDefinedPage, isDefinedRouteTerminal } from "./defined-route.ts";
+import {
+  adaptRootLayout,
+  buildRouteChain,
+  invalidNestedLayoutError,
+  isDefinedRouteTerminal,
+  type RouteChainLayout,
+} from "./defined-route.ts";
 import {
   annotateScannedRequestKeys,
   collectRouteTags,
-  invalidNestedLayoutError,
   isModuleNotFoundError,
 } from "./discovery.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
 import { resolveMode, resolveRouteRevalidate } from "./patterns.ts";
 import { createRouteDataErrorResponse, isPprRoute } from "./plugin.ts";
+import { assertLayoutParamsMatch } from "./schema-merge.ts";
 import { routeModuleSourceVersion } from "./source-version.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
 
@@ -126,7 +132,8 @@ function reportDevRouteFailure(error: unknown, route: ResolvedRoute): void {
 function devFailureResponse(
   route: ResolvedRoute,
   error: unknown,
-  failure: ReturnType<typeof devFailure>
+  failure: ReturnType<typeof devFailure>,
+  { request, server }: Context
 ): Response {
   console.error(`[furin] Dev page load error for ${route.path}:`, error);
   const event = publishDevDiagnostic(failure.error, {
@@ -134,7 +141,7 @@ function devFailureResponse(
     phase: failure.phase,
     route: route.pattern,
   });
-  return renderDevDiagnosticResponse(event, currentInstance().prefix);
+  return renderDevDiagnosticResponse(event, currentInstance().prefix, request, server);
 }
 
 /**
@@ -218,56 +225,33 @@ function invalidExportFailure(error: Error, file: string): DevTransformFailure {
   return new DevTransformFailure(error, { cause: error });
 }
 
-function patchRouteEntryFromFreshModule(
-  entry: RuntimeRoute | undefined,
-  freshMod: CompiledModule
-): void {
-  const freshRoute = freshMod.route;
-  if (!(entry && freshRoute)) {
-    return;
-  }
-
-  if (isDefinedRouteTerminal(freshRoute) && typeof freshRoute.layout === "function") {
-    const adapted = adaptDefinedLayout(freshRoute, entry.parent);
-    entry.errorComponent = adapted.errorComponent;
-    entry.layout = adapted.layout;
-    entry.loader = adapted.loader;
-    entry.mode = adapted.mode;
-    entry.notFoundComponent = adapted.notFoundComponent;
-    entry.params = adapted.params;
-    entry.query = adapted.query;
-    entry.requestLoader = adapted.requestLoader;
-    entry.revalidate = adapted.revalidate;
-    entry.staticParams = adapted.staticParams;
-    entry.tags = adapted.tags;
-  }
-}
-
 /**
- * Re-imports the page's layouts (`layoutPaths`, shallow → deep, as the route
- * manifest lists them) with a versioned module identity, then patches the
- * layout/loader references on the existing route-chain objects. `chain[0]`
- * is the root, so layout `i` patches `chain[i + 1]`.
+ * Imports the page's layouts (`layoutPaths`, shallow → deep, as the route
+ * manifest lists them) at their current source version. `undefined` when one
+ * was deleted since the scan: the page keeps its scanned chain until the
+ * topology rescan.
  *
  * The optional `importFn` parameter exists only for unit testing. In production
  * it defaults to the real `import()`.
  */
-export async function refreshLayoutChain(
-  chain: RuntimeRoute[],
+export async function importCurrentLayouts(
   layoutPaths: readonly string[],
   importFn: ((specifier: string) => Promise<CompiledModule>) | undefined
-): Promise<void> {
+): Promise<RouteChainLayout[] | undefined> {
   const resolveImport = importFn ?? routeModuleImport;
   const ctx = getCompileContext();
   const freshMods = await Promise.all(
     layoutPaths.map((layoutPath) => importFreshLayoutRouteModule(layoutPath, resolveImport, ctx))
   );
+  const layouts: RouteChainLayout[] = [];
   for (const [index, freshMod] of freshMods.entries()) {
-    // A layout deleted since the scan keeps its entry until the topology rescan.
-    if (freshMod) {
-      patchRouteEntryFromFreshModule(chain[index + 1], freshMod);
+    const path = layoutPaths[index];
+    if (!(freshMod && path)) {
+      return;
     }
+    layouts.push({ path, route: freshMod.route });
   }
+  return layouts;
 }
 
 /**
@@ -292,7 +276,7 @@ export function rebuildDevRoute(
 ): ResolvedRoute {
   return {
     ...base,
-    mode: resolveMode(page, chain),
+    mode: resolveMode(page),
     page,
     routeChain: chain,
     tags: collectRouteTags(chain, page),
@@ -308,49 +292,25 @@ export async function resolveCurrentDevRoute(
   const rootMod = await importStampedRouteModule(root.path, routeModuleImport);
   const rootExport = rootMod.route;
   if (isDefinedRouteTerminal(rootExport) && typeof rootExport.layout === "function") {
-    // Preserve the RootLayout-level convention fields (error, notFound,
-    // errorPath, notFoundPath) populated by `scanRootLayout` from
-    // `pages/error.tsx` and `pages/not-found.tsx`.  Replacing the whole
-    // RootLayout with just `{ path, route }` would silently drop these
-    // fallbacks — `root.error` / `root.notFound` would resolve to `undefined`
-    // in dev after the first request, making custom 404/500 screens
-    // disappear after a HMR refresh.
-    currentRoot = {
-      ...currentRoot,
-      route: adaptDefinedLayout(rootExport, undefined, root.path),
-    };
+    currentRoot = adaptRootLayout(rootExport, root.path);
   }
 
   const pageMod = await importStampedRouteModule(route.path, routeModuleImport);
-  let page: RuntimePage | undefined;
-  let chain: RuntimeRoute[] | undefined;
-  if (isDefinedRouteTerminal(pageMod.route) && typeof pageMod.route.page === "function") {
-    const currentChain = route.routeChain;
-    await refreshLayoutChain(
-      currentChain,
-      route.layouts.map(({ path }) => path),
-      undefined
-    );
-    const parent = currentChain.at(-2) ?? currentRoot.route;
-    const adaptedPage = adaptDefinedPage(pageMod.route, parent);
-    page = adaptedPage;
-    chain = collectRouteChainFromRoute(adaptedPage._route);
-  }
-  if (page && chain) {
-    // Patch chain[0] (the root) with the freshly-imported root's loader
-    // and layout.  `refreshLayoutChain` deliberately starts at chainIdx=1
-    // because the root is already loaded separately above; without this
-    // patch, chain[0] is the root adapted by the last route scan — a
-    // STALE reference for a nested page between a root layout edit and the
-    // topology watcher's rescan.  Mirroring the pattern used by
-    // patchRouteEntryFromFreshModule.
-    if (chain[0] && currentRoot.route) {
-      chain[0].layout = currentRoot.route.layout;
-      chain[0].loader = currentRoot.route.loader;
-      chain[0].requestLoader = currentRoot.route.requestLoader;
-      chain[0].staticParams = currentRoot.route.staticParams;
-    }
-
+  // An invalid page export is reported before its layouts load.
+  const layouts =
+    isDefinedRouteTerminal(pageMod.route) && typeof pageMod.route.page === "function"
+      ? await importCurrentLayouts(
+          route.layouts.map(({ path }) => path),
+          undefined
+        )
+      : [];
+  // A layout deleted since the scan keeps the scanned chain until the topology rescan.
+  const page = layouts
+    ? buildRouteChain(currentRoot.route, layouts, pageMod.route)
+    : buildRouteChain(route.routeChain.at(-2) ?? currentRoot.route, [], pageMod.route);
+  if (page) {
+    const chain = collectRouteChainFromRoute(page._route);
+    assertLayoutParamsMatch(chain, route.path);
     const refreshed = rebuildDevRoute(route, page, chain);
     if (chain.some((entry) => entry.requestLoader)) {
       const version = chain
@@ -500,12 +460,12 @@ export const developmentPagePorts: PagePorts = {
       }
       return serve(current);
     },
-    document: async (route, root, serve) => {
+    document: async (route, root, serve, context) => {
       let current: CurrentRoute;
       try {
         current = await resolveCurrentDevRoute(route, root);
       } catch (error) {
-        return devFailureResponse(route, error, devFailure(error));
+        return devFailureResponse(route, error, devFailure(error), context);
       }
       try {
         const response = await serve(current);
@@ -517,7 +477,8 @@ export const developmentPagePorts: PagePorts = {
           error,
           error instanceof DevPhaseFailure
             ? { error: error.error, phase: error.phase }
-            : { error, phase: "render" }
+            : { error, phase: "render" },
+          context
         );
       }
     },

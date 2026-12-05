@@ -2,12 +2,12 @@ import type { Context } from "elysia";
 import { toCrossJSONAsync } from "seroval";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import { toLogical } from "../../client/router/link-utils.ts";
-import type { HeadOptions } from "../../client.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
-import { isWithinPrefix } from "../../shared/prefix.ts";
+import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { containsRscSource, isRouteFrameLine } from "../../shared/route-frame.ts";
 import { failRouteMatches, loaderFailureIndex } from "../../shared/route-matches.ts";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
+import { cacheTagHeader } from "../cache/purger.ts";
 import {
   currentInstrumentationRequest,
   emitPayloadSerialized,
@@ -16,11 +16,11 @@ import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import { injectSyncRuntimeScript, resolvePath } from "../render/assemble.ts";
 import { type CachedRouteData, handleISR, handleISRData } from "../render/isr.ts";
+import { requestedLayoutKeeps } from "../render/layout-keep.ts";
 import {
   hasMixedLoaderModes,
   type LoaderResult,
-  runLoaders,
-  runMixedLoaders,
+  runNavigationLoaders,
   runPublicLoaders,
 } from "../render/loaders.ts";
 import { withNavigationHead } from "../render/navigation-head.ts";
@@ -30,6 +30,7 @@ import {
   createDeferredRouteFrameStream,
   serializeLoaderDataNdjson,
 } from "../render/route-frame-transport.ts";
+import { resolveRouteHead, warnHeadFailure } from "../render/route-head.ts";
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
@@ -97,11 +98,8 @@ async function runDataEndpointLoaders(
   ports: PagePorts
 ): Promise<LoaderResult> {
   const { root, route } = current;
-  if (hasMixedLoaderModes(route)) {
-    return runMixedLoaders(route, ctx);
-  }
-  if (resolveDocumentMode(route) === "ssr") {
-    return runLoaders(route, ctx);
+  if (hasMixedLoaderModes(route) || resolveDocumentMode(route) === "ssr") {
+    return runNavigationLoaders(route, ctx, requestedLayoutKeeps(ctx.request));
   }
 
   let result: LoaderResult;
@@ -136,8 +134,9 @@ async function serializeLoaderDataResponse(
     return result.response;
   }
   if (result.type === "not-found") {
+    const failed = loaderFailureIndex(result.syncData);
     const body = await serializeLoaderDataNdjson(
-      failRouteMatches(result.syncData, loaderFailureIndex(result.syncData), {
+      failRouteMatches(withResolvedHead(route, result.syncData, failed), failed, {
         error: { data: result.error.data, message: result.error.message },
         status: "notFound",
       }),
@@ -154,12 +153,12 @@ async function serializeLoaderDataResponse(
       result.message,
       result.status,
       routeContext,
-      result.syncData,
+      withResolvedHead(route, result.syncData, loaderFailureIndex(result.syncData)),
       result.deferredPromises
     );
   }
 
-  const syncDataWithTitle = withResolvedHead(route, result.syncData);
+  const syncDataWithTitle = withResolvedHead(route, result.syncData, route.routeChain.length + 1);
   if (result.deferredPromises !== undefined) {
     return new Response(
       createDeferredRouteFrameStream(syncDataWithTitle, result.deferredPromises),
@@ -234,7 +233,7 @@ function applyNavigationDataCache(
   }
 
   const { pathname } = new URL(requestUrl);
-  response.headers.set("cache-tag", pathname);
+  response.headers.set("cache-tag", cacheTagHeader(pathname, []));
   response.headers.set("cache-control", navigationDataCacheControl(route));
   return response;
 }
@@ -285,7 +284,12 @@ async function readSSGRouteData(
   }
   return {
     cacheControl: cacheStored ? navigationDataCacheControl(route) : undefined,
-    headers: {},
+    headers: {
+      "cache-tag": cacheTagHeader(
+        physicalPath(currentInstance().prefix, resolvePath(route.pattern, ctx.params ?? {})),
+        entry.tags ?? []
+      ),
+    },
     ndjson: entry.ndjson,
     type: "payload",
   };
@@ -328,9 +332,12 @@ function cachedRouteDataResponse(
   );
   if (payload.cacheControl === undefined) {
     headers.set("cache-control", "private, no-store");
+    headers.delete("cache-tag");
   } else {
     headers.set("cache-control", payload.cacheControl);
-    headers.set("cache-tag", new URL(requestUrl).pathname);
+    if (!headers.has("cache-tag")) {
+      headers.set("cache-tag", cacheTagHeader(new URL(requestUrl).pathname, []));
+    }
   }
   return new Response(payload.ndjson, { headers });
 }
@@ -357,6 +364,20 @@ export async function renderRouteData(
   const result =
     cached?.result ?? (await runDataEndpointLoaders(current, logicalContext, searchRoutes, ports));
   return createLoaderDataResponse(result, route, requestUrl, logicalContext, ports.cache.pages);
+}
+
+/** Navigation data for a failure found before any loader ran. */
+export function renderFailedRouteData(
+  current: CurrentRoute,
+  ctx: Context,
+  result: LoaderResult,
+  logicalHref: string
+): Promise<Response> {
+  const logicalContext = Object.create(ctx, {
+    path: { enumerable: true, value: new URL(logicalHref, ctx.request.url).pathname },
+  }) as Context;
+  const requestUrl = new URL(logicalHref, ctx.request.url).href;
+  return createLoaderDataResponse(result, current.route, requestUrl, logicalContext, false);
 }
 
 export async function createRouteDataErrorResponse(
@@ -440,7 +461,10 @@ async function handleSSGRequest(
   if (etag) {
     ctx.set.headers.etag = etag;
   }
-  ctx.set.headers["cache-tag"] = resolvedPath;
+  ctx.set.headers["cache-tag"] = cacheTagHeader(
+    physicalPath(currentInstance().prefix, resolvedPath),
+    entry.tags ?? []
+  );
   return injectSyncRuntimeScript(entry.html);
 }
 
@@ -476,26 +500,29 @@ export async function renderResolvedRoute(
 }
 
 /**
- * Runs the matched page's `head()` against the resolved sync data and, when it
- * yields a title, returns a copy of `syncData` carrying the reserved
- * `__furinTitle` field. `head()` never executes in the browser, so this is the
- * only channel through which SPA navigation can learn the new document title.
+ * Returns a copy of `syncData` carrying the merged `head()` of the segments
+ * that loaded (`loadedSegments`, root first) in the reserved `__furinHead` /
+ * `__furinTitle` fields. `head()` never executes in the browser, so this is
+ * the only channel through which SPA navigation learns the new document head.
  *
  * Deferred fields are absent from `syncData` (they are still Promises), so a
  * `head()` that reads one sees `undefined` — titles should be derived from
- * synchronous loader data. A throwing `head()` is swallowed: a missing title
- * must never break the data response.
+ * synchronous loader data. A throwing `head()` drops its own segment's head
+ * and those below it: a missing title must never break the data response.
  */
-function withResolvedHead(route: ResolvedRoute, syncData: RuntimeData): RuntimeData {
-  const { head } = route.page;
-  if (!head) {
-    return syncData;
+function withResolvedHead(
+  route: ResolvedRoute,
+  syncData: RuntimeData,
+  loadedSegments: number
+): RuntimeData {
+  const { failure, head } = resolveRouteHead(
+    route.routeChain,
+    route.page,
+    syncData,
+    loadedSegments
+  );
+  if (failure !== undefined) {
+    warnHeadFailure(failure);
   }
-  let headOptions: HeadOptions;
-  try {
-    headOptions = head(syncData);
-  } catch {
-    return syncData;
-  }
-  return withNavigationHead(syncData, headOptions);
+  return withNavigationHead(syncData, head);
 }

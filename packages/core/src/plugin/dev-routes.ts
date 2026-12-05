@@ -1,16 +1,19 @@
 import { existsSync, type FSWatcher, readFileSync, statSync, watch } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
-import { type FurinNativeRouteContext, getFurinRenderer } from "../define-route.ts";
+import { registerShellPage } from "../define-route.ts";
 import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { composeRouteTree } from "../server/router/compose.ts";
 import { routeModuleSourceVersion } from "../server/router/source-version.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
+import { withRouteManifestScan } from "./route-manifest.ts";
 import { type RouteModule, routeModuleDependencies, validateRouteParams } from "./route-modules.ts";
 import {
   buildRouteTree,
-  instanceKey,
+  collectRouteFiles,
+  instanceId,
   type RouteFile,
   type RouteInstanceSpec,
-  type RouteTreeNode,
   routeModuleSpecifier,
   routeSnapshotSourcePaths,
 } from "./route-tree.ts";
@@ -55,7 +58,7 @@ interface DevRouteTopologyWatcherState extends DevRouteTopologyWatcherOptions {
 function routeTopologySource(instance: RouteInstanceSpec): string {
   const pagesDir = resolve(instance.pagesDir);
   const paths = routeSnapshotSourcePaths(instance).map((path) =>
-    relative(pagesDir, path).replaceAll("\\", "/")
+    toPosixPath(relative(pagesDir, path))
   );
   return `${JSON.stringify(paths)}\n`;
 }
@@ -98,7 +101,7 @@ function changedSignaturePaths(previous: string, next: string): string[] {
   const nextEntries = entries(next);
   return [...new Set([...previousEntries.keys(), ...nextEntries.keys()])]
     .filter((path) => previousEntries.get(path) !== nextEntries.get(path))
-    .map((path) => path.replaceAll("\\", "/"));
+    .map((path) => toPosixPath(path));
 }
 
 function devRouteTopologyWatchers(): Map<RouteInstanceSpec, DevRouteTopologyWatcherState> {
@@ -127,34 +130,37 @@ async function refreshRouteTopologyOnce(state: DevRouteTopologyWatcherState): Pr
   pendingChangedSources.clear();
   try {
     state.dirty = false;
-    const source = routeTopologySource(state.instance);
-    if (source === state.source) {
-      const signature = routeFilesSignature(state.instance);
-      if (signature !== state.routeFilesSignature) {
-        changedSources = [
-          ...new Set([
-            ...changedSources,
-            ...changedSignaturePaths(state.routeFilesSignature, signature),
-          ]),
-        ];
-        await state.onRouteFilesTouched?.(changedSources);
-        // The signature read before the callback: a save that lands while it
-        // runs must trigger another refresh.
-        state.routeFilesSignature = signature;
+    // The watcher's reads and the save's callbacks share one scan of the pages tree.
+    await withRouteManifestScan(async () => {
+      const source = routeTopologySource(state.instance);
+      if (source === state.source) {
+        const signature = routeFilesSignature(state.instance);
+        if (signature !== state.routeFilesSignature) {
+          changedSources = [
+            ...new Set([
+              ...changedSources,
+              ...changedSignaturePaths(state.routeFilesSignature, signature),
+            ]),
+          ];
+          await state.onRouteFilesTouched?.(changedSources);
+          // The signature read before the callback: a save that lands while it
+          // runs must trigger another refresh.
+          state.routeFilesSignature = signature;
+          if (!state.closed) {
+            replaceSourceWatchers(state);
+            // A save that landed before the new watchers existed left no fs event.
+            state.pending ||= routeFilesSignature(state.instance) !== signature;
+          }
+        }
+      } else {
+        await state.onTopologyChange(changedSources);
+        state.source = routeTopologySource(state.instance);
+        state.routeFilesSignature = routeFilesSignature(state.instance);
         if (!state.closed) {
           replaceSourceWatchers(state);
-          // A save that landed before the new watchers existed left no fs event.
-          state.pending ||= routeFilesSignature(state.instance) !== signature;
         }
       }
-    } else {
-      await state.onTopologyChange(changedSources);
-      state.source = routeTopologySource(state.instance);
-      state.routeFilesSignature = routeFilesSignature(state.instance);
-      if (!state.closed) {
-        replaceSourceWatchers(state);
-      }
-    }
+    });
   } catch (error) {
     console.error("[furin] Failed to refresh route topology", error);
     state.dirty = true;
@@ -217,9 +223,7 @@ function replaceSourceWatchers(state: DevRouteTopologyWatcherState): void {
       state.dirty = true;
       if (filename !== null) {
         // Route snapshots, the dev graph and loader caches key sources by POSIX path.
-        watcherChangedSources(state).add(
-          resolve(directory, String(filename)).replaceAll("\\", "/")
-        );
+        watcherChangedSources(state).add(toPosixPath(resolve(directory, String(filename))));
       }
       reportChangedSourceError(state, directory, filename);
       scheduleRouteTopologyRefresh(state, DEV_ROUTE_RECONCILE_DELAY_MS);
@@ -364,54 +368,27 @@ async function composableRouteApps(route: RouteFile): Promise<DevRoutesApps | un
   }
   return {
     app: module.route.elysia,
-    shell:
-      route.path === ""
-        ? new Elysia()
-        : new Elysia().get("/", (context) => {
-            const renderer = getFurinRenderer(context);
-            if (!renderer) {
-              throw new Error("[furin] No route renderer is registered.");
-            }
-            return renderer(context as unknown as FurinNativeRouteContext, route.path);
-          }),
-  };
-}
-
-async function composeRuntimeNode(node: RouteTreeNode): Promise<DevRoutesApps> {
-  const { pages, prefix } = node;
-  const [layoutApps, pageApps, childApps] = await Promise.all([
-    node.layout ? composableRouteApps(node.layout) : undefined,
-    Promise.all(pages.map((route) => composableRouteApps(route))),
-    Promise.all(node.children.map((child) => composeRuntimeNode(child))),
-  ]);
-  const appScope = layoutApps?.app ?? new Elysia();
-  const shellScope = layoutApps?.shell ?? new Elysia();
-
-  for (const [index, route] of pages.entries()) {
-    const routeApps = pageApps[index];
-    if (routeApps) {
-      appScope.use(new Elysia({ prefix: route.prefix }).use(routeApps.app));
-      if (route.path !== "/*") {
-        shellScope.use(new Elysia({ prefix: route.prefix }).use(routeApps.shell));
-      }
-    }
-  }
-  for (const child of childApps) {
-    appScope.use(child.app);
-    shellScope.use(child.shell);
-  }
-
-  return {
-    app: new Elysia({ prefix }).use(appScope),
-    shell: new Elysia({ prefix }).use(shellScope),
+    shell: route.path === "" ? new Elysia() : registerShellPage(route.path),
   };
 }
 
 async function composeRuntimeInstance(instance: RouteInstanceSpec): Promise<DevRoutesApps> {
   const { registerDevPagePlugin } = await import("../server/dev-page-plugin.ts");
   registerDevPagePlugin();
-  const instanceId = Bun.hash(instanceKey(instance)).toString(16);
-  return composeRuntimeNode(buildRouteTree(instance, instanceId));
+  const tree = buildRouteTree(instance, instanceId(instance));
+  const files = collectRouteFiles(tree);
+  const apps = new Map(
+    await Promise.all(
+      files.map(async (route) => [route, await composableRouteApps(route)] as const)
+    )
+  );
+  return {
+    app: composeRouteTree(tree, (route) => apps.get(route)?.app),
+    // The root catch-all is served by the not-found fallback, as in production.
+    shell: composeRouteTree(tree, (route) =>
+      route.path === "/*" ? undefined : apps.get(route)?.shell
+    ),
+  };
 }
 
 /**

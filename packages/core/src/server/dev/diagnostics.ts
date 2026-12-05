@@ -9,6 +9,7 @@ import {
   type DevDiagnosticPhase,
   type DevSourceLocation,
 } from "../../shared/dev-diagnostics.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "../instance.ts";
 import { buildRouteMatcher } from "../router/patterns.ts";
 import { devGraph } from "./graph.ts";
@@ -44,15 +45,15 @@ function causeOf(error: unknown): string | undefined {
 }
 
 function displayPath(path: string): string {
-  const projected = relative(process.cwd(), path).replaceAll("\\", "/");
+  const projected = toPosixPath(relative(process.cwd(), path));
   return projected.startsWith("../") ? path : projected;
 }
 
 function canonicalSourcePath(path: string): string {
   try {
-    return realpathSync(path).replaceAll("\\", "/");
+    return toPosixPath(realpathSync(path));
   } catch {
-    return path.replaceAll("\\", "/");
+    return toPosixPath(path);
   }
 }
 

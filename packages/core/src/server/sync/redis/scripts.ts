@@ -81,3 +81,11 @@ if length >= tonumber(ARGV[2]) then
 end
 return redis.call('XADD', KEYS[1], 'MAXLEN', '=', ARGV[2], '*', 'data', ARGV[1], 'principal', ARGV[3])
 `;
+
+/** Reads the change stream and writes then deletes a probe key: no lasting effect. */
+export const ASSERT_READY_SCRIPT = `
+redis.call('XLEN', KEYS[1])
+redis.call('SET', KEYS[2], '1', 'PX', 1000)
+redis.call('DEL', KEYS[2])
+return 'ready'
+`;

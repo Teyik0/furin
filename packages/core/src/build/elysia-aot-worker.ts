@@ -2,12 +2,13 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { aotFactory } from "elysia/plugin/aot/unplugin";
 import { isomorphicTransformPlugin } from "../plugin/transform-isomorphic.ts";
+import { elysiaConfig, elysiaOwnRouteCount } from "../server/elysia-internals.ts";
 import { collectFurinRegistrations, type FurinRegistration } from "../server/registrations.ts";
 import { collectInMemoryApps, inMemoryApps } from "../shared/in-memory-apps.ts";
 
 export type AotWorkerOperation =
   | { method: "start" | "end" }
-  | { code: string; method: "transform"; path: string };
+  | { method: "transform"; path: string };
 
 export type AotWorkerRequest = AotWorkerOperation & { id: number };
 
@@ -81,7 +82,11 @@ async function exportInMemoryApps(): Promise<void> {
   process.env.ELYSIA_AOT_BUILD = "1";
   const { app: served } = await import(application);
   const apps = inMemoryApps();
-  if (apps.some((app) => app !== served && app["~routes"].length > 0 && !app["~config"]?.name)) {
+  if (
+    apps.some(
+      (app) => app !== served && elysiaOwnRouteCount(app) > 0 && !elysiaConfig(app)?.name
+    )
+  ) {
     throw new Error(
       "[furin] An in-memory client calls an unnamed Elysia instance. Elysia AOT keys each compiled app by name: name it, e.g. new Elysia({ name: \"api\" })."
     );
@@ -110,8 +115,9 @@ process.on("message", async (request: AotWorkerRequest) => {
       code = hooks.load?.("\0elysia/compiled");
       virtualType = hooks.load?.("\0elysia/type");
     } else if (request.method === "transform") {
+      // Only candidates are read: the bundle's node_modules never cross IPC.
       if (hooks.transformInclude?.(request.path) !== false) {
-        code = hooks.transform?.(request.code, request.path);
+        code = hooks.transform?.(await Bun.file(request.path).text(), request.path);
       }
     } else {
       hooks.buildEnd?.();

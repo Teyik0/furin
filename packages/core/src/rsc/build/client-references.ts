@@ -1,20 +1,19 @@
 import { dirname } from "node:path";
 import { type Exports, parse } from "cjs-module-lexer";
 import MagicString from "magic-string";
+import { LINK_MODULE_PATH } from "../../build/shared.ts";
 import { transformIsomorphicFunctions } from "../../plugin/transform-isomorphic.ts";
 import { detectLangFromPath, detectLoaderFromPath } from "../../server/lang-detect.ts";
 import { parseSource } from "../../shared/parser.ts";
 import { flightLoaderPlugin } from "./flight-loader.ts";
-import type { ClientReference } from "./index.ts";
 import { CLIENT_REFERENCE_RUNTIME_PATH } from "./paths.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 
 const IMPLEMENTATION = "?furin-client-implementation";
 const SCRIPTS = /\.[cm]?[jt]sx?$/;
-const REFERENCE_NAMESPACE = "furin-client-reference";
-const REFERENCE_MODULE = /^furin-client-reference:/;
 
 export function clientModuleId(path: string): string {
-  return `furin:${Bun.hash(path.replaceAll("\\", "/")).toString(16)}`;
+  return `furin:${Bun.hash(toPosixPath(path)).toString(16)}`;
 }
 
 export function isClientModule(source: string, path: string): boolean {
@@ -54,35 +53,22 @@ function isCommonJsModule(source: string, path: string): boolean {
 }
 
 /**
- * Registers each client module's exports for SSR's Flight client: the exports in
- * `references` (the RSC graph's), or the whole namespace without a graph.
+ * Registers every export of a client module for SSR's Flight client. Furin's
+ * own Link entry also re-exports the browser router: `Link` is all a server
+ * component can render from it, and naming it lets the bundler drop the rest.
  */
-function clientRegistration(
-  sourcePath: string,
-  path: string,
-  prefix: string,
-  references: readonly ClientReference[] | undefined
-): string {
-  const id = clientModuleId(sourcePath);
-  const register = `import { registerClientModule as ${prefix}RegisterClientModule } from ${JSON.stringify(CLIENT_REFERENCE_RUNTIME_PATH)};`;
-  if (references === undefined) {
-    return `import * as ${prefix}Implementation from ${JSON.stringify(path)};
-${register}
-${prefix}RegisterClientModule(${JSON.stringify(id)}, ${prefix}Implementation);`;
-  }
-  const names = references.filter((reference) => reference.id === id).map(({ name }) => name);
-  if (names.length === 0) {
-    return "";
-  }
-  // Getters keep the bindings live: a module cycle can register them uninitialized.
-  return `import { ${names.map((name, index) => `${JSON.stringify(name)} as ${prefix}${index}`).join(", ")} } from ${JSON.stringify(path)};
-${register}
-${prefix}RegisterClientModule(${JSON.stringify(id)}, { ${names.map((name, index) => `get ${JSON.stringify(name)}() { return ${prefix}${index}; }`).join(", ")} });`;
+function clientRegistration(sourcePath: string, path: string, prefix: string): string {
+  const implementation =
+    toPosixPath(sourcePath) === toPosixPath(LINK_MODULE_PATH)
+      ? `import { Link as ${prefix}Link } from ${JSON.stringify(path)};
+const ${prefix}Implementation = { Link: ${prefix}Link };`
+      : `import * as ${prefix}Implementation from ${JSON.stringify(path)};`;
+  return `${implementation}
+import { registerClientModule as ${prefix}RegisterClientModule } from ${JSON.stringify(CLIENT_REFERENCE_RUNTIME_PATH)};
+${prefix}RegisterClientModule(${JSON.stringify(clientModuleId(sourcePath))}, ${prefix}Implementation);`;
 }
 
-export function clientReferencesPlugin(
-  references: readonly ClientReference[] | undefined
-): Bun.BunPlugin {
+export function clientReferencesPlugin(): Bun.BunPlugin {
   return {
     name: "furin-client-references",
     setup(build) {
@@ -109,7 +95,7 @@ export function clientReferencesPlugin(
           contents: isCommonJsModule(source, sourcePath)
             ? source
             : `${source}
-${clientRegistration(sourcePath, path, prefix, references)}`,
+${clientRegistration(sourcePath, path, prefix)}`,
           loader: detectLoaderFromPath(sourcePath),
           resolveDir: dirname(sourcePath),
         };
@@ -201,67 +187,4 @@ async function exportedNames(
     }
   }
   return [...names];
-}
-
-function referenceModule({ id, name }: ClientReference): string {
-  return `${REFERENCE_NAMESPACE}:${id}#${encodeURIComponent(name)}`;
-}
-
-/** One module per reference: the RSC bundle drops those no server code uses. */
-export function rscClientReferencesPlugin(references: ClientReference[]): Bun.BunPlugin {
-  return {
-    name: "furin-rsc-client-boundaries",
-    setup(build) {
-      flightLoaderPlugin().setup(build);
-      build.onResolve({ filter: REFERENCE_MODULE }, ({ path }) => ({
-        namespace: REFERENCE_NAMESPACE,
-        path: path.slice(REFERENCE_NAMESPACE.length + 1),
-      }));
-      build.onLoad({ filter: /.*/, namespace: REFERENCE_NAMESPACE }, ({ path }) => {
-        const separator = path.indexOf("#");
-        return {
-          contents: `import { createClientReference } from ${JSON.stringify(CLIENT_REFERENCE_RUNTIME_PATH)};
-export default /* @__PURE__ */ createClientReference(${JSON.stringify(path.slice(0, separator))}, ${JSON.stringify(decodeURIComponent(path.slice(separator + 1)))});`,
-          loader: "js",
-        };
-      });
-      build.onLoad({ filter: SCRIPTS }, async ({ path }) => {
-        const source = await Bun.file(path).text();
-        if (!isClientModule(source, path)) {
-          return;
-        }
-        const id = clientModuleId(path);
-        const moduleReferences = (await exportedNames(source, path, new Set())).map((name) => ({
-          chunks: [],
-          id,
-          name,
-        }));
-        references.push(...moduleReferences);
-        return {
-          contents: moduleReferences
-            .map(
-              (reference) =>
-                `export { default as ${reference.name === "default" ? "default" : JSON.stringify(reference.name)} } from ${JSON.stringify(referenceModule(reference))};`
-            )
-            .join("\n"),
-          loader: "js",
-        };
-      });
-    },
-  };
-}
-
-/** The references the RSC bundle kept, like Vite RSC's rendered exports. */
-export function referencedClientExports(
-  references: readonly ClientReference[],
-  metafile: Bun.BuildMetafile
-): ClientReference[] {
-  const bundled = new Set(
-    Object.values(metafile.outputs).flatMap((output) =>
-      Object.entries(output.inputs)
-        .filter(([, input]) => input.bytesInOutput > 0)
-        .map(([path]) => path)
-    )
-  );
-  return references.filter((reference) => bundled.has(referenceModule(reference)));
 }

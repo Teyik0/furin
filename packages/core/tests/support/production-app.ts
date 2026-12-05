@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
-import { furin } from "../../src/furin.ts";
+import { type FurinOptions, furin } from "../../src/furin.ts";
 import type { RouteInstanceSpec } from "../../src/plugin/route-manifest.ts";
 import { materializedRouteModuleSource } from "../../src/plugin/route-registry.ts";
 import type { PageCacheAdapter } from "../../src/server/cache/page-cache.ts";
@@ -13,8 +13,6 @@ import {
 } from "../../src/server/internal.ts";
 import { scanPages } from "../../src/server/router/discovery.ts";
 import type { FurinSyncOption } from "../../src/server/sync/config.ts";
-import type { ErrorComponent } from "../../src/shared/error.ts";
-import type { NotFoundComponent } from "../../src/shared/not-found.ts";
 
 const TEMPLATE =
   '<!doctype html><html><head><!--furin-head--></head><body><div id="root"><!--ssr-outlet--></div><script type="module" src="/_client/entry.js"></script></body></html>';
@@ -32,17 +30,38 @@ type SegmentBoundaryMetadata = NonNullable<
 /** A route terminal from `defineRoute("/")` / `defineRootRoute()`. */
 interface RouteTerminal {
   elysia: AnyElysia;
+  errorComponent?: unknown;
+  notFoundComponent?: unknown;
+  pending?: unknown;
+}
+
+/** The boundary a build records for a route's `.error()` / `.notFound()` / `.pending()`. */
+function routeBoundary(
+  route: RouteTerminal,
+  depth: number,
+  modulePath: string,
+  path: string
+): SegmentBoundaryMetadata[] {
+  if (!(route.errorComponent || route.notFoundComponent || route.pending)) {
+    return [];
+  }
+  return [
+    {
+      depth,
+      errorPath: route.errorComponent ? modulePath : undefined,
+      notFoundPath: route.notFoundComponent ? modulePath : undefined,
+      path,
+      pendingPath: route.pending ? modulePath : undefined,
+    },
+  ];
 }
 
 export interface ProductionPage {
   /**
-   * Intermediate layout above the page, mounted as `<segment>/_route.tsx`,
-   * with optional `<segment>/error.tsx` / `<segment>/not-found.tsx` beside it.
+   * Intermediate layout above the page, mounted as `<segment>/route.tsx`.
    * The page's URL is still `pattern`.
    */
   layout?: {
-    error?: ErrorComponent;
-    notFound?: NotFoundComponent;
     route: RouteTerminal;
     segment: string;
   };
@@ -58,8 +77,6 @@ export interface ProductionAppOptions {
   pages: readonly ProductionPage[];
   prefix?: string;
   root: RouteTerminal;
-  rootError?: ErrorComponent;
-  rootNotFound?: NotFoundComponent;
   ssgCache?: CompileContext["ssgCache"];
   sync?: FurinSyncOption;
 }
@@ -77,11 +94,19 @@ async function mount(
   context: CompileContext,
   pagesDir: string,
   pageCache: PageCacheAdapter | undefined,
-  sync: FurinSyncOption | undefined
+  sync: FurinSyncOption | undefined,
+  beforeHandle: FurinOptions["beforeHandle"]
 ): Promise<MountedApp> {
   __setCompileContext(context);
   const app = new Elysia().use(
-    await furin({ pageCache, pagesDir, prefix: context.prefix, style: "tanstack", sync })
+    await furin({
+      beforeHandle,
+      pageCache,
+      pagesDir,
+      prefix: context.prefix,
+      style: "tanstack",
+      sync,
+    })
   );
   // Furin stores pagesDir with POSIX separators on every platform.
   const instance = allInstances().find(
@@ -102,41 +127,22 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
   const pagesDir = `/furin-virtual/${crypto.randomUUID()}`;
   const rootPath = `${pagesDir}/__root.tsx`;
   const modules: { [path: string]: CompiledModule } = { [rootPath]: { route: options.root } };
-  const rootConventions: NonNullable<CompileContext["rootConventions"]> = {};
-  if (options.rootError) {
-    rootConventions.errorPath = `${pagesDir}/error.tsx`;
-    modules[rootConventions.errorPath] = { default: options.rootError };
-  }
-  if (options.rootNotFound) {
-    rootConventions.notFoundPath = `${pagesDir}/not-found.tsx`;
-    modules[rootConventions.notFoundPath] = { default: options.rootNotFound };
-  }
   const routes: CompileContext["routes"] = [];
   const routeMetadata: NonNullable<CompileContext["routeMetadata"]> = {};
   const nativeRoutes = new Elysia();
   for (const [index, page] of options.pages.entries()) {
     const directory = page.layout ? `${pagesDir}/${page.layout.segment}` : pagesDir;
-    const segmentBoundaries: SegmentBoundaryMetadata[] = [];
+    const segmentBoundaries = routeBoundary(options.root, 0, rootPath, pagesDir);
     const layouts: { path: string; pattern: string }[] = [];
     if (page.layout) {
       const layoutPath = `${directory}/route.tsx`;
       modules[layoutPath] = { route: page.layout.route };
       layouts.push({ path: layoutPath, pattern: `/${page.layout.segment}` });
-      const boundary: SegmentBoundaryMetadata = { depth: 1, path: directory };
-      if (page.layout.error) {
-        boundary.errorPath = `${directory}/error.tsx`;
-        modules[boundary.errorPath] = { default: page.layout.error };
-      }
-      if (page.layout.notFound) {
-        boundary.notFoundPath = `${directory}/not-found.tsx`;
-        modules[boundary.notFoundPath] = { default: page.layout.notFound };
-      }
-      if (boundary.errorPath || boundary.notFoundPath) {
-        segmentBoundaries.push(boundary);
-      }
+      segmentBoundaries.push(...routeBoundary(page.layout.route, 0, layoutPath, layoutPath));
     }
     const path = `${directory}/page-${index}.tsx`;
     modules[path] = { route: page.route };
+    segmentBoundaries.push(...routeBoundary(page.route, layouts.length, path, path));
     routes.push({ mode: pageMode(page.route), path, pattern: page.pattern });
     routeMetadata[path] = { layouts, requestKeys: page.requestKeys, segmentBoundaries };
     nativeRoutes.use(new Elysia({ prefix: page.pattern }).use(page.route.elysia));
@@ -147,7 +153,6 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
       modules,
       nativeRoutes,
       prefix: options.prefix,
-      rootConventions,
       rootPath,
       routeMetadata,
       adapter: PLATFORM_ASSETS,
@@ -157,7 +162,8 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
     },
     pagesDir,
     options.pageCache,
-    options.sync
+    options.sync,
+    undefined
   );
 }
 
@@ -167,10 +173,11 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
  */
 export async function mountProductionPages(
   instance: RouteInstanceSpec,
-  buildId: string
+  buildId: string,
+  beforeHandle?: FurinOptions["beforeHandle"]
 ): Promise<MountedApp> {
   const { root, routes } = await scanPages(instance);
-  const paths = new Set([root.path, root.errorPath, root.notFoundPath]);
+  const paths = new Set<string | undefined>([root.path]);
   const routeMetadata: NonNullable<CompileContext["routeMetadata"]> = {};
   for (const route of routes) {
     paths.add(route.path);
@@ -187,10 +194,9 @@ export async function mountProductionPages(
       requestKeys: route.requestKeys,
       requestKeysByLoader: route.requestKeysByLoader,
       segmentBoundaries: route.segmentBoundaries.map(
-        ({ depth, errorPath, fromRoute, notFoundPath, path, pendingPath }) => ({
+        ({ depth, errorPath, notFoundPath, path, pendingPath }) => ({
           depth,
           errorPath,
-          ...(fromRoute ? { fromRoute } : {}),
           notFoundPath,
           path,
           pendingPath,
@@ -215,7 +221,6 @@ export async function mountProductionPages(
       buildId,
       modules,
       nativeRoutes: furinApp,
-      rootConventions: { errorPath: root.errorPath, notFoundPath: root.notFoundPath },
       rootPath: root.path,
       routeMetadata,
       adapter: PLATFORM_ASSETS,
@@ -224,6 +229,7 @@ export async function mountProductionPages(
     },
     root.path.slice(0, root.path.lastIndexOf("/")),
     undefined,
-    undefined
+    undefined,
+    beforeHandle
   );
 }

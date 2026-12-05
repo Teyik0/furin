@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RuntimePage, RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
+import type { RuntimePage } from "../../../src/client/internal/runtime-types.ts";
 import { scanPages } from "../../../src/server/router/discovery.ts";
 import { resolveMode } from "../../../src/server/router/patterns.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
@@ -96,91 +96,10 @@ describe("route chain contains layouts", () => {
   });
 });
 
-const withLoader = [{ __type: "FURIN_ROUTE", loader: async () => ({}) }] as RuntimeRoute[];
-
 describe("resolveMode", () => {
-  test.each([
-    {
-      chain: withLoader,
-      expected: "isr",
-      name: "returns isr when revalidate > 0",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", revalidate: 60 } },
-    },
-    {
-      chain: [{ __type: "FURIN_ROUTE" }] as RuntimeRoute[],
-      expected: "ssg",
-      name: "returns ssg when no loader",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE" } },
-    },
-    {
-      chain: [
-        {
-          __type: "FURIN_ROUTE",
-          query: {
-            properties: { page: { default: 1, type: "number" } },
-            type: "object",
-          },
-        },
-      ] as RuntimeRoute[],
-      expected: "ssr",
-      name: "returns ssr when route chain declares query state",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE" } },
-    },
-    {
-      chain: withLoader,
-      expected: "ssr",
-      name: "returns ssr when the route chain has a loader but no revalidate",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE" } },
-    },
-    {
-      chain: [] as RuntimeRoute[],
-      expected: "ssr",
-      name: "respects explicit mode ssr",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", mode: "ssr" } },
-    },
-    {
-      chain: withLoader,
-      expected: "ssg",
-      name: "respects explicit mode ssg",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", mode: "ssg" } },
-    },
-    {
-      chain: [] as RuntimeRoute[],
-      expected: "isr",
-      name: "respects explicit mode isr",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", mode: "isr" } },
-    },
-    {
-      chain: [] as RuntimeRoute[],
-      expected: "ssr",
-      name: "detects loader in page",
-      page: {
-        __type: "FURIN_PAGE",
-        _route: { __type: "FURIN_ROUTE" },
-        component: () => null,
-        loader: async () => ({ data: "test" }),
-      },
-    },
-    {
-      chain: withLoader,
-      expected: "isr",
-      name: "returns isr when revalidate is 0 (explicit ISR with no caching)",
-      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", revalidate: 0 } },
-    },
-    {
-      chain: [] as RuntimeRoute[],
-      expected: "isr",
-      name: "returns isr when page-level revalidate is 0 (explicit ISR with no caching)",
-      page: {
-        __type: "FURIN_PAGE",
-        _route: { __type: "FURIN_ROUTE" },
-        component: () => null,
-        loader: async () => ({ data: "test" }),
-        revalidate: 0,
-      },
-    },
-  ])("$name", ({ chain, expected, page }) => {
-    expect(resolveMode(page as RuntimePage, chain)).toBe(expected);
+  test.each(["ssr", "ssg", "isr"] as const)("returns the page's configured mode %s", (mode) => {
+    const page = { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE", mode } };
+    expect(resolveMode(page as RuntimePage)).toBe(mode);
   });
 });
 

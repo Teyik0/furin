@@ -6,6 +6,7 @@ import {
   notFound,
   Scripts,
 } from "../../../src/furin.ts";
+import { revalidateTag } from "../../../src/server/auto-invalidate/index.ts";
 import { __resetCacheState, revalidatePath } from "../../../src/server/cache/index.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { renderSsgSnapshot } from "../../../src/server/prerender.ts";
@@ -86,6 +87,133 @@ test("SSG invalidation during the first render prevents caching old data", async
   expect(response.headers.get("cache-control")).toBe("no-store");
   await app.handle(new Request("http://localhost/catalog"));
   expect(loaderCalls).toBe(2);
+});
+
+test("ISR tag invalidation during the first render prevents caching old data", async () => {
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  let value = "old";
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60, tags: ["catalog"] })
+    .loader(async () => {
+      loaderCalls += 1;
+      const read = value;
+      if (loaderCalls === 1) {
+        started.resolve();
+        await gate.promise;
+      }
+      return { value: read };
+    })
+    .page(({ value: rendered }) => <main>{rendered}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const first = app.handle(new Request("http://localhost/catalog"));
+  await started.promise;
+  value = "new";
+  await revalidateTag("catalog");
+  gate.resolve();
+  const response = await first;
+
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const next = await (await app.handle(new Request("http://localhost/catalog"))).text();
+  expect(next).toContain("new");
+  expect(loaderCalls).toBe(2);
+});
+
+test("concurrent cold ISR requests share one render", async () => {
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60 })
+    .loader(async () => {
+      loaderCalls += 1;
+      await Bun.sleep(20);
+      return { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const responses = await Promise.all(
+    Array.from({ length: 50 }, () => app.handle(new Request("http://localhost/catalog")))
+  );
+
+  expect(loaderCalls).toBe(1);
+  const bodies = await Promise.all(responses.map((response) => response.text()));
+  for (const body of bodies) {
+    expect(body).toContain("rendered");
+  }
+});
+
+test("a request waits for a hung concurrent render no longer than the render lease", async () => {
+  const hung = Promise.withResolvers<{ value: string }>();
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "isr", revalidate: 60 })
+    .loader(() => {
+      loaderCalls += 1;
+      return loaderCalls === 1 ? hung.promise : { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const originalSetTimeout = globalThis.setTimeout;
+  const leaseTimers: (() => void)[] = [];
+  globalThis.setTimeout = ((callback: () => void, delay?: number) => {
+    if (delay === 30_000) {
+      leaseTimers.push(callback);
+    }
+    return originalSetTimeout(callback, delay);
+  }) as typeof setTimeout;
+  try {
+    const leader = app.handle(new Request("http://localhost/catalog"));
+    await Bun.sleep(10);
+    const follower = app.handle(new Request("http://localhost/catalog"));
+    await Bun.sleep(10);
+    for (const fire of leaseTimers) {
+      fire();
+    }
+    const settled = await Promise.race([
+      follower.then((response) => response.text()),
+      Bun.sleep(1000).then(() => "still waiting"),
+    ]);
+    expect(settled).toContain("rendered");
+    hung.resolve({ value: "late" });
+    await leader;
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    hung.resolve({ value: "late" });
+  }
+});
+
+test("concurrent cold SSG requests share one render", async () => {
+  let loaderCalls = 0;
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "ssg" })
+    .loader(async () => {
+      loaderCalls += 1;
+      await Bun.sleep(20);
+      return { value: "rendered" };
+    })
+    .page(({ value }) => <main>{value}</main>);
+  const app = await mountCatalog({ route: terminal });
+  const responses = await Promise.all(
+    Array.from({ length: 50 }, () => app.handle(new Request("http://localhost/catalog")))
+  );
+
+  expect(loaderCalls).toBe(1);
+  const bodies = await Promise.all(responses.map((response) => response.text()));
+  for (const body of bodies) {
+    expect(body).toContain("rendered");
+  }
+});
+
+test("SSG responses tag the path and the route tags", async () => {
+  const terminal = defineRoute("/terminal")
+    .config({ mode: "ssg", tags: ["catalog"] })
+    .page(() => <main>catalog</main>);
+  const app = await mountCatalog({ route: terminal });
+  const response = await app.handle(new Request("http://localhost/catalog"));
+
+  expect(response.headers.get("cache-tag")).toBe("/catalog,catalog");
+  const data = await app.handle(new Request("http://localhost/catalog?_furin=data"));
+  expect(data.headers.get("cache-tag")).toBe("/catalog,catalog");
 });
 
 test("PPR invalidation during the first render prevents caching the old shell", async () => {

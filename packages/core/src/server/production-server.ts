@@ -6,11 +6,13 @@ import { closeSyncCursorStates, waitForSyncCursorUnsubscriptions } from "./sync/
 
 const DEFAULT_PRE_STOP_DELAY_MS = 5000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 30_000;
-const activeShutdowns = new Set<() => Promise<void>>();
-const syncDrainsReached = new Set<() => Promise<void>>();
+// `true` skips the pre-stop delay: it lets a load balancer drain before SIGTERM, not before Ctrl-C.
+type Shutdown = (immediate: boolean) => Promise<void>;
+const activeShutdowns = new Set<Shutdown>();
+const syncDrainsReached = new Set<Shutdown>();
 
-const signalShutdown = (): void => {
-  Promise.allSettled([...activeShutdowns].map((shutdown) => shutdown())).then((results) => {
+const signalShutdown = (immediate: boolean): void => {
+  Promise.allSettled([...activeShutdowns].map((stop) => stop(immediate))).then((results) => {
     let code = process.exitCode ?? 0;
     for (const result of results) {
       if (result.status === "rejected") {
@@ -21,6 +23,8 @@ const signalShutdown = (): void => {
     process.exit(code);
   });
 };
+const onSigterm = () => signalShutdown(false);
+const onSigint = () => signalShutdown(true);
 
 export interface ProductionServerOptions {
   app: AnyElysia;
@@ -78,24 +82,34 @@ export function startProductionServer(options: ProductionServerOptions): {
   }
 
   let shutdownPromise: Promise<void> | undefined;
+  let skipPreStopDelay: (() => void) | undefined;
   const drainSync = (): Promise<void> => {
-    syncDrainsReached.add(shutdown);
+    syncDrainsReached.add(stop);
     return syncDrainsReached.size === activeShutdowns.size
       ? closeSyncCursorStates()
       : waitForSyncCursorUnsubscriptions();
   };
-  const shutdown = (): Promise<void> => {
+  const stop: Shutdown = (immediate) => {
     if (shutdownPromise) {
+      if (immediate) {
+        skipPreStopDelay?.();
+      }
       return shutdownPromise;
     }
     draining = true;
     const timeoutMs = options.shutdownTimeoutMs ?? DEFAULT_SHUTDOWN_TIMEOUT_MS;
-    const delayMs = options.preStopDelayMs ?? DEFAULT_PRE_STOP_DELAY_MS;
+    const delayMs = immediate ? 0 : (options.preStopDelayMs ?? DEFAULT_PRE_STOP_DELAY_MS);
     shutdownPromise = (async () => {
       let timeout: ReturnType<typeof setTimeout> | undefined;
       let forced = false;
       try {
-        await Bun.sleep(delayMs);
+        await new Promise<void>((resolve) => {
+          const delay = setTimeout(resolve, delayMs);
+          skipPreStopDelay = () => {
+            clearTimeout(delay);
+            resolve();
+          };
+        });
         rejecting = true;
         const deadline = new Promise<void>((resolve, reject) => {
           timeout = setTimeout(() => {
@@ -140,11 +154,11 @@ export function startProductionServer(options: ProductionServerOptions): {
         if (timeout) {
           clearTimeout(timeout);
         }
-        activeShutdowns.delete(shutdown);
-        syncDrainsReached.delete(shutdown);
+        activeShutdowns.delete(stop);
+        syncDrainsReached.delete(stop);
         if (activeShutdowns.size === 0) {
-          process.off("SIGTERM", signalShutdown);
-          process.off("SIGINT", signalShutdown);
+          process.off("SIGTERM", onSigterm);
+          process.off("SIGINT", onSigint);
         }
         unregisterWaitUntil();
       }
@@ -153,9 +167,9 @@ export function startProductionServer(options: ProductionServerOptions): {
   };
 
   if (activeShutdowns.size === 0) {
-    process.on("SIGTERM", signalShutdown);
-    process.on("SIGINT", signalShutdown);
+    process.on("SIGTERM", onSigterm);
+    process.on("SIGINT", onSigint);
   }
-  activeShutdowns.add(shutdown);
-  return { server, shutdown };
+  activeShutdowns.add(stop);
+  return { server, shutdown: () => stop(false) };
 }

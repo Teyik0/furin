@@ -4,20 +4,25 @@ import type {
   RuntimePage,
   RuntimeRoute,
 } from "../../client/internal/runtime-types.ts";
+import { selectRouteBoundary } from "../../client/route-element.tsx";
 import type { FurinNotFoundError } from "../../shared/not-found.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { getLogger } from "../context-logger.ts";
+import { isDevelopment } from "../instance.ts";
 import { resolveRouteRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
+import { LayoutKeeps } from "./layout-keep.ts";
 import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
 import {
+  assertNoShadowedParentFields,
+  claimDeferredPromises,
   flattenSegments,
-  mergeParentData,
   NO_SEGMENT_DATA,
   type SegmentData,
   splitOneLoaderResult,
+  warnParentDataCollisions,
 } from "./loader-segments.ts";
 import { cacheMixedPublicLoader } from "./mixed-cache.ts";
 import { observeLoader } from "./observe-loader.ts";
@@ -67,7 +72,7 @@ export type LoaderResult =
        * values carrying an Eden problem: its detail or title. For other
        * `Error` / non-Error values: a generic "Something went wrong" string (the raw
        * error/message is never leaked here — `errorMessageOf` decides what to
-       * surface from the original `error` value when an `error.tsx` fallback
+       * surface from the original `error` value when an `.error()` fallback
        * exists).
        */
       message: string;
@@ -76,20 +81,48 @@ export type LoaderResult =
       deferredPromises?: { [key: string]: Promise<unknown> };
     };
 
+/** An ancestor loader and the public field names it may return (`null`: unknown). */
+interface ParentProducer {
+  keys: readonly string[] | null;
+  /** A kept layout's loader starts only when a descendant reads a field it may return. */
+  result: () => Promise<RuntimeData>;
+}
+
+/**
+ * Resolves a parent field from its deepest producer, so a field waits only
+ * for the ancestors that may return it, not for every ancestor. Producers are
+ * walked deepest first and the first one that returns the key wins (deepest
+ * wins, as when layout results are merged). Without build-time keys every
+ * ancestor is a possible producer.
+ */
+async function resolveParentField(producers: readonly ParentProducer[], key: string) {
+  for (let index = producers.length - 1; index >= 0; index -= 1) {
+    const producer = producers[index];
+    if (producer && (producer.keys === null || producer.keys.includes(key))) {
+      // biome-ignore lint/performance/noAwaitInLoops: a shallower producer only matters when every deeper one lacks the key.
+      const data = await producer.result();
+      if (Object.hasOwn(data, key)) {
+        return data[key];
+      }
+    }
+  }
+}
+
 /**
  * Wraps the Elysia context so that any property NOT present on `ctx` is
- * returned as an individual `Promise<value>` resolved from the accumulated
- * parent data. Inherited request fields use their own promises, independent
- * of public parent loaders. Properties that ARE present on `ctx` (request,
- * params, set, …) are returned as-is.
+ * returned as an individual `Promise<value>` that settles as soon as the
+ * deepest ancestor able to return it settles. Inherited request fields use
+ * their own promises, independent of public parent loaders. Properties that
+ * ARE present on `ctx` (request, params, set, …) are returned as-is.
  *
  * A per-prop cache ensures the same Promise instance is returned on repeated
  * access of the same field (stable reference for Promise.all etc.).
  */
 function createLoaderCtx(
   ctx: RuntimeData,
-  accumulatedParentPromise: Promise<RuntimeData>,
+  producers: readonly ParentProducer[],
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
+  contextReads: Map<string, unknown>,
   onParentFieldAccess?: (key: string) => void
 ): RuntimeData {
   const cache = new Map<string, Promise<unknown>>();
@@ -111,7 +144,9 @@ function createLoaderCtx(
         Object.hasOwn(target, prop) ||
         (prop in target && !Object.hasOwn(Object.prototype, prop))
       ) {
-        return target[prop];
+        const value = target[prop];
+        contextReads.set(prop, value);
+        return value;
       }
       if (inheritedRequestFields && Object.hasOwn(inheritedRequestFields, prop)) {
         return inheritedRequestFields[prop];
@@ -120,7 +155,10 @@ function createLoaderCtx(
       onParentFieldAccess?.(prop);
       let entry = cache.get(prop);
       if (!entry) {
-        entry = accumulatedParentPromise.then((data) => data[prop]);
+        entry = resolveParentField(producers, prop);
+        // A loader may read a field it never awaits; the request still fails
+        // through the ancestor's own promise, so this one must not crash it.
+        entry.catch(() => undefined);
         cache.set(prop, entry);
       }
       return entry;
@@ -134,31 +172,55 @@ function startSegmentLoader(
   segment: RuntimeRoute | RuntimePage,
   index: number,
   label: string,
-  parent: Promise<RuntimeData>,
+  producers: readonly ParentProducer[],
+  publicProducers: readonly ParentProducer[],
   publicParent: Promise<RuntimeData>,
   inheritedRequestFields: Record<string, Promise<unknown>> | undefined,
   ctxRecord: RuntimeData,
   publicCtxRecord: RuntimeData,
-  mixed: boolean
+  mixed: boolean,
+  contextReads: Map<string, unknown>
 ): Promise<RuntimeData> {
   const publicSegment = mixed && (segment.mode ?? route.mode) !== "ssr";
   const parentFieldsRead = new Set<string>();
   const loaderCtx = createLoaderCtx(
     publicSegment ? publicCtxRecord : ctxRecord,
-    publicSegment ? publicParent : parent,
+    publicSegment ? publicProducers : producers,
     publicSegment ? undefined : inheritedRequestFields,
+    contextReads,
     publicSegment ? (key) => parentFieldsRead.add(key) : undefined
   );
   return observeLoader(
     () => {
-      const run = async () => (await segment.loader?.(loaderCtx)) ?? {};
+      const run = async () => claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
       return publicSegment
         ? cacheMixedPublicLoader(route, ctx, segment, index, publicParent, parentFieldsRead, run)
         : run();
     },
     label,
-    ctx.path
+    ctx.path,
+    route.pattern
   );
+}
+
+/**
+ * A descendant may read a kept layout's field after its first await, and a
+ * `head()` may read one (`startHeadReads` starts those): the layout then ran,
+ * and its data is sent.
+ */
+async function collectLateLayouts(
+  route: ResolvedRoute,
+  loaderMap: ReadonlyMap<RuntimeRoute, Promise<RuntimeData>>,
+  chainResults: (RuntimeData | undefined)[],
+  startHeadReads: () => boolean
+): Promise<void> {
+  do {
+    // biome-ignore lint/performance/noAwaitInLoops: a head may read another kept layout only once the first loaded.
+    const results = await Promise.all(route.routeChain.map((entry) => loaderMap.get(entry)));
+    for (const [index, result] of results.entries()) {
+      chainResults[index] ??= result;
+    }
+  } while (startHeadReads());
 }
 
 async function recoverLoaderError(
@@ -166,13 +228,18 @@ async function recoverLoaderError(
   ctx: Context,
   error: unknown,
   loaderMap: Map<RuntimeRoute, Promise<RuntimeData>>,
-  requestFields: ReturnType<typeof runRequestLoaderFields>
+  requestFields: ReturnType<typeof runRequestLoaderFields>,
+  keeps: LayoutKeeps
 ): Promise<Exclude<LoaderResult, { type: "data" }>> {
   let failure = error;
   const segments: SegmentData[] = [];
+  const kept = new Set<number>();
   for (const [index, segment] of route.routeChain.entries()) {
+    if (keeps.requested(index) && !loaderMap.has(segment)) {
+      kept.add(index);
+    }
     if (
-      (segment.loader && !loaderMap.has(segment)) ||
+      (segment.loader && !loaderMap.has(segment) && !kept.has(index)) ||
       (segment.requestLoader && !requestFields?.resultsByLoader[index])
     ) {
       break;
@@ -199,6 +266,7 @@ async function recoverLoaderError(
   // Only the segments before the failure keep data; the renderer appends the
   // failed segment's match.
   const { allSync, allDeferred, matches } = flattenSegments(segments, undefined);
+  keeps.mark(route, matches, (index) => kept.has(index));
   const syncData = {
     ...allSync,
     [ROUTE_MATCHES_KEY]: matches,
@@ -208,11 +276,40 @@ async function recoverLoaderError(
   };
   const headers: Record<string, string> = {};
   Object.assign(headers, ctx.set.headers);
-  return normalizeLoaderError(
+  const result = await normalizeLoaderError(
     failure,
     headers,
     syncData,
     Object.keys(allDeferred).length > 0 ? allDeferred : undefined
+  );
+  if (result.type === "not-found" && isDevelopment()) {
+    warnUnhandledNotFound(route, matches.length);
+  }
+  return result;
+}
+
+const warnedNotFoundFiles = new Set<string>();
+
+/**
+ * Development: a loader's `notFound()` with no `.notFound()` on its route or
+ * above it renders the built-in screen. Warns once per route file.
+ */
+function warnUnhandledNotFound(route: ResolvedRoute, failedIndex: number): void {
+  const [root] = route.routeChain;
+  const { component } = selectRouteBoundary(
+    route.segmentBoundaries,
+    { error: undefined, notFound: root?.notFoundComponent },
+    failedIndex,
+    "notFound"
+  );
+  // The page's own chain entry has no source path: it is the page file.
+  const file = route.routeChain[failedIndex]?.sourcePath ?? route.path;
+  if (component !== undefined || warnedNotFoundFiles.has(file)) {
+    return;
+  }
+  warnedNotFoundFiles.add(file);
+  console.warn(
+    `[furin] ${file}: a loader called notFound(), but no .notFound() boundary is declared on this route or above it, so Furin renders its built-in 404 screen. Declare .notFound(Component) on this route, on a layout above it, or on the root route in ${root?.sourcePath ?? "the root layout"}.`
   );
 }
 
@@ -220,9 +317,11 @@ async function runLoadersInternal(
   route: ResolvedRoute,
   ctx: Context,
   includeRequestData: boolean,
-  mixed: boolean
+  mixed: boolean,
+  keep: ReadonlySet<string>
 ): Promise<LoaderResult> {
   const loaderMap = new Map<RuntimeRoute, Promise<RuntimeData>>();
+  const keeps = new LayoutKeeps(keep);
   let requestFields: ReturnType<typeof runRequestLoaderFields>;
   try {
     requestFields = includeRequestData ? runRequestLoaderFields(route, ctx) : undefined;
@@ -240,50 +339,56 @@ async function runLoadersInternal(
 
     // All loaders in the chain start immediately. Each receives a Proxy where
     // parent-data fields are individually-awaitable Promises. The loader opts
-    // in to waiting by doing `await user` (or `Promise.all([user, org])`);
-    // if it never awaits a parent field it runs in full parallel.
-    let accumulatedParentPromise: Promise<RuntimeData> = Promise.resolve({});
+    // in to waiting by doing `await user` (or `Promise.all([user, org])`),
+    // which waits only for the ancestors that may return `user`; if it never
+    // awaits a parent field it runs in full parallel.
     let publicParentPromise: Promise<RuntimeData> = Promise.resolve({});
+    const producers: ParentProducer[] = [];
+    const publicProducers: ParentProducer[] = [];
+    // Context keys each loader read, root → page, to catch a parent field of
+    // the same name that the read shadowed.
+    const contextReads: Map<string, unknown>[] = [];
 
     let loaderIndex = 0;
     for (const [routeIndex, r] of route.routeChain.entries()) {
-      const parentAccum = accumulatedParentPromise; // capture for closure
       const publicParent = publicParentPromise;
       const privateSegment = mixed && (r.mode ?? route.mode) === "ssr";
+      const reads = new Map<string, unknown>();
+      contextReads.push(reads);
 
       if (r.loader) {
         const index = loaderIndex;
-        const loaderPromise = startSegmentLoader(
-          route,
-          ctx,
-          r,
-          index,
-          `layout:${loaderIndex}`,
-          parentAccum,
-          publicParent,
-          requestFields?.fieldsByLoader[routeIndex - 1],
-          ctxRecord,
-          publicCtxRecord,
-          mixed
-        );
-        loaderIndex += 1;
-        loaderMap.set(r, loaderPromise);
-
-        // Accumulate: previous ancestors + this loader's result.
-        // A void .catch() suppresses the "unhandled rejection" warning that
-        // fires when a sibling or child loader throws — but unlike `.catch(
-        // () => ({}))` it does NOT resolve the promise, so child loaders'
-        // field-accesses via createLoaderCtx still receive the rejection
-        // instead of silently resolving to undefined. The real rejection is
-        // re-thrown by the Promise.all below.
-        accumulatedParentPromise = Promise.all([parentAccum, loaderPromise]).then(([acc, own]) =>
-          mergeParentData(acc, own, ctx.path)
-        );
-        accumulatedParentPromise.catch(() => {
-          /* suppress unhandled-rejection warning */
+        const ancestors = [...producers];
+        const publicAncestors = [...publicProducers];
+        // `staleTime` is SSR-only, so only a run with request data offers layouts.
+        const load = keeps.schedule(route, routeIndex, ctx, includeRequestData, () => {
+          const promise = startSegmentLoader(
+            route,
+            ctx,
+            r,
+            index,
+            `layout:${index}`,
+            ancestors,
+            publicAncestors,
+            publicParent,
+            requestFields?.fieldsByLoader[routeIndex - 1],
+            ctxRecord,
+            publicCtxRecord,
+            mixed,
+            reads
+          );
+          loaderMap.set(r, promise);
+          return promise;
         });
+        loaderIndex += 1;
+        const producer = {
+          keys: route.loaderKeysByLoader?.[routeIndex] ?? null,
+          result: load,
+        };
+        producers.push(producer);
         if (mixed && !privateSegment) {
-          publicParentPromise = Promise.all([publicParent, loaderPromise]).then(([acc, own]) => ({
+          publicProducers.push(producer);
+          publicParentPromise = Promise.all([publicParent, load()]).then(([acc, own]) => ({
             ...acc,
             ...own,
           }));
@@ -295,6 +400,8 @@ async function runLoadersInternal(
     }
 
     // Page loader receives all route-chain fields as individual Promises.
+    const pageReads = new Map<string, unknown>();
+    contextReads.push(pageReads);
     const pagePromise: Promise<RuntimeData> = route.page.loader
       ? startSegmentLoader(
           route,
@@ -302,12 +409,14 @@ async function runLoadersInternal(
           route.page,
           route.routeChain.length,
           "page",
-          accumulatedParentPromise,
+          producers,
+          publicProducers,
           publicParentPromise,
           requestFields?.fields,
           ctxRecord,
           publicCtxRecord,
-          mixed
+          mixed,
+          pageReads
         )
       : Promise.resolve({});
 
@@ -317,23 +426,35 @@ async function runLoadersInternal(
       pagePromise,
       ...route.routeChain.map((entry) => loaderMap.get(entry)),
     ]);
-    await requestFields?.noFieldCompletion;
-    const headers: Record<string, string> = {};
-    Object.assign(headers, ctx.set.headers);
-
     // Any loader wrapped with `defer()` (page OR route/layout) contributes its
     // Promise-valued fields to `allDeferred` and its scalars to `allSync`.
     // Non-deferred loaders keep everything in `allSync` — even Promise values,
     // since only an explicit `defer()` opts into streaming.
-    const { allSync, allDeferred, matches } = flattenSegments(
-      [
-        ...chainResults.map((result) =>
-          result === undefined ? NO_SEGMENT_DATA : splitOneLoaderResult(result)
-        ),
-        splitOneLoaderResult(pageResult),
-      ],
-      requestKeysBySegment(route)
+    const flatten = () =>
+      flattenSegments(
+        [
+          ...chainResults.map((result) =>
+            result === undefined ? NO_SEGMENT_DATA : splitOneLoaderResult(result)
+          ),
+          splitOneLoaderResult(pageResult),
+        ],
+        requestKeysBySegment(route)
+      );
+    // The navigation payload carries the heads: a kept layout a head() reads loads too.
+    await collectLateLayouts(route, loaderMap, chainResults, () =>
+      keeps.startHeadReads(route, () => {
+        const { allSync, matches } = flatten();
+        const { params, path, query } = ctx;
+        return { ...allSync, [ROUTE_MATCHES_KEY]: matches, params, path, query };
+      })
     );
+    await requestFields?.noFieldCompletion;
+    warnParentDataCollisions(chainResults, ctx.path);
+    const headers: Record<string, string> = {};
+    Object.assign(headers, ctx.set.headers);
+    const { allSync, allDeferred, matches } = flatten();
+    assertNoShadowedParentFields(chainResults, contextReads);
+    keeps.mark(route, matches, (index) => chainResults[index] === undefined);
     if (requestFields !== undefined) {
       Object.assign(
         allDeferred,
@@ -358,7 +479,7 @@ async function runLoadersInternal(
     if (err instanceof Response && isHttpRedirect(err)) {
       return { response: err, type: "redirect" };
     }
-    return recoverLoaderError(route, ctx, err, loaderMap, requestFields);
+    return recoverLoaderError(route, ctx, err, loaderMap, requestFields, keeps);
   }
 }
 
@@ -383,14 +504,32 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
   return publicContext;
 }
 
+const NO_KEEP: ReadonlySet<string> = new Set();
+
 export function runLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
   return captureQueryReads(ctx, ctx.request.headers, () =>
-    runLoadersInternal(route, ctx, true, false)
+    runLoadersInternal(route, ctx, true, false, NO_KEEP)
+  );
+}
+
+/**
+ * Navigation data of a page whose layouts load per request: layouts named by
+ * a `keep` token skip their loader unless a descendant reads their fields.
+ */
+export function runNavigationLoaders(
+  route: ResolvedRoute,
+  ctx: Context,
+  keep: ReadonlySet<string>
+): Promise<LoaderResult> {
+  return captureQueryReads(ctx, ctx.request.headers, () =>
+    runLoadersInternal(route, ctx, true, hasMixedLoaderModes(route), keep)
   );
 }
 
 export function runPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, undefined, () => runLoadersInternal(route, ctx, false, false));
+  return captureQueryReads(ctx, undefined, () =>
+    runLoadersInternal(route, ctx, false, false, NO_KEEP)
+  );
 }
 
 export function hasSsrLoaderAncestor(route: ResolvedRoute): boolean {
@@ -411,7 +550,7 @@ export function hasMixedLoaderModes(route: ResolvedRoute): boolean {
 
 export function runMixedLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
   return captureQueryReads(ctx, ctx.request.headers, () =>
-    runLoadersInternal(route, ctx, true, true)
+    runLoadersInternal(route, ctx, true, true, NO_KEEP)
   );
 }
 
@@ -420,5 +559,7 @@ export function runRouteLoaders(route: ResolvedRoute, ctx: Context): Promise<Loa
 }
 
 export function runSegmentPublicLoaders(route: ResolvedRoute, ctx: Context): Promise<LoaderResult> {
-  return captureQueryReads(ctx, undefined, () => runLoadersInternal(route, ctx, false, true));
+  return captureQueryReads(ctx, undefined, () =>
+    runLoadersInternal(route, ctx, false, true, NO_KEEP)
+  );
 }

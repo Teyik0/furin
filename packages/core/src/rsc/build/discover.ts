@@ -13,6 +13,7 @@ import { detectLangFromPath, detectLoaderFromPath } from "../../server/lang-dete
 import { parseSource } from "../../shared/parser.ts";
 import { registerClientModule } from "../client-references.ts";
 import { clientModuleId, isClientModule } from "./client-references.ts";
+import { toPosixPath } from "../../shared/utils/index.ts";
 
 export interface ClientBoundary {
   id: string;
@@ -150,6 +151,26 @@ function stripRouteView(source: string, path: string): string {
   return module.source.toString();
 }
 
+/**
+ * What one module contributes to `discoverClientBoundaries()`: its client
+ * status and the imports discovery follows from it. The discovered boundaries
+ * can only change when this changes for some module of the graph.
+ */
+export function boundaryFingerprint(source: string, path: string, route: boolean): string {
+  const client = isClientModule(source, path);
+  const followed = transformIsomorphicFunctions(
+    route ? stripRouteView(source, path) : source,
+    path,
+    "server"
+  ).code;
+  const imports = new Bun.Transpiler({ loader: detectLoaderFromPath(path) })
+    .scanImports(followed)
+    .map(({ path: specifier }) => specifier)
+    .toSorted();
+  const reexports = client ? [...reexportedDependencies(source, path)].toSorted() : [];
+  return JSON.stringify([client, imports, reexports]);
+}
+
 /** Scan the unstripped server graph: loader-only imports also need browser chunks. */
 export async function discoverClientBoundaries(
   entrypoints: string[],
@@ -157,7 +178,7 @@ export async function discoverClientBoundaries(
 ): Promise<ClientBoundary[]> {
   const paths = new Set<string>();
   const reexports = new Map<string, Set<string>>();
-  const routePaths = new Set(entrypoints.map((path) => path.replaceAll("\\", "/")));
+  const routePaths = new Set(entrypoints.map((path) => toPosixPath(path)));
   const result = await Bun.build({
     entrypoints,
     target: "bun",
@@ -193,7 +214,7 @@ export async function discoverClientBoundaries(
               paths.add(path);
               reexports.set(path, reexportedDependencies(source, path));
             }
-            if (routePaths.has(path.replaceAll("\\", "/"))) {
+            if (routePaths.has(toPosixPath(path))) {
               return {
                 contents: transformIsomorphicFunctions(stripRouteView(source, path), path, "server")
                   .code,
@@ -212,7 +233,7 @@ export async function discoverClientBoundaries(
     throw new AggregateError(result.logs, "[furin/rsc] Client boundary discovery failed");
   }
   return [...paths]
-    .map((path) => path.replaceAll("\\", "/"))
+    .map((path) => toPosixPath(path))
     .toSorted()
     .map((path) => ({ id: clientModuleId(path), path }));
 }

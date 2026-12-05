@@ -264,7 +264,7 @@ describe.serial("dev route topology — hot add/remove of route files", () => {
 
       expect(served).toBe(true);
       expect(html).toContain("number:42:7");
-      expect((await fetch(`http://localhost:${port}/items/nope`)).status).toBe(422);
+      expect((await fetch(`http://localhost:${port}/items/nope`)).status).toBe(404);
     } finally {
       removeAppPath(app.path, "src/pages/items/$id.tsx");
     }
@@ -304,7 +304,7 @@ describe.serial("dev route topology — hot add/remove of route files", () => {
         250
       );
       expect(refreshed, `${server.getStdout()}\n${server.getStderr()}`).toBe(true);
-      expect((await fetch(`http://localhost:${port}/${page}?view=before`)).status).toBe(422);
+      expect((await fetch(`http://localhost:${port}/${page}?view=before`)).status).toBe(400);
 
       const dataResponse = await fetch(`http://localhost:${port}/${page}?view=after&_furin=data`);
       expect(dataResponse.status).toBe(200);

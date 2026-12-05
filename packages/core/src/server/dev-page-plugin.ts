@@ -56,6 +56,7 @@ import { dirname, isAbsolute } from "node:path";
 import { parseModule, removeRange } from "../plugin/module-transform.ts";
 import { splitDevPage } from "../plugin/transform-dev-page.ts";
 import { transformIsomorphicFunctions } from "../plugin/transform-isomorphic.ts";
+import { toPosixPath } from "../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "./cache/dev-loader.ts";
 import { publishDevError } from "./dev/error.ts";
 import { developmentGraphs, moduleVersionGraph, resolveDevSourceImports } from "./dev/graph.ts";
@@ -95,9 +96,13 @@ function getSourceLoader(filePath: string): SourceLoader | null {
   return SCRIPT_FILE_FILTER.test(filePath) ? detectLoaderFromPath(filePath) : null;
 }
 
+// Furin's own sources resolve React from the same package as the singleton
+// paths, so they load as an installed package does: untransformed, untracked.
+const FURIN_SOURCE_DIR = `${toPosixPath(dirname(import.meta.dir))}/`;
+
 function shouldSkipWorkspaceTransform(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, "/");
-  return normalized.includes("/.furin/");
+  const normalized = toPosixPath(filePath);
+  return normalized.includes("/.furin/") || normalized.startsWith(FURIN_SOURCE_DIR);
 }
 
 function recordDevImports(source: string, filePath: string): void {

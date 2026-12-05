@@ -56,7 +56,7 @@ Web and SSR keep a normal anchor. On desktop, `browser.open(url)` resolves to `{
 
 ## URL and session boundaries
 
-HTTP, HTTPS and `mailto:` are allowed. Embedded credentials, malformed URLs, custom schemes, `javascript:`, `data:` and `file:` are refused. Relative URLs resolve against the current page URL at call time. The host validates the resulting URL again and rejects its private session-bootstrap origin.
+HTTP, HTTPS and `mailto:` are allowed. Embedded credentials, malformed URLs, custom schemes, `javascript:`, `data:` and `file:` are refused. Relative URLs resolve against the current page URL at call time. The host validates the resulting URL again and rejects its private session-bootstrap URLs.
 
 Opening a URL does not forward cookies, tokens or the WebView's authentication. Protected downloads need a browser-accessible session or an appropriately scoped download URL. Do not expose the desktop bootstrap cookie to make a download work.
 

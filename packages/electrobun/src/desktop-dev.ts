@@ -2,10 +2,10 @@ import { existsSync, readFileSync, watch } from "node:fs";
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { AnyElysia } from "elysia";
+import { type Bootstrap, createBootstrap, localOrigin } from "./bootstrap";
 import type { DesktopAppOptions, OpenEvent } from "./capabilities";
 import { backendDependencies, type DesktopDevelopmentSettings } from "./cli";
 import { createDesktopContext, type DesktopCommand } from "./commands";
-import { mintWindowUrl, redeemWindowUrl } from "./dev-bootstrap";
 import { type ChannelPeer, createChannelPeer } from "./dev-channel";
 import {
   type DesktopEntry,
@@ -13,7 +13,6 @@ import {
   setDesktopContext,
   withDesktopEntry,
 } from "./registry";
-import { createSessionGuard, desktopOrigin } from "./runtime";
 
 /** Messages the native shell sends to the hot backend. */
 export type ShellRequest =
@@ -29,6 +28,7 @@ export interface BackendInfo {
 }
 
 interface Owner {
+  bootstrap: Bootstrap;
   building: boolean;
   channel: { url: string };
   hooks: DesktopAppOptions | undefined;
@@ -40,11 +40,9 @@ interface Owner {
   /** Set while no started backend owns the hooks: from a hot reload's stop until the next ready. */
   reloading: PromiseWithResolvers<void> | undefined;
   restart: boolean;
-  session: { name: string; value: string };
   settings: DesktopDevelopmentSettings;
   shell: Bun.Subprocess | undefined;
   socket: unknown;
-  spent: Map<string, number>;
   stale: boolean;
 }
 
@@ -243,29 +241,39 @@ async function watchNative(owner: Owner) {
   }
 }
 
+/** Expiring links only: Enter prints a fresh one instead of leaving a live capability in scrollback. */
+function printBrowserLink(owner: Owner) {
+  if (!owner.origin) {
+    return;
+  }
+  const link = owner.bootstrap.issue(new URL("/", owner.origin), "browser");
+  console.log(`[furin] Open in browser: ${link} (single-use, expires in 1 minute)`);
+  console.log("[furin] Press Enter to print a fresh link.");
+}
+
 function startOwner(settings: DesktopDevelopmentSettings): Owner {
+  const key = crypto.randomUUID();
   const owner: Owner = {
+    bootstrap: createBootstrap(key, () => owner.origin),
     building: false,
     channel: { url: "" },
     hooks: undefined,
-    key: crypto.randomUUID(),
+    key,
     launches: 0,
     launching: undefined,
     origin: "",
     peer: undefined,
     reloading: undefined,
     restart: false,
-    session: {
-      name: `furin_desktop_${crypto.randomUUID().replaceAll("-", "")}`,
-      value: crypto.randomUUID(),
-    },
     settings,
     shell: undefined,
     socket: undefined,
-    spent: new Map<string, number>(),
     stale: false,
   };
   owner.channel = openChannel(owner);
+  if (settings.browserLink) {
+    process.stdin.on("data", () => printBrowserLink(owner));
+  }
   watchNative(owner).catch(console.error);
   return owner;
 }
@@ -281,7 +289,6 @@ export function createDevelopment() {
   );
   setDesktopContext(context);
   process.env.FURIN_APP_DATA_DIR = settings.dataDir;
-  const guard = createSessionGuard(owner.session, () => owner.origin);
   const entry: DesktopEntry = {
     mode: "dev",
     runtime: {
@@ -289,9 +296,8 @@ export function createDevelopment() {
       desktop: context,
       identity: { ...settings.config.app, channel: "dev" },
     },
-    guard,
-    webBootstrap: (request, peerAddress) =>
-      redeemWindowUrl(owner.key, owner.spent, owner.session, owner.origin, request, peerAddress),
+    guard: owner.bootstrap.guard,
+    webBootstrap: owner.bootstrap.redeem,
   };
   return {
     async load<T>(load: () => Promise<T>): Promise<T> {
@@ -305,7 +311,7 @@ export function createDevelopment() {
           'Desktop root must use desktopApp() from "@teyik0/furin-electrobun/server" before listening.'
         );
       }
-      const origin = desktopOrigin(app.server.url);
+      const origin = localOrigin(app.server.url);
       if (owner.origin && owner.origin !== origin && owner.shell) {
         // A new port (e.g. port 0) orphans open windows: relaunch the shell on the new origin.
         owner.restart = true;
@@ -324,9 +330,7 @@ export function createDevelopment() {
       await state.ready?.();
       if (!owner.launching && settings.browserLink) {
         // Printed, never opened: the owner clicks it when they want a browser tab.
-        console.log(
-          `[furin] Open in browser: ${mintWindowUrl(owner.key, origin, "/", false)} (single-use)`
-        );
+        printBrowserLink(owner);
       }
       // Not awaited: a first SDK build can outlast the worker's startup budget.
       owner.launching ??= launchShell(owner).catch((error: unknown) => {

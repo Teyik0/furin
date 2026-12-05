@@ -1,10 +1,11 @@
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { AnyElysia } from "elysia";
 import type { CompiledModule } from "../server/internal.ts";
-import { detectLoaderFromPath, SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
+import { SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
 import { SPLAT_PARAM } from "../server/router/patterns.ts";
+import { isFurinPackageImport, moduleGraphNode } from "./module-graph.ts";
 
 const ROUTE_MODULE_CACHE_SYMBOL = Symbol.for("@teyik0/furin/route-module-cache");
 
@@ -96,29 +97,18 @@ function isWithinDirectory(path: string, directory: string): boolean {
   return relativePath === "" || !(relativePath.startsWith("..") || isAbsolute(relativePath));
 }
 
-function isFurinPackageImport(specifier: string): boolean {
-  return (
-    specifier === "furin" ||
-    specifier.startsWith("furin/") ||
-    specifier === "@teyik0/furin" ||
-    specifier.startsWith("@teyik0/furin/")
-  );
-}
-
 function resolveRouteModuleImports(dependencyPath: string, packageRoot: string): string[] {
   if (!SCRIPT_FILE_FILTER.test(dependencyPath)) {
     return [];
   }
-  const source = readFileSync(dependencyPath, "utf8");
-  const transpiler = new Bun.Transpiler({ loader: detectLoaderFromPath(dependencyPath) });
   const resolvedImports: string[] = [];
-  for (const imported of transpiler.scanImports(source)) {
-    if (isFurinPackageImport(imported.path)) {
+  for (const imported of moduleGraphNode(dependencyPath).imports) {
+    if (isFurinPackageImport(imported)) {
       continue;
     }
     try {
       const resolvedImport = realpathSync.native(
-        Bun.resolveSync(imported.path, dirname(dependencyPath))
+        Bun.resolveSync(imported, dirname(dependencyPath))
       );
       if (
         isAbsolute(resolvedImport) &&

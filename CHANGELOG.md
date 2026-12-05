@@ -6,6 +6,80 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **`head()` on layouts and the root route** — heads merge from the root to the page: the deepest segment wins the title, a `meta` key (`name`, `property`, `httpEquiv`, `charSet`) and singleton links (`canonical`, icons, `manifest`); other links, and `meta` entries with `tagName: "link"`, are keyed by `rel` and `href`; scripts and styles are concatenated. Error and not-found screens, including the 404 of an unmatched URL, keep the heads of the segments above the failure. An app with heads on pages only renders the same bytes as before.
+- **Layout `staleTime`** — `config({ staleTime: ms })` on an SSR layout or the root route lets client navigations keep that layout's data instead of running its loader again; the server skips the loader and does not serialize the data. Guards and `beforeHandle` still run, any invalidation reloads the layout, and `requestLoader` always runs. A layout whose data a `head()` reads still loads on that navigation; a layout with a static `head()` stays kept. Without `staleTime` nothing changes.
+- **`dynamicParams: false`** — on an SSG or ISR page with `staticParams()`, a param value `staticParams()` did not return answers `404` through the nearest `.notFound()`, without running loaders or writing a cache entry. On Vercel such a route gets a Prerender Function for each known path only; other URLs get an uncached `404` from the Bun Function.
+- **`knownPagePaths()`** — lists every static page and every `staticParams()` path of each mount, under its prefix, for a sitemap served from an Elysia route (recipe in the Head & SEO docs).
+- **OpenTelemetry tracing** — with `@opentelemetry/api` installed (optional peer), loaders, document renders, ISR page-cache reads (`furin.cache`: hit, stale or miss) and ISR regenerations are spans under the request span of `@elysia/opentelemetry`. A background ISR regeneration runs in its own trace, linked to the request that served the stale page.
+- **`assertReady()` on Sync adapters** — PostgreSQL, SQLite, Redis, Prisma and Drizzle adapters reject at boot when the journal is not migrated or not writable, naming what is missing.
+- **`furin migrate`** — `furin migrate --style nextjs|tanstack` converts a Furin 0.8 pages directory: it renames route files, rewrites `defineRoute` ids and the relative imports the moves broke, and lists what it left to do by hand. `--dry-run` prints the plan; a dirty git work tree is refused without `--force`.
+- **Docs** — new Testing and Migrating pages, and the comparison with Next.js and TanStack Start rewritten by capability.
+- **Page guard** — `furin({ beforeHandle })` runs before every page document and navigation data request of a mount (root catch-all pages and `HEAD` included), before any loader and before the page cache, also when the page's params or query fail validation, and never for Furin's assets or endpoints. Return `redirect()` or `status()` to answer instead. A layout loader is not a guard: loaders of a route chain run in parallel.
+- **Typed loader context** — SSR loaders and `beforeHandle` see the registered Elysia app's decorators, store and `derive`/`resolve` fields as types. A layout field that would shadow a context key is a compile error.
+- **CSRF protection** — `furinCsrf({ allowedOrigins, filter })` is exported to protect your own cookie-authenticated routes.
+- **Plugin phases** — `{ ...plugin, phases: ["client" | "rsc" | "runtime" | "server"] }` in `furin.config.ts` names the builds a plugin runs in. Config plugins now also register for the dev server's own imports, so an MDX plugin is declared once.
+- **Route announcer** — after a client navigation a visually hidden live region announces the new title (else the first `h1`, else the path) to screen readers.
+- **RSC `cache`** — `cache` from `@teyik0/furin/rsc` dedupes within a request. `renderServerComponent()` and `createCompositeComponent()` accept `{ signal }`.
+- **Desktop browser sessions** — `desktop.browser.open()` and the `furin dev` link give the system browser its own session (30 minutes idle, ended when the app quits) instead of the webview's cookie; `DesktopBackend.createBrowserUrl()` mints such a link.
+- **Scaffolded apps** — `create-furin` templates ship root `.error()` / `.notFound()` boundaries and a `bun test` smoke test.
+
+### Changed
+- **Boundaries are route methods in both routing styles (breaking)** — a Next.js-style app now declares `.error()`, `.notFound()` and `.pending(Component, { ms, minMs })` on its routes, exactly as a TanStack-style app does; `error.tsx`, `not-found.tsx` and `loading.tsx` are no longer conventions and fail the scan with the method that replaces them. A boundary renders in place of its route, inside the parent layout: declare the app-wide ones on the root `layout.tsx`; to keep a layout on screen when one of its pages fails (the scope of a directory's `error.tsx`), declare the boundary on the page. The migration table is in the Error Handling docs page.
+- **Bun-only package (breaking)** — server subpaths no longer ship bundled JS in `dist`: Bun loads `src`, and `dist` keeps the type declarations and the browser build (4.8 MB to 1.6 MB). `typescript` (`^7.0.2`) and `@vercel/functions` are optional peers: install `typescript` to use `requestLoader`, and `@vercel/functions` to use the Vercel adapter. The Elysia peer is `~2.0.0-rc.1`.
+- **CSRF check on by default (breaking)** — `furinInvalidate()` and Sync mutations run `furinCsrf()`: an unsafe browser request from another origin is refused with `403`. A cross-origin caller needs `csrf: { allowedOrigins }`; `csrf: false` turns the check off. A browser that sends `Sec-Fetch-Site` is judged by it, so an `http:` page of the same host or a forged `X-Forwarded-Host` does not pass; `Origin` is compared with the host only without that header.
+- **Invalid page input renders a boundary (breaking)** — invalid route params render the nearest not-found boundary with `404`, and an invalid query renders the error boundary with `400`, in documents and navigation data. Both used to return a raw `422` problem document.
+- **Unsupported conventions fail the route scan (breaking)** — the Next.js style rejects parallel routes, intercepting routes, `template`, `default`, `global-error`, `forbidden`, `unauthorized` and metadata files; the TanStack style rejects brace prefix/suffix params and `.lazy` files. Each error names the Furin equivalent. A param name repeated in one path, and a param declared differently by a page and its layout, are errors in both styles. `%5Fname` folders serve `/_name`, and `$param_` un-nests and keeps its param name.
+- **RSC build output (breaking)** — `furin build` no longer writes `rsc/` or `rscManifestPath`; production registers whole client modules as dev does. Composite props other than `children` must be render functions or components (types, and a dev error). RSC requires React 19.0.9, 19.1.10, 19.2.9, 19.3.1 or later, checked in dev, `furin build` and static export.
+- **`furin dev` binds to `127.0.0.1`** — `--host` changes it (for example `0.0.0.0` to test from a phone). Development error details are only sent to the local machine.
+- **Public files at `/public/<file>` on every target** — static exports and Vercel output serve `public/` at the URL the Bun server uses; the former root URLs still work.
+- **`Cache-Tag` format** — cached page responses carry the physical path plus the route and query tags their render read; `Vercel-Cache-Tag` includes query tags. Commas in a path are encoded, so `/tags/rock,roll` is one tag. An `x-furin-revalidate` header over 2 KB collapses to a layout refresh. A custom `PageCacheAdapter.commit` may receive tags discovered during the render.
+- **Sync connection cap** — the 100-connection cap applies in development only (10 per peer stays), and event-stream reconnects are jittered.
+- **Desktop environment variables** — a packaged desktop app ignores `FURIN_DESKTOP_DEV`, `FURIN_DESKTOP_CHANNEL` and `FURIN_NATIVE_TEST_SCRIPT`; `FURIN_RESTART_DATA_DIR` is removed. The `furin dev` browser link expires after one minute (Enter mints a new one).
+- **Development warning** — a loader that calls `notFound()` with no `.notFound()` boundary on its route or above it logs one warning per route file.
+- **`create-furin` installs the Furin release it was built with** instead of the registry's `latest` tag, and scaffolds with TypeScript 7.
+
+### Fixed
+- **`HEAD` requests** answer on every page, in dev and production (they returned `404`).
+- **Server code in the browser bundle** — a top-level binding or class that only a server stage used is dropped even when its initializer has side effects (`const stripe = makeStripe()`), and a page parameter named like a server import no longer keeps that import.
+- **A rejected `defer()` promise** that settles before Furin reads it no longer crashes the server.
+- **SSG warm-up** no longer caches a dynamic route's page under a path another route owns.
+- **Loader context shadowing** — a loader that reads a context key an ancestor loader also returns with a different value fails with an error naming the field, instead of silently receiving the wrong value.
+- **Errors after the shell** are logged on the request logger and their digest reaches the client, for SSR, SSG/ISR and not-found renders.
+- **`head().styles`** content is escaped like `head().scripts`.
+- **A throwing `head()`** on an error or not-found screen, or on a navigation data request, is a warning on the request log instead of being dropped in silence.
+- **`defer()` with Sync live reads** — a document that streams a deferred value renders `useQuery` on the server with the loader's live read; it rendered empty, then differed from the hydrated markup.
+- **A malformed hydration payload** is logged as `hydrate_failed` and reported to the dev overlay instead of failing in silence.
+- **Graceful shutdown** — a `SIGINT` during a `SIGTERM` shutdown skips the rest of the pre-stop delay.
+- **In-memory ISR** honours `revalidateTag` called during a first render; concurrent cold requests share one render, and wait at most 30 s on a render that hangs.
+- **Shared page cache** — ISR, SSG, PPR and mixed renders are stored on their first pass with the tags they read; cache calls are bounded (250 ms, with a circuit breaker) and a Redis client that gave up reconnecting is reconnected; Redis path invalidation costs in proportion to its matches.
+- **Sync** — a write by another principal invalidates only the matching queries and refreshes the root layout at most once per second; SSR pages resume catch-up from their render cursor instead of the start of the journal (a page waits at most 2 s for that cursor, then renders without it and the browser replays from the start); a throwing `principal()` no longer fails the response; PostgreSQL lease renewal no longer blocks, and the journal is pruned every 100 commits.
+- **Browser events and Sync behind a TLS-terminating proxy** accept the origin through `X-Forwarded-Host`.
+- **`/_furin/ingest`** refuses cross-site (`403`) and non-JSON (`415`) bodies and logs each event of a batch.
+- **Client navigation** — same-page hash links and fragment history entries commit in place; navigating to the current URL replaces the history entry; a stalled route stylesheet no longer holds a navigation (3 s); the pending screen of a segment being entered shows; prefetched redirects are not cached.
+- **Mount-prefixed paths** — `<Link>`, `navigate` and prefetch accept a path already under the mount's prefix instead of prefixing it twice.
+- **`<Link>`** keeps a `mailto:` href and an absolute URL with an uppercase scheme (it rendered `#` or prefixed `basePath`), and an `href` returned by `activeProps` or `inactiveProps` no longer replaces the computed one.
+- **`useSearch()`** returns the requested search at once, to every reader, until the page commits or the navigation fails.
+- **Built-in error and 404 screens** stay inside the app's layouts instead of painting the whole viewport.
+- **RSC** — `use()` and `useId()` imported from `react` work inside server components; the build fails loudly when the Flight patch no longer matches.
+- **HMR** — a component remounts when one of its custom hooks changes its own hooks; a layout or root `head`, `pending` or `staleTime` edit applies on the next request; nested catch-all pages run their parent's Elysia hooks in dev.
+- **`furin dev` process handling** — the dev worker exits when its CLI dies, and `SIGINT` stops the server at once.
+- **Typegen without runtime env** — `furin build` and `furin typegen` read literal `furin()` mounts without evaluating the server entry.
+- **Desktop** — one session bootstrap, redeemed on the app origin, closes an open redirect in the development bootstrap.
+
+### Performance
+- SSR streams React's bytes without an HTML rewrite pass (the pass cost about 45% of React's own render time on a 286 KB page); a shared PPR cache hit decodes its data once; the build-time SSG snapshot renders four pages at a time.
+- An ancestor loader field waits only for the layouts that can return it (production builds infer each layout loader's keys when TypeScript is installed).
+- Route schemas are merged once per route chain instead of per request.
+- `furin build` records each page's `staticParams()` result next to the server bundle, and the production server reads it for the startup warm-up, `dynamicParams` and `knownPagePaths()` instead of calling `staticParams()` again: a path published after the build is known from the next build, as in Next.js. The build therefore calls `staticParams()` for every page that declares it, and fails if one throws.
+- The route tree re-renders only when its own seeded query data changes, not on every Query Store publish.
+- A dev save scans the pages tree once (it was about six times), re-reads only the modules that changed and rediscovers client boundaries only when the change can affect them. `furin build` skips HMR signatures.
+- RSC slot resolution no longer grows quadratically with depth, and Flight payloads are decoded only when something renders them.
+- Redis Sync and the Redis page cache run their scripts with `EVALSHA`.
+
+### Security
+- Every GitHub Action is pinned to a commit SHA, and npm publishing runs in the `Production` environment.
+
 ## [0.9.0-alpha.7] — 2026-12-03
 
 ### Added

@@ -213,4 +213,17 @@ describe("CLI config resolution", () => {
       "plugins[1] must be a Bun plugin object: { name: string, setup(build) {} }"
     );
   });
+
+  test("loadCliConfig rejects plugin phases outside the four Furin phases", async () => {
+    const app = rememberTmpApp(createTmpApp("cli-app"));
+    writeAppFile(
+      app.path,
+      "furin.config.ts",
+      'export default { plugins: [{ name: "ok", setup() {}, phases: ["client", "browser"] }] };'
+    );
+
+    await expect(loadCliConfig(app.path)).rejects.toThrow(
+      "plugins[0].phases must only contain client, rsc, runtime, server"
+    );
+  });
 });

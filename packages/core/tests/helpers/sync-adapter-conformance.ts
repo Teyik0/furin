@@ -149,11 +149,14 @@ export function testSyncAdapterConformance(getAdapter: () => SyncAdapter): void 
       hasMore: false,
       reset: false,
     });
+    // A plain cache tag names no query: bob refreshes his route without learning it.
     expect(await readPrincipalChanges(adapter, { after, limit: 10 }, "bob")).toEqual({
-      changes: [],
+      changes: [
+        { cursor, invalidations: [{ kind: "path", path: "/", type: "layout" }], tokens: [] },
+      ],
       cursor,
       hasMore: false,
-      reset: true,
+      reset: false,
     });
   });
 }

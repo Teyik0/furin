@@ -2,7 +2,7 @@
  * FurinErrorBoundary + FurinNotFoundBoundary — React class components that
  * catch errors during render on the CLIENT (after hydration). Used by the
  * client render tree to wrap every layout segment that declared an
- * `error.tsx` or `not-found.tsx`, matching Next.js's nested-boundary model.
+ * `.error()` or `.notFound()`, matching Next.js's nested-boundary model.
  *
  * Design: each boundary is SELECTIVE. FurinErrorBoundary catches generic
  * errors but lets `FurinNotFoundError` bubble past; FurinNotFoundBoundary

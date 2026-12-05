@@ -5,6 +5,7 @@ import { autoInvalidateRegistry } from "../../../src/server/auto-invalidate/inde
 import { __resetCacheState, isrCache, setISRCache } from "../../../src/server/cache/index.ts";
 import type { SyncNotifier } from "../../../src/server/sync/adapter.ts";
 import { furinSync } from "../../../src/server/sync/plugin.ts";
+import { queryToken } from "../../../src/server/sync/principal-journal.ts";
 import { createSyncChangesPlugin } from "../../../src/server/sync/stream.ts";
 import { queryTag, queryTags } from "../../../src/shared/sync-query.ts";
 import { sqliteSync } from "../../helpers/sqlite-sync.ts";
@@ -38,9 +39,16 @@ test("invalidateSync() journals the GET URL outside a request and wakes subscrib
       changes: [{ cursor: "1", invalidations: [{ kind: "tags", tags: [queryTag(board)] }] }],
     });
     expect(published).toEqual(["1"]);
-    // No principal owns the change: every reader refreshes its authorized reads.
+    // No principal owns the change: every reader matches it by keyed token only.
     const changes = await app.handle(new Request("http://localhost/_furin/sync/changes?after=0"));
-    expect(await changes.json()).toEqual({ changes: [], cursor: "1", hasMore: false, reset: true });
+    expect(await changes.json()).toEqual({
+      changes: [
+        { cursor: "1", invalidations: [], tokens: [queryToken(sync.adapter, queryTag(board))] },
+      ],
+      cursor: "1",
+      hasMore: false,
+      reset: false,
+    });
   } finally {
     database.close();
   }
@@ -118,10 +126,12 @@ test("a background invalidation with explicit provenance is targeted only for th
       reset: false,
     });
     expect(await (await bob.handle(request.clone())).json()).toEqual({
-      changes: [],
+      changes: [
+        { cursor: "1", invalidations: [], tokens: [queryToken(sync.adapter, queryTag(board))] },
+      ],
       cursor: "1",
       hasMore: false,
-      reset: true,
+      reset: false,
     });
     await invalidateSync(sync, { tags: ["private-tag"] }, { principal: "alice" });
     expect(await (await alice.handle(request.clone())).json()).toMatchObject({
