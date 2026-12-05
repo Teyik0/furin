@@ -7,6 +7,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- **`head()` on layouts and the root route** — heads merge from the root to the page: the deepest segment wins the title, a `meta` key (`name`, `property`, `httpEquiv`, `charSet`) and singleton links (`canonical`, icons, `manifest`); other links are keyed by `rel` and `href`; scripts and styles are concatenated. Error and not-found screens, including the 404 of an unmatched URL, keep the heads of the segments above the failure. An app with heads on pages only renders the same bytes as before.
+- **Layout `staleTime`** — `config({ staleTime: ms })` on an SSR layout or the root route lets client navigations keep that layout's data instead of running its loader again; the server skips the loader and does not serialize the data. Guards and `beforeHandle` still run, any invalidation reloads the layout, and `requestLoader` always runs. Without `staleTime` nothing changes.
+- **`dynamicParams: false`** — on an SSG or ISR page with `staticParams()`, a param value `staticParams()` did not return answers `404` through the nearest `.notFound()`, without running loaders or writing a cache entry.
+- **`knownPagePaths()`** — lists every static page and every `staticParams()` path of each mount, under its prefix, for a sitemap served from an Elysia route (recipe in the Head & SEO docs).
+- **OpenTelemetry tracing** — with `@opentelemetry/api` installed (optional peer), loaders, document renders, ISR page-cache reads (`furin.cache`: hit, stale or miss) and ISR regenerations are spans under the request span of `@elysia/opentelemetry`.
+- **`assertReady()` on Sync adapters** — PostgreSQL, SQLite, Redis, Prisma and Drizzle adapters reject at boot when the journal is not migrated or not writable, naming what is missing.
+- **`furin migrate`** — `furin migrate --style nextjs|tanstack` converts a Furin 0.8 pages directory: it renames route files, rewrites `defineRoute` ids and the relative imports the moves broke, and lists what it left to do by hand. `--dry-run` prints the plan; a dirty git work tree is refused without `--force`.
+- **Docs** — new Testing and Migrating pages, and the comparison with Next.js and TanStack Start rewritten by capability.
 - **Page guard** — `furin({ beforeHandle })` runs before every page document and navigation data request of a mount (root catch-all pages and `HEAD` included), before any loader and before the page cache, and never for Furin's assets or endpoints. Return `redirect()` or `status()` to answer instead. A layout loader is not a guard: loaders of a route chain run in parallel.
 - **Typed loader context** — SSR loaders and `beforeHandle` see the registered Elysia app's decorators, store and `derive`/`resolve` fields as types. A layout field that would shadow a context key is a compile error.
 - **CSRF protection** — `furinCsrf({ allowedOrigins, filter })` is exported, and `furinInvalidate()` and Sync mutations run it by default: an unsafe request from another site is refused. `csrf: { allowedOrigins }` admits other origins and `csrf: false` turns the check off.
@@ -27,6 +35,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`Cache-Tag` format** — cached page responses carry the physical path plus the route and query tags their render read; `Vercel-Cache-Tag` includes query tags. An `x-furin-revalidate` header over 2 KB collapses to a layout refresh. A custom `PageCacheAdapter.commit` may receive tags discovered during the render.
 - **Sync connection cap** — the 100-connection cap applies in development only (10 per peer stays), and event-stream reconnects are jittered.
 - **Desktop environment variables** — a packaged desktop app ignores `FURIN_DESKTOP_DEV`, `FURIN_DESKTOP_CHANNEL` and `FURIN_NATIVE_TEST_SCRIPT`; `FURIN_RESTART_DATA_DIR` is removed. The `furin dev` browser link expires after one minute (Enter mints a new one).
+- **Development warning** — a loader that calls `notFound()` with no `.notFound()` boundary on its route or above it logs one warning per route file.
 - **`create-furin` installs the Furin release it was built with** instead of the registry's `latest` tag, and scaffolds with TypeScript 7.
 
 ### Fixed
@@ -56,6 +65,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - SSR streams React's bytes without an HTML rewrite pass (the pass cost about 45% of React's own render time on a 286 KB page); a shared PPR cache hit decodes its data once; the build-time SSG snapshot renders four pages at a time.
 - An ancestor loader field waits only for the layouts that can return it (production builds infer each layout loader's keys when TypeScript is installed).
 - Route schemas are merged once per route chain instead of per request.
+- In production `staticParams()` runs once per page per process: the startup warm-up, `dynamicParams`, `knownPagePaths()` and the build's prerender pass share the result.
 - The route tree re-renders only when its own seeded query data changes, not on every Query Store publish.
 - A dev save scans the pages tree once (it was about six times), re-reads only the modules that changed and rediscovers client boundaries only when the change can affect them. `furin build` skips HMR signatures.
 - RSC slot resolution no longer grows quadratically with depth, and Flight payloads are decoded only when something renders them.
