@@ -73,7 +73,7 @@ Furin merges the heads of the segments that loaded, root first. Titles and `meta
 | Descriptor | Merge |
 |---|---|
 | `{ title }` | The deepest segment's title wins |
-| `meta` | Keyed by `name`, `property`, `httpEquiv` or `charSet`: the deepest segment's entries for a key replace its ancestors' |
+| `meta` | Keyed by `name`, `property`, `httpEquiv` or `charSet`: the deepest segment's entries for a key replace its ancestors'. A `tagName: "link"` entry is keyed like `links`, among the `meta` entries |
 | `links` with `rel` `canonical`, `icon`, `shortcut icon`, `apple-touch-icon` or `manifest` | The deepest segment's links of that `rel` replace its ancestors' |
 | Other `links` | Keyed by `rel` and `href` |
 | `script:ld+json`, `scripts`, `styles` | Concatenated, root first |

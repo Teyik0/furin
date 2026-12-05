@@ -23,8 +23,9 @@ function metaKey(meta: MetaDescriptor): string | undefined {
   if ("title" in meta) {
     return "title";
   }
-  if ("tagName" in meta && meta.tagName !== "meta") {
-    return;
+  if ("tagName" in meta && meta.tagName === "link") {
+    const { href, rel } = meta;
+    return rel === undefined ? undefined : `link:${linkKey({ href: href ?? "", rel })}`;
   }
   const attributes = meta as { [attribute: string]: unknown };
   const key = META_KEYS.find((attribute) => typeof attributes[attribute] === "string");
