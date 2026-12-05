@@ -1,0 +1,41 @@
+packages/core/tests/client/navigation/layout-keep.test.tsx
+  s_f90c57adc76cd5::t_674050a5244cd9 42,87-89,120,130-141,160-224,226-233
+  s_f90c57adc76cd5::t_53a03cf0ad049c 67-72,253-276
+  s_f90c57adc76cd5::t_a20546c31fcd22 16-17,225,242
+  s_f90c57adc76cd5::t_9eabe309233a73 1-15,18-41,43-66,73-86,90-119,121-129,142-159,234-237
+  s_f90c57adc76cd5::t_a464b7df9236ec 238-241,243-252,277-280
+packages/core/src/client/router/page-fetch.ts
+  s_f90c57adc76cd5::t_ee237b4c9eaf23 5,10,119-120,124,148-154,157,220-226,247-254,268-275,283
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_f90c57adc76cd5::t_b8f6fc37c495e6 307-311
+  s_f90c57adc76cd5::t_a464b7df9236ec 294-306,312-339
+packages/core/src/client/router/types.ts
+  s_f90c57adc76cd5::t_ee237b4c9eaf23 509-512
+packages/core/src/client/router/layout-keep.ts
+  s_f90c57adc76cd5::t_d1388249e3e318 1-29,33-116
+  s_f90c57adc76cd5::t_b8f6fc37c495e6 30-32
+packages/core/tests/client/navigation/page-fetch.test.ts
+  s_f90c57adc76cd5::t_d0d9709937a6bc 7-8,54,61,69,74,84
+packages/core/src/client/router/navigation-controller.ts
+  s_f90c57adc76cd5::t_b8f6fc37c495e6 10
+  s_f90c57adc76cd5::t_ee237b4c9eaf23 42-43,46-47,247,250,677-681,687-688,718,721
+packages/core/src/client/router/provider.tsx
+  s_f90c57adc76cd5::t_ee237b4c9eaf23 136-139,156,191,203-204
+  s_f90c57adc76cd5::t_b8f6fc37c495e6 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3cd99aed1bab08454c9395d4fa98c623d73f0209",
+  "prompts": {},
+  "sessions": {
+    "s_f90c57adc76cd5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7b4dd868-6cc7-417e-8dc0-4ba01ebaa2c3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
