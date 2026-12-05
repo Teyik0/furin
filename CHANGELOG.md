@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.7] — 2026-12-05
+
 ### Added
 - **`head()` on layouts and the root route** — heads merge from the root to the page: the deepest segment wins the title, a `meta` key (`name`, `property`, `httpEquiv`, `charSet`) and singleton links (`canonical`, icons, `manifest`); other links, and `meta` entries with `tagName: "link"`, are keyed by `rel` and `href`; scripts and styles are concatenated. Error and not-found screens, including the 404 of an unmatched URL, keep the heads of the segments above the failure. An app with heads on pages only renders the same bytes as before.
 - **Layout `staleTime`** — `config({ staleTime: ms })` on an SSR layout or the root route lets client navigations keep that layout's data instead of running its loader again; the server skips the loader and does not serialize the data. Guards and `beforeHandle` still run, any invalidation reloads the layout, and `requestLoader` always runs. A layout whose data a `head()` reads still loads on that navigation; a layout with a static `head()` stays kept. Without `staleTime` nothing changes.
@@ -23,6 +25,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **RSC `cache`** — `cache` from `@teyik0/furin/rsc` dedupes within a request. `renderServerComponent()` and `createCompositeComponent()` accept `{ signal }`.
 - **Desktop browser sessions** — `desktop.browser.open()` and the `furin dev` link give the system browser its own session (30 minutes idle, ended when the app quits) instead of the webview's cookie; `DesktopBackend.createBrowserUrl()` mints such a link.
 - **Scaffolded apps** — `create-furin` templates ship root `.error()` / `.notFound()` boundaries and a `bun test` smoke test.
+- **Remote sync** — `furin({ sync: { remote: "/api/_furin/sync" } })` lets a Furin app follow a Sync runtime that lives in a separate Elysia API: the app holds no adapter, database URL or sync secret. On the API, `furinSyncStream(sync)` from `@teyik0/furin/sync` serves `HEAD|GET <sync.path>/events` (Server-Sent Events) and `GET <sync.path>/changes`, authenticated by `sync.principal` (`401` when signed out). Browsers open the stream and catch up from the API's journal, so a write made outside the tab (AI tool, MCP client, webhook, another user) refreshes `.live` queries. `remote` is a path from the app origin (through a same-origin proxy) or an absolute URL read with credentials, for origins listed in `furinSyncStream(sync, { origins })`; the API's session cookie must reach it (`SameSite=None; Secure` when the app and API are on different sites). `{ transport: "poll", interval }` reads `/changes` periodically instead of holding a stream. Development diagnostics and DevTools keep the app's own `/_furin/events` connection.
+- **Server-rendered live reads** — a `useQuery` / `useInfiniteQuery` that reads what a loader of the same request read (`defer()` and `requestLoader` fields included) renders that data in the HTML, and each read the server UI consumed is handed to the browser in a `<script type="application/json" data-furin-queries>` block, so hydration does not fetch it again. The browser adopts a handoff by path and query under its client base (`API_URL` on the server, `/api` in the browser). A loader read that forwards the page request's own cookie shares the browser's default read identity, provided the browser sends that cookie with its own API read (same-origin, or cross-origin with a matching cookie scope and `credentials: "include"`); reads with other credentials stay private.
 
 ### Changed
 - **Boundaries are route methods in both routing styles (breaking)** — a Next.js-style app now declares `.error()`, `.notFound()` and `.pending(Component, { ms, minMs })` on its routes, exactly as a TanStack-style app does; `error.tsx`, `not-found.tsx` and `loading.tsx` are no longer conventions and fail the scan with the method that replaces them. A boundary renders in place of its route, inside the parent layout: declare the app-wide ones on the root `layout.tsx`; to keep a layout on screen when one of its pages fails (the scope of a directory's `error.tsx`), declare the boundary on the page. The migration table is in the Error Handling docs page.
@@ -66,6 +70,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`furin dev` process handling** — the dev worker exits when its CLI dies, and `SIGINT` stops the server at once.
 - **Typegen without runtime env** — `furin build` and `furin typegen` read literal `furin()` mounts without evaluating the server entry.
 - **Desktop** — one session bootstrap, redeemed on the app origin, closes an open redirect in the development bootstrap.
+- **Per-route CSS in production builds** — CSS imported by a layout, page or boundary was linked on every page: Bun's entry CSS bundle holds every stylesheet reachable through the routes' `import()`, and the template linked all CSS outputs. It also leaked into `<link rel="modulepreload">`, because a module's CSS bundle reports the same `entryPoint` as its JS chunk and replaced it, so that layout's JS was never preloaded. Every page now links the CSS the root layout imports, plus the stylesheets of the layouts, page and boundaries it renders; module preloads only list JS chunks; and a client navigation loads the target route's stylesheets before committing, then applies them and turns off those of the routes it left. Applies to the Bun, package and static targets; development is unchanged.
 
 ### Performance
 - SSR streams React's bytes without an HTML rewrite pass (the pass cost about 45% of React's own render time on a 286 KB page); a shared PPR cache hit decodes its data once; the build-time SSG snapshot renders four pages at a time.
@@ -79,14 +84,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 - Every GitHub Action is pinned to a commit SHA, and npm publishing runs in the `Production` environment.
-
-## [0.9.0-alpha.7] — 2026-12-03
-
-### Added
-- **Remote sync** — `furin({ sync: { remote: "/api/_furin/sync" } })` lets a Furin app follow a Sync runtime that lives in a separate Elysia API: the app holds no adapter, database URL or sync secret. On the API, `furinSyncStream(sync)` from `@teyik0/furin/sync` serves `HEAD|GET <sync.path>/events` (Server-Sent Events) and `GET <sync.path>/changes`, authenticated by `sync.principal` (`401` when signed out). Browsers open the stream and catch up from the API's journal, so a write made outside the tab (AI tool, MCP client, webhook, another user) refreshes `.live` queries. `remote` is a path from the app origin (through a same-origin proxy) or an absolute URL read with credentials, for origins listed in `furinSyncStream(sync, { origins })`. `{ transport: "poll", interval }` reads `/changes` periodically instead of holding a stream. Development diagnostics and DevTools keep the app's own `/_furin/events` connection.
-
-### Fixed
-- **Per-route CSS in production builds** — CSS imported by a layout, page or boundary was linked on every page: Bun's entry CSS bundle holds every stylesheet reachable through the routes' `import()`, and the template linked all CSS outputs. It also leaked into `<link rel="modulepreload">`, because a module's CSS bundle reports the same `entryPoint` as its JS chunk and replaced it, so that layout's JS was never preloaded. Every page now links the CSS the root layout imports, plus the stylesheets of the layouts, page and boundaries it renders; module preloads only list JS chunks; and a client navigation loads the target route's stylesheets before committing, then applies them and turns off those of the routes it left. Applies to the Bun, package and static targets; development is unchanged.
 
 ## [0.9.0-alpha.6] — 2026-11-28
 
@@ -757,7 +754,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.5...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...HEAD
+[0.9.0-alpha.7]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.6...v0.9.0-alpha.7
+[0.9.0-alpha.6]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.5...v0.9.0-alpha.6
 [0.9.0-alpha.5]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.4...v0.9.0-alpha.5
 [0.9.0-alpha.4]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.3...v0.9.0-alpha.4
 [0.9.0-alpha.3]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.2...v0.9.0-alpha.3

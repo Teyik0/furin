@@ -10,8 +10,11 @@ export default {
         // These files contain documentation examples as text.
         files: [
           "src/generated/docs-content.ts",
+          "src/generated/docs-llms.ts",
           "public/llms-full.txt",
+          "public/docs/**/llms*.txt",
           ".furin/build/bun/public/llms-full.txt",
+          ".furin/build/bun/public/docs/**/llms*.txt",
         ],
         rules: ["react-doctor/artifact-env-leak"],
       },
