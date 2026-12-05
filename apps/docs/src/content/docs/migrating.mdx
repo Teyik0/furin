@@ -16,7 +16,8 @@ A page or layout does not default-export a component. It exports `route`, and th
 | `export default function Layout({ children })` | `.layout(Component)` |
 | `export const revalidate`, `dynamic` | `.config({ mode: "ssr" \| "ssg" \| "isr", revalidate })` |
 | `generateStaticParams()` | `.staticParams()` |
-| `generateMetadata()`, `metadata` | `.head()`, on pages only |
+| `export const dynamicParams = false` | `.config({ dynamicParams: false })` on an SSG or ISR page |
+| `generateMetadata()`, `metadata` | `.head()` on the root layout, layouts and pages, merged from the root to the page |
 | Data fetched in an async Server Component | `.loader()`, server-only, its result passed as props |
 | `params`, `searchParams` props | Validated `params` and `query` from TypeBox or Standard Schema schemas in `config()` |
 | `redirect()`, `notFound()` from `next/navigation` | `throw redirect(url)` from the loader context, `notFound()` from `@teyik0/furin` |
@@ -133,8 +134,8 @@ The scan also rejects the App Router files and folders Furin has no equivalent f
 | `template.tsx` | `layout.tsx`, and `remountDeps` in the page's `.config()` to reset state on navigation |
 | `global-error.tsx` | `.error()` on the root layout (the top-level `layout.tsx`) |
 | `forbidden.tsx`, `unauthorized.tsx` | Check access in the route's loader, then redirect or throw and render the failure with `.error()` |
-| `sitemap.ts`, `robots.ts`, `manifest.ts` | Serve it from your Elysia app, for example `.get("/sitemap.xml", handler)` |
-| `opengraph-image`, `twitter-image`, `icon`, `apple-icon` | Put the image in `public/` (or serve it from Elysia) and link it from the page's `head()` |
+| `sitemap.ts`, `robots.ts`, `manifest.ts` | Serve it from your Elysia app, for example `.get("/sitemap.xml", handler)`; [`knownPagePaths()`](/docs/head-seo#sitemap-and-robots) lists the page URLs |
+| `opengraph-image`, `twitter-image`, `icon`, `apple-icon` | Put the image in `public/` (or serve it from Elysia) and link it from a `head()` |
 
 Server Actions have no equivalent either: a mutation is an Elysia route called through [Eden](/docs/api-routes#typed-browser-client). `furinInvalidate()` and [Furin Sync](/docs/sync) refresh the affected pages after it, and both refuse cross-site requests by default.
 
@@ -146,11 +147,11 @@ A catch-all `[...slug]` also serves its bare parent path (`/docs`) with an empty
 
 ### Loaders run in parallel
 
-The loaders of a layout and of the pages below it start together, and a page loader receives each layout field as a promise. A layout loader that redirects signed-out users is therefore not a guard on its own: the response is the redirect, but the page loader has already started. Guard a subtree with an Elysia `beforeHandle` hook, which runs before any loader for both document requests and client navigations, as described in [Middleware, Guards, And Scope](/docs/api-routes#middleware-guards-and-scope), or check access in each loader that reads private data. Next.js gives [the same advice](https://nextjs.org/docs/app/guides/authentication#layouts-and-auth-checks) about auth checks in layouts.
+The loaders of a layout and of the pages below it start together, and a page loader receives each layout field as a promise. A layout loader that redirects signed-out users is therefore not a guard on its own: the response is the redirect, but the page loader has already started. Guard pages with `furin({ beforeHandle })` or an Elysia `beforeHandle` hook around the mount: both run before any loader for document requests and client navigations, as described in [Middleware, Guards, And Scope](/docs/api-routes#middleware-guards-and-scope). Or check access in each loader that reads private data. Next.js gives [the same advice](https://nextjs.org/docs/app/guides/authentication#layouts-and-auth-checks) about auth checks in layouts.
 
 ### Metadata
 
-`head()` is declared on pages only, in this release. It returns `meta`, `links`, `scripts` and `styles` descriptors, and Furin renders them in declaration order without merging or deduplicating them, and there is no `title.template`. See [Head & SEO](/docs/head-seo).
+`head()` is declared on the root layout, on layouts and on pages, and returns `meta`, `links`, `scripts` and `styles` descriptors. Furin merges them from the root to the page: the deepest segment wins the title, a `meta` key and singleton links such as `canonical` and icons, and scripts and styles are concatenated. There is no `title.template`, and a child replaces an inherited tag but cannot remove it. See [Head & SEO](/docs/head-seo).
 
 ## Coming From TanStack Start
 
@@ -165,22 +166,22 @@ Use `style: "tanstack"`. `__root.tsx`, `index.tsx`, `route.tsx`, `$id`, `$`, `{-
 | `loaderDeps` | `loaderDeps` in `config()` |
 | `pendingComponent`, `pendingMs`, `pendingMinMs` | `.pending(Component, { ms, minMs })`, same defaults (1000 ms and 500 ms) |
 | `errorComponent`, `notFoundComponent` | `.error()`, `.notFound()` |
-| `head` on any route | `.head()` on pages only, not merged or deduplicated |
-| `beforeLoad` redirect | Elysia `beforeHandle` guard, or a redirect thrown from the loader |
-| Router context | Elysia `derive` and `decorate` values: present on the SSR loader context at runtime, but not in its TypeScript type yet |
+| `head` on any route | `.head()` on any route, merged from the root to the page with the same `title` and `meta` rules |
+| `beforeLoad` redirect | `furin({ beforeHandle })` or an Elysia `beforeHandle` guard, or a redirect thrown from the loader |
+| Router context | Elysia `derive` and `decorate` values, typed on the SSR loader context once the app is [registered](/docs/data-loading#typed-application-context) |
 | `createServerFn()` | An Elysia route, called through [Eden](/docs/api-routes#typed-browser-client) |
 | `ssr: false`, SPA mode | No equivalent: every route renders on the server |
-| Per-route `staleTime` | No equivalent: `preloadStaleTime` on `<Link>` |
+| Per-route `staleTime` | `config({ staleTime })` on SSR layouts and the root: a client navigation keeps their data instead of running the loader again. Pages always reload; `preloadStaleTime` on `<Link>` covers prefetches |
 
 What changes most:
 
 - **Loaders are server-only.** They never run in the browser: a client navigation fetches the page URL with `?_furin=data` and the server runs the loaders. Code that relied on a loader running on the client, such as `ensureQueryData` with a client cache, moves to components or to [Sync live queries](/docs/sync).
-- **Guards are Elysia hooks.** Loaders of a route chain run in parallel, so there is no serial `beforeLoad` stage. An Elysia `beforeHandle` guard runs before the loaders for both document requests and client navigations.
+- **Guards are HTTP hooks.** Loaders of a route chain run in parallel, so there is no serial `beforeLoad` stage. `furin({ beforeHandle })` and Elysia `beforeHandle` guards run before the loaders for both document requests and client navigations.
 - **Boundaries are route methods**, as in TanStack Start, and the same in both styles. `error.tsx` and `not-found.tsx` are ordinary routes (`/error`, `/not-found`) in this style.
 
 ## Upgrading From 0.8 And Early 0.9
 
-Furin has no codemod: these steps are manual. The development server and `furin build` report each route file whose id is missing or stale with the exact `defineRoute(...)` call to write, and they never rewrite a file that has content.
+[`furin migrate --style nextjs|tanstack`](/docs/cli#furin-migrate) does steps 3 and 4 for a 0.8 pages directory: it renames the route files, rewrites the `defineRoute` ids and the relative imports the moves broke, and lists what it left for you. Run it with `--dry-run` first. The other steps are manual. The development server and `furin build` also report each route file whose id is missing or stale with the exact `defineRoute(...)` call to write, and they never rewrite a file that has content.
 
 1. **Elysia 2 release candidate.** Since 0.9.0-alpha.0, Furin requires `elysia@2.0.0-rc.1` and `@elysia/eden@2.0.0-rc.1`. Update them together.
 2. **Choose a routing style.** `furin({ style })` is required: `"nextjs"` or `"tanstack"`. `furin.config.ts` `apps` entries need `style` too, and `furin build --pagesDir` needs `--style`. The default `pagesDir` is `src/app` (`nextjs`) or `src/routes` (`tanstack`) instead of `src/pages`: pass `pagesDir: "./src/pages"` to keep the old directory.
