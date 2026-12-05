@@ -141,3 +141,33 @@ test("a document with a deferred value carries the cursor and renders its live r
   expect(html).toContain('{"path":"/_furin/sync","cursor":"42"}');
   expect(html).toContain("<main>From the loader</main>");
 });
+
+test("a cursor read that hangs gives up after two seconds and the page renders without it", async () => {
+  const adapter: SyncAdapter = {
+    abortMutation: () => Promise.resolve(),
+    appendInvalidations: () => Promise.resolve("42"),
+    beginMutation: () => Promise.reject(new Error("not used")),
+    completeMutation: () => Promise.reject(new Error("not used")),
+    currentCursor: () => new Promise<string>(() => undefined),
+    readChanges: () => Promise.reject(new Error("not used")),
+    renewMutation: () => Promise.reject(new Error("not used")),
+    scope: "host-local",
+  };
+  const notifier: SyncNotifier = {
+    publish: () => Promise.resolve(),
+    subscribe: () => Promise.resolve({ unsubscribe: () => Promise.resolve() }),
+  };
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(() => ({ value: "board" }))
+    .page(({ value }) => <main>{value}</main>);
+  const { app } = await mountProductionApp({
+    buildId: crypto.randomUUID(),
+    pages: [{ pattern: "/", route: page }],
+    root: rootRoute,
+    sync: { adapter, notifier, principal: () => "alice" },
+  });
+  const html = await (await app.handle(new Request("http://localhost:3000/"))).text();
+  expect(html).toContain("<main>board</main>");
+  expect(html).toContain('{"path":"/_furin/sync"}');
+}, 4000);

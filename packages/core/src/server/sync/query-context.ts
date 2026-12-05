@@ -30,6 +30,8 @@ const cursorReaders = instanceSlot<{ read: (() => Promise<string>) | undefined }
   read: undefined,
 }));
 const snapshotCursors = new WeakMap<Request, Promise<string | undefined>>();
+/** How long a document waits for the cursor before it renders without one. */
+const CURSOR_READ_TIMEOUT_MS = 2000;
 /** Loader-data key of the journal cursor read before a document's loaders ran. */
 export const SYNC_CURSOR_KEY = "__furinSyncCursor";
 
@@ -49,8 +51,14 @@ function snapshotCursor(request: Request): Promise<string | undefined> | undefin
   }
   let cursor = snapshotCursors.get(request);
   if (!cursor) {
-    // A failed read only costs the browser a replay from zero.
-    cursor = read().catch(() => undefined);
+    // A failed or hung read only costs the browser a replay from zero.
+    let timer: Timer | undefined;
+    cursor = Promise.race([
+      read().catch(() => undefined),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, CURSOR_READ_TIMEOUT_MS, undefined);
+      }),
+    ]).finally(() => clearTimeout(timer));
     snapshotCursors.set(request, cursor);
   }
   return cursor;
