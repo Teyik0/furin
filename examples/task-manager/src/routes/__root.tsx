@@ -28,7 +28,7 @@ function AppNotFound({ error }: NotFoundProps) {
   return (
     <section className="mx-auto max-w-5xl space-y-4 px-6 py-14">
       <h1 className="font-semibold text-4xl tracking-tight">Page not found</h1>
-      <p className="text-zinc-400">{error.message ?? "This page does not exist."}</p>
+      <p className="text-zinc-400">{error.message || "This page does not exist."}</p>
       <Link className={ACTION_CLASS} to="/">
         Back to boards
       </Link>
