@@ -1,4 +1,5 @@
 import { type AnyElysia, Elysia } from "elysia";
+import { elysiaConfig, setElysiaServeOptions } from "./elysia-internals.ts";
 
 /** Normalize entry-owned listening without opening a socket or running startup hooks. */
 export async function loadServerEntry<Module extends object>(
@@ -18,9 +19,9 @@ export async function loadServerEntry<Module extends object>(
     }
     captured = this;
     const [options] = args;
-    const serve = { ...this["~config"]?.serve };
+    const serve = { ...elysiaConfig(this)?.serve };
     Object.assign(serve, typeof options === "object" ? options : { port: Number(options) });
-    this["~config"] = { ...this["~config"], serve };
+    setElysiaServeOptions(this, serve);
     return this;
   };
   try {

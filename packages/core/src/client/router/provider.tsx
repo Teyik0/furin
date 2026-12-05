@@ -112,6 +112,7 @@ export function RouterProvider({
   defaultPreloadDelay,
   defaultPreloadStaleTime,
   prefetchCacheSize,
+  syncCursor,
   syncPath,
   syncUrl,
 }: RouterProviderProps): React.ReactElement {
@@ -412,6 +413,7 @@ export function RouterProvider({
     controller,
     invalidationRefresh,
     queries,
+    syncCursor,
     syncPath,
     syncUrl,
   });

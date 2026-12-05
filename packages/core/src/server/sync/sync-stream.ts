@@ -4,6 +4,7 @@ import {
   syncAuthenticationResponse,
 } from "../browser-events/sync-events.ts";
 import { IS_DEV } from "../runtime-env.ts";
+import { isRequestOrigin } from "../security/request-origin.ts";
 import { type FurinSyncOptions, SYNC_DEFAULT_PATH } from "./config.ts";
 import { prepareSyncRuntime } from "./runtime.ts";
 import { createRuntimeSyncChangesPlugin } from "./stream.ts";
@@ -32,7 +33,7 @@ export function furinSyncStream(sync: FurinSyncOptions, options?: FurinSyncStrea
   return new Elysia({ name: `furin-sync-stream-${path}` })
     .onBeforeHandle(({ request, set }) => {
       const origin = request.headers.get("origin");
-      if (origin === null || origin === new URL(request.url).origin) {
+      if (origin === null || isRequestOrigin(request, origin)) {
         return;
       }
       if (!origins.has(origin)) {
@@ -46,5 +47,5 @@ export function furinSyncStream(sync: FurinSyncOptions, options?: FurinSyncStrea
     })
     .head(`${path}/events`, (context) => syncAuthenticationResponse(sync, context as Context))
     .get(`${path}/events`, (context) => stream(context as Context))
-    .use(createRuntimeSyncChangesPlugin(sync, development));
+    .use(createRuntimeSyncChangesPlugin(sync, development, undefined));
 }

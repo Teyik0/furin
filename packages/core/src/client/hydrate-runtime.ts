@@ -285,6 +285,7 @@ export function hydrateApp(options: HydrateAppOptions): Promise<Root | undefined
     defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,
     prefetchCacheSize: 50,
+    syncCursor: typeof syncConfig.cursor === "string" ? syncConfig.cursor : undefined,
     syncPath: typeof syncConfig.path === "string" ? syncConfig.path : undefined,
     syncUrl: typeof syncConfig.url === "string" ? syncConfig.url : undefined,
   } satisfies Partial<RouterProviderProps>;

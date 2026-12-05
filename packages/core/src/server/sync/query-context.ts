@@ -5,7 +5,12 @@ import { toLogical } from "../../client/router/link-utils.ts";
 import { bindQueryData } from "../../shared/query-bindings.ts";
 import { mergeQuerySeeds, type QuerySeed, queryTags } from "../../shared/sync-query.ts";
 import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
-import { currentInstance, instanceSlot } from "../instance.ts";
+import {
+  currentInstance,
+  type FurinInstance,
+  instanceSlot,
+  isNavigationDataRequest,
+} from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
 
 interface QueryContext {
@@ -21,6 +26,35 @@ const contexts = (contextGlobal[QUERY_CONTEXT] ??= new AsyncLocalStorage<QueryCo
 setServerQueryEnvironment(() => contexts.getStore());
 const trackedQueryPaths = instanceSlot(() => new Set<string>());
 const deferredQueries = new WeakMap<Promise<unknown>, QuerySeed[]>();
+const cursorReaders = instanceSlot<{ read: (() => Promise<string>) | undefined }>(() => ({
+  read: undefined,
+}));
+const snapshotCursors = new WeakMap<Request, Promise<string | undefined>>();
+/** Loader-data key of the journal cursor read before a document's loaders ran. */
+export const SYNC_CURSOR_KEY = "__furinSyncCursor";
+
+/** Lets documents of `instance` carry the cursor of its local Sync journal. */
+export function bindSyncSnapshotCursor(instance: FurinInstance, read: () => Promise<string>): void {
+  cursorReaders(instance).read = read;
+}
+
+/**
+ * Read once per document request, before any of its loaders: every write it misses is
+ * replayed by the browser's catch-up. Navigation data does not reseed the browser.
+ */
+function snapshotCursor(request: Request): Promise<string | undefined> | undefined {
+  const { read } = cursorReaders(currentInstance());
+  if (read === undefined || isNavigationDataRequest()) {
+    return;
+  }
+  let cursor = snapshotCursors.get(request);
+  if (!cursor) {
+    // A failed read only costs the browser a replay from zero.
+    cursor = read().catch(() => undefined);
+    snapshotCursors.set(request, cursor);
+  }
+  return cursor;
+}
 
 /**
  * A response body may only travel when the loader output already exposes all of it by identity:
@@ -89,7 +123,13 @@ export function captureQueryReads<Result extends LoaderResult>(
     }
   };
   return contexts.run({ origin, store, onRead }, async () => {
+    // Without Sync, loaders start in the same tick.
+    const pending = snapshotCursor(ctx.request);
+    const cursor = pending && (await pending);
     const result = { ...(await run()) };
+    if (result.type === "data" && cursor !== undefined) {
+      result.syncData = { ...result.syncData, [SYNC_CURSOR_KEY]: cursor };
+    }
     const seeds = store.dehydrate();
     if (result.type === "data" && seeds.length > 0) {
       const captured = [...((result.syncData.__furinQueries as QuerySeed[] | undefined) ?? [])];

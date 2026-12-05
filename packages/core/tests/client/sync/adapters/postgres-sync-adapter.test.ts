@@ -115,6 +115,34 @@ test("queues its notification in the durable completion transaction", async () =
   expect(operations).toEqual(["durable-update", `notify:${adapter.notificationChannel}:1`]);
 });
 
+test("prunes the journal once every 100 appends instead of on each commit", async () => {
+  let cursor = 0;
+  let prunes = 0;
+  const transaction = ((strings: TemplateStringsArray) => {
+    const query = strings.join(" ");
+    if (query.includes("RETURNING current_cursor")) {
+      cursor += 1;
+      return Promise.resolve([{ current_cursor: cursor }]);
+    }
+    if (query.includes("DELETE FROM furin_sync.changes")) {
+      prunes += 1;
+    }
+    return Promise.resolve([]);
+  }) as unknown as SQL;
+  transaction.notify = () => Promise.resolve();
+  const sql = {
+    begin<Result>(callback: (tx: SQL) => Promise<Result>): Promise<Result> {
+      return callback(transaction);
+    },
+  } as unknown as SQL;
+  const adapter = postgresSyncAdapter({ namespace: "prune-cadence", sql });
+  for (let index = 0; index < 200; index += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: journal cursors are allocated in order.
+    await adapter.appendInvalidations([{ kind: "tags", tags: ["board"] }]);
+  }
+  expect(prunes).toBe(2);
+});
+
 describeWithPostgres("PostgresSyncAdapter", () => {
   const sql = new SQL(databaseUrl as string);
   const namespace = "postgres-conformance";

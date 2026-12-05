@@ -182,10 +182,11 @@ export function installBrowserEventsRuntime(
       }
       report("reconnecting");
       const baseDelay = Math.min(250 * 2 ** reconnectAttempt, maxReconnectDelayMs);
-      const delay =
-        transport === "sse"
-          ? baseDelay
-          : Math.min(Math.round(baseDelay * (0.8 + Math.random() * 0.4)), maxReconnectDelayMs);
+      // ±20 % so tabs dropped together (a deploy) do not reconnect in lockstep.
+      const delay = Math.min(
+        Math.round(baseDelay * (0.8 + Math.random() * 0.4)),
+        maxReconnectDelayMs
+      );
       reconnectAttempt += 1;
       reconnectTimer = browser.setTimeout(() => {
         reconnectTimer = undefined;

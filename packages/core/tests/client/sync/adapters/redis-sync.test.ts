@@ -23,6 +23,28 @@ describe("Redis sync validation", () => {
   });
 });
 
+test("sends each Lua script once, then runs it by SHA", async () => {
+  const commands: string[] = [];
+  const loaded = new Set<string>();
+  const client = {
+    send(command: string, args: string[]) {
+      commands.push(command);
+      if (command === "EVALSHA" && !loaded.has(args[0] ?? "")) {
+        return Promise.reject(new Error("NOSCRIPT No matching script. Please use EVAL."));
+      }
+      if (command === "EVAL") {
+        loaded.add(new Bun.CryptoHasher("sha1").update(args[0] ?? "").digest("hex"));
+      }
+      return Promise.resolve("renewed");
+    },
+  } as unknown as RedisClient;
+  const adapter = redisSyncAdapter({ client, namespace: "evalsha" });
+  const lease = { id: "lease", key: "key", leaseMs: 30_000, principal: "alice" };
+  expect(await adapter.renewMutation(lease)).toBe("renewed");
+  expect(await adapter.renewMutation(lease)).toBe("renewed");
+  expect(commands).toEqual(["EVALSHA", "EVAL", "EVALSHA"]);
+});
+
 describeWithRedis("Redis sync", () => {
   const client = new RedisClient(redisUrl as string);
   const namespace = "redis-conformance";

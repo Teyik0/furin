@@ -488,6 +488,22 @@ export class QueryStore {
     return affected;
   }
 
+  /** Another principal's change: the reads served with one of its keyed tokens. */
+  invalidateTokens(tokens: readonly string[]): boolean {
+    const keys = new Set(tokens);
+    let affected = false;
+    for (const [url, entry] of this.entries) {
+      if (
+        entry.identity?.tokens?.some((token) => keys.has(token)) ||
+        (!entry.identity && entry.load)
+      ) {
+        affected = true;
+        this.invalidateEntry(url, entry);
+      }
+    }
+    return affected;
+  }
+
   private invalidateEntry(url: string, entry: QueryEntry): void {
     entry.stale = true;
     entry.version += 1;

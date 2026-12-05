@@ -9,21 +9,27 @@ import type {
   ReadChangesInput,
   StoredResponse,
   SyncAdapter,
-  SyncChange,
   SyncInvalidation,
   SyncNotifier,
   SyncSubscription,
 } from "../adapter.ts";
+import {
+  CHANGE_RETENTION,
+  changePage,
+  isUnreadableIntegerCursor,
+  LEASE_MS,
+  MUTATION_TTL_MS,
+  mutationDigest,
+  resetPage,
+} from "../journal-common.ts";
 import { journalChange, principalHash, registerPrincipalJournal } from "../principal-journal.ts";
 import type { SyncSql, SyncSqlQuery } from "./sql.ts";
 
-const CHANGE_RETENTION = 1000;
-const LEASE_MS = 30_000;
-const MUTATION_TTL_MS = 24 * 60 * 60 * 1000;
+const PRUNE_INTERVAL = 100n;
+const UNSIGNED_INTEGER_PATTERN = /^\d+$/;
 const RECOVERY_RETRY_INITIAL_MS = 250;
 const RECOVERY_RETRY_MAX_MS = 32_000;
 const CURSOR_CHECK_INTERVAL_MS = 15_000;
-const UNSIGNED_INTEGER_PATTERN = /^\d+$/;
 
 export interface PostgresSyncAdapterOptions {
   namespace: string;
@@ -63,12 +69,6 @@ async function readCurrentCursor(sql: SyncSqlQuery, namespace: string): Promise<
   return String(rows[0]?.current_cursor ?? 0);
 }
 
-function mutationKey(input: Pick<MutationLease, "key" | "principal">): string {
-  return new Bun.CryptoHasher("sha256")
-    .update(`${input.principal.length}:${input.principal}${input.key}`)
-    .digest("hex");
-}
-
 function storedResponse(row: MutationRow): StoredResponse {
   if (row.response_body === null || row.response_headers === null || row.response_status === null) {
     throw new Error("[furin-sync-postgres] Succeeded mutation has no replay response.");
@@ -100,7 +100,7 @@ export class PostgresSyncAdapter implements SyncAdapter {
 
   beginMutation(input: BeginMutationInput): Promise<BeginMutationResult> {
     return this.sql.begin(async (tx) => {
-      const key = mutationKey(input);
+      const key = mutationDigest(input);
       const [lock] = await tx<{ acquired: boolean }[]>`
         SELECT pg_try_advisory_xact_lock(hashtextextended(${`${this.namespace}:${key}`}, 0)) AS acquired
       `;
@@ -179,7 +179,7 @@ export class PostgresSyncAdapter implements SyncAdapter {
       UPDATE furin_sync.mutations
       SET lease_expires_at = clock_timestamp() + (${lease.leaseMs} * interval '1 millisecond')
       WHERE namespace = ${this.namespace}
-        AND mutation_key = ${mutationKey(lease)}
+        AND mutation_key = ${mutationDigest(lease)}
         AND mutation_id = ${lease.id}
         AND state = 'in-progress'
         AND lease_expires_at > clock_timestamp()
@@ -202,7 +202,7 @@ export class PostgresSyncAdapter implements SyncAdapter {
     checkExpiration: boolean
   ): Promise<CompleteMutationResult> {
     return this.sql.begin(async (tx) => {
-      const key = mutationKey(input.lease);
+      const key = mutationDigest(input.lease);
       if (!(await this.lockMutationInTransaction(tx, input.lease, checkExpiration))) {
         return { kind: "lost" } as const;
       }
@@ -278,6 +278,11 @@ export class PostgresSyncAdapter implements SyncAdapter {
         ${principal}
       )
     `;
+    // Retention is a lower bound: readers reset from oldest_cursor, so pruning in batches
+    // keeps at most PRUNE_INTERVAL extra rows and spares each commit a DELETE.
+    if (BigInt(cursor) % PRUNE_INTERVAL !== 0n) {
+      return cursor;
+    }
     await tx`
       WITH removed AS (
         DELETE FROM furin_sync.changes
@@ -301,7 +306,7 @@ export class PostgresSyncAdapter implements SyncAdapter {
     lease: MutationLease,
     checkExpiration: boolean
   ): Promise<boolean> {
-    const key = mutationKey(lease);
+    const key = mutationDigest(lease);
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`${this.namespace}:${key}`}, 0))::text`;
     const active = await tx<{ mutation_id: string }[]>`
         SELECT mutation_id FROM furin_sync.mutations
@@ -319,7 +324,7 @@ export class PostgresSyncAdapter implements SyncAdapter {
     await this.sql`
       DELETE FROM furin_sync.mutations
       WHERE namespace = ${this.namespace}
-        AND mutation_key = ${mutationKey(lease)}
+        AND mutation_key = ${mutationDigest(lease)}
         AND mutation_id = ${lease.id}
         AND state = 'in-progress'
     `;
@@ -338,15 +343,14 @@ export class PostgresSyncAdapter implements SyncAdapter {
     if (input.after === undefined) {
       return { changes: [], cursor: currentCursor, hasMore: false, reset: false };
     }
-    if (!UNSIGNED_INTEGER_PATTERN.test(input.after)) {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
-    }
-    if (BigInt(input.after) > BigInt(currentCursor)) {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
-    }
-    const oldest = BigInt(cursorRows[0]?.oldest_cursor ?? 0);
-    if (BigInt(input.after) < oldest - 1n) {
-      return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
+    if (
+      isUnreadableIntegerCursor(
+        input.after,
+        currentCursor,
+        String(cursorRows[0]?.oldest_cursor ?? 0)
+      )
+    ) {
+      return resetPage(currentCursor);
     }
     const rows = await this.sql<ChangeRow[]>`
       SELECT cursor, invalidations, principal_hash
@@ -361,32 +365,20 @@ export class PostgresSyncAdapter implements SyncAdapter {
       SELECT current_cursor, oldest_cursor
       FROM furin_sync.streams WHERE namespace = ${this.namespace}
     `;
-    const latestCurrentCursor = String(latestCursorRows[0]?.current_cursor ?? 0);
     const latestOldest = BigInt(latestCursorRows[0]?.oldest_cursor ?? 0);
     if (BigInt(input.after) < latestOldest - 1n) {
-      return {
-        changes: [],
-        cursor: latestCurrentCursor,
-        hasMore: false,
-        reset: true,
-      };
+      return resetPage(String(latestCursorRows[0]?.current_cursor ?? 0));
     }
-    const hasMore = rows.length > input.limit;
-    const changes: SyncChange[] = rows.slice(0, input.limit).map((row) =>
-      journalChange(
-        {
-          cursor: String(row.cursor),
-          invalidations: row.invalidations,
-        },
-        row.principal_hash
+    return changePage(
+      input.after,
+      input.limit,
+      rows.map((row) =>
+        journalChange(
+          { cursor: String(row.cursor), invalidations: row.invalidations },
+          row.principal_hash
+        )
       )
     );
-    return {
-      changes,
-      cursor: changes.at(-1)?.cursor ?? input.after,
-      hasMore,
-      reset: false,
-    };
   }
 }
 

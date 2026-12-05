@@ -10,16 +10,19 @@ import type {
   ReadChangesInput,
   StoredResponse,
   SyncAdapter,
-  SyncChange,
   SyncInvalidation,
 } from "../adapter.ts";
+import {
+  CHANGE_RETENTION,
+  changePage,
+  isUnreadableIntegerCursor,
+  LEASE_MS,
+  MUTATION_TTL_MS,
+  mutationDigest,
+  resetPage,
+} from "../journal-common.ts";
 import { journalChange, principalHash, registerPrincipalJournal } from "../principal-journal.ts";
 import migrationSql from "./migration.sql" with { type: "text" };
-
-const CHANGE_RETENTION = 1000;
-const LEASE_MS = 30_000;
-const MUTATION_TTL_MS = 24 * 60 * 60 * 1000;
-const UNSIGNED_INTEGER_PATTERN = /^\d+$/;
 
 export interface SqliteSyncAdapterOptions {
   database: Database;
@@ -53,12 +56,6 @@ interface MinimumCursorRow {
 }
 
 /** Same digest as the Postgres and Redis adapters: raw principals and client keys stay out of storage. */
-function mutationKey(input: Pick<MutationLease, "key" | "principal">): string {
-  return new Bun.CryptoHasher("sha256")
-    .update(`${input.principal.length}:${input.principal}${input.key}`)
-    .digest("hex");
-}
-
 function storedResponse(row: MutationRow): StoredResponse {
   if (row.response_body === null || row.response_headers === null || row.response_status === null) {
     throw new Error("[furin-sync-sqlite] Succeeded mutation has no replay response.");
@@ -110,7 +107,7 @@ export class SqliteSyncAdapter implements SyncAdapter {
     const transaction = this.database.transaction(
       (mutation: BeginMutationInput): BeginMutationResult => {
         const now = Date.now();
-        const key = mutationKey(mutation);
+        const key = mutationDigest(mutation);
         this.database
           .query<never, [number, number, number]>(
             `DELETE FROM furin_sync_mutations WHERE rowid IN (
@@ -192,7 +189,7 @@ export class SqliteSyncAdapter implements SyncAdapter {
     const transaction = this.database.transaction(
       (completion: CompleteMutationInput): CompleteMutationResult => {
         const now = Date.now();
-        const key = mutationKey(completion.lease);
+        const key = mutationDigest(completion.lease);
         if (!this.hasMutationLeaseSync(completion.lease)) {
           return { kind: "lost" };
         }
@@ -296,7 +293,7 @@ export class SqliteSyncAdapter implements SyncAdapter {
         .query<{ mutation_id: string }, [string, string, string, number]>(
           `SELECT mutation_id FROM furin_sync_mutations WHERE namespace = ? AND mutation_key = ? AND mutation_id = ? AND state = 'in-progress' AND lease_expires_at > ?`
         )
-        .get(this.namespace, mutationKey(lease), lease.id, Date.now()) !== null
+        .get(this.namespace, mutationDigest(lease), lease.id, Date.now()) !== null
     );
   }
 
@@ -306,7 +303,7 @@ export class SqliteSyncAdapter implements SyncAdapter {
         `DELETE FROM furin_sync_mutations
            WHERE namespace = ? AND mutation_key = ? AND mutation_id = ? AND state = 'in-progress'`
       )
-      .run(this.namespace, mutationKey(lease), lease.id);
+      .run(this.namespace, mutationDigest(lease), lease.id);
   }
 
   async currentCursor(): Promise<string> {
@@ -332,12 +329,8 @@ export class SqliteSyncAdapter implements SyncAdapter {
       if (page.after === undefined) {
         return { changes: [], cursor: currentCursor, hasMore: false, reset: false };
       }
-      if (
-        !UNSIGNED_INTEGER_PATTERN.test(page.after) ||
-        BigInt(page.after) > BigInt(currentCursor) ||
-        BigInt(page.after) < BigInt(cursorRow?.oldest_cursor ?? "0") - 1n
-      ) {
-        return { changes: [], cursor: currentCursor, hasMore: false, reset: true };
+      if (isUnreadableIntegerCursor(page.after, currentCursor, cursorRow?.oldest_cursor ?? "0")) {
+        return resetPage(currentCursor);
       }
       const rows = this.database
         .query<ChangeRow, [string, string, number]>(
@@ -345,22 +338,19 @@ export class SqliteSyncAdapter implements SyncAdapter {
            WHERE namespace = ? AND cursor > CAST(? AS INTEGER) ORDER BY cursor ASC LIMIT ?`
         )
         .all(this.namespace, page.after, page.limit + 1);
-      const hasMore = rows.length > page.limit;
-      const changes: SyncChange[] = rows.slice(0, page.limit).map((row) =>
-        journalChange(
-          {
-            cursor: row.cursor,
-            invalidations: JSON.parse(row.invalidations) as SyncInvalidation[],
-          },
-          row.principal_hash
+      return changePage(
+        page.after,
+        page.limit,
+        rows.map((row) =>
+          journalChange(
+            {
+              cursor: row.cursor,
+              invalidations: JSON.parse(row.invalidations) as SyncInvalidation[],
+            },
+            row.principal_hash
+          )
         )
       );
-      return {
-        changes,
-        cursor: changes.at(-1)?.cursor ?? page.after,
-        hasMore,
-        reset: false,
-      };
     });
     return transaction(input);
   }
@@ -373,7 +363,7 @@ export class SqliteSyncAdapter implements SyncAdapter {
            WHERE namespace = ? AND mutation_key = ? AND mutation_id = ?
              AND state = 'in-progress' AND lease_expires_at > ?`
       )
-      .run(now + lease.leaseMs, this.namespace, mutationKey(lease), lease.id, now);
+      .run(now + lease.leaseMs, this.namespace, mutationDigest(lease), lease.id, now);
     return result.changes === 1 ? "renewed" : "lost";
   }
 }

@@ -185,6 +185,34 @@ test.serial("SSE reconnects after the stream closes permanently", async () => {
   }
 });
 
+test.serial("SSE retries are jittered like WebSocket retries", async () => {
+  installDom();
+  TestEventSource.instances.length = 0;
+  const originalEventSource = window.EventSource;
+  const originalSetTimeout = window.setTimeout;
+  window.EventSource = TestEventSource as unknown as typeof EventSource;
+  const delays: number[] = [];
+  window.setTimeout = ((handler: () => void, delay: number) => {
+    delays.push(delay);
+    return originalSetTimeout(handler, delay);
+  }) as typeof setTimeout;
+  const random = jest.spyOn(Math, "random").mockReturnValue(0);
+  try {
+    installBrowserEventsRuntime(window, "https://example.com/_furin/events/client.js", [
+      { sync: false, transport: "sse", url: null },
+    ]);
+    TestEventSource.instances[0]?.fail();
+    expect(delays).toEqual([200]);
+  } finally {
+    random.mockRestore();
+    window.dispatchEvent(new window.Event("pagehide"));
+    Reflect.deleteProperty(window, RUNTIME_KEY);
+    window.setTimeout = originalSetTimeout;
+    window.EventSource = originalEventSource;
+    await uninstallDom();
+  }
+});
+
 test.serial("SSE browser events reconnect and keep the sync subscription", async () => {
   installDom();
   TestEventSource.instances.length = 0;

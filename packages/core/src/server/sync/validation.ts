@@ -1,5 +1,5 @@
 import type { Context, Elysia } from "elysia";
-import { createContext } from "elysia/context";
+import { elysiaContextClass } from "../elysia-internals.ts";
 import { installMutationHandlers } from "./mutation-handler.ts";
 
 const applications = new WeakMap<object, Elysia>();
@@ -15,11 +15,11 @@ export function bindSyncValidation(app: Elysia): void {
   // Elysia shares its empty Context class; a decoration gives each app its own class.
   app.decorate("_furinSyncValidation", true);
   app.wrap((fetch) => {
-    applications.set(createContext(app), app);
+    applications.set(elysiaContextClass(app), app);
     return fetch;
   });
   app.onStart((root) => {
-    applications.set(createContext(root), root);
+    applications.set(elysiaContextClass(root), root);
   });
 }
 

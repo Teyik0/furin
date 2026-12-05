@@ -66,6 +66,8 @@ export interface RenderRouterOptions {
   initialData: RuntimeData;
   initialMatch: LoadedClientRoute | null;
   routes: ClientRoute[];
+  /** Journal cursor read before the server rendered the page, as `__FURIN_SYNC__` carries it. */
+  syncCursor?: string;
   syncPath: string | undefined;
   /** Base URL of a remote Sync API, as `furin({ sync: { remote } })` emits it. */
   syncUrl?: string;
@@ -90,6 +92,7 @@ export async function renderRouter(options: RenderRouterOptions): Promise<Render
     prefetchCacheSize: 50,
     root: null,
     routes: options.routes,
+    syncCursor: options.syncCursor,
     syncPath: options.syncPath,
     syncUrl: options.syncUrl,
   });

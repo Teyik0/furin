@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { type Context, Elysia } from "elysia";
 import { furinSync } from "../../../src/server/sync/plugin.ts";
+import { queryToken } from "../../../src/server/sync/principal-journal.ts";
 import { createSyncChangesPlugin } from "../../../src/server/sync/stream.ts";
 import { queryTag } from "../../../src/shared/sync-query.ts";
 import { sqliteSync } from "../../helpers/sqlite-sync.ts";
@@ -350,11 +351,24 @@ test("change catch-up authorizes requests and keeps other users' resources priva
             reset: false,
           });
         } else {
+          // Bob refreshes his route and matches the query tags by keyed token only.
           expect(JSON.parse(body)).toEqual({
-            changes: [],
+            changes: [
+              {
+                cursor: "1",
+                invalidations: [{ kind: "path", path: "/", type: "layout" }],
+                tokens: [
+                  queryToken(
+                    sync.adapter,
+                    queryTag({ id: "/boards/:boardId", scope: { boardId: "victim@example.test" } })
+                  ),
+                  queryToken(sync.adapter, queryTag({ id: "/private", scope: {} })),
+                ],
+              },
+            ],
             cursor: "1",
             hasMore: false,
-            reset: true,
+            reset: false,
           });
           expect(body).not.toContain("victim@example.test");
           expect(body).not.toContain("/documents/private-id");
@@ -403,7 +417,7 @@ test("principal catch-up paginates ordered changes without losing the next curso
   }
 });
 
-test("historical journal rows without principal provenance trigger a private reset", async () => {
+test("historical journal rows without principal provenance refresh without exposing their scope", async () => {
   const { database, sync: options } = sqliteSync(crypto.randomUUID(), undefined);
   const app = new Elysia()
     .use(furinSync(options))
@@ -423,10 +437,16 @@ test("historical journal rows without principal provenance trigger a private res
     database.run("UPDATE furin_sync_changes SET principal_hash = NULL");
     const response = await app.handle(new Request("http://localhost/_furin/sync/changes?after=0"));
     expect(await response.json()).toEqual({
-      changes: [],
+      changes: [
+        {
+          cursor: "1",
+          invalidations: [{ kind: "path", path: "/", type: "layout" }],
+          tokens: [queryToken(options.adapter, queryTag({ id: "/update", scope: {} }))],
+        },
+      ],
       cursor: "1",
       hasMore: false,
-      reset: true,
+      reset: false,
     });
   } finally {
     database.close();
