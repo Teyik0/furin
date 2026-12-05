@@ -1,0 +1,36 @@
+packages/core/src/server/router/defined-route.ts
+  s_df77bfae447dae::t_5fb4674550d9e5 7,103-151
+packages/core/tests/dev/hmr/current-dev-route-chain.test.ts
+  s_df77bfae447dae::t_3165c3d712f3eb 62
+  s_df77bfae447dae::t_6b89025ecd9603 1-61,63-91
+packages/core/tests/architecture/route-composition.test.ts
+  s_df77bfae447dae::t_1cd4c01a299753 21-23
+  s_df77bfae447dae::t_3165c3d712f3eb 8-9,25,29
+  s_df77bfae447dae::t_d8d3d950106033 6-7,14-17
+  s_df77bfae447dae::t_b8594b175f5e29 1-5,10-13,18-20,24,26-28,30
+packages/core/src/server/router/hmr.ts
+  s_df77bfae447dae::t_d299479e3bb5e4 32-37,229-232,237,240,246,248-250,252,254,295,311
+  s_df77bfae447dae::t_867a5f882d0216 299-310,312
+  s_df77bfae447dae::t_61422f528f8a80 31
+packages/core/src/server/router/discovery.ts
+  s_df77bfae447dae::t_51de381829c84d 20-25,86,92-99,237,272,339-341,346,348,371
+packages/core/tests/routing/layouts/refresh-layout.test.ts
+  s_df77bfae447dae::t_e8336f098a593d 5-7,10-13,19-29,31-35,38,41,44-51,56,60,67-68,82,96-97,102-103,108,111,117,122,130,133,135-137
+  s_df77bfae447dae::t_1cd4c01a299753 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "afad6b90b71dc29124e7315901cce797f14275a4",
+  "prompts": {},
+  "sessions": {
+    "s_df77bfae447dae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6bced588-fd44-4e2e-a8b4-adf908997999",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
