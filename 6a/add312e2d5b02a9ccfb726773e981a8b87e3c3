@@ -1,0 +1,19 @@
+packages/core/src/server/dev/runtime.ts
+  s_8847ab09be226b::t_2658b3ad68b1b7 1,280,284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6aadd312e2d5b02a9ccfb726773e981a8b87e3c3",
+  "prompts": {},
+  "sessions": {
+    "s_8847ab09be226b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa24f9ee-8c08-4c99-9c8f-572e408921b3",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
