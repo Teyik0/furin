@@ -24,7 +24,7 @@ import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
-import { resolveRouteHead } from "./route-head.ts";
+import { resolveRouteHead, warnHeadFailure } from "./route-head.ts";
 import { generateIndexHtml } from "./shell.ts";
 import {
   documentAssetsFromTemplate,
@@ -214,6 +214,8 @@ export async function prepareRender(
     }
     status = 500;
     failWithError(routeHead.failure.index, routeHead.failure.error, undefined);
+  } else if (routeHead.failure !== undefined) {
+    warnHeadFailure(routeHead.failure);
   }
   const componentProps =
     deferredPromises === undefined ? syncData : { ...syncData, ...deferredPromises };
