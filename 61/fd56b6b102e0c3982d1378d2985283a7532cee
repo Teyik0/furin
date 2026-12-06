@@ -1,0 +1,46 @@
+packages/core/src/plugin/strip-server-stages.ts
+  s_fd5af9c536bdf6::t_1ef16989e47bb4 56-64
+  s_fd5af9c536bdf6::t_6c98e72724e5b9 23-34
+  s_fd5af9c536bdf6::t_57c7fc786431fa 1-2
+packages/core/tests/browser/deferred-navigation.webview.test.ts
+  s_fd5af9c536bdf6::t_6844bb15adc2d6 1-51,62-124,135-147,155-197
+  s_fd5af9c536bdf6::t_21a70838de4811 126-134
+  s_fd5af9c536bdf6::t_6fd510f239bad0 125
+  s_fd5af9c536bdf6::t_fee9829460369b 52-61
+  s_fd5af9c536bdf6::t_9acc71ce22777b 148-154
+CHANGELOG.md
+  s_fd5af9c536bdf6::t_6d95062aab6a1f 9-11,13
+apps/docs/src/content/docs/defer.mdx
+  s_fd5af9c536bdf6::t_8a474bffe08311 23-25,30-32,46-48
+packages/core/tests/build/client-plugin.test.ts
+  s_fd5af9c536bdf6::t_3d90fc330268cd 233-245
+  s_fd5af9c536bdf6::t_88e573be11680e 232
+packages/core/tests/client/boundaries/await.test.tsx
+  s_fd5af9c536bdf6::t_165e6f4a33c14b 182-223,225,253-254
+  s_fd5af9c536bdf6::t_5ba9b9ad869c1c 2,7-14
+  s_fd5af9c536bdf6::t_8b47dfa4da0b09 103,110,113
+  s_fd5af9c536bdf6::t_4a9bf96d1f932b 100-102,104-109,111-112,114-115
+  s_fd5af9c536bdf6::t_4cab195cd06c8d 224
+  s_fd5af9c536bdf6::t_404db10251e041 226-252
+packages/core/src/shared/await.tsx
+  s_fd5af9c536bdf6::t_eff9d93f1c11e4 205
+  s_fd5af9c536bdf6::t_2156b662516f9b 198
+  s_fd5af9c536bdf6::t_7cf8d7507f2e02 143
+  s_fd5af9c536bdf6::t_9b3d6fc7a25f27 1-11,129-130,136,144-150,164-165,175-177,182-197,199-204,206-233,240,245,247,255,260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "61fd56b6b102e0c3982d1378d2985283a7532cee",
+  "prompts": {},
+  "sessions": {
+    "s_fd5af9c536bdf6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7511c04f-77e0-4cc6-9bf4-2917ea7e7036",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
