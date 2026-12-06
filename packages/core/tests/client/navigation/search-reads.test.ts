@@ -201,6 +201,20 @@ test("shallow navigation commits a same-path search in place, even for read para
   expect(fetched).toEqual(["/products?category=a"]);
 });
 
+test("a navigation after a shallow change compares with the search the page loaded with", async () => {
+  const { controller, fetched } = createController(readsCategory);
+  await controller.navigate("/products?category=b", { search: { category: "b" }, shallow: true });
+  await controller.navigate("/products?category=b&edit=7", {
+    search: { category: "b", edit: "7" },
+  });
+  expect(fetched).toEqual(["/products?category=b&edit=7"]);
+  await controller.navigate("/products?category=a", { search: { category: "a" }, shallow: true });
+  await controller.navigate("/products?category=b&edit=7", {
+    search: { category: "b", edit: "7" },
+  });
+  expect(fetched).toEqual(["/products?category=b&edit=7"]);
+});
+
 test("shallow navigation to another path falls back to a normal navigation", async () => {
   const { controller, fetched, statuses } = createController(undefined);
   await controller.navigate("/orders?page=2", { search: { page: "2" }, shallow: true });

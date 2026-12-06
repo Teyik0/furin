@@ -127,7 +127,8 @@ function sharesSearchReads(
   search: SearchParamsInput
 ): boolean {
   const reads = searchReadsOf(state.data);
-  const loadedWith = (state.data.query as SearchParamsInput | undefined) ?? {};
+  const loadedWith =
+    state.loadedSearch ?? (state.data.query as SearchParamsInput | undefined) ?? {};
   return (
     reads !== undefined &&
     pathnameOf(stateHref) === pathnameOf(href) &&
@@ -137,7 +138,12 @@ function sharesSearchReads(
 
 /** The same loaded page, read with another search. */
 function withSearch(state: RouterState, search: SearchParamsInput): RouterState {
-  return { ...state, data: { ...state.data, query: search }, finalHref: undefined };
+  return {
+    ...state,
+    data: { ...state.data, query: search },
+    finalHref: undefined,
+    loadedSearch: state.loadedSearch ?? (state.data.query as SearchParamsInput | undefined),
+  };
 }
 
 function historyStateObject(): object {

@@ -511,6 +511,11 @@ export interface RouterState {
   /** Layouts with `staleTime` on this page, by keep token: when their data was loaded. */
   layoutStamps?: { [token: string]: import("./layout-keep.ts").LayoutStamp };
   /**
+   * The search the page's data was loaded with, once an in-place commit gave
+   * `data.query` another one.
+   */
+  loadedSearch?: SearchParamsInput;
+  /**
    * The currently rendered route.
    *
    * `null` is a valid value ONLY when `notFound` is also set.

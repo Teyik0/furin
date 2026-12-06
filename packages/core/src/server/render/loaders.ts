@@ -33,7 +33,7 @@ import {
   requestKeysBySegment,
   runRequestLoaderFields,
 } from "./request-loaders.ts";
-import { publishSearchReads, SearchReads } from "./search-reads.ts";
+import { holdsSearchView, publishSearchReads, SearchReads } from "./search-reads.ts";
 
 export type LoaderResult =
   | {
@@ -189,10 +189,14 @@ function startSegmentLoader(
   const parentFieldsRead = new Set<string>();
   const context = publicSegment ? publicCtxRecord : ctxRecord;
   const loaderCtx = createLoaderCtx(
-    Object.create(context, {
+    // Own copies of the fields, getters unread, so rest and spread keep them.
+    Object.create(Object.getPrototypeOf(context), {
+      ...Object.getOwnPropertyDescriptors(context),
       query: {
+        configurable: true,
         enumerable: true,
         value: segmentReads.track((context.query ?? {}) as SearchParamsInput),
+        writable: true,
       },
     }),
     publicSegment ? publicProducers : producers,
@@ -202,7 +206,13 @@ function startSegmentLoader(
   );
   return observeLoader(
     () => {
-      const run = async () => claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
+      const run = async () => {
+        const data = claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
+        if (holdsSearchView(data)) {
+          segmentReads.record(undefined);
+        }
+        return data;
+      };
       return publicSegment
         ? cacheMixedPublicLoader(
             route,

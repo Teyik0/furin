@@ -173,3 +173,48 @@ test("reads of params a closed query schema drops are not published", async () =
   );
   expect(open[SEARCH_READS_KEY]).toEqual(["category", "preview"]);
 });
+
+test("object rest on the loader context keeps the context fields", async () => {
+  const route = {
+    ...routeWith(undefined, () => ({})),
+    page: {
+      loader: ({ query, ...context }: { path: string; query: SearchParamsInput }) => ({
+        category: query.category,
+        seen: context.path,
+      }),
+    },
+  } as unknown as ResolvedRoute;
+  const data = await syncDataOf(route, { category: "a" }, runLoaders);
+  expect(data.seen).toBe("/products");
+  expect(data[SEARCH_READS_KEY]).toEqual(["category"]);
+});
+
+test("a loader that returns the query, even nested, depends on every param", async () => {
+  const flat = routeWith(undefined, ({ query }) => ({ filters: query }));
+  expect(await syncDataOf(flat, { category: "a" }, runLoaders)).not.toHaveProperty(
+    SEARCH_READS_KEY
+  );
+  const nested = routeWith(undefined, ({ query }) => ({ views: [{ filters: query }] }));
+  expect(await syncDataOf(nested, { category: "a" }, runLoaders)).not.toHaveProperty(
+    SEARCH_READS_KEY
+  );
+});
+
+test("deferred data that resolves to the query depends on every param", async () => {
+  const route = routeWith(undefined, ({ query }) =>
+    defer({
+      filters: (async () => {
+        await Bun.sleep(1);
+        return query;
+      })(),
+    })
+  );
+  const result = await runLoaders(
+    route,
+    createMockLoaderContext({ path: "/products", query: { category: "a" } })
+  );
+  if (result.type !== "data") {
+    throw new Error(`Loaders failed: ${result.type}`);
+  }
+  expect(await result.deferredPromises?.[SEARCH_READS_KEY]).toBeUndefined();
+});

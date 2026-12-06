@@ -6,6 +6,34 @@ interface DeferredPromises {
   [key: string]: Promise<unknown>;
 }
 
+/** The query views `track()` handed out. */
+const views = new WeakSet<object>();
+
+/**
+ * Whether `value` holds a query view, through plain objects and arrays: the
+ * page then gets the params as they are now, so it depends on every one.
+ */
+export function holdsSearchView(value: unknown): boolean {
+  const pending: unknown[] = [value];
+  const seen = new Set<object>();
+  while (pending.length > 0) {
+    const item = pending.pop();
+    if (typeof item === "object" && item !== null && !seen.has(item)) {
+      if (views.has(item)) {
+        return true;
+      }
+      seen.add(item);
+      const prototype = Object.getPrototypeOf(item);
+      if (Array.isArray(item) || prototype === Object.prototype || prototype === null) {
+        for (const child of Object.values(item)) {
+          pending.push(child);
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /** A page's data: what is sent now, and the fields that stream in later. */
 export interface PagePayload {
   deferredPromises: DeferredPromises | undefined;
@@ -31,7 +59,7 @@ export class SearchReads {
         this.#keys?.add(key);
       }
     };
-    return new Proxy(query, {
+    const view = new Proxy(query, {
       get: (target, key, receiver) => {
         read(key);
         return Reflect.get(target, key, receiver);
@@ -51,6 +79,8 @@ export class SearchReads {
         return Reflect.ownKeys(target);
       },
     });
+    views.add(view);
+    return view;
   }
 
   /** Records reads made elsewhere (a cached segment's); `undefined`: every param. */
@@ -109,8 +139,10 @@ export function publishSearchReads(
   }
   const deferred = Object.values(deferredPromises);
   if (deferred.length > 0) {
-    deferredPromises[SEARCH_READS_KEY] = Promise.allSettled(deferred).then(() =>
-      searchReads.list()
+    deferredPromises[SEARCH_READS_KEY] = Promise.allSettled(deferred).then((settled) =>
+      settled.some((field) => field.status === "fulfilled" && holdsSearchView(field.value))
+        ? undefined
+        : searchReads.list()
     );
   } else {
     syncData[SEARCH_READS_KEY] = reads;
