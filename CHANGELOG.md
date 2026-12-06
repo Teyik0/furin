@@ -6,7 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **`<Await fallback>`** — `Await` owns its Suspense boundary when given a `fallback`. Mounted after a client navigation, it reveals a deferred value as soon as it resolves, instead of after React's 300 ms Suspense reveal delay. While a re-run loader's promise is pending, it keeps the previous value; the render function's new second argument, `stale`, is `true` meanwhile. SSR streaming and hydration are unchanged. Without `fallback`, `Await` still uses your own `<Suspense>`.
+
 ### Fixed
+- **`Await` imported from `@teyik0/furin` outside a route file** — the client build now resolves an import from the package root to `@teyik0/furin/client` in any module, not only in route files, when every imported name is a client export. Before, such a module (for example a shared component importing `Await`) broke `furin build` while `bun dev` ran it.
 - **`elysia` in the client build** — a module shared with the browser that imports `Elysia` (or any other server-only export of `elysia`, such as `file` or `redirect`) now builds with `furin build`, as it already ran in `bun dev`. In the browser those exports throw when called or instantiated; `t` and the error helpers stay real.
 
 ## [0.9.0-alpha.7] — 2026-12-05

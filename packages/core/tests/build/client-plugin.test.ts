@@ -230,6 +230,20 @@ describe.serial("client strip plugin", () => {
   });
 
   test.each(clientInputs)(
+    "the %s client resolves Furin's client exports imported from the package root by any module",
+    async (_mode, inputsOf) => {
+      const app = createSharedSchemaApp(
+        'import { Await } from "@teyik0/furin";\nexport const schema = Await.name;\n'
+      );
+
+      const { modules } = furinModules(await inputsOf(app));
+
+      expect(modules).toContain("src/shared/await.tsx");
+      expect(modules).not.toContain("src/furin.ts");
+    }
+  );
+
+  test.each(clientInputs)(
     "the %s client stubs Bun builtins in a module shared with the server",
     async (_mode, inputsOf) => {
       const app = createSharedSchemaApp(
