@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.8] — 2026-12-06
+
 ### Added
 - **`<Await fallback>`** — `Await` owns its Suspense boundary when given a `fallback`. Mounted after a client navigation, it reveals a deferred value as soon as it resolves, instead of after React's 300 ms Suspense reveal delay. While a re-run loader's promise is pending, it keeps the previous value; the render function's new second argument, `stale`, is `true` meanwhile. SSR streaming and hydration are unchanged. Without `fallback`, `Await` still uses your own `<Suspense>`.
+
+### Changed
+- **BREAKING: `loaderDeps` removed** — Furin now records the query params a page's loaders, layout loaders and `head()`s read on the server and sends them with the page. A client navigation that changes only params none of them read keeps the page in place (no request), as `loaderDeps` did, without declaring anything. Remove `loaderDeps` from `config()`. Read params from `query` one by one: spreading or listing the query makes the page depend on every param, and `structuredClone(query)` throws. Search read from `request.url` or from a value an Elysia `derive` computes is not tracked. With a `t.Object()` query schema, only declared params are listed. Pages whose chain has a `requestLoader()` reload on any search change, and a layout with `staleTime` is kept unless a query param its own loader read changed.
 
 ### Fixed
 - **`Await` imported from `@teyik0/furin` outside a route file** — the client build now resolves an import from the package root to `@teyik0/furin/client` in any module, not only in route files, when every imported name is a client export. Before, such a module (for example a shared component importing `Await`) broke `furin build` while `bun dev` ran it.
@@ -761,7 +766,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...HEAD
+[0.9.0-alpha.8]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...v0.9.0-alpha.8
 [0.9.0-alpha.7]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.6...v0.9.0-alpha.7
 [0.9.0-alpha.6]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.5...v0.9.0-alpha.6
 [0.9.0-alpha.5]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.4...v0.9.0-alpha.5

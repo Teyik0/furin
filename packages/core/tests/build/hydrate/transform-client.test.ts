@@ -273,32 +273,20 @@ export const route = defineRoute("/").config({ ${config} }).page(() => null);`,
     expect(result.code).toContain(`.config({ ${expected} })`);
   });
 
-  test("keeps loader dependencies beside the remount policy while removing server config", () => {
+  test("keeps the remount policy of a local spread while removing server config", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";
 import { schema } from "./server";
-const base = { loaderDeps: ({ edit, ...deps }) => deps };
+const base = { remountDeps: () => [] };
 export const route = defineRoute("/")
-  .config({ ...base, mode: "ssr", query: schema, remountDeps: () => [] })
+  .config({ ...base, mode: "ssr", query: schema })
   .loader(() => ({ secret: "SERVER_SECRET" }))
   .page(() => null);`,
       "route.tsx", "dev"
     );
-    expect(result.code).toContain(
-      ".config({ loaderDeps: ({ edit, ...deps }) => deps, remountDeps: () => [] })"
-    );
+    expect(result.code).toContain(".config({ remountDeps: () => [] })");
     expect(result.code).not.toContain("./server");
     expect(result.code).not.toContain("SERVER_SECRET");
-  });
-
-  test("an unresolvable spread drops loader dependencies instead of failing the build", () => {
-    const result = transformForClient(
-      `import { defineRoute } from "furin";
-import { config } from "./shared";
-export const route = defineRoute("/").config({ ...config, remountDeps: () => [] }).page(() => null);`,
-      "route.tsx", "dev"
-    );
-    expect(result.code).toContain(".config({ remountDeps: () => [] })");
   });
 
   test("requires an explicit policy after an unresolvable config spread", () => {

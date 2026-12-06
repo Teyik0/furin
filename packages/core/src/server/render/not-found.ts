@@ -116,7 +116,7 @@ export async function renderRootNotFound(
     [ROUTE_MATCHES_KEY]: rootLoaded ? [{ fields: {}, status: "success" }, failure] : [failure],
   };
   // A root head that throws leaves the 404 without route head rather than failing it.
-  const routeHead = resolveRouteHead([root.route], undefined, data, rootLoaded ? 1 : 0);
+  const routeHead = resolveRouteHead([root.route], undefined, data, rootLoaded ? 1 : 0, undefined);
   if (routeHead.failure !== undefined) {
     warnHeadFailure(routeHead.failure);
   }

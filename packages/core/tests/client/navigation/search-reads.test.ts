@@ -4,7 +4,7 @@ import { NavigationController } from "../../../src/client/router/navigation-cont
 import { createOptimisticRuntime } from "../../../src/client/router/optimistic.ts";
 import type { PageResult } from "../../../src/client/router/page-fetch.ts";
 import type { LoadedClientRoute, RouterState } from "../../../src/client/router/types.ts";
-import type { SearchParamsInput } from "../../../src/shared/search-params.ts";
+import { SEARCH_READS_KEY, watchSearchReads } from "../../../src/shared/search-reads.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 beforeEach(() => {
@@ -16,34 +16,41 @@ afterEach(async () => {
   await uninstallDom();
 });
 
-type LoaderDeps = (query: SearchParamsInput) => object;
+/** The query params the server says the page read (deferred: a promise); `undefined`: unknown. */
+type SearchReads = readonly string[] | Promise<readonly string[]> | undefined;
 
-function routeFor(pattern: string, loaderDeps: LoaderDeps | undefined): LoadedClientRoute {
+function routeFor(pattern: string): LoadedClientRoute {
   const route = {
     component: () => null,
-    pageRoute: { __type: "FURIN_ROUTE" as const, loaderDeps },
+    pageRoute: { __type: "FURIN_ROUTE" as const },
     pattern,
     regex: new RegExp(`^${pattern}$`),
   };
   return { ...route, load: () => Promise.reject(new Error("unused")) };
 }
 
-const withoutEdit: LoaderDeps = ({ edit: _, ...deps }) => deps;
+/** The `/products` loaders read `category`, never `edit`. */
+const readsCategory: SearchReads = ["category"];
 
 /**
- * Pages are served from `/products` (with `loaderDeps` dropping `edit`) and
- * `/orders`; each response echoes the search it was loaded for.
+ * Pages are served from `/products` (whose loaders read `reads`) and
+ * `/orders` (reads unknown); each response echoes the search it was loaded for.
  */
-function createController(loaderDeps: LoaderDeps | undefined) {
+function createController(reads: SearchReads) {
   const fetched: string[] = [];
-  const products = routeFor("/products", loaderDeps);
-  const orders = routeFor("/orders", undefined);
+  const products = routeFor("/products");
+  const orders = routeFor("/orders");
   const stateFor = (href: string): RouterState => {
     const url = new URL(href, "http://furin.local");
-    return {
-      data: { loadedFor: href, query: Object.fromEntries(url.searchParams) },
-      match: url.pathname === "/products" ? products : orders,
+    const isProducts = url.pathname === "/products";
+    const data = {
+      loadedFor: href,
+      query: Object.fromEntries(url.searchParams),
+      ...(isProducts && reads ? { [SEARCH_READS_KEY]: reads } : {}),
     };
+    // As the page fetch and hydration do for each page's data.
+    watchSearchReads(data);
+    return { data, match: isProducts ? products : orders };
   };
   const statuses: boolean[] = [];
   window.history.replaceState(null, "", "/products?category=a");
@@ -85,8 +92,8 @@ async function back(controller: NavigationController): Promise<void> {
   await Bun.sleep(0);
 }
 
-test("a search change outside loaderDeps commits in place without fetching", async () => {
-  const { controller, fetched, statuses } = createController(withoutEdit);
+test("a search change to a param no loader read commits in place without fetching", async () => {
+  const { controller, fetched, statuses } = createController(readsCategory);
   const entries = history.length;
   await controller.navigate("/products?category=a&edit=7", {
     search: { category: "a", edit: "7" },
@@ -102,15 +109,15 @@ test("a search change outside loaderDeps commits in place without fetching", asy
   });
 });
 
-test("a search change inside loaderDeps still fetches the page", async () => {
-  const { controller, fetched, statuses } = createController(withoutEdit);
+test("a search change to a param a loader read fetches the page", async () => {
+  const { controller, fetched, statuses } = createController(readsCategory);
   await controller.navigate("/products?category=b", { search: { category: "b" } });
   expect(fetched).toEqual(["/products?category=b"]);
   expect(statuses).toEqual([true, false]);
   expect(controller.getSnapshot().state.data.loadedFor).toBe("/products?category=b");
 });
 
-test("routes without loaderDeps and navigations without a typed search keep fetching", async () => {
+test("pages with unknown reads and navigations without a typed search keep fetching", async () => {
   const plain = createController(undefined);
   await plain.controller.navigate("/products?category=a&edit=7", {
     search: { category: "a", edit: "7" },
@@ -119,13 +126,13 @@ test("routes without loaderDeps and navigations without a typed search keep fetc
   await uninstallDom();
   installDom();
   resetDomState();
-  const untyped = createController(withoutEdit);
+  const untyped = createController(readsCategory);
   await untyped.controller.navigate("/products?category=a&edit=7");
   expect(untyped.fetched).toEqual(["/products?category=a&edit=7"]);
 });
 
 test("replace swaps the history entry in place", async () => {
-  const { controller, fetched } = createController(withoutEdit);
+  const { controller, fetched } = createController(readsCategory);
   const entries = history.length;
   await controller.navigate("/products?category=a&edit=7", {
     replace: true,
@@ -136,8 +143,8 @@ test("replace swaps the history entry in place", async () => {
   expect(window.location.search).toBe("?category=a&edit=7");
 });
 
-test("back and forward between searches sharing loader deps reuse the page", async () => {
-  const { controller, fetched, statuses } = createController(withoutEdit);
+test("back and forward between searches with the same read params reuse the page", async () => {
+  const { controller, fetched, statuses } = createController(readsCategory);
   await controller.navigate("/products?category=a&edit=7", {
     search: { category: "a", edit: "7" },
   });
@@ -158,8 +165,8 @@ test("back and forward between searches sharing loader deps reuse the page", asy
   expect(statuses.every((navigating) => !navigating)).toBe(true);
 });
 
-test("returning from another route reuses a cached page with the same loader deps", async () => {
-  const { controller, fetched } = createController(withoutEdit);
+test("returning from another route reuses a cached page with the same read params", async () => {
+  const { controller, fetched } = createController(readsCategory);
   await controller.navigate("/products?category=b", { search: { category: "b" } });
   await controller.navigate("/products?category=b&edit=7", {
     search: { category: "b", edit: "7" },
@@ -173,15 +180,15 @@ test("returning from another route reuses a cached page with the same loader dep
   });
 });
 
-test("prefetching a search that shares loader deps reuses the loaded page", async () => {
-  const { controller, fetched } = createController(withoutEdit);
+test("prefetching a search with the same read params reuses the loaded page", async () => {
+  const { controller, fetched } = createController(readsCategory);
   controller.prefetch("/products?category=a&edit=7", undefined, { category: "a", edit: "7" });
   controller.prefetch("/products?category=b", undefined, { category: "b" });
   await Bun.sleep(0);
   expect(fetched).toEqual(["/products?category=b"]);
 });
 
-test("shallow navigation commits a same-path search in place, even for loader deps", async () => {
+test("shallow navigation commits a same-path search in place, even for read params", async () => {
   const { controller, fetched, statuses } = createController(undefined);
   await controller.navigate("/products?category=b", { search: { category: "b" }, shallow: true });
   expect(fetched).toEqual([]);
@@ -194,6 +201,20 @@ test("shallow navigation commits a same-path search in place, even for loader de
   expect(fetched).toEqual(["/products?category=a"]);
 });
 
+test("a navigation after a shallow change compares with the search the page loaded with", async () => {
+  const { controller, fetched } = createController(readsCategory);
+  await controller.navigate("/products?category=b", { search: { category: "b" }, shallow: true });
+  await controller.navigate("/products?category=b&edit=7", {
+    search: { category: "b", edit: "7" },
+  });
+  expect(fetched).toEqual(["/products?category=b&edit=7"]);
+  await controller.navigate("/products?category=a", { search: { category: "a" }, shallow: true });
+  await controller.navigate("/products?category=b&edit=7", {
+    search: { category: "b", edit: "7" },
+  });
+  expect(fetched).toEqual(["/products?category=b&edit=7"]);
+});
+
 test("shallow navigation to another path falls back to a normal navigation", async () => {
   const { controller, fetched, statuses } = createController(undefined);
   await controller.navigate("/orders?page=2", { search: { page: "2" }, shallow: true });
@@ -203,7 +224,7 @@ test("shallow navigation to another path falls back to a normal navigation", asy
 });
 
 test("an in-place commit supersedes a pending navigation", async () => {
-  const { controller } = createController(withoutEdit);
+  const { controller } = createController(readsCategory);
   const pending = controller.navigate("/orders");
   await controller.navigate("/products?category=a&edit=7", {
     search: { category: "a", edit: "7" },
@@ -217,7 +238,7 @@ test("an in-place commit supersedes a pending navigation", async () => {
 });
 
 test("an in-place commit removes the pending screen of the navigation it supersedes", async () => {
-  const { controller } = createController(withoutEdit);
+  const { controller } = createController(readsCategory);
   controller.configure({
     basePath: "",
     defaultStaleTime: 30_000,
@@ -242,7 +263,7 @@ test("an in-place commit removes the pending screen of the navigation it superse
 });
 
 test("an in-place candidate honours shouldCommit", async () => {
-  const { controller, fetched } = createController(withoutEdit);
+  const { controller, fetched } = createController(readsCategory);
   await controller.navigate("/products?category=a&edit=7", {
     search: { category: "a", edit: "7" },
     shouldCommit: () => false,
@@ -253,7 +274,7 @@ test("an in-place candidate honours shouldCommit", async () => {
 });
 
 test("a redirected pop records the canonical search on its history entry", async () => {
-  const { controller } = createController(withoutEdit);
+  const { controller } = createController(readsCategory);
   controller.configure({
     basePath: "",
     defaultStaleTime: 30_000,
@@ -264,7 +285,7 @@ test("a redirected pop records the canonical search on its history entry", async
           : {
               kind: "page",
               reusable: () => true,
-              state: { data: { query: { page: "1" } }, match: routeFor("/orders", undefined) },
+              state: { data: { query: { page: "1" } }, match: routeFor("/orders") },
             }
       ),
     maxCacheSize: 50,
@@ -275,4 +296,21 @@ test("a redirected pop records the canonical search on its history entry", async
   await Bun.sleep(0);
   expect(window.location.search).toBe("?page=1");
   expect(history.state).toMatchObject({ _furinKey: "stale", _furinSearch: { page: "1" } });
+});
+
+test("deferred reads allow an in-place commit only once they arrived", async () => {
+  const deferred = Promise.withResolvers<readonly string[]>();
+  const { controller, fetched } = createController(deferred.promise);
+  await controller.navigate("/products?category=a&edit=7", {
+    replace: true,
+    search: { category: "a", edit: "7" },
+  });
+  expect(fetched).toEqual(["/products?category=a&edit=7"]);
+  deferred.resolve(["category"]);
+  await Bun.sleep(0);
+  await controller.navigate("/products?category=a&edit=8", {
+    search: { category: "a", edit: "8" },
+  });
+  expect(fetched).toEqual(["/products?category=a&edit=7"]);
+  expect(window.location.search).toBe("?category=a&edit=8");
 });

@@ -43,7 +43,6 @@ describe("generateHydrateEntry", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "", false);
 
     expect(code).toContain("remountDeps: __furin_page_route.remountDeps");
-    expect(code).toContain("loaderDeps: __furin_page_route.loaderDeps");
   });
 
   test("imports the hydration runtime via package specifier so client links share one RouterContext", () => {

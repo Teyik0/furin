@@ -24,7 +24,7 @@ Returning a plain promise inside a plain object does not opt into streaming: it 
 
 ## Keeping Server Modules Out Of The Browser
 
-Route files are also bundled for the browser. Furin removes `loader()`, `requestLoader()`, `head()`, `staticParams()` and `config()` (keeping only `remountDeps` and `loaderDeps`) from that bundle, together with the module-level functions and imports only they use. Code the page or layout still references stays in the browser bundle, including its imports.
+Route files are also bundled for the browser. Furin removes `loader()`, `requestLoader()`, `head()`, `staticParams()` and `config()` (keeping only `remountDeps`) from that bundle, together with the module-level functions and imports only they use. Code the page or layout still references stays in the browser bundle, including its imports.
 
 Mark modules that must never reach the browser, such as database clients or modules that read secrets, with `@teyik0/furin/server-only`. Any browser build that still imports one then fails instead of shipping it:
 
@@ -173,9 +173,9 @@ export const route = defineRoute("/blog/$slug")
 
 The schemas are both runtime validators and TypeScript sources. Furin checks that dynamic filename segments and parameter schemas agree when generating the route graph.
 
-## Loader Dependencies
+## Query Dependencies
 
-By default, a client navigation whose destination is not already covered by a fresh cached or prefetched page runs the loaders again; this includes a search change on the same page. When some search params are UI state only (an open panel, a selected tab), list the params the loaders actually read with `loaderDeps`:
+Furin records which query params the server code of a page read: its loaders, its layouts' loaders and every `head()`. It sends that list with the page. A client navigation to the same path that changes only params none of them read keeps the rendered page, so search params that are UI state only (an open panel, a selected tab) need no configuration:
 
 ```tsx
 // src/routes/products.tsx
@@ -189,9 +189,8 @@ export const route = defineRoute("/products")
       category: t.Optional(t.String()),
       edit: t.Optional(t.String()),
     }),
-    // The loader reads `category`; `edit` only opens a side panel.
-    loaderDeps: ({ edit: _, ...deps }) => deps,
   })
+  // The loader reads `category` only: changing `edit` opens the side panel without a request.
   .loader(async ({ query }) => ({ products: await listProducts(query.category) }))
   .page(({ products, query }) => (
     <>
@@ -201,15 +200,17 @@ export const route = defineRoute("/products")
   ));
 ```
 
-`loaderDeps` receives the validated query and returns any object. A client navigation to the same path whose dependencies are deeply equal to the rendered page's dependencies reuses that page: Furin updates the URL (pushing or replacing history as asked), `useSearch()` and the `query` prop, without a request, without `isNavigating`, and without moving the scroll position unless `resetScroll` or a hash asks for it. Back and forward between such entries are in place too, and a page cached for another search with the same dependencies is reused when you come back from another route or prefetch.
+The kept page gets the new URL (pushing or replacing history as asked), `useSearch()` and `query` prop, without a request, without `isNavigating`, and without moving the scroll position unless `resetScroll` or a hash asks for it. Back and forward between such entries are in place too, and a page cached for another search with the same values for the params it read is reused when you come back from another route or prefetch.
 
-- Loaders still receive the full `query`. Read only dependency fields there: a field left out of `loaderDeps` is never reloaded on the client.
+- Read the params you depend on from `query`, one by one: `query.category`, or `const { category } = query`. Code that lists the query (`{ ...query }`, `const { page, ...rest } = query`, `Object.keys(query)`, or passing `query` to a function that does) or returns it in loader data (`{ filters: query }`, or a plain promise, which may resolve to it) depends on every param, so any search change reloads the page.
+- `query` is a tracking view: `structuredClone(query)` throws. Copy it with `{ ...query }` (which depends on every param).
+- With a `t.Object()` query schema, reads of params the schema does not declare are dropped: the validated query never holds them. Only declared names are sent, unless the schema sets `additionalProperties`.
+- Search read elsewhere is not tracked: the page keeps it stale when that param changes in place. Read params from `query` in the loader, not from `request.url` or from a value an Elysia `derive` computes.
+- A page reloads on any search change while the list is unknown: when a route of its chain has a `requestLoader()`, and, for a page with `defer()` data, until that data has settled.
 - The server always runs loaders for documents: first loads, reloads and `router.refresh()` are unaffected.
-- The reused page needs the destination's search: `<Link search>`, `navigate({ to, search })` and `useSearch()` setters provide it (with schema defaults applied). Href strings with their own `?query` navigate normally.
-- `loaderDeps` belongs to page routes (a layout config declaring it is a type error) and governs the whole page response, layout loaders included.
-- Declare it in the `config()` object literal or a local object spread into it so the browser build keeps it. Behind an unresolvable spread it is dropped and navigations simply reload.
+- The kept page needs the destination's search: `<Link search>`, `navigate({ to, search })` and `useSearch()` setters provide it (with schema defaults applied). Href strings with their own `?query` navigate normally.
 
-This mirrors TanStack Router's `loaderDeps`. For a one-off in-place update that a route does not declare, see [shallow navigation](/docs/link-navigation#search-changes-without-reloading).
+TanStack Router asks for the same information with `loaderDeps`; SvelteKit tracks the `url.searchParams` its `load` functions read the same way. For a one-off in-place update to a param the page read, see [shallow navigation](/docs/link-navigation#search-changes-without-reloading).
 
 ## Layout Freshness
 
@@ -233,7 +234,7 @@ A client navigation to another page under this layout then keeps the layout data
 A layout is kept only when all of these hold:
 
 - Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout. The age counts from the start of the request that loaded it, the earliest moment its loader could have read the data, so a response slower than `staleTime` arrives already stale.
-- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so is the query the page's loaders depend on: the destination page's `loaderDeps` when it declares them, otherwise the whole validated query.
+- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so are the [query params its loader read](#query-dependencies): a layout that reads `query.theme` stays kept when `?tab=` changes. A loader that lists the query or returns `defer()` data depends on every param.
 - No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
 - It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.
 

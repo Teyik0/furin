@@ -313,8 +313,8 @@ export interface TargetNavigationOptions extends NavigationOptions {
   /**
    * Same route and params: commit the new URL and search in place, without
    * running loaders or setting `isNavigating`. Another destination navigates
-   * normally. Back/forward still load the page unless the route's
-   * `loaderDeps` exclude the changed params; reloads always do. Keeps the scroll
+   * normally. Back/forward still load the page unless its loaders and heads
+   * read none of the changed params; reloads always do. Keeps the scroll
    * position unless `resetScroll` is set.
    */
   shallow?: boolean;
@@ -365,7 +365,7 @@ export interface RouterContextValue {
    */
   invalidatePrefetch: (path: string, type: "page" | "layout") => void;
   isNavigating: boolean;
-  /** `search`: the destination's validated search, when the caller knows it (enables `loaderDeps` and `shallow`). */
+  /** `search`: the destination's validated search, when the caller knows it (enables in-place commits and `shallow`). */
   navigate: (
     href: string,
     opts?: {
@@ -510,6 +510,11 @@ export interface RouterState {
   keptUntil?: number;
   /** Layouts with `staleTime` on this page, by keep token: when their data was loaded. */
   layoutStamps?: { [token: string]: import("./layout-keep.ts").LayoutStamp };
+  /**
+   * The search the page's data was loaded with, once an in-place commit gave
+   * `data.query` another one.
+   */
+  loadedSearch?: SearchParamsInput;
   /**
    * The currently rendered route.
    *

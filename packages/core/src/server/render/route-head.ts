@@ -5,7 +5,9 @@ import type {
 } from "../../client/internal/runtime-types.ts";
 import { routeSegmentProps } from "../../client/route-element.tsx";
 import type { HeadOptions, MetaDescriptor } from "../../client.ts";
+import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
+import { SearchReads } from "./search-reads.ts";
 
 type HeadLink = NonNullable<HeadOptions["links"]>[number];
 
@@ -93,6 +95,8 @@ export interface RouteHead {
   /** The first `head()` that threw, by segment index; the heads above it still apply. */
   failure: { error: unknown; index: number } | undefined;
   head: HeadOptions | undefined;
+  /** The query params the heads read; `undefined`: every param. */
+  searchReads: string[] | undefined;
 }
 
 /**
@@ -104,12 +108,15 @@ export function resolveRouteHead(
   chain: readonly RuntimeRoute[],
   page: RuntimePage | undefined,
   data: RuntimeData,
-  loadedSegments: number
+  loadedSegments: number,
+  declared: ReadonlySet<string> | undefined
 ): RouteHead {
-  const layoutProps = routeSegmentProps(data);
+  const reads = new SearchReads(declared);
+  const tracked = { ...data, query: reads.track((data.query ?? {}) as SearchParamsInput) };
+  const layoutProps = routeSegmentProps(tracked);
   const segments = [
-    ...chain.map((layout, index) => () => layout.head?.(layoutProps[index] ?? data)),
-    () => page?.head?.({ ...data }),
+    ...chain.map((layout, index) => () => layout.head?.(layoutProps[index] ?? tracked)),
+    () => page?.head?.({ ...tracked }),
   ].slice(0, loadedSegments);
   const heads: HeadOptions[] = [];
   for (const [index, segmentHead] of segments.entries()) {
@@ -119,10 +126,10 @@ export function resolveRouteHead(
         heads.push(head);
       }
     } catch (error) {
-      return { failure: { error, index }, head: mergeHeads(heads) };
+      return { failure: { error, index }, head: mergeHeads(heads), searchReads: reads.list() };
     }
   }
-  return { failure: undefined, head: mergeHeads(heads) };
+  return { failure: undefined, head: mergeHeads(heads), searchReads: reads.list() };
 }
 
 /**

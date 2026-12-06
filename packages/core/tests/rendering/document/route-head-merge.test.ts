@@ -13,7 +13,8 @@ function mergedHead(layout: HeadOptions, page: HeadOptions): HeadOptions | undef
     [root],
     { head: () => page } as unknown as RuntimePage,
     {} as RuntimeData,
-    2
+    2,
+    undefined
   ).head;
 }
 

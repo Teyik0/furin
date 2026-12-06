@@ -55,6 +55,38 @@ export const route = defineRoute("/dashboard/b")
   })
   .head(({ page }) => ({ meta: [{ title: page }] }))
   .page(({ page }) => <p>{page}</p>);`,
+  "themed/route.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/themed")
+  .config({ mode: "ssr", query: t.Object({ theme: t.Optional(t.String()) }), staleTime: 60_000 })
+  .loader(({ query }) => {
+    globalThis.__furinKeepRuns.push("themed");
+    return { theme: query.theme ?? "light" };
+  })
+  .layout(({ children }) => <section>{children}</section>);`,
+  "themed/list.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/themed/list")
+  .config({ mode: "ssr", query: t.Object({ tab: t.Optional(t.String()) }) })
+  .page(() => <p>list</p>);`,
+  "lazy/route.tsx": `import { defer, defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/lazy")
+  .config({ mode: "ssr", query: t.Object({ sort: t.Optional(t.String()) }), staleTime: 60_000 })
+  .loader(({ query }) => {
+    globalThis.__furinKeepRuns.push("lazy");
+    return defer({
+      sorted: (async () => {
+        await Bun.sleep(1);
+        return query.sort ?? "new";
+      })(),
+    });
+  })
+  .layout(({ children }) => <section>{children}</section>);`,
+  "lazy/list.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/lazy/list")
+  .config({ mode: "ssr" })
+  .page(() => <p>lazy</p>);`,
   "dashboard/reads.tsx": `import { defineRoute } from "@teyik0/furin";
 export const route = defineRoute("/dashboard/reads")
   .config({ mode: "ssr" })
@@ -70,7 +102,6 @@ export const route = defineRoute("/dashboard/tabs")
   .config({
     mode: "ssr",
     query: t.Object({ tab: t.Optional(t.String()) }),
-    loaderDeps: ({ tab: _, ...deps }) => deps,
   })
   .page(() => <p>tabs</p>);`,
   "dashboard/fails.tsx": `import { defineRoute } from "@teyik0/furin";
@@ -380,26 +411,41 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
     expect(globalThis.__furinKeepRuns).toEqual(["org 2"]);
   });
 
-  test("a layout is not kept when the query the page's loaders read changed", async () => {
-    const token = keepToken(await navigationData(app, "/dashboard/a?tab=1", undefined), 1);
-    globalThis.__furinKeepRuns = [];
-
-    await navigationData(app, "/dashboard/b?tab=1", token);
-    expect(globalThis.__furinKeepRuns).toEqual(["b"]);
-    await navigationData(app, "/dashboard/b", token);
-    expect(globalThis.__furinKeepRuns).toEqual(["b", "layout", "b"]);
-  });
-
-  test("a layout is kept across a query change the page's loaderDeps leave out", async () => {
+  test("a layout is kept across a query change it does not read", async () => {
     const token = keepToken(await navigationData(app, "/dashboard/tabs?tab=1", undefined), 1);
     globalThis.__furinKeepRuns = [];
 
     const data = await navigationData(app, "/dashboard/tabs?tab=2", token);
 
     expect(globalThis.__furinKeepRuns).toEqual([]);
-    expect(matches(data)[1]?.status === "success" && matches(data)[1]).toMatchObject({
-      keep: { kept: true },
-    });
+    expect(matches(data)[1]).toMatchObject({ keep: { kept: true, token } });
+  });
+
+  test("a layout is not kept when a query param it read changed", async () => {
+    const token = keepToken(
+      await navigationData(app, "/themed/list?theme=dark&tab=1", undefined),
+      1
+    );
+    globalThis.__furinKeepRuns = [];
+
+    await navigationData(app, "/themed/list?theme=dark&tab=2", token);
+    expect(globalThis.__furinKeepRuns).toEqual([]);
+    await navigationData(app, "/themed/list?tab=2", token);
+    expect(globalThis.__furinKeepRuns).toEqual(["themed"]);
+  });
+
+  test("a malformed keep token loads the layout", async () => {
+    globalThis.__furinKeepRuns = [];
+    await navigationData(app, "/themed/list?theme=dark", "x~%E0%A4%A");
+    expect(globalThis.__furinKeepRuns).toEqual(["themed"]);
+  });
+
+  test("a layout with deferred data depends on the whole query", async () => {
+    const token = keepToken(await navigationData(app, "/lazy/list?sort=top", undefined), 1);
+    globalThis.__furinKeepRuns = [];
+
+    await navigationData(app, "/lazy/list?sort=new", token);
+    expect(globalThis.__furinKeepRuns).toEqual(["lazy"]);
   });
 
   test("a kept layout still loads when a descendant loader reads its fields", async () => {

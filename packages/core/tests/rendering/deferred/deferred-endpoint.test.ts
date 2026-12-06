@@ -8,6 +8,7 @@ import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
 import { findRouteFailure } from "../../../src/shared/route-matches.ts";
+import { SEARCH_READS_KEY } from "../../../src/shared/search-reads.ts";
 import { mountProductionApp, type ProductionPage } from "../../support/production-app.ts";
 
 const DIGEST_RE = /^[0-9a-f]{10}$/;
@@ -605,7 +606,7 @@ describe("SPA navigation data (?_furin=data)", () => {
     const resolutionKeys = lines
       .slice(1)
       .map((line) => (JSON.parse(line) as { frame: { key: string } }).frame.key);
-    expect(resolutionKeys.sort()).toEqual(["asyncStats", "asyncWidget"]);
+    expect(resolutionKeys.sort()).toEqual([SEARCH_READS_KEY, "asyncStats", "asyncWidget"]);
   });
 
   test("emits chunks in resolution order, not insertion order", async () => {
@@ -646,7 +647,8 @@ describe("SPA navigation data (?_furin=data)", () => {
       .slice(1)
       .map((line) => (JSON.parse(line) as { frame: { key: string } }).frame.key);
 
-    expect(resolutionKeys).toEqual(["fast", "slow"]);
+    // The query params the loaders read follow once every deferred field settled.
+    expect(resolutionKeys).toEqual(["fast", "slow", SEARCH_READS_KEY]);
   });
 
   test("defer() on a dynamic route: params are in syncData and deferred Promises stream", async () => {

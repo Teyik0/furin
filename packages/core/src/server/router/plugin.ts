@@ -31,10 +31,12 @@ import {
   serializeLoaderDataNdjson,
 } from "../render/route-frame-transport.ts";
 import { resolveRouteHead, warnHeadFailure } from "../render/route-head.ts";
+import { type PagePayload, withHeadSearchReads } from "../render/search-reads.ts";
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
 import { resolveDocumentMode, resolveDocumentRevalidate } from "./patterns.ts";
+import { declaredQueryParams } from "./schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
 
 interface DataRouteParamsInput {
@@ -136,10 +138,14 @@ async function serializeLoaderDataResponse(
   if (result.type === "not-found") {
     const failed = loaderFailureIndex(result.syncData);
     const body = await serializeLoaderDataNdjson(
-      failRouteMatches(withResolvedHead(route, result.syncData, failed), failed, {
-        error: { data: result.error.data, message: result.error.message },
-        status: "notFound",
-      }),
+      failRouteMatches(
+        withResolvedHead(route, result.syncData, undefined, failed).syncData,
+        failed,
+        {
+          error: { data: result.error.data, message: result.error.message },
+          status: "notFound",
+        }
+      ),
       result.deferredPromises
     );
     return new Response(body, {
@@ -153,22 +159,25 @@ async function serializeLoaderDataResponse(
       result.message,
       result.status,
       routeContext,
-      withResolvedHead(route, result.syncData, loaderFailureIndex(result.syncData)),
+      withResolvedHead(route, result.syncData, undefined, loaderFailureIndex(result.syncData))
+        .syncData,
       result.deferredPromises
     );
   }
 
-  const syncDataWithTitle = withResolvedHead(route, result.syncData, route.routeChain.length + 1);
-  if (result.deferredPromises !== undefined) {
-    return new Response(
-      createDeferredRouteFrameStream(syncDataWithTitle, result.deferredPromises),
-      {
-        headers: {
-          ...result.headers,
-          "content-type": "application/x-furin-route",
-        },
-      }
-    );
+  const { deferredPromises, syncData: syncDataWithTitle } = withResolvedHead(
+    route,
+    result.syncData,
+    result.deferredPromises,
+    route.routeChain.length + 1
+  );
+  if (deferredPromises !== undefined) {
+    return new Response(createDeferredRouteFrameStream(syncDataWithTitle, deferredPromises), {
+      headers: {
+        ...result.headers,
+        "content-type": "application/x-furin-route",
+      },
+    });
   }
   const hasRsc = containsRscSource(syncDataWithTitle);
   const body = await serializeLoaderDataNdjson(syncDataWithTitle, undefined);
@@ -502,7 +511,8 @@ export async function renderResolvedRoute(
 /**
  * Returns a copy of `syncData` carrying the merged `head()` of the segments
  * that loaded (`loadedSegments`, root first) in the reserved `__furinHead` /
- * `__furinTitle` fields. `head()` never executes in the browser, so this is
+ * `__furinTitle` fields, and the query params the heads read added to the
+ * payload's reads. `head()` never executes in the browser, so this is
  * the only channel through which SPA navigation learns the new document head.
  *
  * Deferred fields are absent from `syncData` (they are still Promises), so a
@@ -513,16 +523,19 @@ export async function renderResolvedRoute(
 function withResolvedHead(
   route: ResolvedRoute,
   syncData: RuntimeData,
+  deferredPromises: { [key: string]: Promise<unknown> } | undefined,
   loadedSegments: number
-): RuntimeData {
-  const { failure, head } = resolveRouteHead(
+): PagePayload {
+  const { failure, head, searchReads } = resolveRouteHead(
     route.routeChain,
     route.page,
     syncData,
-    loadedSegments
+    loadedSegments,
+    declaredQueryParams(route.routeChain)
   );
   if (failure !== undefined) {
     warnHeadFailure(failure);
   }
-  return withNavigationHead(syncData, head);
+  const payload = withHeadSearchReads({ deferredPromises, syncData }, searchReads);
+  return { ...payload, syncData: withNavigationHead(payload.syncData, head) };
 }
