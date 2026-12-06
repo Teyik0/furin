@@ -206,7 +206,7 @@ The kept page gets the new URL (pushing or replacing history as asked), `useSear
 - `query` is a tracking view: `structuredClone(query)` throws. Copy it with `{ ...query }` (which depends on every param).
 - With a `t.Object()` query schema, reads of params the schema does not declare are dropped: the validated query never holds them. Only declared names are sent, unless the schema sets `additionalProperties`.
 - Search read elsewhere is not tracked: the page keeps it stale when that param changes in place. Read params from `query` in the loader, not from `request.url` or from a value an Elysia `derive` computes.
-- A page reloads on any search change while the list is unknown: when a route of its chain has a `requestLoader()`, after a navigation that [kept a layout](#layout-freshness), and, for a page with `defer()` data, until that data has settled.
+- A page reloads on any search change while the list is unknown: when a route of its chain has a `requestLoader()`, and, for a page with `defer()` data, until that data has settled.
 - The server always runs loaders for documents: first loads, reloads and `router.refresh()` are unaffected.
 - The kept page needs the destination's search: `<Link search>`, `navigate({ to, search })` and `useSearch()` setters provide it (with schema defaults applied). Href strings with their own `?query` navigate normally.
 
@@ -234,7 +234,7 @@ A client navigation to another page under this layout then keeps the layout data
 A layout is kept only when all of these hold:
 
 - Its data was loaded less than `staleTime` ago, and the navigation starts from a page under the same layout. The age counts from the start of the request that loaded it, the earliest moment its loader could have read the data, so a response slower than `staleTime` arrives already stale.
-- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so is the validated query.
+- Its own path params are the same (`/org/1/billing` keeps `/org/$orgId` from `/org/1/home`, `/org/2/home` reloads it), and so are the [query params its loader read](#query-dependencies): a layout that reads `query.theme` stays kept when `?tab=` changes. A loader that lists the query or returns `defer()` data depends on every param.
 - No invalidation happened since it was loaded: `router.refresh()`, an `X-Furin-Revalidate` response (`revalidatePath`, `revalidateTag`, `furinInvalidate()`), a Sync invalidation or session change, and HMR refreshes all reload it on the next navigation.
 - It is a client navigation or prefetch. Documents (first loads, reloads) always run every loader, and a prefetched page is not committed once the layout data it kept has outlived `staleTime`.
 

@@ -1,30 +1,59 @@
 import type { Context } from "elysia";
 import type { RuntimeData, RuntimeRoute } from "../../client/internal/runtime-types.ts";
+import { isDeferred } from "../../shared/defer.ts";
 import {
   LAYOUT_KEEP_HEADER,
   type SerializedRouteMatch,
   serializedRouteMatches,
 } from "../../shared/route-matches.ts";
+import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { buildRouteRegex } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { observeQueryReads } from "../sync/query-context.ts";
 import { resolveRouteHead } from "./route-head.ts";
+import type { SearchReads } from "./search-reads.ts";
 
 /** The route context every segment receives: no loader returns it. */
 const CONTEXT_FIELDS = new Set(["params", "path", "query"]);
 
 /**
  * Names the data the layout at `index` of the chain loads for this request:
- * the layout, its own path params, and the validated query. Opaque to the client.
+ * the layout, its own path params, and the query params its loader read
+ * (`undefined`: the whole validated query). The params read follow the hash,
+ * so a later request can check the token against its own values.
  */
-export function layoutKeepToken(route: ResolvedRoute, index: number, ctx: Context): string {
+export function layoutKeepToken(
+  route: ResolvedRoute,
+  index: number,
+  ctx: Context,
+  reads: readonly string[] | undefined
+): string {
   const pattern = route.layouts[index - 1]?.pattern ?? "/";
   const params = Object.fromEntries(
     buildRouteRegex(pattern).paramNames.map((name) => [name, ctx.params?.[name]])
   );
-  return Bun.hash(
-    JSON.stringify([index, route.routeChain[index]?.sourcePath, params, ctx.query])
+  const query = ctx.query as SearchParamsInput;
+  const deps =
+    reads === undefined ? query : Object.fromEntries(reads.map((key) => [key, query[key]]));
+  const hash = Bun.hash(
+    JSON.stringify([index, route.routeChain[index]?.sourcePath, params, deps])
   ).toString(36);
+  return reads === undefined ? hash : `${hash}~${reads.map(encodeURIComponent).join("+")}`;
+}
+
+/** The params a keep token names; `undefined`: the whole query, or a malformed token. */
+function keepTokenReads(token: string): readonly string[] | undefined {
+  const at = token.indexOf("~");
+  if (at === -1) {
+    return;
+  }
+  const keys = token.slice(at + 1);
+  try {
+    return keys === "" ? [] : keys.split("+").map(decodeURIComponent);
+  } catch {
+    // Not a token this server gave: it matches no layout.
+    return undefined;
+  }
 }
 
 /** The keep tokens a navigation data request sent. */
@@ -33,11 +62,20 @@ export function requestedLayoutKeeps(request: Request): ReadonlySet<string> {
   return new Set(header ? header.split(",").map((token) => token.trim()) : []);
 }
 
+interface LayoutOffer {
+  /** Whether the loader returned `defer()` data, which may read the query later. */
+  deferred: boolean;
+  /** The client's token when it keeps the layout. */
+  kept: string | undefined;
+  /** The query params the layout's loader read. */
+  reads: SearchReads;
+}
+
 /** The layouts of one request offered for keeping, and the ones the client keeps. */
 export class LayoutKeeps {
   readonly #keep: ReadonlySet<string>;
-  /** Tokens of the layouts with `staleTime` loaded per request, by route-chain index. */
-  readonly #tokens = new Map<number, string>();
+  /** The layouts with `staleTime` loaded per request, by route-chain index. */
+  readonly #offers = new Map<number, LayoutOffer>();
   readonly #requested = new Set<number>();
   /** Loaders of the kept layouts no read has started yet. */
   readonly #unstarted = new Map<number, () => Promise<RuntimeData>>();
@@ -60,32 +98,51 @@ export class LayoutKeeps {
     index: number,
     ctx: Context,
     offer: boolean,
+    reads: SearchReads,
     start: () => Promise<RuntimeData>
   ): () => Promise<RuntimeData> {
-    const layout = route.routeChain[index];
-    const token = offer && layout?.staleTime ? layoutKeepToken(route, index, ctx) : undefined;
+    const offered = offer && Boolean(route.routeChain[index]?.staleTime);
+    const layoutOffer: LayoutOffer = {
+      deferred: false,
+      kept: offered ? this.#keptToken(route, index, ctx) : undefined,
+      reads,
+    };
     let promise: Promise<RuntimeData> | undefined;
     const load = () => {
       if (!promise) {
         this.#unstarted.delete(index);
-        promise =
-          token === undefined
-            ? start()
-            : observeQueryReads(start, () => this.#tokens.delete(index));
-        promise.catch(() => undefined);
+        promise = offered ? observeQueryReads(start, () => this.#offers.delete(index)) : start();
+        // Deferred fields may read the query after the tokens are given.
+        promise.then(
+          (data) => {
+            layoutOffer.deferred = isDeferred(data);
+          },
+          () => undefined
+        );
       }
       return promise;
     };
-    if (token !== undefined) {
-      this.#tokens.set(index, token);
+    if (offered) {
+      this.#offers.set(index, layoutOffer);
     }
-    if (token !== undefined && this.#keep.has(token)) {
+    if (layoutOffer.kept === undefined) {
+      load();
+    } else {
+      // The kept data was loaded with these params, unchanged since.
+      reads.record(keepTokenReads(layoutOffer.kept));
       this.#requested.add(index);
       this.#unstarted.set(index, load);
-    } else {
-      load();
     }
     return load;
+  }
+
+  /** The requested token that still names the layout's data for this request. */
+  #keptToken(route: ResolvedRoute, index: number, ctx: Context): string | undefined {
+    for (const token of this.#keep) {
+      if (layoutKeepToken(route, index, ctx, keepTokenReads(token)) === token) {
+        return token;
+      }
+    }
   }
 
   /**
@@ -143,7 +200,8 @@ export class LayoutKeeps {
       route.routeChain.map(observe),
       observe(route.page, route.routeChain.length),
       payload,
-      route.routeChain.length + 1
+      route.routeChain.length + 1,
+      undefined
     );
     return started;
   }
@@ -159,15 +217,22 @@ export class LayoutKeeps {
    */
   mark(
     route: ResolvedRoute,
+    ctx: Context,
     matches: SerializedRouteMatch[],
     omitted: (index: number) => boolean
   ): void {
-    for (const [index, token] of this.#tokens) {
+    for (const [index, offer] of this.#offers) {
       const match = matches[index];
       const staleTime = route.routeChain[index]?.staleTime;
       if (match?.status === "success" && staleTime) {
-        const kept = this.#requested.has(index) && omitted(index);
-        matches[index] = { ...match, keep: { ...(kept ? { kept: true } : {}), staleTime, token } };
+        const kept = omitted(index) ? offer.kept : undefined;
+        const token =
+          kept ??
+          layoutKeepToken(route, index, ctx, offer.deferred ? undefined : offer.reads.list());
+        matches[index] = {
+          ...match,
+          keep: { ...(kept === undefined ? {} : { kept: true }), staleTime, token },
+        };
       }
     }
   }
