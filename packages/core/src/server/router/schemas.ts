@@ -78,6 +78,23 @@ function isStandardSchema(schema: unknown): boolean {
   return isObjectSchema(schema) && "~standard" in schema;
 }
 
+/**
+ * The params a route chain's validated query can hold: a TypeBox object drops
+ * undeclared params unless `additionalProperties` keeps them. `undefined`: any.
+ */
+export function declaredQueryParams(routeChain: RuntimeRoute[]): ReadonlySet<string> | undefined {
+  const schema: unknown = mergeRouteSchemas(routeChain, "query");
+  if (
+    !isObjectSchema(schema) ||
+    isStandardSchema(schema) ||
+    !isObjectSchema(schema.properties) ||
+    (schema.additionalProperties ?? false) !== false
+  ) {
+    return;
+  }
+  return new Set(Object.keys(schema.properties));
+}
+
 interface QueryKeys {
   array: QueryKeyMap | undefined;
   object: QueryKeyMap | undefined;

@@ -4,7 +4,7 @@ import { NavigationController } from "../../../src/client/router/navigation-cont
 import { createOptimisticRuntime } from "../../../src/client/router/optimistic.ts";
 import type { PageResult } from "../../../src/client/router/page-fetch.ts";
 import type { LoadedClientRoute, RouterState } from "../../../src/client/router/types.ts";
-import { QUERY_READS_KEY, watchQueryReads } from "../../../src/shared/query-reads.ts";
+import { SEARCH_READS_KEY, watchSearchReads } from "../../../src/shared/search-reads.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 beforeEach(() => {
@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 /** The query params the server says the page read (deferred: a promise); `undefined`: unknown. */
-type QueryReads = readonly string[] | Promise<readonly string[]> | undefined;
+type SearchReads = readonly string[] | Promise<readonly string[]> | undefined;
 
 function routeFor(pattern: string): LoadedClientRoute {
   const route = {
@@ -30,13 +30,13 @@ function routeFor(pattern: string): LoadedClientRoute {
 }
 
 /** The `/products` loaders read `category`, never `edit`. */
-const readsCategory: QueryReads = ["category"];
+const readsCategory: SearchReads = ["category"];
 
 /**
  * Pages are served from `/products` (whose loaders read `reads`) and
  * `/orders` (reads unknown); each response echoes the search it was loaded for.
  */
-function createController(reads: QueryReads) {
+function createController(reads: SearchReads) {
   const fetched: string[] = [];
   const products = routeFor("/products");
   const orders = routeFor("/orders");
@@ -46,10 +46,10 @@ function createController(reads: QueryReads) {
     const data = {
       loadedFor: href,
       query: Object.fromEntries(url.searchParams),
-      ...(isProducts && reads ? { [QUERY_READS_KEY]: reads } : {}),
+      ...(isProducts && reads ? { [SEARCH_READS_KEY]: reads } : {}),
     };
     // As the page fetch and hydration do for each page's data.
-    watchQueryReads(data);
+    watchSearchReads(data);
     return { data, match: isProducts ? products : orders };
   };
   const statuses: boolean[] = [];

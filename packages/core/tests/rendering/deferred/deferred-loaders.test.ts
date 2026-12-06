@@ -3,7 +3,7 @@ import { defer } from "../../../src/client";
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
 import { runLoaders } from "../../../src/server/render/loaders.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
-import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
+import { SEARCH_READS_KEY } from "../../../src/shared/search-reads.ts";
 import { createMockLoaderContext } from "../../support/loader-context.ts";
 
 function makeRoute(
@@ -206,7 +206,7 @@ describe("runLoaders — DeferredData", () => {
     expect(result.deferredPromises).toBeDefined();
     expect(result.deferredPromises).toHaveProperty("widgets");
     // Plus the query params the loaders read, sent once the deferred data settled.
-    expect(Object.keys(result.deferredPromises ?? {})).toEqual(["widgets", QUERY_READS_KEY]);
+    expect(Object.keys(result.deferredPromises ?? {})).toEqual(["widgets", SEARCH_READS_KEY]);
   });
 
   test("key collision between layout and page defer → page wins (last-spread semantics)", async () => {

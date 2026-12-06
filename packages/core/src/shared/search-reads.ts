@@ -5,14 +5,14 @@ import type { RuntimeData } from "../client/internal/runtime-types.ts";
  * deferred (a promise) when deferred work may still read after the sync
  * payload. Absent: unknown, so any search change reloads.
  */
-export const QUERY_READS_KEY = "__furinQueryReads";
+export const SEARCH_READS_KEY = "__furinSearchReads";
 
-/** Deferred reads that arrived, by their promise: read synchronously by `queryReadsOf`. */
+/** Deferred reads that arrived, by their promise: read synchronously by `searchReadsOf`. */
 const arrivedReads = new WeakMap<Promise<unknown>, readonly string[] | undefined>();
 
 /** Records `data`'s deferred reads once they arrive. Call it where page data is created. */
-export function watchQueryReads(data: RuntimeData): void {
-  const reads = data[QUERY_READS_KEY];
+export function watchSearchReads(data: RuntimeData): void {
+  const reads = data[SEARCH_READS_KEY];
   if (reads instanceof Promise) {
     reads.then(
       (value: unknown) => arrivedReads.set(reads, Array.isArray(value) ? value : undefined),
@@ -22,8 +22,8 @@ export function watchQueryReads(data: RuntimeData): void {
 }
 
 /** The query params `data` was loaded with a dependency on; `undefined`: all of them. */
-export function queryReadsOf(data: RuntimeData): readonly string[] | undefined {
-  const reads = data[QUERY_READS_KEY];
+export function searchReadsOf(data: RuntimeData): readonly string[] | undefined {
+  const reads = data[SEARCH_READS_KEY];
   if (reads instanceof Promise) {
     return arrivedReads.get(reads);
   }

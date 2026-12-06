@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { t } from "elysia";
 import { layoutKeepToken } from "../../../src/server/render/layout-keep.ts";
 import {
   runLoaders,
@@ -9,8 +10,8 @@ import {
 import { clearMixedPublicCache } from "../../../src/server/render/mixed-cache.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
 import { defer } from "../../../src/shared/defer.ts";
-import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
 import type { SearchParamsInput } from "../../../src/shared/search-params.ts";
+import { SEARCH_READS_KEY } from "../../../src/shared/search-reads.ts";
 import { createMockLoaderContext } from "../../support/loader-context.ts";
 
 type QueryLoader = (context: { query: SearchParamsInput }) => unknown;
@@ -45,7 +46,7 @@ test("the payload lists the query params the layout and page loaders read", asyn
     ({ query }) => ({ items: [query.category, query.page] })
   );
   const data = await syncDataOf(route, { category: "a", edit: "7", theme: "dark" }, runLoaders);
-  expect(data[QUERY_READS_KEY]).toEqual(["theme", "category", "page"]);
+  expect(data[SEARCH_READS_KEY]).toEqual(["theme", "category", "page"]);
   expect(data.query).toEqual({ category: "a", edit: "7", theme: "dark" });
 });
 
@@ -69,7 +70,7 @@ test("a layout served from the mixed public cache still lists the params it read
   for (const category of ["a", "b"]) {
     // biome-ignore lint/performance/noAwaitInLoops: the second request must read the first one's cache entry.
     const data = await syncDataOf(route, { category }, runRouteLoaders);
-    expect(data[QUERY_READS_KEY]).toEqual(["theme", "category"]);
+    expect(data[SEARCH_READS_KEY]).toEqual(["theme", "category"]);
   }
   expect(layoutRuns).toBe(1);
   clearMixedPublicCache();
@@ -78,7 +79,7 @@ test("a layout served from the mixed public cache still lists the params it read
 test("a loader that enumerates the query depends on every param", async () => {
   const route = routeWith(undefined, ({ query }) => ({ filters: { ...query } }));
   const data = await syncDataOf(route, { category: "a" }, runLoaders);
-  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+  expect(data).not.toHaveProperty(SEARCH_READS_KEY);
 });
 
 test("a route with a requestLoader depends on every param", async () => {
@@ -89,7 +90,7 @@ test("a route with a requestLoader depends on every param", async () => {
     segmentBoundaries: [],
   } as unknown as ResolvedRoute;
   const data = await syncDataOf(route, { category: "a" }, runPublicLoaders);
-  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+  expect(data).not.toHaveProperty(SEARCH_READS_KEY);
 });
 
 test("a navigation that keeps a layout without running it depends on every param", async () => {
@@ -112,7 +113,7 @@ test("a navigation that keeps a layout without running it depends on every param
     throw new Error(`Loaders failed: ${result.type}`);
   }
   expect(result.syncData).not.toHaveProperty("theme");
-  expect(result.syncData).not.toHaveProperty(QUERY_READS_KEY);
+  expect(result.syncData).not.toHaveProperty(SEARCH_READS_KEY);
 });
 
 test("deferred data delivers the params read once every deferred field settled", async () => {
@@ -132,17 +133,17 @@ test("deferred data delivers the params read once every deferred field settled",
   if (result.type !== "data") {
     throw new Error(`Loaders failed: ${result.type}`);
   }
-  expect(result.syncData).not.toHaveProperty(QUERY_READS_KEY);
-  expect(await result.deferredPromises?.[QUERY_READS_KEY]).toEqual(["category", "sort"]);
+  expect(result.syncData).not.toHaveProperty(SEARCH_READS_KEY);
+  expect(await result.deferredPromises?.[SEARCH_READS_KEY]).toEqual(["category", "sort"]);
 });
 
 test("an own-property check on the query counts as a read", async () => {
   const route = routeWith(undefined, ({ query }) => ({ paged: Object.hasOwn(query, "page") }));
   const data = await syncDataOf(route, { category: "a" }, runLoaders);
-  expect(data[QUERY_READS_KEY]).toEqual(["page"]);
+  expect(data[SEARCH_READS_KEY]).toEqual(["page"]);
 });
 
-test("a loader that reads the request URL depends on every param", async () => {
+test("search read from the request URL is not tracked: loaders read it from query", async () => {
   const route = {
     ...routeWith(undefined, () => ({})),
     page: {
@@ -152,5 +153,23 @@ test("a loader that reads the request URL depends on every param", async () => {
     },
   } as unknown as ResolvedRoute;
   const data = await syncDataOf(route, { category: "a" }, runLoaders);
-  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+  expect(data[SEARCH_READS_KEY]).toEqual([]);
+});
+
+test("reads of params a closed query schema drops are not published", async () => {
+  const pageLoader: QueryLoader = ({ query }) => ({ items: [query.category, query.preview] });
+  const withSchema = (query: unknown) =>
+    ({ ...routeWith(undefined, pageLoader), routeChain: [{ query }] }) as unknown as ResolvedRoute;
+  const closed = await syncDataOf(
+    withSchema(t.Object({ category: t.String() })),
+    { category: "a" },
+    runLoaders
+  );
+  expect(closed[SEARCH_READS_KEY]).toEqual(["category"]);
+  const open = await syncDataOf(
+    withSchema(t.Object({ category: t.String() }, { additionalProperties: true })),
+    { category: "a" },
+    runLoaders
+  );
+  expect(open[SEARCH_READS_KEY]).toEqual(["category", "preview"]);
 });

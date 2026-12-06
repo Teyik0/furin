@@ -25,13 +25,13 @@ import {
 } from "../render/loaders.ts";
 import { withNavigationHead } from "../render/navigation-head.ts";
 import { type PprShell, renderPprRoute, runPprPublicLoaders } from "../render/ppr-route.ts";
-import { withHeadQueryReads } from "../render/query-reads.ts";
 import { hasRequestLoader, withRequestLoaderData } from "../render/request-loaders.ts";
 import {
   createDeferredRouteFrameStream,
   serializeLoaderDataNdjson,
 } from "../render/route-frame-transport.ts";
 import { resolveRouteHead, warnHeadFailure } from "../render/route-head.ts";
+import { type PagePayload, withHeadSearchReads } from "../render/search-reads.ts";
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
@@ -524,8 +524,8 @@ function withResolvedHead(
   syncData: RuntimeData,
   deferredPromises: { [key: string]: Promise<unknown> } | undefined,
   loadedSegments: number
-): { deferredPromises: { [key: string]: Promise<unknown> } | undefined; syncData: RuntimeData } {
-  const { failure, head, queryReads } = resolveRouteHead(
+): PagePayload {
+  const { failure, head, searchReads } = resolveRouteHead(
     route.routeChain,
     route.page,
     syncData,
@@ -534,6 +534,6 @@ function withResolvedHead(
   if (failure !== undefined) {
     warnHeadFailure(failure);
   }
-  const payload = withHeadQueryReads(syncData, deferredPromises, queryReads);
+  const payload = withHeadSearchReads({ deferredPromises, syncData }, searchReads);
   return { ...payload, syncData: withNavigationHead(payload.syncData, head) };
 }

@@ -7,7 +7,8 @@ import { routeSegmentProps } from "../../client/route-element.tsx";
 import type { HeadOptions, MetaDescriptor } from "../../client.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
-import { QueryReads } from "./query-reads.ts";
+import { declaredQueryParams } from "../router/schemas.ts";
+import { SearchReads } from "./search-reads.ts";
 
 type HeadLink = NonNullable<HeadOptions["links"]>[number];
 
@@ -96,7 +97,7 @@ export interface RouteHead {
   failure: { error: unknown; index: number } | undefined;
   head: HeadOptions | undefined;
   /** The query params the heads read; `undefined`: every param. */
-  queryReads: string[] | undefined;
+  searchReads: string[] | undefined;
 }
 
 /**
@@ -105,12 +106,12 @@ export interface RouteHead {
  * and every segment below it, contributes nothing.
  */
 export function resolveRouteHead(
-  chain: readonly RuntimeRoute[],
+  chain: RuntimeRoute[],
   page: RuntimePage | undefined,
   data: RuntimeData,
   loadedSegments: number
 ): RouteHead {
-  const reads = new QueryReads();
+  const reads = new SearchReads(declaredQueryParams(chain));
   const tracked = { ...data, query: reads.track((data.query ?? {}) as SearchParamsInput) };
   const layoutProps = routeSegmentProps(tracked);
   const segments = [
@@ -125,10 +126,10 @@ export function resolveRouteHead(
         heads.push(head);
       }
     } catch (error) {
-      return { failure: { error, index }, head: mergeHeads(heads), queryReads: reads.list() };
+      return { failure: { error, index }, head: mergeHeads(heads), searchReads: reads.list() };
     }
   }
-  return { failure: undefined, head: mergeHeads(heads), queryReads: reads.list() };
+  return { failure: undefined, head: mergeHeads(heads), searchReads: reads.list() };
 }
 
 /**

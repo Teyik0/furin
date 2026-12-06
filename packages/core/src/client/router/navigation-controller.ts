@@ -1,6 +1,6 @@
 import { log } from "evlog";
-import { queryReadsOf } from "../../shared/query-reads.ts";
 import { deepEqual, type SearchParamsInput } from "../../shared/search-params.ts";
+import { searchReadsOf } from "../../shared/search-reads.ts";
 import { CacheGeneration } from "./cache-generation.ts";
 import {
   generateHistoryKey,
@@ -120,13 +120,13 @@ function pathnameOf(href: string): string {
  * True when `state` is a page loaded for `href`'s path whose server code read
  * only query params that `search` leaves unchanged.
  */
-function sharesQueryReads(
+function sharesSearchReads(
   state: RouterState,
   stateHref: string,
   href: string,
   search: SearchParamsInput
 ): boolean {
-  const reads = queryReadsOf(state.data);
+  const reads = searchReadsOf(state.data);
   const loadedWith = (state.data.query as SearchParamsInput | undefined) ?? {};
   return (
     reads !== undefined &&
@@ -616,7 +616,7 @@ export class NavigationController {
       !this.#optimistic.has(committedHref) &&
       (shallow
         ? pathnameOf(committedHref) === pathnameOf(href)
-        : sharesQueryReads(state, committedHref, href, search))
+        : sharesSearchReads(state, committedHref, href, search))
     );
   }
 
@@ -631,7 +631,7 @@ export class NavigationController {
         page?.result.kind === "page" &&
         !isExpired(entry) &&
         this.#isReusable(cachedHref, page) &&
-        sharesQueryReads(page.result.state, cachedHref, href, search)
+        sharesSearchReads(page.result.state, cachedHref, href, search)
       ) {
         return {
           ...page,

@@ -2,8 +2,8 @@ import { createElement, type ReactElement, type ReactNode } from "react";
 import type { hydrateRoot, Root } from "react-dom/client";
 import { fromCrossJSON, type SerovalNode } from "seroval";
 import { parseDeferredNdjson } from "../shared/deferred-ndjson.ts";
-import { watchQueryReads } from "../shared/query-reads.ts";
 import { findRouteFailure } from "../shared/route-matches.ts";
+import { watchSearchReads } from "../shared/search-reads.ts";
 import { DocumentProvider, type DocumentState } from "./document.tsx";
 import {
   type HotComponentRegistry,
@@ -309,7 +309,7 @@ function hydrateDocument(options: HydrateAppOptions, pathname: string): Promise<
     if (initialRoute) {
       const loaded = await initialRoute.load();
       const initialData = { ...loaderData, ...deferredData };
-      watchQueryReads(initialData);
+      watchSearchReads(initialData);
       app = createElement(RouterProvider, {
         ...providerDefaults,
         initialData,

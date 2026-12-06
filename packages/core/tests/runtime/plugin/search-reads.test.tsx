@@ -8,7 +8,7 @@ import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
 import { navigationDataHref } from "../../../src/shared/navigation-data.ts";
-import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
+import { SEARCH_READS_KEY } from "../../../src/shared/search-reads.ts";
 import { mountProductionPages } from "../../support/production-app.ts";
 
 // Inside the package so the fixture resolves `@teyik0/furin` and React.
@@ -64,7 +64,7 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
   beforeAll(async () => {
     originalDevMode = IS_DEV;
     mkdirSync(TMP_ROOT, { recursive: true });
-    pagesDir = mkdtempSync(join(TMP_ROOT, "query-reads-"));
+    pagesDir = mkdtempSync(join(TMP_ROOT, "search-reads-"));
     for (const [path, source] of Object.entries(FILES)) {
       mkdirSync(dirname(join(pagesDir, path)), { recursive: true });
       writeFileSync(join(pagesDir, path), source);
@@ -89,17 +89,17 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
 
   test("navigation data lists the params the loader and head() read", async () => {
     const { syncData } = await navigationData(app, "/products?category=a&edit=7");
-    expect(syncData[QUERY_READS_KEY]).toEqual(["category", "page"]);
+    expect(syncData[SEARCH_READS_KEY]).toEqual(["category", "page"]);
   });
 
   test("the document embeds the params the loader and head() read", async () => {
     const response = await app.handle(new Request("http://localhost/products?category=a"));
-    expect(await response.text()).toContain(`"${QUERY_READS_KEY}":["category","page"]`);
+    expect(await response.text()).toContain(`"${SEARCH_READS_KEY}":["category","page"]`);
   });
 
   test("deferred data streams the params read once it settled", async () => {
     const { deferredPromises, syncData } = await navigationData(app, "/reviews?sort=top");
-    expect(syncData).not.toHaveProperty(QUERY_READS_KEY);
-    expect(await deferredPromises[QUERY_READS_KEY]).toEqual(["sort"]);
+    expect(syncData).not.toHaveProperty(SEARCH_READS_KEY);
+    expect(await deferredPromises[SEARCH_READS_KEY]).toEqual(["sort"]);
   });
 });
