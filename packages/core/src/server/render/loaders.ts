@@ -5,6 +5,7 @@ import type {
   RuntimeRoute,
 } from "../../client/internal/runtime-types.ts";
 import { selectRouteBoundary } from "../../client/route-element.tsx";
+import { isDeferred } from "../../shared/defer.ts";
 import type { FurinNotFoundError } from "../../shared/not-found.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
@@ -208,7 +209,11 @@ function startSegmentLoader(
     () => {
       const run = async () => {
         const data = claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
-        if (holdsSearchView(data)) {
+        // A deferred field is checked once it settled (`publishSearchReads`).
+        const sent = isDeferred(data)
+          ? Object.values(data).filter((value) => !(value instanceof Promise))
+          : data;
+        if (holdsSearchView(sent)) {
           segmentReads.record(undefined);
         }
         return data;

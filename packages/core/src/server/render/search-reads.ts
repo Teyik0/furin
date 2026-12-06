@@ -11,7 +11,8 @@ const views = new WeakSet<object>();
 
 /**
  * Whether `value` holds a query view, through plain objects and arrays: the
- * page then gets the params as they are now, so it depends on every one.
+ * page then gets the params as they are now, so it depends on every one. A
+ * promise may resolve to one: it counts as holding one.
  */
 export function holdsSearchView(value: unknown): boolean {
   const pending: unknown[] = [value];
@@ -19,7 +20,7 @@ export function holdsSearchView(value: unknown): boolean {
   while (pending.length > 0) {
     const item = pending.pop();
     if (typeof item === "object" && item !== null && !seen.has(item)) {
-      if (views.has(item)) {
+      if (views.has(item) || item instanceof Promise) {
         return true;
       }
       seen.add(item);

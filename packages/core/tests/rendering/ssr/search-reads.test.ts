@@ -218,3 +218,12 @@ test("deferred data that resolves to the query depends on every param", async ()
   }
   expect(await result.deferredPromises?.[SEARCH_READS_KEY]).toBeUndefined();
 });
+
+test("a plain promise in loader data depends on every param", async () => {
+  const route = routeWith(undefined, ({ query }) => ({
+    filters: Promise.resolve({ current: query }),
+  }));
+  expect(await syncDataOf(route, { category: "a" }, runLoaders)).not.toHaveProperty(
+    SEARCH_READS_KEY
+  );
+});
