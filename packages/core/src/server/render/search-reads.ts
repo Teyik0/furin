@@ -66,7 +66,7 @@ export class SearchReads {
 
   /** A tracker whose reads also count as this one's. */
   scope(): SearchReads {
-    const scope = new SearchReads(undefined);
+    const scope = new SearchReads(this.#declared);
     this.#scopes.push(scope);
     return scope;
   }

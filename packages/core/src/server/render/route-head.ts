@@ -7,7 +7,6 @@ import { routeSegmentProps } from "../../client/route-element.tsx";
 import type { HeadOptions, MetaDescriptor } from "../../client.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
-import { declaredQueryParams } from "../router/schemas.ts";
 import { SearchReads } from "./search-reads.ts";
 
 type HeadLink = NonNullable<HeadOptions["links"]>[number];
@@ -106,12 +105,13 @@ export interface RouteHead {
  * and every segment below it, contributes nothing.
  */
 export function resolveRouteHead(
-  chain: RuntimeRoute[],
+  chain: readonly RuntimeRoute[],
   page: RuntimePage | undefined,
   data: RuntimeData,
-  loadedSegments: number
+  loadedSegments: number,
+  declared: ReadonlySet<string> | undefined
 ): RouteHead {
-  const reads = new SearchReads(declaredQueryParams(chain));
+  const reads = new SearchReads(declared);
   const tracked = { ...data, query: reads.track((data.query ?? {}) as SearchParamsInput) };
   const layoutProps = routeSegmentProps(tracked);
   const segments = [

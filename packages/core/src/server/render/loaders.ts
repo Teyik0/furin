@@ -183,11 +183,10 @@ function startSegmentLoader(
   publicCtxRecord: RuntimeData,
   mixed: boolean,
   contextReads: Map<string, unknown>,
-  searchReads: SearchReads
+  segmentReads: SearchReads
 ): Promise<RuntimeData> {
   const publicSegment = mixed && (segment.mode ?? route.mode) !== "ssr";
   const parentFieldsRead = new Set<string>();
-  const segmentReads = searchReads.scope();
   const context = publicSegment ? publicCtxRecord : ctxRecord;
   const loaderCtx = createLoaderCtx(
     Object.create(context, {
@@ -286,7 +285,7 @@ async function recoverLoaderError(
   // Only the segments before the failure keep data; the renderer appends the
   // failed segment's match.
   const { allSync, allDeferred, matches } = flattenSegments(segments, undefined);
-  keeps.mark(route, matches, (index) => kept.has(index));
+  keeps.mark(route, ctx, matches, (index) => kept.has(index));
   const syncData = {
     ...allSync,
     [ROUTE_MATCHES_KEY]: matches,
@@ -382,7 +381,8 @@ async function runLoadersInternal(
         const ancestors = [...producers];
         const publicAncestors = [...publicProducers];
         // `staleTime` is SSR-only, so only a run with request data offers layouts.
-        const load = keeps.schedule(route, routeIndex, ctx, includeRequestData, () => {
+        const layoutReads = searchReads.scope();
+        const load = keeps.schedule(route, routeIndex, ctx, includeRequestData, layoutReads, () => {
           const promise = startSegmentLoader(
             route,
             ctx,
@@ -397,7 +397,7 @@ async function runLoadersInternal(
             publicCtxRecord,
             mixed,
             reads,
-            searchReads
+            layoutReads
           );
           loaderMap.set(r, promise);
           return promise;
@@ -439,7 +439,7 @@ async function runLoadersInternal(
           publicCtxRecord,
           mixed,
           pageReads,
-          searchReads
+          searchReads.scope()
         )
       : Promise.resolve({});
 
@@ -477,7 +477,7 @@ async function runLoadersInternal(
     Object.assign(headers, ctx.set.headers);
     const { allSync, allDeferred, matches } = flatten();
     assertNoShadowedParentFields(chainResults, contextReads);
-    keeps.mark(route, matches, (index) => chainResults[index] === undefined);
+    keeps.mark(route, ctx, matches, (index) => chainResults[index] === undefined);
     if (requestFields !== undefined) {
       Object.assign(
         allDeferred,
@@ -492,7 +492,7 @@ async function runLoadersInternal(
     allSync.path = ctx.path;
     allSync.query = ctx.query;
     allSync[ROUTE_MATCHES_KEY] = matches;
-    publishPageSearchReads(route, keeps, searchReads, allSync, allDeferred);
+    publishPageSearchReads(route, searchReads, allSync, allDeferred);
     return {
       deferredPromises: Object.keys(allDeferred).length > 0 ? allDeferred : undefined,
       headers,
@@ -508,20 +508,16 @@ async function runLoadersInternal(
 }
 
 /**
- * Publishes the params read, unless code outside this run may read the query:
- * a request loader runs per request, after a cached page recorded its reads,
- * and a kept layout reads only if a descendant starts it.
+ * Publishes the params read, unless a request loader may read the query: it
+ * runs per request, after a cached page recorded its reads.
  */
 function publishPageSearchReads(
   route: ResolvedRoute,
-  keeps: LayoutKeeps,
   searchReads: SearchReads,
   syncData: RuntimeData,
   deferredPromises: { [key: string]: Promise<unknown> }
 ): void {
-  const untracked = route.routeChain.some(
-    (entry, index) => entry.requestLoader !== undefined || keeps.requested(index)
-  );
+  const untracked = route.routeChain.some((entry) => entry.requestLoader !== undefined);
   if (!untracked) {
     publishSearchReads(searchReads, syncData, deferredPromises);
   }

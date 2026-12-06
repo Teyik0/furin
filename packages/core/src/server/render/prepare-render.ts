@@ -22,6 +22,7 @@ import {
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
+import { declaredQueryParams } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { loaderQueryStore, SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
@@ -210,7 +211,8 @@ export async function prepareRender(
     route.routeChain,
     route.page,
     syncData,
-    loaded ? route.routeChain.length + 1 : loaderFailureIndex(syncData)
+    loaded ? route.routeChain.length + 1 : loaderFailureIndex(syncData),
+    declaredQueryParams(route.routeChain)
   );
   const headData = routeHead.head;
   ({ deferredPromises, syncData } = withHeadSearchReads(

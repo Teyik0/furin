@@ -93,7 +93,7 @@ test("a route with a requestLoader depends on every param", async () => {
   expect(data).not.toHaveProperty(SEARCH_READS_KEY);
 });
 
-test("a navigation that keeps a layout without running it depends on every param", async () => {
+test("a layout kept without running lists the params its token names", async () => {
   const route = {
     ...routeWith(undefined, ({ query }) => ({ items: [query.category] })),
     routeChain: [
@@ -107,13 +107,13 @@ test("a navigation that keeps a layout without running it depends on every param
     segmentBoundaries: [],
   } as unknown as ResolvedRoute;
   const ctx = createMockLoaderContext({ path: "/products", query: { category: "a" } });
-  const keep = new Set([layoutKeepToken(route, 0, ctx)]);
+  const keep = new Set([layoutKeepToken(route, 0, ctx, ["theme"])]);
   const result = await runNavigationLoaders(route, ctx, keep);
   if (result.type !== "data") {
     throw new Error(`Loaders failed: ${result.type}`);
   }
   expect(result.syncData).not.toHaveProperty("theme");
-  expect(result.syncData).not.toHaveProperty(SEARCH_READS_KEY);
+  expect(result.syncData[SEARCH_READS_KEY]).toEqual(["theme", "category"]);
 });
 
 test("deferred data delivers the params read once every deferred field settled", async () => {

@@ -36,6 +36,7 @@ import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
 import { resolveDocumentMode, resolveDocumentRevalidate } from "./patterns.ts";
+import { declaredQueryParams } from "./schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
 
 interface DataRouteParamsInput {
@@ -529,7 +530,8 @@ function withResolvedHead(
     route.routeChain,
     route.page,
     syncData,
-    loadedSegments
+    loadedSegments,
+    declaredQueryParams(route.routeChain)
   );
   if (failure !== undefined) {
     warnHeadFailure(failure);
