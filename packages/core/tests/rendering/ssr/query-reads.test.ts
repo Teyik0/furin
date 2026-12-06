@@ -1,0 +1,156 @@
+import { expect, test } from "bun:test";
+import { layoutKeepToken } from "../../../src/server/render/layout-keep.ts";
+import {
+  runLoaders,
+  runNavigationLoaders,
+  runPublicLoaders,
+  runRouteLoaders,
+} from "../../../src/server/render/loaders.ts";
+import { clearMixedPublicCache } from "../../../src/server/render/mixed-cache.ts";
+import type { ResolvedRoute } from "../../../src/server/router/types.ts";
+import { defer } from "../../../src/shared/defer.ts";
+import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
+import type { SearchParamsInput } from "../../../src/shared/search-params.ts";
+import { createMockLoaderContext } from "../../support/loader-context.ts";
+
+type QueryLoader = (context: { query: SearchParamsInput }) => unknown;
+
+function routeWith(layoutLoader: QueryLoader | undefined, pageLoader: QueryLoader): ResolvedRoute {
+  return {
+    mode: "ssr",
+    page: { loader: pageLoader },
+    path: "/products.tsx",
+    pattern: "/products",
+    routeChain: [{ loader: layoutLoader }],
+  } as unknown as ResolvedRoute;
+}
+
+async function syncDataOf(
+  route: ResolvedRoute,
+  query: { [param: string]: string },
+  run: typeof runLoaders
+) {
+  const result = await run(route, createMockLoaderContext({ path: "/products", query }));
+  if (result.type !== "data") {
+    throw new Error(`Loaders failed: ${result.type}`, {
+      cause: result.type === "error" ? result.error : undefined,
+    });
+  }
+  return result.syncData;
+}
+
+test("the payload lists the query params the layout and page loaders read", async () => {
+  const route = routeWith(
+    ({ query }) => ({ theme: query.theme }),
+    ({ query }) => ({ items: [query.category, query.page] })
+  );
+  const data = await syncDataOf(route, { category: "a", edit: "7", theme: "dark" }, runLoaders);
+  expect(data[QUERY_READS_KEY]).toEqual(["theme", "category", "page"]);
+  expect(data.query).toEqual({ category: "a", edit: "7", theme: "dark" });
+});
+
+test("a layout served from the mixed public cache still lists the params it read", async () => {
+  clearMixedPublicCache();
+  let layoutRuns = 0;
+  const route = {
+    ...routeWith(undefined, ({ query }) => ({ items: [query.category] })),
+    routeChain: [
+      {
+        __type: "FURIN_ROUTE",
+        loader: ({ query }: { query: SearchParamsInput }) => {
+          layoutRuns += 1;
+          return { theme: query.theme ?? "light" };
+        },
+        mode: "ssg",
+      },
+    ],
+    segmentBoundaries: [],
+  } as unknown as ResolvedRoute;
+  for (const category of ["a", "b"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: the second request must read the first one's cache entry.
+    const data = await syncDataOf(route, { category }, runRouteLoaders);
+    expect(data[QUERY_READS_KEY]).toEqual(["theme", "category"]);
+  }
+  expect(layoutRuns).toBe(1);
+  clearMixedPublicCache();
+});
+
+test("a loader that enumerates the query depends on every param", async () => {
+  const route = routeWith(undefined, ({ query }) => ({ filters: { ...query } }));
+  const data = await syncDataOf(route, { category: "a" }, runLoaders);
+  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+});
+
+test("a route with a requestLoader depends on every param", async () => {
+  const route = {
+    ...routeWith(undefined, ({ query }) => ({ items: [query.category] })),
+    requestKeys: ["viewer"],
+    routeChain: [{ __type: "FURIN_ROUTE", requestLoader: () => ({ viewer: "alice" }) }],
+    segmentBoundaries: [],
+  } as unknown as ResolvedRoute;
+  const data = await syncDataOf(route, { category: "a" }, runPublicLoaders);
+  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+});
+
+test("a navigation that keeps a layout without running it depends on every param", async () => {
+  const route = {
+    ...routeWith(undefined, ({ query }) => ({ items: [query.category] })),
+    routeChain: [
+      {
+        __type: "FURIN_ROUTE",
+        loader: ({ query }: { query: SearchParamsInput }) => ({ theme: query.theme }),
+        staleTime: 60_000,
+      },
+    ],
+    layouts: [],
+    segmentBoundaries: [],
+  } as unknown as ResolvedRoute;
+  const ctx = createMockLoaderContext({ path: "/products", query: { category: "a" } });
+  const keep = new Set([layoutKeepToken(route, 0, ctx)]);
+  const result = await runNavigationLoaders(route, ctx, keep);
+  if (result.type !== "data") {
+    throw new Error(`Loaders failed: ${result.type}`);
+  }
+  expect(result.syncData).not.toHaveProperty("theme");
+  expect(result.syncData).not.toHaveProperty(QUERY_READS_KEY);
+});
+
+test("deferred data delivers the params read once every deferred field settled", async () => {
+  const route = routeWith(undefined, ({ query }) =>
+    defer({
+      category: query.category,
+      reviews: (async () => {
+        await Bun.sleep(1);
+        return [query.sort];
+      })(),
+    })
+  );
+  const result = await runLoaders(
+    route,
+    createMockLoaderContext({ path: "/products", query: { category: "a", sort: "new" } })
+  );
+  if (result.type !== "data") {
+    throw new Error(`Loaders failed: ${result.type}`);
+  }
+  expect(result.syncData).not.toHaveProperty(QUERY_READS_KEY);
+  expect(await result.deferredPromises?.[QUERY_READS_KEY]).toEqual(["category", "sort"]);
+});
+
+test("an own-property check on the query counts as a read", async () => {
+  const route = routeWith(undefined, ({ query }) => ({ paged: Object.hasOwn(query, "page") }));
+  const data = await syncDataOf(route, { category: "a" }, runLoaders);
+  expect(data[QUERY_READS_KEY]).toEqual(["page"]);
+});
+
+test("a loader that reads the request URL depends on every param", async () => {
+  const route = {
+    ...routeWith(undefined, () => ({})),
+    page: {
+      loader: ({ request }: { request: Request }) => ({
+        page: new URL(request.url).searchParams.get("page"),
+      }),
+    },
+  } as unknown as ResolvedRoute;
+  const data = await syncDataOf(route, { category: "a" }, runLoaders);
+  expect(data).not.toHaveProperty(QUERY_READS_KEY);
+});

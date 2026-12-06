@@ -1,4 +1,5 @@
 import { log } from "evlog";
+import { queryReadsOf } from "../../shared/query-reads.ts";
 import { deepEqual, type SearchParamsInput } from "../../shared/search-params.ts";
 import { CacheGeneration } from "./cache-generation.ts";
 import {
@@ -65,7 +66,7 @@ export interface NavigateRequest {
   resetScroll?: boolean;
   /**
    * Validated search the destination will read. Only with it can a page
-   * already loaded for the same path be reused (see `loaderDeps`, `shallow`).
+   * already loaded for the same path be reused (see `shallow`).
    */
   search?: SearchParamsInput;
   /** Same path: commit the new URL and search in place without running loaders. */
@@ -116,23 +117,21 @@ function pathnameOf(href: string): string {
 }
 
 /**
- * True when `state` is a page loaded for `href`'s path whose route declares
- * `loaderDeps` and reads the same dependencies from `search`.
+ * True when `state` is a page loaded for `href`'s path whose server code read
+ * only query params that `search` leaves unchanged.
  */
-function sharesLoaderDeps(
+function sharesQueryReads(
   state: RouterState,
   stateHref: string,
   href: string,
   search: SearchParamsInput
 ): boolean {
-  const loaderDeps = state.match?.pageRoute.loaderDeps;
+  const reads = queryReadsOf(state.data);
+  const loadedWith = (state.data.query as SearchParamsInput | undefined) ?? {};
   return (
-    loaderDeps !== undefined &&
+    reads !== undefined &&
     pathnameOf(stateHref) === pathnameOf(href) &&
-    deepEqual(
-      loaderDeps((state.data.query as SearchParamsInput | undefined) ?? {}),
-      loaderDeps(search)
-    )
+    reads.every((key) => deepEqual(loadedWith[key], search[key]))
   );
 }
 
@@ -608,7 +607,7 @@ export class NavigationController {
           stripHashFromHref(href) === committed;
   }
 
-  /** Whether the committed page can take `href` without loading: same path, and loader deps kept or `shallow`. */
+  /** Whether the committed page can take `href` without loading: same path, and its read params kept or `shallow`. */
   #inPlace(href: string, search: SearchParamsInput, shallow: boolean): boolean {
     const { href: committedHref, state } = this.#snapshot;
     return (
@@ -617,11 +616,11 @@ export class NavigationController {
       !this.#optimistic.has(committedHref) &&
       (shallow
         ? pathnameOf(committedHref) === pathnameOf(href)
-        : sharesLoaderDeps(state, committedHref, href, search))
+        : sharesQueryReads(state, committedHref, href, search))
     );
   }
 
-  /** A cached page for another search of `href`'s path that reads the same loader deps. */
+  /** A cached page for another search of `href`'s path with the same values for the params it read. */
   #sharedPage(href: string, search: SearchParamsInput): FetchedPage | undefined {
     if (this.#optimistic.has(href)) {
       return;
@@ -632,7 +631,7 @@ export class NavigationController {
         page?.result.kind === "page" &&
         !isExpired(entry) &&
         this.#isReusable(cachedHref, page) &&
-        sharesLoaderDeps(page.result.state, cachedHref, href, search)
+        sharesQueryReads(page.result.state, cachedHref, href, search)
       ) {
         return {
           ...page,

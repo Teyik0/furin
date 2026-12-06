@@ -5,7 +5,6 @@ import {
   type SerializedRouteMatch,
   serializedRouteMatches,
 } from "../../shared/route-matches.ts";
-import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { buildRouteRegex } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { observeQueryReads } from "../sync/query-context.ts";
@@ -16,19 +15,15 @@ const CONTEXT_FIELDS = new Set(["params", "path", "query"]);
 
 /**
  * Names the data the layout at `index` of the chain loads for this request:
- * the layout, its own path params, and the query the page's loaders depend on
- * (its `loaderDeps`, otherwise the whole validated query). Opaque to the client.
+ * the layout, its own path params, and the validated query. Opaque to the client.
  */
 export function layoutKeepToken(route: ResolvedRoute, index: number, ctx: Context): string {
   const pattern = route.layouts[index - 1]?.pattern ?? "/";
   const params = Object.fromEntries(
     buildRouteRegex(pattern).paramNames.map((name) => [name, ctx.params?.[name]])
   );
-  const query = ctx.query as SearchParamsInput;
-  const loaderDeps = route.routeChain.at(-1)?.loaderDeps;
-  const deps = loaderDeps ? loaderDeps(query) : query;
   return Bun.hash(
-    JSON.stringify([index, route.routeChain[index]?.sourcePath, params, deps])
+    JSON.stringify([index, route.routeChain[index]?.sourcePath, params, ctx.query])
   ).toString(36);
 }
 

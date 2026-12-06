@@ -7,6 +7,7 @@ import type {
 import { selectRouteBoundary } from "../../client/route-element.tsx";
 import type { FurinNotFoundError } from "../../shared/not-found.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
+import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { getLogger } from "../context-logger.ts";
 import { isDevelopment } from "../instance.ts";
@@ -26,6 +27,7 @@ import {
 } from "./loader-segments.ts";
 import { cacheMixedPublicLoader } from "./mixed-cache.ts";
 import { observeLoader } from "./observe-loader.ts";
+import { publishQueryReads, QueryReads } from "./query-reads.ts";
 import {
   requestFieldPromises,
   requestKeysBySegment,
@@ -179,12 +181,26 @@ function startSegmentLoader(
   ctxRecord: RuntimeData,
   publicCtxRecord: RuntimeData,
   mixed: boolean,
-  contextReads: Map<string, unknown>
+  contextReads: Map<string, unknown>,
+  queryReads: QueryReads
 ): Promise<RuntimeData> {
   const publicSegment = mixed && (segment.mode ?? route.mode) !== "ssr";
   const parentFieldsRead = new Set<string>();
+  const segmentReads = queryReads.scope();
+  const context = publicSegment ? publicCtxRecord : ctxRecord;
+  const tracked: PropertyDescriptorMap = {
+    query: {
+      enumerable: true,
+      value: segmentReads.track((context.query ?? {}) as SearchParamsInput),
+    },
+  };
+  // A public context's request is a getter that throws: leave it as is.
+  const request = Object.getOwnPropertyDescriptor(context, "request")?.value;
+  if (request instanceof Request) {
+    tracked.request = { enumerable: true, value: segmentReads.trackRequest(request) };
+  }
   const loaderCtx = createLoaderCtx(
-    publicSegment ? publicCtxRecord : ctxRecord,
+    Object.create(context, tracked),
     publicSegment ? publicProducers : producers,
     publicSegment ? undefined : inheritedRequestFields,
     contextReads,
@@ -194,7 +210,16 @@ function startSegmentLoader(
     () => {
       const run = async () => claimDeferredPromises((await segment.loader?.(loaderCtx)) ?? {});
       return publicSegment
-        ? cacheMixedPublicLoader(route, ctx, segment, index, publicParent, parentFieldsRead, run)
+        ? cacheMixedPublicLoader(
+            route,
+            ctx,
+            segment,
+            index,
+            publicParent,
+            parentFieldsRead,
+            segmentReads,
+            run
+          )
         : run();
     },
     label,
@@ -322,6 +347,7 @@ async function runLoadersInternal(
 ): Promise<LoaderResult> {
   const loaderMap = new Map<RuntimeRoute, Promise<RuntimeData>>();
   const keeps = new LayoutKeeps(keep);
+  const queryReads = new QueryReads();
   let requestFields: ReturnType<typeof runRequestLoaderFields>;
   try {
     requestFields = includeRequestData ? runRequestLoaderFields(route, ctx) : undefined;
@@ -375,7 +401,8 @@ async function runLoadersInternal(
             ctxRecord,
             publicCtxRecord,
             mixed,
-            reads
+            reads,
+            queryReads
           );
           loaderMap.set(r, promise);
           return promise;
@@ -416,7 +443,8 @@ async function runLoadersInternal(
           ctxRecord,
           publicCtxRecord,
           mixed,
-          pageReads
+          pageReads,
+          queryReads
         )
       : Promise.resolve({});
 
@@ -469,6 +497,7 @@ async function runLoadersInternal(
     allSync.path = ctx.path;
     allSync.query = ctx.query;
     allSync[ROUTE_MATCHES_KEY] = matches;
+    publishQueryReads(queryReads, hasUntrackedReads(route, keeps), allSync, allDeferred);
     return {
       deferredPromises: Object.keys(allDeferred).length > 0 ? allDeferred : undefined,
       headers,
@@ -481,6 +510,17 @@ async function runLoadersInternal(
     }
     return recoverLoaderError(route, ctx, err, loaderMap, requestFields, keeps);
   }
+}
+
+/**
+ * Whether code outside this run may read the query: a request loader runs per
+ * request, after a cached page recorded its reads, and a kept layout reads only
+ * if a descendant starts it.
+ */
+function hasUntrackedReads(route: ResolvedRoute, keeps: LayoutKeeps): boolean {
+  return route.routeChain.some(
+    (entry, index) => entry.requestLoader !== undefined || keeps.requested(index)
+  );
 }
 
 function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {

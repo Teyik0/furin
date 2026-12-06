@@ -8,6 +8,7 @@ import { useSearch } from "../../../src/client/router/search/index.ts";
 import type { LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { defineRootRoute, defineRoute } from "../../../src/define-route.ts";
 import { adaptDefinedLayout, adaptDefinedPage } from "../../../src/server/router/defined-route.ts";
+import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
 import { useDomTests } from "../../support/dom.ts";
 import { navigationDataPath } from "../../support/navigation-data.ts";
 
@@ -20,7 +21,8 @@ type SetSearch = (
   opts?: { replace?: boolean; shallow?: boolean }
 ) => Promise<void>;
 
-async function mountProducts(withLoaderDeps: boolean) {
+/** `reads`: the query params the server says each `/products` response read; `undefined`: unknown. */
+async function mountProducts(reads: readonly string[] | undefined) {
   let setSearch: SetSearch | undefined;
   const pendingStates: boolean[] = [];
   const fetched: string[] = [];
@@ -31,9 +33,6 @@ async function mountProducts(withLoaderDeps: boolean) {
     .config({
       mode: "ssr",
       query: t.Object({ category: t.String(), edit: t.Optional(t.String()) }),
-      ...(withLoaderDeps
-        ? { loaderDeps: ({ edit: _, ...deps }: { category: string; edit?: string }) => deps }
-        : {}),
     })
     .page(({ query }) => {
       const router = useRouter();
@@ -59,7 +58,9 @@ async function mountProducts(withLoaderDeps: boolean) {
     fetched.push(target.pathname + target.search);
     return Promise.resolve(
       new Response(
-        `${JSON.stringify(toCrossJSON({ query: Object.fromEntries(target.searchParams) }))}\n`,
+        `${JSON.stringify(
+          toCrossJSON({ query: Object.fromEntries(target.searchParams), [QUERY_READS_KEY]: reads })
+        )}\n`,
         { headers: { "Content-Type": "application/x-ndjson" } }
       )
     );
@@ -75,7 +76,7 @@ async function mountProducts(withLoaderDeps: boolean) {
         defaultPreload={false}
         defaultPreloadDelay={50}
         defaultPreloadStaleTime={30_000}
-        initialData={{ query: { category: "tea" } }}
+        initialData={{ query: { category: "tea" }, [QUERY_READS_KEY]: reads }}
         initialDigest={undefined}
         initialMatch={match}
         prefetchCacheSize={50}
@@ -102,8 +103,8 @@ async function mountProducts(withLoaderDeps: boolean) {
   };
 }
 
-test("useSearch opens a panel in place when loaderDeps exclude its param", async () => {
-  const app = await mountProducts(true);
+test("useSearch opens a panel in place when the page read none of its params", async () => {
+  const app = await mountProducts(["category"]);
   try {
     await act(() => app.setSearch({ edit: "7" }, { replace: true }));
     expect(app.output()).toBe("tea:7");
@@ -120,8 +121,8 @@ test("useSearch opens a panel in place when loaderDeps exclude its param", async
   }
 });
 
-test("useSearch with shallow commits in place on a route without loaderDeps", async () => {
-  const app = await mountProducts(false);
+test("useSearch with shallow commits in place on a page with unknown reads", async () => {
+  const app = await mountProducts(undefined);
   try {
     await act(() => app.setSearch({ edit: "7" }, { shallow: true }));
     expect(app.output()).toBe("tea:7");

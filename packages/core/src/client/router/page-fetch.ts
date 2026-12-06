@@ -2,6 +2,7 @@ import { log } from "evlog";
 import type { HeadOptions } from "../../client.ts";
 import { parseDeferredNdjson } from "../../shared/deferred-ndjson.ts";
 import { isWithinPrefix } from "../../shared/prefix.ts";
+import { watchQueryReads } from "../../shared/query-reads.ts";
 import { findRouteFailure, LAYOUT_KEEP_HEADER } from "../../shared/route-matches.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
 import type { RuntimeData } from "../internal/runtime-types.ts";
@@ -223,6 +224,7 @@ export async function fetchPageState(
       layouts.keep,
       { generation: layouts.generation, loadedAt }
     );
+    watchQueryReads(data);
     const layoutState = { keptUntil, layoutStamps };
 
     const title = typeof __furinTitle === "string" ? __furinTitle : "";

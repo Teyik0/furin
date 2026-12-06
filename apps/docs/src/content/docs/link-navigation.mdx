@@ -189,8 +189,8 @@ The route argument autocompletes generated patterns (for example, `/products/:pr
 
 A search change normally reloads the page like any navigation: `isNavigating` turns on and loaders run again. Two ways keep the rendered page and commit only the new URL and search:
 
-- **`loaderDeps` on the route** (recommended): declare which search params the loaders read. Every navigation that keeps them, including back and forward, is in place. See [loader dependencies](/docs/data-loading#loader-dependencies).
-- **`shallow: true` on one navigation**: the caller decides, for a route without `loaderDeps` or a change its `loaderDeps` would reload.
+- **Automatically**: a change to search params the page's loaders and heads did not read is in place, including back and forward. See [query dependencies](/docs/data-loading#query-dependencies).
+- **`shallow: true` on one navigation**: the caller decides, for a change to a param the page read.
 
 ```tsx
 const [, setSearch] = useSearch("/products");
@@ -203,9 +203,9 @@ navigate({ to: "/products", search: { ...query, edit: product.id }, shallow: tru
 </Link>;
 ```
 
-An in-place commit happens only when the destination has the same path (route and params) as the rendered page; any other destination falls back to a normal navigation. It respects `replace`, keeps the scroll position unless `resetScroll` or a hash asks for a scroll, and supersedes a navigation still loading. `shallow` applies to that navigation only: back and forward load the page again unless the route's `loaderDeps` say the change does not matter, and browser reloads always run loaders. It needs a structured destination (`to` with `search`, a `useSearch()` setter or `<Link search>`): the client only knows the validated search it was given, so href strings are not accepted.
+An in-place commit happens only when the destination has the same path (route and params) as the rendered page; any other destination falls back to a normal navigation. It respects `replace`, keeps the scroll position unless `resetScroll` or a hash asks for a scroll, and supersedes a navigation still loading. `shallow` applies to that navigation only: back and forward load the page again unless the change touches no param the page read, and browser reloads always run loaders. It needs a structured destination (`to` with `search`, a `useSearch()` setter or `<Link search>`): the client only knows the validated search it was given, so href strings are not accepted.
 
-Search values committed this way are not re-validated by the server: pass schema output values (`{ page: 2 }`, not `"2"`). If a component is keyed by the whole query (`<Suspense key={JSON.stringify(query)}>`), key it by the loader dependencies instead so opening a panel does not reset it.
+Search values committed this way are not re-validated by the server: pass schema output values (`{ page: 2 }`, not `"2"`). If a component is keyed by the whole query (`<Suspense key={JSON.stringify(query)}>`), key it by the params the loaders read instead so opening a panel does not reset it.
 
 ## Router Controls
 

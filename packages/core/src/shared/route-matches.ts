@@ -35,7 +35,7 @@ export const LAYOUT_KEEP_HEADER = "x-furin-keep";
 
 /**
  * A layout with `staleTime` that loaded per request. `token` names the data it
- * loaded (layout, its params, the query deps); `kept` marks a layout the server
+ * loaded (layout, its params, the query); `kept` marks a layout the server
  * skipped because the client sent that token: its fields are not in the payload.
  */
 export interface LayoutKeep {
