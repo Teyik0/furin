@@ -8,7 +8,6 @@
 ```tsx
 // src/routes/dashboard.tsx
 import { Await, defer, defineRoute } from "@teyik0/furin";
-import { Suspense } from "react";
 
 export const route = defineRoute("/dashboard")
   .config({ mode: "ssr" })
@@ -21,16 +20,16 @@ export const route = defineRoute("/dashboard")
   .page(({ analytics, title }) => (
     <main>
       <h1>{title}</h1>
-      <Suspense fallback={<ChartSkeleton />}>
-        <Await resolve={analytics}>
-          {(analytics) => <Chart value={analytics} />}
-        </Await>
-      </Suspense>
+      <Await fallback={<ChartSkeleton />} resolve={analytics}>
+        {(analytics) => <Chart value={analytics} />}
+      </Await>
     </main>
   ));
 ```
 
-`<Await>` reads the promise with React `use()`, so it must be inside `<Suspense>`. During SPA navigation, the route-data request (the page URL with `?_furin=data`) streams the same fields as NDJSON, so the page receives the same promises as on the first load.
+`<Await>` reads the promise with React `use()`. With `fallback`, it owns the Suspense boundary. A client navigation commits synchronously, and React keeps a committed Suspense fallback on screen for at least 300 ms. So when `<Await fallback>` mounts after a navigation, it shows the fallback as plain content and reveals the value as soon as the promise resolves. When a loader runs again (new search params, `refresh()`), it keeps the previous value until the new one resolves; the render function's second argument, `stale`, is `true` meanwhile. Server rendering and hydration stream the fallback as before. Without `fallback`, wrap `<Await>` in your own `<Suspense>`: it then follows React's default timing.
+
+During SPA navigation, the route-data request (the page URL with `?_furin=data`) streams the same fields as NDJSON, so the page receives the same promises as on the first load.
 
 Only synchronous loader fields are available to [`head()`](/docs/head-seo). Keep titles and other metadata inputs outside deferred promises.
 
@@ -44,11 +43,9 @@ function AnalyticsError() {
   return <p>Analytics unavailable: {String(error)}</p>;
 }
 
-<Suspense fallback={<ChartSkeleton />}>
-  <Await errorElement={<AnalyticsError />} resolve={analytics}>
-    {(analytics) => <Chart value={analytics} />}
-  </Await>
-</Suspense>;
+<Await errorElement={<AnalyticsError />} fallback={<ChartSkeleton />} resolve={analytics}>
+  {(analytics) => <Chart value={analytics} />}
+</Await>;
 ```
 
 Without `errorElement`, the rejection bubbles to the nearest Furin or React error boundary. Production sanitizes ordinary deferred errors and attaches the same correlation digest used elsewhere. `useAsyncValue<T>()` is available when the resolved value is easier to consume in a nested component than through the render function.

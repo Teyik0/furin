@@ -1,10 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { createElement, Suspense } from "react";
+import { createElement, type ReactElement, Suspense } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToReadableStream } from "react-dom/server";
 import { AsyncErrorContext, Await, useAsyncError } from "../../../src/shared/await.tsx";
-import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
+import {
+  installDom,
+  renderDom,
+  resetDomState,
+  uninstallDom,
+  useDomTests,
+  waitForDom,
+} from "../../support/dom.ts";
 
 async function renderToString(element: React.ReactNode): Promise<string> {
   const stream = await renderToReadableStream(element);
@@ -90,6 +97,22 @@ describe("<Await>", () => {
     expect(html).toContain("<!--");
   });
 
+  test("with a fallback, streams the fallback in the shell and the value once it resolves", async () => {
+    const delayed = new Promise<string>((done) => setTimeout(() => done("delayed value"), 10));
+
+    const stream = await renderToReadableStream(
+      <main>
+        <Await fallback={<span>waiting</span>} resolve={delayed}>
+          {(value) => <span>{value}</span>}
+        </Await>
+      </main>
+    );
+    const html = await new Response(stream).text();
+
+    expect(html).toContain("<!--$?--><template");
+    expect(html.indexOf("waiting")).toBeLessThan(html.indexOf("delayed value"));
+  });
+
   test("renders children with a resolved complex object", async () => {
     const data = { count: 42, name: "Alice" };
     const promise = Promise.resolve(data);
@@ -152,6 +175,79 @@ describe("<Await>", () => {
       });
       container.remove();
       await uninstallDom();
+    }
+  });
+});
+
+describe("<Await> mounted on the client after hydration", () => {
+  useDomTests();
+
+  /** Renders synchronously, as a client navigation commits, and times the resolved content. */
+  async function msUntilContent(element: (resolve: Promise<string>) => ReactElement): Promise<{
+    initial: string;
+    ms: number;
+  }> {
+    const resolve = new Promise<string>((done) => setTimeout(() => done("ready"), 10));
+    const started = performance.now();
+    const view = renderDom(element(resolve));
+    const initial = view.container.textContent ?? "";
+    try {
+      await waitForDom(() => view.container.textContent === "ready", {
+        intervalMs: 2,
+        timeoutMs: 2000,
+      });
+      return { initial, ms: performance.now() - started };
+    } finally {
+      view.cleanup();
+    }
+  }
+
+  test("React holds a Suspense fallback for 300 ms before revealing deferred content", async () => {
+    const { initial, ms } = await msUntilContent((resolve) => (
+      <Suspense fallback="loading">
+        <Await resolve={resolve}>{(value) => value}</Await>
+      </Suspense>
+    ));
+
+    expect(initial).toBe("loading");
+    expect(ms).toBeGreaterThanOrEqual(250);
+  });
+
+  test("with a fallback, shows the deferred content as soon as it resolves", async () => {
+    const { initial, ms } = await msUntilContent((resolve) => (
+      <Await fallback="loading" resolve={resolve}>
+        {(value) => value}
+      </Await>
+    ));
+
+    expect(initial).toBe("loading");
+    expect(ms).toBeLessThan(200);
+  });
+
+  test("with a fallback, keeps the previous value as stale while a new Promise is pending", async () => {
+    const render = (resolve: Promise<string>) => (
+      <Await fallback="loading" resolve={resolve}>
+        {(value, stale) => `${value}:${stale}`}
+      </Await>
+    );
+    const view = renderDom(render(Promise.resolve("one")));
+    try {
+      await waitForDom(() => view.container.textContent === "one:false", undefined);
+      let resolveTwo!: (value: string) => void;
+      const two = new Promise<string>((done) => {
+        resolveTwo = done;
+      });
+
+      flushSync(() => {
+        view.root.render(render(two));
+      });
+      await Bun.sleep(20);
+
+      expect(view.container.textContent).toBe("one:true");
+      resolveTwo("two");
+      await waitForDom(() => view.container.textContent === "two:false", undefined);
+    } finally {
+      view.cleanup();
     }
   });
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type MagicString from "magic-string";
 import type { Expression, Node, Program } from "yuku-parser";
 import type { FactoryBindings } from "./binding-scope.ts";
@@ -17,6 +19,18 @@ import {
   type SourceRange,
 } from "./module-transform.ts";
 import { FURIN_SERVER_MODULES, type RouteChains } from "./route-chains.ts";
+
+let clientExports: Set<string> | undefined;
+
+/** Value exports of the installed `@teyik0/furin/client`, read from its source once. */
+function furinClientExports(): Set<string> {
+  clientExports ??= new Set(
+    new Bun.Transpiler({ loader: "tsx" }).scan(
+      readFileSync(fileURLToPath(import.meta.resolve("@teyik0/furin/client")), "utf8")
+    ).exports
+  );
+  return clientExports;
+}
 
 function rewriteClientImports(
   source: MagicString,
@@ -39,7 +53,15 @@ function rewriteClientImports(
         bindings.has(localName(specifier)) || imported === "HeadContent" || imported === "Scripts"
       );
     });
-    if (!importsClientValue) {
+    const importsClientExportsOnly =
+      declaration.importKind !== "type" &&
+      declaration.specifiers.length > 0 &&
+      declaration.specifiers.every(
+        (specifier) =>
+          (specifier.type === "ImportSpecifier" && specifier.importKind === "type") ||
+          furinClientExports().has(importedName(specifier) ?? "")
+      );
+    if (!(importsClientValue || importsClientExportsOnly)) {
       continue;
     }
     const clientModule = moduleName === "furin" ? "furin/client" : "@teyik0/furin/client";

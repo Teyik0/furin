@@ -1,4 +1,14 @@
-import { Component, createContext, createElement, type ReactNode, use, useMemo } from "react";
+import {
+  Component,
+  createContext,
+  createElement,
+  type ReactNode,
+  Suspense,
+  use,
+  useDeferredValue,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 
 // ── Async error context ────────────────────────────────────────────────────────
 
@@ -116,18 +126,28 @@ export interface AwaitProps<T> {
   /**
    * Render-prop children: called with the resolved value once the Promise
    * settles. The returned `ReactNode` is rendered inside a Suspense boundary.
+   * `stale` is `true` while a `fallback` Await still shows the value of a
+   * previous Promise because the new one is pending.
    *
    * Marked optional here so `createElement(Await, props, renderFn)` is
    * accepted by TypeScript — the 3rd argument to `createElement` becomes
    * `children` at runtime and is always required for correct behaviour.
    */
-  children?: (value: T) => ReactNode;
+  children?: (value: T, stale: boolean) => ReactNode;
   /**
    * Rendered when the Promise rejects. Inside this subtree, `useAsyncError()`
    * returns the rejection reason. When omitted the error propagates up to the
    * next React error boundary.
    */
   errorElement?: ReactNode;
+  /**
+   * Shown while the Promise is pending, by a Suspense boundary that `<Await>`
+   * owns. Mounted on the client (after a navigation), it reveals the value as
+   * soon as it resolves, without React's 300 ms Suspense reveal delay, and a
+   * new Promise (a re-run loader) keeps the previous value, with `stale`, until
+   * it resolves. Omit it to use your own `<Suspense>` boundary.
+   */
+  fallback?: ReactNode;
   /**
    * The deferred Promise to await. Passed as a prop so React's `use()` can
    * suspend the boundary until it resolves. This is the same Promise object
@@ -141,8 +161,8 @@ export interface AwaitProps<T> {
  * render until `resolve` settles, then calls the render-prop `children` with
  * the resolved value.
  *
- * Wrap with `<Suspense fallback={…}>` to show a loading indicator while the
- * Promise is pending.
+ * Pass `fallback` to show a loading indicator while the Promise is pending
+ * (recommended), or wrap with your own `<Suspense fallback={…}>`.
  *
  * @example
  * ```tsx
@@ -152,29 +172,79 @@ export interface AwaitProps<T> {
  *   .page(({ board, stats }) => (
  *     <div>
  *       <h1>{board}</h1>
- *       <Suspense fallback={<Spinner />}>
- *         <Await resolve={stats}>
- *           {(s) => <StatsBar stats={s} />}
- *         </Await>
- *       </Suspense>
+ *       <Await fallback={<Spinner />} resolve={stats}>
+ *         {(s) => <StatsBar stats={s} />}
+ *       </Await>
  *     </div>
  *   ));
  * ```
  */
-export function Await<T>({ resolve, errorElement, children }: AwaitProps<T>): ReactNode {
+export function Await<T>({ children, errorElement, fallback, resolve }: AwaitProps<T>): ReactNode {
+  if (fallback === undefined) {
+    return createElement(AwaitBoundary<T>, { children, errorElement, resolve, stale: false });
+  }
+  // react-doctor-disable-next-line react/no-children-prop
+  return createElement(AwaitWithFallback<T>, { children, errorElement, fallback, resolve });
+}
+
+const subscribeNothing = () => () => undefined;
+
+/**
+ * A client navigation commits synchronously, so a pending `use()` would commit
+ * the Suspense fallback, and React keeps a revealed fallback for 300 ms. Mounted
+ * after hydration, this renders `fallback` as plain content and resolves the
+ * Promise in a deferred render instead. During SSR and hydration it renders the
+ * Promise directly, so streaming is unchanged.
+ */
+function AwaitWithFallback<T>({
+  children,
+  errorElement,
+  fallback,
+  resolve,
+}: AwaitProps<T> & { fallback: ReactNode }): ReactNode {
+  const mountedAfterHydration = useSyncExternalStore<boolean>(
+    subscribeNothing,
+    () => true,
+    () => false
+  );
+  const shown = useDeferredValue<Promise<T> | null>(
+    resolve,
+    mountedAfterHydration ? null : resolve
+  );
+  return createElement(
+    Suspense,
+    { fallback },
+    shown === null
+      ? fallback
+      : // react-doctor-disable-next-line react/no-children-prop
+        createElement(AwaitBoundary<T>, {
+          children,
+          errorElement,
+          resolve: shown,
+          stale: shown !== resolve,
+        })
+  );
+}
+
+interface AwaitBoundaryProps<T> extends AwaitInnerProps<T> {
+  errorElement: ReactNode | undefined;
+}
+
+function AwaitBoundary<T>({ children, errorElement, resolve, stale }: AwaitBoundaryProps<T>) {
   const guardedResolve = useMemo(() => silenceAbortError(resolve), [resolve]);
 
   return createElement(
     AsyncErrorBoundary,
     { errorElement, resolve: guardedResolve as Promise<unknown> },
     // react-doctor-disable-next-line react/no-children-prop
-    createElement(AwaitInner<T>, { children, resolve: guardedResolve })
+    createElement(AwaitInner<T>, { children, resolve: guardedResolve, stale })
   );
 }
 
 interface AwaitInnerProps<T> {
-  children?: (value: T) => ReactNode;
+  children?: (value: T, stale: boolean) => ReactNode;
   resolve: Promise<T>;
+  stale: boolean;
 }
 
 /**
@@ -182,11 +252,11 @@ interface AwaitInnerProps<T> {
  * separate component so `AsyncErrorBoundary` above it can catch any errors
  * thrown during the `use()` suspension protocol.
  */
-function AwaitInner<T>({ resolve, children }: AwaitInnerProps<T>): ReactNode {
+function AwaitInner<T>({ resolve, children, stale }: AwaitInnerProps<T>): ReactNode {
   const value = use(resolve);
   return createElement(
     AwaitValueContext.Provider,
     { value: { promise: resolve as Promise<unknown> } },
-    children ? children(value) : null
+    children ? children(value, stale) : null
   );
 }
