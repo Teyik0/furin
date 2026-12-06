@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.8] — 2026-12-06
+
 ### Added
 - **`<Await fallback>`** — `Await` owns its Suspense boundary when given a `fallback`. Mounted after a client navigation, it reveals a deferred value as soon as it resolves, instead of after React's 300 ms Suspense reveal delay. While a re-run loader's promise is pending, it keeps the previous value; the render function's new second argument, `stale`, is `true` meanwhile. SSR streaming and hydration are unchanged. Without `fallback`, `Await` still uses your own `<Suspense>`.
 
@@ -764,7 +766,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...HEAD
+[0.9.0-alpha.8]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...v0.9.0-alpha.8
 [0.9.0-alpha.7]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.6...v0.9.0-alpha.7
 [0.9.0-alpha.6]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.5...v0.9.0-alpha.6
 [0.9.0-alpha.5]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.4...v0.9.0-alpha.5
