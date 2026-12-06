@@ -193,21 +193,11 @@ type RenderingConfig = SharedRouteConfig &
       })
   );
 
-/** Synchronous: a promise would compare equal to any other promise. */
-type LoaderDependencies = object & { readonly then?: never };
-
 export type DefineRouteConfig<Params = NoFields, Query = NoFields> = RenderingConfig & {
-  /**
-   * Page routes: the part of the validated query the loaders read. A client
-   * navigation that keeps the path and these deps (compared deeply) reuses
-   * the loaded page and only updates the URL and `query`. Loaders still
-   * receive the full query and always run on the server for documents.
-   */
-  loaderDeps?: (query: Query) => LoaderDependencies;
   remountDeps?: RemountDeps<Params, Query>;
   /**
    * SSR layouts and the root: how long (ms) a client navigation to another
-   * page under this layout, with the same params and query deps, keeps the
+   * page under this layout, with the same params and query, keeps the
    * layout data it already holds instead of running its loader again.
    * Default `0`: the loader runs on every navigation.
    */
@@ -232,7 +222,6 @@ interface ErasedStaticParamsContext {
 }
 
 type RouteMetadata = RenderingConfig & {
-  loaderDeps?: (query: never) => LoaderDependencies;
   staleTime?: number;
   remountDeps?: (context: never) => readonly RemountDependency[];
   staticParams?: (context: ErasedStaticParamsContext) => Awaitable<readonly unknown[]>;
@@ -780,21 +769,14 @@ type FileConfiguredRoute<
   >
 >;
 
-/** `loaderDeps` describes a page response: layout configs cannot declare it. */
-interface NoLoaderDepsOption {
-  loaderDeps?: FurinTypeError<"loaderDeps belongs to page routes: declare it on the page config">;
-}
-
 /** `staleTime` keeps layout data: a page reloads on every navigation. */
 interface NoStaleTimeOption {
   staleTime?: FurinTypeError<"staleTime belongs to layouts: a page reloads on every navigation">;
 }
 
-type KindConfigOption<Kind extends RouteKind> = [Kind] extends ["layout"]
-  ? NoLoaderDepsOption
-  : [Kind] extends ["page"]
-    ? NoStaleTimeOption
-    : unknown;
+type KindConfigOption<Kind extends RouteKind> = [Kind] extends ["page"]
+  ? NoStaleTimeOption
+  : unknown;
 
 /** Keyed routes take their parent layout from the pages tree. */
 interface NoLayoutOption {
@@ -908,7 +890,6 @@ type RouteTerminal<State extends ChainState> = {
     query: State["query"];
     search: State["search"];
   };
-  loaderDeps: RouteMetadata["loaderDeps"];
   remountDeps: RouteMetadata["remountDeps"];
   staleTime: number | undefined;
   requestLoader: RequestLoader<State["params"], State["query"], State["requestData"]> | undefined;
@@ -993,7 +974,6 @@ function terminalFields(runtime: ChainRuntime) {
     pending,
     mode: metadata.mode,
     revalidate: metadata.revalidate,
-    loaderDeps: metadata.loaderDeps,
     remountDeps: metadata.remountDeps,
     staleTime: metadata.staleTime,
     staticParams: metadata.staticParams,
@@ -1141,24 +1121,22 @@ function configure(options: RouteMetadata & ConfigOptions): unknown {
  */
 class UnconfiguredRootRoute {
   config<QuerySchema extends FurinSchema, Mode extends RenderingMode>(
-    options: ResolvedConfig<EmptyContract, undefined, QuerySchema> &
-      NoLoaderDepsOption & {
-        mode: Mode;
-        params?: undefined;
-        query: QuerySchema;
-      }
+    options: ResolvedConfig<EmptyContract, undefined, QuerySchema> & {
+      mode: Mode;
+      params?: undefined;
+      query: QuerySchema;
+    }
   ): ConfiguredRoute<EmptyContract, NoFields, undefined, QuerySchema, { query: QuerySchema }, Mode>;
   config<
     ParamsSchema extends FurinSchema,
     QuerySchema extends FurinSchema,
     Mode extends RenderingMode,
   >(
-    options: ResolvedConfig<EmptyContract, ParamsSchema, QuerySchema> &
-      NoLoaderDepsOption & {
-        mode: Mode;
-        params: ParamsSchema;
-        query: QuerySchema;
-      }
+    options: ResolvedConfig<EmptyContract, ParamsSchema, QuerySchema> & {
+      mode: Mode;
+      params: ParamsSchema;
+      query: QuerySchema;
+    }
   ): ConfiguredRoute<
     EmptyContract,
     NoFields,
@@ -1168,12 +1146,11 @@ class UnconfiguredRootRoute {
     Mode
   >;
   config<ParamsSchema extends FurinSchema, Mode extends RenderingMode>(
-    options: ResolvedConfig<EmptyContract, ParamsSchema, undefined> &
-      NoLoaderDepsOption & {
-        mode: Mode;
-        params: ParamsSchema;
-        query?: undefined;
-      }
+    options: ResolvedConfig<EmptyContract, ParamsSchema, undefined> & {
+      mode: Mode;
+      params: ParamsSchema;
+      query?: undefined;
+    }
   ): ConfiguredRoute<
     EmptyContract,
     NoFields,
@@ -1183,12 +1160,11 @@ class UnconfiguredRootRoute {
     Mode
   >;
   config<Mode extends RenderingMode>(
-    options: ResolvedConfig<EmptyContract, undefined, undefined> &
-      NoLoaderDepsOption & {
-        mode: Mode;
-        params?: undefined;
-        query?: undefined;
-      }
+    options: ResolvedConfig<EmptyContract, undefined, undefined> & {
+      mode: Mode;
+      params?: undefined;
+      query?: undefined;
+    }
   ): ConfiguredRoute<EmptyContract, NoFields, undefined, undefined, undefined, Mode>;
   config(options: RouteMetadata & ConfigOptions): unknown {
     return configure(options);

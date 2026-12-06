@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING: `loaderDeps` removed** — Furin now records the query params a page's loaders, layout loaders and `head()`s read on the server and sends them with the page. A client navigation that changes only params none of them read keeps the page in place (no request), as `loaderDeps` did, without declaring anything. Remove `loaderDeps` from `config()`. Read params from `query` one by one: spreading or listing the query, or reading `request.url`, makes the page depend on every param. Values an Elysia `derive` or `resolve` computes from the query are not tracked. Pages whose chain has a `requestLoader()` reload on any search change, and a layout with `staleTime` reloads when any query param changes.
+
 ### Fixed
 - **`elysia` in the client build** — a module shared with the browser that imports `Elysia` (or any other server-only export of `elysia`, such as `file` or `redirect`) now builds with `furin build`, as it already ran in `bun dev`. In the browser those exports throw when called or instantiated; `t` and the error helpers stay real.
 

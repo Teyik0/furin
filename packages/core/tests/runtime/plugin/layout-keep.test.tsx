@@ -70,7 +70,6 @@ export const route = defineRoute("/dashboard/tabs")
   .config({
     mode: "ssr",
     query: t.Object({ tab: t.Optional(t.String()) }),
-    loaderDeps: ({ tab: _, ...deps }) => deps,
   })
   .page(() => <p>tabs</p>);`,
   "dashboard/fails.tsx": `import { defineRoute } from "@teyik0/furin";
@@ -390,16 +389,14 @@ describe.each(["development", "production"] as const)("%s", (mode) => {
     expect(globalThis.__furinKeepRuns).toEqual(["b", "layout", "b"]);
   });
 
-  test("a layout is kept across a query change the page's loaderDeps leave out", async () => {
+  test("a query change loads the layout again", async () => {
     const token = keepToken(await navigationData(app, "/dashboard/tabs?tab=1", undefined), 1);
     globalThis.__furinKeepRuns = [];
 
     const data = await navigationData(app, "/dashboard/tabs?tab=2", token);
 
-    expect(globalThis.__furinKeepRuns).toEqual([]);
-    expect(matches(data)[1]?.status === "success" && matches(data)[1]).toMatchObject({
-      keep: { kept: true },
-    });
+    expect(globalThis.__furinKeepRuns).toEqual(["layout"]);
+    expect(matches(data)[1]).not.toMatchObject({ keep: { kept: true } });
   });
 
   test("a kept layout still loads when a descendant loader reads its fields", async () => {

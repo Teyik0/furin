@@ -114,29 +114,19 @@ export function removeChainedServerCalls(
   return transformed;
 }
 
-/** The `.config()` properties the browser keeps: `loaderDeps`, then `remountDeps`. */
+/** The `.config()` property the browser keeps: `remountDeps`. */
 function clientPolicies(
   config: Node,
   declarations: Map<string, LocalDeclaration>,
   filename: string
 ): Node[] {
-  const resolve = (name: string) => resolveConfigProperty(config, name, declarations, new Set());
-  // Loader deps behind an unresolvable spread only cost the in-place optimisation.
-  const loaderDeps = resolve("loaderDeps");
-  const remount = resolve("remountDeps");
+  const remount = resolveConfigProperty(config, "remountDeps", declarations, new Set());
   if (remount === UNRESOLVED) {
     throw new Error(
       `[furin] ${filename}: route config spreads must resolve to local object literals; declare remountDeps after dynamic spreads.`
     );
   }
-  const policies: Node[] = [];
-  if (loaderDeps !== null && loaderDeps !== UNRESOLVED) {
-    policies.push(loaderDeps);
-  }
-  if (remount !== null) {
-    policies.push(remount);
-  }
-  return policies;
+  return remount === null ? [] : [remount];
 }
 
 function declaredInitializer(declaration: LocalDeclaration | undefined): Expression | null {
