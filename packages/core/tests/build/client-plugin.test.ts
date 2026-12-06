@@ -166,6 +166,47 @@ describe.serial("client strip plugin", () => {
     }
   );
 
+  test.each(clientInputs)(
+    "the %s client builds a module shared with the server that defines an Elysia plugin",
+    async (_mode, inputsOf) => {
+      const app = createSharedSchemaApp(
+        [
+          'import { Elysia } from "elysia";',
+          'export const schema = "ping";',
+          'export const plugin = () => new Elysia().get("/x", () => "x");',
+          "",
+        ].join("\n")
+      );
+
+      const inputs = await inputsOf(app);
+
+      expect(inputs.some((path) => ELYSIA_SERVER_ENTRY.test(path))).toBe(false);
+    }
+  );
+
+  test("the client stub exposes every elysia export, and its server-only ones throw when used", async () => {
+    const app = createSharedSchemaApp(
+      [
+        'import * as elysia from "elysia";',
+        "export const names = Object.keys(elysia);",
+        "export const plugin = () => new elysia.Elysia();",
+        "",
+      ].join("\n")
+    );
+    const result = await Bun.build({
+      entrypoints: [join(app.path, "src/schema.ts")],
+      outdir: join(app.path, "schema-build"),
+      plugins: [stripPlugin],
+      target: "browser",
+    });
+    expect(result.success).toBe(true);
+
+    const { names, plugin } = await import(join(app.path, "schema-build/schema.js"));
+
+    expect(names).toEqual(expect.arrayContaining(Object.keys(await import("elysia"))));
+    expect(plugin).toThrow('"Elysia" from elysia is server-only: it cannot run in the browser');
+  });
+
   test("the client builds real elysia schemas in a module shared with the server", async () => {
     const app = createSharedSchemaApp(
       [

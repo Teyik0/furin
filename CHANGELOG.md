@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`elysia` in the client build** — a module shared with the browser that imports `Elysia` (or any other server-only export of `elysia`, such as `file` or `redirect`) now builds with `furin build`, as it already ran in `bun dev`. In the browser those exports throw when called or instantiated; `t` and the error helpers stay real.
+
 ## [0.9.0-alpha.7] — 2026-12-05
 
 ### Added
