@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_933a9def7de075::t_134d91922ab677 9-10,769-770
+bun.lock
+  s_933a9def7de075::t_673a64b12f6956 138
+packages/core/package.json
+  s_933a9def7de075::t_e8d36941c36a35 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c7fcf6bb2eb5be22c370b4d6935e3981dad78451",
+  "prompts": {},
+  "sessions": {
+    "s_933a9def7de075": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95f0eae3-0a03-459c-ace5-5f4785a72f03",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
