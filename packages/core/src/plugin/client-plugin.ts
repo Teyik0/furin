@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { environmentGuardPlugin } from "../rsc/build/environment.ts";
 import { flightLoaderPlugin } from "../rsc/build/flight-loader.ts";
@@ -9,16 +10,42 @@ const ELYSIA_FILTER = /^elysia$/;
 const BUN_BUILTIN_FILTER = /^bun:/;
 const ANY_FILTER = /.*/;
 
+const ELYSIA_ERROR_EXPORTS = [
+  "ElysiaError",
+  "ElysiaStatus",
+  "HTTPError",
+  "InternalServerError",
+  "InvalidCookie",
+  "NotFound",
+  "ParseError",
+  "ValidationError",
+  "problem",
+  "status",
+  "validationDetail",
+];
+
 // Browser stub for elysia: the server stays out of the bundle, but `t` is
 // Elysia's browser-safe schema builder and the errors are its own, so a module
-// shared with the client gets the same values on both sides. `typeModule` is
-// the resolved `elysia/type`; `elysia/error` is resolved from the same install.
-const elysiaStub = (typeModule: string) => `\
+// shared with the client gets the same values on both sides. Every other export
+// of the installed `elysia` (the `Elysia` class, `file`, `redirect`, ...) is a
+// function that throws when used, so a shared module builds as it runs in dev.
+// `typeModule` is the resolved `elysia/type`; `elysia` and `elysia/error` are
+// resolved from the same install.
+function elysiaStub(typeModule: string): string {
+  const resolveDir = dirname(typeModule);
+  const browserSafe = new Set(["t", ...ELYSIA_ERROR_EXPORTS]);
+  const serverOnly = new Bun.Transpiler({ loader: "js" })
+    .scan(readFileSync(Bun.resolveSync("elysia", resolveDir), "utf8"))
+    .exports.filter((name) => !browserSafe.has(name));
+  return `\
 export * as t from ${JSON.stringify(typeModule)};
-export { ElysiaError, ElysiaStatus, HTTPError, InternalServerError, InvalidCookie, NotFound, ParseError, ValidationError, problem, status, validationDetail } from ${JSON.stringify(Bun.resolveSync("elysia/error", dirname(typeModule)))};
+export { ${ELYSIA_ERROR_EXPORTS.join(", ")} } from ${JSON.stringify(Bun.resolveSync("elysia/error", resolveDir))};
 export class NotFoundError extends Error { constructor(m) { super(m); this.name = "NotFoundError"; } }
-export default {};
+const serverOnly = (name) => function () { throw new Error(\`"\${name}" from elysia is server-only: it cannot run in the browser\`); };
+${serverOnly.map((name, index) => `const s${index} = serverOnly(${JSON.stringify(name)});`).join("\n")}
+export { ${serverOnly.map((name, index) => `s${index} as ${JSON.stringify(name)}`).join(", ")} };
 `;
+}
 const ELYSIA_STUB_PREFIX = "elysia-stub:";
 
 /** Records the route modules imported by the dev `.furin/_hydrate.tsx` entry. */
@@ -76,7 +103,8 @@ interface ClientStripPluginOptions {
 /**
  * Furin's browser-graph plugin, shared by the dev server (bunfig
  * `[serve.static] plugins`) and the production client build:
- *  1. Stubs `elysia` for the browser with its schema builder and errors only.
+ *  1. Stubs `elysia` for the browser: its schema builder and errors are real,
+ *     its server-only exports throw when used.
  *  2. Stubs `bun:*` builtins with an empty module (safety net — DCE removes
  *     loader imports before they reach the browser bundle in practice).
  *  3. Strips server-only code (loader, query, params) from page files before
