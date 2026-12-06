@@ -163,7 +163,7 @@ Use `style: "tanstack"`. `__root.tsx`, `index.tsx`, `route.tsx`, `$id`, `$`, `{-
 | `createRootRoute()` | `defineRootRoute()` |
 | `loader` (isomorphic) | `.loader()`, server-only |
 | `validateSearch` | `query` schema in `config()` |
-| `loaderDeps` | `loaderDeps` in `config()` |
+| `loaderDeps` | Not needed: Furin tracks the query params loaders and heads read |
 | `pendingComponent`, `pendingMs`, `pendingMinMs` | `.pending(Component, { ms, minMs })`, same defaults (1000 ms and 500 ms) |
 | `errorComponent`, `notFoundComponent` | `.error()`, `.notFound()` |
 | `head` on any route | `.head()` on any route, merged from the root to the page with the same `title` and `meta` rules |

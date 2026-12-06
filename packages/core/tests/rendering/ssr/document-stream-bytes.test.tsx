@@ -106,8 +106,10 @@ test("a deferred chunk is written after what React wrote, never inside it", asyn
   const beforeDeferredChunks = html
     .split("<script>window.__FURIN_ROUTE_FRAME_STREAM__.")
     .slice(0, -1);
-  expect(beforeDeferredChunks).toHaveLength(3);
+  // One frame more than the deferred fields: the query params the loaders read.
+  expect(beforeDeferredChunks).toHaveLength(4);
   expect(beforeDeferredChunks.map((before) => before.slice(-9))).toEqual([
+    "</script>",
     "</script>",
     "</script>",
     "</script>",
