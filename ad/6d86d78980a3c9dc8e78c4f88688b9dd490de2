@@ -1,0 +1,25 @@
+apps/docs/src/content/docs/data-loading.mdx
+  s_933a9def7de075::t_d53931cf2c6787 205
+packages/core/src/server/render/loaders.ts
+  s_933a9def7de075::t_8f546bef46a48e 8,212-216
+packages/core/src/server/render/search-reads.ts
+  s_933a9def7de075::t_56feb0af43a95d 14-15,23
+packages/core/tests/rendering/ssr/search-reads.test.ts
+  s_933a9def7de075::t_32b81125be1758 221-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ad6d86d78980a3c9dc8e78c4f88688b9dd490de2",
+  "prompts": {},
+  "sessions": {
+    "s_933a9def7de075": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95f0eae3-0a03-459c-ace5-5f4785a72f03",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
