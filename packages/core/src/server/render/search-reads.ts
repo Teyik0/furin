@@ -1,12 +1,28 @@
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
-import { QUERY_READS_KEY } from "../../shared/query-reads.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
+import { SEARCH_READS_KEY } from "../../shared/search-reads.ts";
 
-/** The query params server code read, through the views `track()` hands out. */
-export class QueryReads {
+interface DeferredPromises {
+  [key: string]: Promise<unknown>;
+}
+
+/** A page's data: what is sent now, and the fields that stream in later. */
+export interface PagePayload {
+  deferredPromises: DeferredPromises | undefined;
+  syncData: RuntimeData;
+}
+
+/** The search params server code read, through the views `track()` hands out. */
+export class SearchReads {
+  /** The params the validated query can hold; `undefined`: any param. */
+  readonly #declared: ReadonlySet<string> | undefined;
   /** `undefined` once code depended on every param. */
   #keys: Set<string> | undefined = new Set();
-  readonly #scopes: QueryReads[] = [];
+  readonly #scopes: SearchReads[] = [];
+
+  constructor(declared: ReadonlySet<string> | undefined) {
+    this.#declared = declared;
+  }
 
   /** A view of `query` that records each param read through it. */
   track(query: SearchParamsInput): SearchParamsInput {
@@ -37,19 +53,6 @@ export class QueryReads {
     });
   }
 
-  /** A view of `request` whose URL read counts as reading every param. */
-  trackRequest(request: Request): Request {
-    return new Proxy(request, {
-      get: (target, key) => {
-        if (key === "url") {
-          this.#keys = undefined;
-        }
-        const value = Reflect.get(target, key, target);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  }
-
   /** Records reads made elsewhere (a cached segment's); `undefined`: every param. */
   record(keys: readonly string[] | undefined): void {
     if (keys === undefined) {
@@ -62,13 +65,16 @@ export class QueryReads {
   }
 
   /** A tracker whose reads also count as this one's. */
-  scope(): QueryReads {
-    const scope = new QueryReads();
+  scope(): SearchReads {
+    const scope = new SearchReads(undefined);
     this.#scopes.push(scope);
     return scope;
   }
 
-  /** The params read so far; `undefined` once code depended on every param. */
+  /**
+   * The params read so far, less those the validated query drops (reading one
+   * always gives `undefined`); `undefined` once code depended on every param.
+   */
   list(): string[] | undefined {
     if (this.#keys === undefined) {
       return;
@@ -83,28 +89,31 @@ export class QueryReads {
         keys.add(key);
       }
     }
-    return [...keys];
+    const declared = this.#declared;
+    return [...keys].filter((key) => declared?.has(key) ?? true);
   }
 }
 
 /**
- * Puts the params read in the payload (none when `unknown`): sync, or deferred
- * while deferred work may still read after the sync payload is sent.
+ * Puts the params read in the payload: sync, or deferred while deferred work
+ * may still read after the sync payload is sent.
  */
-export function publishQueryReads(
-  queryReads: QueryReads,
-  unknown: boolean,
+export function publishSearchReads(
+  searchReads: SearchReads,
   syncData: RuntimeData,
-  deferredPromises: { [key: string]: Promise<unknown> }
+  deferredPromises: DeferredPromises
 ): void {
-  if (unknown || queryReads.list() === undefined) {
+  const reads = searchReads.list();
+  if (reads === undefined) {
     return;
   }
   const deferred = Object.values(deferredPromises);
   if (deferred.length > 0) {
-    deferredPromises[QUERY_READS_KEY] = Promise.allSettled(deferred).then(() => queryReads.list());
+    deferredPromises[SEARCH_READS_KEY] = Promise.allSettled(deferred).then(() =>
+      searchReads.list()
+    );
   } else {
-    syncData[QUERY_READS_KEY] = queryReads.list();
+    syncData[SEARCH_READS_KEY] = reads;
   }
 }
 
@@ -112,29 +121,28 @@ export function publishQueryReads(
  * The payload with the params `head()` read added to the loaders' reads, sync
  * or deferred: heads run on the sync data, after the loaders.
  */
-export function withHeadQueryReads(
-  syncData: RuntimeData,
-  deferredPromises: { [key: string]: Promise<unknown> } | undefined,
+export function withHeadSearchReads(
+  { deferredPromises, syncData }: PagePayload,
   headReads: readonly string[] | undefined
-): { deferredPromises: { [key: string]: Promise<unknown> } | undefined; syncData: RuntimeData } {
+): PagePayload {
   const merge = (loaderReads: unknown) =>
     headReads !== undefined && Array.isArray(loaderReads)
       ? [...new Set([...loaderReads, ...headReads])]
       : undefined;
-  const late = deferredPromises?.[QUERY_READS_KEY];
+  const late = deferredPromises?.[SEARCH_READS_KEY];
   if (late !== undefined) {
     return {
-      deferredPromises: { ...deferredPromises, [QUERY_READS_KEY]: late.then(merge) },
+      deferredPromises: { ...deferredPromises, [SEARCH_READS_KEY]: late.then(merge) },
       syncData,
     };
   }
-  if (!Object.hasOwn(syncData, QUERY_READS_KEY)) {
+  if (!Object.hasOwn(syncData, SEARCH_READS_KEY)) {
     return { deferredPromises, syncData };
   }
-  const { [QUERY_READS_KEY]: syncReads, ...rest } = syncData;
+  const { [SEARCH_READS_KEY]: syncReads, ...rest } = syncData;
   const merged = merge(syncReads);
   return {
     deferredPromises,
-    syncData: merged === undefined ? rest : { ...rest, [QUERY_READS_KEY]: merged },
+    syncData: merged === undefined ? rest : { ...rest, [SEARCH_READS_KEY]: merged },
   };
 }

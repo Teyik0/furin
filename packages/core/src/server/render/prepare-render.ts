@@ -26,8 +26,8 @@ import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { loaderQueryStore, SYNC_CURSOR_KEY } from "../sync/query-context.ts";
 import { errorMessageForRender, SERVER_RESET_NOOP } from "./element.tsx";
 import { hasSsrLoaderAncestor, type LoaderResult, runRouteLoaders } from "./loaders.ts";
-import { withHeadQueryReads } from "./query-reads.ts";
 import { resolveRouteHead, warnHeadFailure } from "./route-head.ts";
+import { withHeadSearchReads } from "./search-reads.ts";
 import { generateIndexHtml } from "./shell.ts";
 import {
   documentAssetsFromTemplate,
@@ -213,10 +213,9 @@ export async function prepareRender(
     loaded ? route.routeChain.length + 1 : loaderFailureIndex(syncData)
   );
   const headData = routeHead.head;
-  ({ deferredPromises, syncData } = withHeadQueryReads(
-    syncData,
-    deferredPromises,
-    routeHead.queryReads
+  ({ deferredPromises, syncData } = withHeadSearchReads(
+    { deferredPromises, syncData },
+    routeHead.searchReads
   ));
   if (loaded && routeHead.failure !== undefined) {
     // `head()` is user code that runs outside the render pipeline's shell-error

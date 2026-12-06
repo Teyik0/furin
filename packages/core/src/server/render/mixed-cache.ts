@@ -25,7 +25,7 @@ import { getLogger } from "../context-logger.ts";
 import { allStateBuckets, currentInstance, type FurinInstance } from "../instance.ts";
 import { routeModuleSourceVersion } from "../router/source-version.ts";
 import type { ResolvedRoute } from "../router/types.ts";
-import type { QueryReads } from "./query-reads.ts";
+import type { SearchReads } from "./search-reads.ts";
 
 interface CachedSegment {
   cachedAt: number;
@@ -42,7 +42,7 @@ interface SegmentSnapshot {
   dependencies: ParentDependency[];
   queries?: QuerySeed[];
   /** The query params the loader read; absent: every param. */
-  queryReads?: string[];
+  searchReads?: string[];
 }
 
 function capturedQueryTags(): string[] {
@@ -121,7 +121,7 @@ async function readCachedSegment(
   entry: CachedSegment | undefined,
   revalidate: number,
   parentData: Promise<RuntimeData>,
-  queryReads: QueryReads
+  searchReads: SearchReads
 ): Promise<RuntimeData | undefined> {
   if (entry === undefined || Date.now() - entry.cachedAt >= revalidate * 1000) {
     return;
@@ -144,7 +144,7 @@ async function readCachedSegment(
     environment?.store.hydrate(snapshot.queries ?? []);
     environment?.onRead();
     const data = fromCrossJSON(snapshot.data, {}) as RuntimeData;
-    queryReads.record(snapshot.queryReads);
+    searchReads.record(snapshot.searchReads);
     return projectQueryData(data, snapshot.queries ?? [], (seed) => seed.data);
   } catch {
     getLogger().warn("Mixed loader cache entry is invalid; loading fresh data");
@@ -155,7 +155,7 @@ async function createSegmentSnapshot(
   data: RuntimeData,
   parentData: Promise<RuntimeData>,
   parentFieldsRead: ReadonlySet<string>,
-  queryReads: QueryReads
+  searchReads: SearchReads
 ): Promise<string> {
   const parent = parentFieldsRead.size > 0 ? await parentData : {};
   const dependencies: ParentDependency[] = await Promise.all(
@@ -170,7 +170,7 @@ async function createSegmentSnapshot(
     queries: bindQueryData(data, currentQueryEnvironment()?.store.dehydrate() ?? []).filter(
       (seed) => (seed.bindings?.length ?? 0) > 0
     ),
-    queryReads: queryReads.list(),
+    searchReads: searchReads.list(),
   } satisfies SegmentSnapshot);
 }
 
@@ -203,13 +203,13 @@ async function readSharedSegment(
   identity: PageCacheIdentity,
   revalidate: number,
   parentData: Promise<RuntimeData>,
-  queryReads: QueryReads
+  searchReads: SearchReads
 ): Promise<RuntimeData | undefined> {
   try {
     const entry = await shared.read(identity);
     return entry === null
       ? undefined
-      : readCachedSegment(entry, revalidate, parentData, queryReads);
+      : readCachedSegment(entry, revalidate, parentData, searchReads);
   } catch {
     getLogger().warn("Mixed loader cache read failed; loading fresh data");
   }
@@ -243,9 +243,14 @@ async function readLocalSegment(
   key: string,
   revalidate: number,
   parentData: Promise<RuntimeData>,
-  queryReads: QueryReads
+  searchReads: SearchReads
 ): Promise<RuntimeData | undefined> {
-  const cached = await readCachedSegment(state?.cache.get(key), revalidate, parentData, queryReads);
+  const cached = await readCachedSegment(
+    state?.cache.get(key),
+    revalidate,
+    parentData,
+    searchReads
+  );
   return state?.generation === generation ? cached : undefined;
 }
 
@@ -302,7 +307,7 @@ async function loadMixedSegment(
   { declaredTags, instance, key, mode, path, pathWithSearch, revalidate }: MixedSegment,
   parentData: Promise<RuntimeData>,
   parentFieldsRead: ReadonlySet<string>,
-  queryReads: QueryReads,
+  searchReads: SearchReads,
   run: () => Promise<RuntimeData>
 ): Promise<RuntimeData> {
   const shared = instance.development ? undefined : getPageCacheAdapter(instance);
@@ -314,7 +319,7 @@ async function loadMixedSegment(
     key,
     revalidate,
     parentData,
-    queryReads
+    searchReads
   );
   if (local !== undefined) {
     return local;
@@ -333,7 +338,7 @@ async function loadMixedSegment(
   const stored =
     shared === undefined
       ? undefined
-      : await readSharedSegment(shared, identity, revalidate, parentData, queryReads);
+      : await readSharedSegment(shared, identity, revalidate, parentData, searchReads);
   if (stored !== undefined) {
     return stored;
   }
@@ -348,7 +353,7 @@ async function loadMixedSegment(
     }
     const cached = {
       cachedAt: Date.now(),
-      payload: await createSegmentSnapshot(data, parentData, parentFieldsRead, queryReads),
+      payload: await createSegmentSnapshot(data, parentData, parentFieldsRead, searchReads),
     };
     storeLocalSegment(
       localState,
@@ -376,7 +381,7 @@ export async function cacheMixedPublicLoader(
   index: number,
   parentData: Promise<RuntimeData>,
   parentFieldsRead: ReadonlySet<string>,
-  queryReads: QueryReads,
+  searchReads: SearchReads,
   run: () => Promise<RuntimeData>
 ): Promise<RuntimeData> {
   const target = mixedSegment(route, ctx, segment, index);
@@ -385,10 +390,10 @@ export async function cacheMixedPublicLoader(
   if (leader === undefined) {
     return trackRender(
       renderKey,
-      loadMixedSegment(target, parentData, parentFieldsRead, queryReads, run)
+      loadMixedSegment(target, parentData, parentFieldsRead, searchReads, run)
     );
   }
   // Another request of this process is loading this segment: read what it stored.
   await leader.catch(() => undefined);
-  return loadMixedSegment(target, parentData, parentFieldsRead, queryReads, run);
+  return loadMixedSegment(target, parentData, parentFieldsRead, searchReads, run);
 }

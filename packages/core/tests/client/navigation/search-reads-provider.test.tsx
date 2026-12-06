@@ -8,7 +8,7 @@ import { useSearch } from "../../../src/client/router/search/index.ts";
 import type { LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { defineRootRoute, defineRoute } from "../../../src/define-route.ts";
 import { adaptDefinedLayout, adaptDefinedPage } from "../../../src/server/router/defined-route.ts";
-import { QUERY_READS_KEY } from "../../../src/shared/query-reads.ts";
+import { SEARCH_READS_KEY } from "../../../src/shared/search-reads.ts";
 import { useDomTests } from "../../support/dom.ts";
 import { navigationDataPath } from "../../support/navigation-data.ts";
 
@@ -59,7 +59,7 @@ async function mountProducts(reads: readonly string[] | undefined) {
     return Promise.resolve(
       new Response(
         `${JSON.stringify(
-          toCrossJSON({ query: Object.fromEntries(target.searchParams), [QUERY_READS_KEY]: reads })
+          toCrossJSON({ query: Object.fromEntries(target.searchParams), [SEARCH_READS_KEY]: reads })
         )}\n`,
         { headers: { "Content-Type": "application/x-ndjson" } }
       )
@@ -76,7 +76,7 @@ async function mountProducts(reads: readonly string[] | undefined) {
         defaultPreload={false}
         defaultPreloadDelay={50}
         defaultPreloadStaleTime={30_000}
-        initialData={{ query: { category: "tea" }, [QUERY_READS_KEY]: reads }}
+        initialData={{ query: { category: "tea" }, [SEARCH_READS_KEY]: reads }}
         initialDigest={undefined}
         initialMatch={match}
         prefetchCacheSize={50}

@@ -203,8 +203,9 @@ export const route = defineRoute("/products")
 The kept page gets the new URL (pushing or replacing history as asked), `useSearch()` and `query` prop, without a request, without `isNavigating`, and without moving the scroll position unless `resetScroll` or a hash asks for it. Back and forward between such entries are in place too, and a page cached for another search with the same values for the params it read is reused when you come back from another route or prefetch.
 
 - Read the params you depend on from `query`, one by one: `query.category`, or `const { category } = query`. Code that lists the query (`{ ...query }`, `const { page, ...rest } = query`, `Object.keys(query)`, or passing `query` to a function that does) depends on every param, so any search change reloads the page.
-- A loader that reads `request.url` depends on every param: read the search from `query` instead.
-- Values an Elysia `derive` or `resolve` computes from the query are not tracked: the page keeps them stale when that param changes in place. Read such params from `query` in the loader.
+- `query` is a tracking view: `structuredClone(query)` throws. Copy it with `{ ...query }` (which depends on every param).
+- With a `t.Object()` query schema, reads of params the schema does not declare are dropped: the validated query never holds them. Only declared names are sent, unless the schema sets `additionalProperties`.
+- Search read elsewhere is not tracked: the page keeps it stale when that param changes in place. Read params from `query` in the loader, not from `request.url` or from a value an Elysia `derive` computes.
 - A page reloads on any search change while the list is unknown: when a route of its chain has a `requestLoader()`, after a navigation that [kept a layout](#layout-freshness), and, for a page with `defer()` data, until that data has settled.
 - The server always runs loaders for documents: first loads, reloads and `router.refresh()` are unaffected.
 - The kept page needs the destination's search: `<Link search>`, `navigate({ to, search })` and `useSearch()` setters provide it (with schema defaults applied). Href strings with their own `?query` navigate normally.

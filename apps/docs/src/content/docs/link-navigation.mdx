@@ -205,7 +205,7 @@ navigate({ to: "/products", search: { ...query, edit: product.id }, shallow: tru
 
 An in-place commit happens only when the destination has the same path (route and params) as the rendered page; any other destination falls back to a normal navigation. It respects `replace`, keeps the scroll position unless `resetScroll` or a hash asks for a scroll, and supersedes a navigation still loading. `shallow` applies to that navigation only: back and forward load the page again unless the change touches no param the page read, and browser reloads always run loaders. It needs a structured destination (`to` with `search`, a `useSearch()` setter or `<Link search>`): the client only knows the validated search it was given, so href strings are not accepted.
 
-Search values committed this way are not re-validated by the server: pass schema output values (`{ page: 2 }`, not `"2"`). If a component is keyed by the whole query (`<Suspense key={JSON.stringify(query)}>`), key it by the params the loaders read instead so opening a panel does not reset it.
+Search values committed in place, with `shallow` or [automatically](/docs/data-loading#query-dependencies), are not re-validated by the server: pass schema output values (`{ page: 2 }`, not `"2"`). If a component is keyed by the whole query (`<Suspense key={JSON.stringify(query)}>`), key it by the params the loaders read instead so opening a panel does not reset it.
 
 ## Router Controls
 
