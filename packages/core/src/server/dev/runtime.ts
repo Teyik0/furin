@@ -444,12 +444,11 @@ export async function createDevRuntime(
         .get("/_bun_hmr_entry", hmrEntry)
         .use(options.requestHooks)
         .use(publicAssets)
-        .get(
-          "/favicon.ico",
-          publicExists
-            ? file(join(publicDir, "favicon.ico"))
-            : () => new Response(null, { status: 404 })
-        )
+        // Checked per request: the favicon can be added while the dev server runs.
+        .get("/favicon.ico", () => {
+          const favicon = join(publicDir, "favicon.ico");
+          return existsSync(favicon) ? file(favicon) : new Response(null, { status: 404 });
+        })
         .use(browserEvents)
         .use(
           createDevDiagnosticPlugin(devDiagnosticStore(instance), instance, async () => {

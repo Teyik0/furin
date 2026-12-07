@@ -81,9 +81,13 @@ export async function createProductionAssetsPlugin(
   }
 
   const publicDir = join(dirname(clientDir), "public");
+  const favicon = join(publicDir, "favicon.ico");
   const publicAssets = existsSync(publicDir)
     ? new Elysia()
-        .get("/favicon.ico", file(join(publicDir, "favicon.ico")))
+        .get(
+          "/favicon.ico",
+          existsSync(favicon) ? file(favicon) : ({ status }) => status("Not Found")
+        )
         .use(await staticPlugin({ assets: publicDir, prefix: "/public" }))
     : new Elysia();
 

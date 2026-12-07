@@ -398,6 +398,41 @@ test.serial("furin() production rejects embedded context without HTML template",
   );
 });
 
+test.serial.each([
+  { favicon: false, status: 404 },
+  { favicon: true, status: 200 },
+])(
+  "furin() production answers $status for /favicon.ico when present: $favicon",
+  async ({ favicon, status }) => {
+    const app = rememberTmpApp(createTmpApp("cli-app"));
+    __setDevMode(false);
+    process.chdir(app.path);
+
+    const clientDir = join(app.path, "dist/client");
+    mkdirSync(clientDir, { recursive: true });
+    mkdirSync(join(app.path, "dist/public/img"), { recursive: true });
+    writeFileSync(join(clientDir, "index.html"), "<html><!--ssr-outlet--></html>");
+    writeFileSync(join(app.path, "dist/public/img/a.webp"), "image");
+    if (favicon) {
+      writeFileSync(join(app.path, "dist/public/favicon.ico"), "favicon");
+    }
+    process.env.FURIN_CLIENT_DIR = clientDir;
+
+    await setCompileContext(app.path);
+    const instance = await createTestApp({
+      style: "tanstack",
+      pagesDir: join(app.path, "src/pages"),
+    });
+    const response = await instance.handle(new Request("http://furin/favicon.ico"));
+
+    expect(response.status).toBe(status);
+    if (favicon) {
+      expect(response.headers.get("content-type")).toBe("image/x-icon");
+      expect(await response.text()).toBe("favicon");
+    }
+  }
+);
+
 test.serial("furin() production serves embedded client and public assets", async () => {
   const app = rememberTmpApp(createTmpApp("cli-app"));
   __setDevMode(false);
@@ -426,9 +461,11 @@ test.serial("furin() production serves embedded client and public assets", async
   const okPublic = await instance.handle(new Request("http://furin/public/logo.png"));
   const missClient = await instance.handle(new Request("http://furin/_client/missing.js"));
   const missPublic = await instance.handle(new Request("http://furin/public/missing.png"));
+  const missFavicon = await instance.handle(new Request("http://furin/favicon.ico"));
 
   expect(okClient.status).toBe(200);
   expect(okPublic.status).toBe(200);
   expect(missClient.status).toBe(404);
   expect(missPublic.status).toBe(404);
+  expect(missFavicon.status).toBe(404);
 });
