@@ -1,0 +1,29 @@
+packages/core/tests/runtime/plugin/furinjs-runtime.test.ts
+  s_f2ff6a4ffd9b9d::t_8fc1dd83cb13f3 404-409,411-419,421-426,428-432,434
+  s_f2ff6a4ffd9b9d::t_2f296ee5fd3437 464,470
+  s_f2ff6a4ffd9b9d::t_8774117486284a 401-403,410,420,427,433,435
+packages/core/tests/runtime/plugin/furinjs.test.ts
+  s_f2ff6a4ffd9b9d::t_8fc1dd83cb13f3 926-932,934-940,942-947
+  s_f2ff6a4ffd9b9d::t_0c6959c44eb26e 933,941,948
+packages/core/src/server/dev/runtime.ts
+  s_f2ff6a4ffd9b9d::t_2a036a6a444278 447-451
+packages/core/src/server/assets/production.ts
+  s_f2ff6a4ffd9b9d::t_6348b17e0016ba 84
+  s_f2ff6a4ffd9b9d::t_8fc1dd83cb13f3 87-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1f786d06eb1354e602215702a86be3cd9b998ac",
+  "prompts": {},
+  "sessions": {
+    "s_f2ff6a4ffd9b9d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b22ca60f-f76b-4274-a7f0-0d0c4e744317",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
