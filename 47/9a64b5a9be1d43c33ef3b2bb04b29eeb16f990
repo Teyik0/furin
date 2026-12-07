@@ -1,0 +1,21 @@
+examples/electrobun-todo/package.json
+  s_f2ff6a4ffd9b9d::t_9a62a185d23ecc 33-34
+bun.lock
+  s_f2ff6a4ffd9b9d::t_f3ed7cfb4353d2 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "479a64b5a9be1d43c33ef3b2bb04b29eeb16f990",
+  "prompts": {},
+  "sessions": {
+    "s_f2ff6a4ffd9b9d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b22ca60f-f76b-4274-a7f0-0d0c4e744317",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
