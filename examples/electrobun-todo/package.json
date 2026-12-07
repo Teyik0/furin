@@ -30,6 +30,7 @@
     "@teyik0/furin-electrobun": "workspace:*",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "drizzle-kit": "catalog:"
+    "drizzle-kit": "catalog:",
+    "electrobun": "2.0.6"
   }
 }
