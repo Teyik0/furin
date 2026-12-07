@@ -923,6 +923,29 @@ test.serial("furin() dev serves public files before the application 404", async 
   expect(await notFoundResponse.text()).toContain("404 — NOT FOUND");
 });
 
+test.serial(
+  "furin() dev answers 404 for a missing favicon and serves one added later",
+  async () => {
+    const app = rememberTmpApp(createTmpApp("cli-app"));
+    writeAppFile(app.path, "public/img/a.webp", "image");
+    __setDevMode(true);
+    process.chdir(app.path);
+
+    const instance = await createTestApp({
+      style: "tanstack",
+      pagesDir: join(app.path, "src/pages"),
+    });
+    const missing = await instance.handle(new Request("http://furin/favicon.ico"));
+    writeAppFile(app.path, "public/favicon.ico", "favicon");
+    const added = await instance.handle(new Request("http://furin/favicon.ico"));
+
+    expect(missing.status).toBe(404);
+    expect(added.status).toBe(200);
+    expect(added.headers.get("content-type")).toBe("image/x-icon");
+    expect(await added.text()).toBe("favicon");
+  }
+);
+
 test.serial("furin() dev serves public files and 404s under a prefix", async () => {
   const app = rememberTmpApp(createTmpApp("cli-app"));
   const pagesDir = join(app.path, "src/pages");
