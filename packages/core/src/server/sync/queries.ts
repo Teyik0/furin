@@ -8,6 +8,7 @@ import {
   serializeQueryHeader,
 } from "../../shared/sync-query.ts";
 import type { InvalidationInput, InvalidationRule } from "../auto-invalidate/types.ts";
+import { canonicalPathParam } from "../router/patterns.ts";
 import { IS_DEV } from "../runtime-env.ts";
 
 /** A method's schema in an Eden route tree; path segments never carry these fields. */
@@ -117,10 +118,20 @@ export function requestInvalidate(request: Request): SyncInvalidate {
       invalidations.rules.push(target);
       return;
     }
-    const identity = { id: target, scope: params ?? {} };
+    const identity = { id: target, scope: canonicalScope(params) };
     queryTag(identity);
     invalidations.queries.push(identity);
   }) as SyncInvalidate;
+}
+
+/** Raw `invalidate()` params as the GET for their URL reads them (`"a/b"` → `"a%2Fb"`). */
+export function canonicalScope(params: QueryScope | undefined): QueryScope {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).map(([name, value]) => [
+      name,
+      typeof value === "string" ? canonicalPathParam(name, value) : value,
+    ])
+  );
 }
 
 /** The URL identity of the request's own route: its registered pattern and params. */

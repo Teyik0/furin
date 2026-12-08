@@ -8,7 +8,7 @@ import type {
 } from "../../client/internal/runtime-types.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
 import { isDevelopment } from "../instance.ts";
-import { buildRouteMatcher } from "../router/patterns.ts";
+import { buildRouteMatcher, canonicalPathParam } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { resolvePath } from "./assemble.ts";
 import { runPublicLoaders } from "./loaders.ts";
@@ -245,7 +245,16 @@ export async function isUnknownStaticPath(
   const known = (await cachedStaticParams(route, origin)) ?? [];
   let paths = knownPathSets.get(known);
   if (paths === undefined) {
-    paths = new Set(known.map((entry) => resolvePath(route.pattern, entry)));
+    paths = new Set(
+      known.map((entry) =>
+        resolvePath(
+          route.pattern,
+          Object.fromEntries(
+            Object.entries(entry).map(([name, value]) => [name, canonicalPathParam(name, value)])
+          )
+        )
+      )
+    );
     knownPathSets.set(known, paths);
   }
   return !paths.has(resolvePath(route.pattern, params));

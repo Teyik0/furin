@@ -33,13 +33,13 @@ test.each(["typescript", "@vercel/functions"])(
 );
 
 // Peers are the public contract; the workspace catalog only pins the monorepo.
-// Elysia 2.0.0-rc.3 requires typebox >=1.3.35 and exact-mirror >=1.2.7.
+// Elysia 2.0.0-rc.7 requires typebox >=1.3.35 and exact-mirror >=1.2.8.
 test.each([
-  ["elysia", "2.0.0-rc.3"],
+  ["elysia", "2.0.0-rc.7"],
   ["elysia", "2.0.0"],
   ["@elysia/eden", "2.0.0"],
   ["typebox", "1.3.35"],
-  ["exact-mirror", "1.2.7"],
+  ["exact-mirror", "1.2.8"],
   ["react", "19.4.0"],
   ["react-dom", "19.4.0"],
   ["typescript", "7.1.0"],

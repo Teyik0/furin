@@ -9,7 +9,8 @@ test("an awaited live query resolves like the plain Eden GET", async () => {
   const live = await api.cards({ id: "a/b c" }).get.live();
   const plain = await api.cards({ id: "a/b c" }).get();
   expect(live.error).toBeNull();
-  expect(live.data).toEqual({ id: "a/b c" });
+  // Elysia >= 2.0.0-rc.4 keeps an encoded slash in path params.
+  expect(live.data).toEqual({ id: "a%2Fb c" });
   expect(live.data).toEqual(plain.data);
 });
 

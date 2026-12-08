@@ -176,7 +176,7 @@ test.skipIf(!url)(
           sql<{ value: number }[]>`SELECT value FROM furin_atomic_counter WHERE id = ${namespace}`,
           cache.read(identity),
         ]).then(([rows, entry]) => {
-          expect(rows).toEqual([{ value: 1 }]);
+          expect(Array.from(rows)).toEqual([{ value: 1 }]);
           expect(entry).toBeNull();
         });
         return observation;

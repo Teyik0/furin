@@ -126,12 +126,24 @@ interface CompiledRoutePattern<TRoute extends RoutePatternLike> {
   route: TRoute;
 }
 
+const ENCODED_SEPARATOR_RE = /%(?=2f|5c)/gi;
+
+/** Decodes a path param as Elysia does: every escape but `%2F`/`%5C`, so no segment gains a separator. */
 function decodeParam(value: string): string {
   try {
-    return decodeURIComponent(value);
+    return decodeURIComponent(value.replace(ENCODED_SEPARATOR_RE, "%25"));
   } catch {
     return value;
   }
+}
+
+/**
+ * The value a request for a raw param's URL carries: `"a/b"` and `"a%2Fb"` both read `"a%2Fb"`.
+ * A catch-all (`_splat`, Elysia's `*`) keeps its slashes.
+ */
+export function canonicalPathParam(name: string, value: string): string {
+  const segments = name === SPLAT_PARAM || name === "*" ? value.split("/") : [value];
+  return segments.map((segment) => decodeParam(encodeURIComponent(segment))).join("/");
 }
 
 /** An empty catch-all is `""`; an optional segment that did not match stays unset. */

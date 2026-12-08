@@ -111,3 +111,21 @@ test("dynamicParams: false keeps serving and caching an ISR route's known paths"
   expect(second.headers.get("cache-control")).toContain("s-maxage=60");
   expect(loaded).toEqual(["hello"]);
 });
+
+test("dynamicParams: false accepts a staticParams() value holding a slash at its encoded URL", async () => {
+  const route = defineRoute("/item/:id")
+    .config({ dynamicParams: false, mode: "ssg", params: t.Object({ id: t.String() }) })
+    .staticParams(() => [{ id: "a/b" }])
+    .notFound(() => <main>no such item</main>)
+    .page(() => <main>item</main>);
+  const { app } = await mountProductionApp({
+    buildId: "test",
+    pages: [{ pattern: "/item/:id", route }],
+    root,
+  });
+
+  const response = await app.handle(new Request("http://localhost/item/a%2Fb"));
+
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("item");
+});

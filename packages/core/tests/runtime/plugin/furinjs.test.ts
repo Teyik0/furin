@@ -807,7 +807,7 @@ test.serial(
           const result = await response.text();
           expect(response.status, result).toBe(200);
           expect(result).toContain("after:string:string");
-          expect(result).toContain("a/b");
+          expect(result).toContain("a%2Fb");
         })
       );
     } finally {

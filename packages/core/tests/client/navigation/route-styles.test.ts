@@ -40,9 +40,9 @@ test("a stylesheet still loading for an earlier navigation is awaited again", as
     port: 0,
   });
   const { happyDOM } = window as unknown as {
-    happyDOM: { settings: { disableCSSFileLoading: boolean } };
+    happyDOM: { settings: { enableCSSFileLoading: boolean } };
   };
-  happyDOM.settings.disableCSSFileLoading = false;
+  happyDOM.settings.enableCSSFileLoading = true;
   setRouteStyles({ "/login": [`${server.url.origin}/auth.css`] });
 
   let settled = false;
@@ -70,9 +70,9 @@ test("a stylesheet that never loads stops holding the navigation and applies onc
     port: 0,
   });
   const { happyDOM } = window as unknown as {
-    happyDOM: { settings: { disableCSSFileLoading: boolean } };
+    happyDOM: { settings: { enableCSSFileLoading: boolean } };
   };
-  happyDOM.settings.disableCSSFileLoading = false;
+  happyDOM.settings.enableCSSFileLoading = true;
   const href = `${server.url.origin}/auth.css`;
   setRouteStyles({ "/login": [href] });
   jest.useFakeTimers();

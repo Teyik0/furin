@@ -3,15 +3,32 @@ import { resolvePath } from "../../../src/server/render/assemble.ts";
 import {
   buildRouteMatcher,
   buildRouteRegex,
+  canonicalPathParam,
   compareRouteSpecificity,
   escapeRegExp,
   routePatternRegexSource,
 } from "../../../src/server/router/patterns.ts";
 
-test("decoded route params preserve their segment boundary in rendered cache paths", () => {
-  const match = buildRouteMatcher([{ pattern: "/item/:id" }])("/item/a%2Fb");
-  expect(match?.params.id).toBe("a/b");
-  expect(resolvePath("/item/:id", match?.params ?? {})).toBe("/item/a%2Fb");
+test("route params decode like Elysia's: every escape but an encoded slash or backslash", () => {
+  const match = buildRouteMatcher([{ pattern: "/item/:id" }]);
+  expect(match("/item/a%2Fb")?.params.id).toBe("a%2Fb");
+  expect(match("/item/a%5cb")?.params.id).toBe("a%5cb");
+  expect(match("/item/a%252Fb")?.params.id).toBe("a%2Fb");
+  expect(match("/item/caf%C3%A9%20x")?.params.id).toBe("café x");
+  expect(buildRouteMatcher([{ pattern: "/docs/*" }])("/docs/a/b%2Fc")?.params._splat).toBe(
+    "a/b%2Fc"
+  );
+});
+
+test("canonicalPathParam maps a raw param to the value a request for its URL carries", () => {
+  expect(canonicalPathParam("id", "a/b c")).toBe("a%2Fb c");
+  expect(canonicalPathParam("id", "a%2Fb c")).toBe("a%2Fb c");
+  expect(canonicalPathParam("id", "100%")).toBe("100%");
+  expect(canonicalPathParam("_splat", "a/b c")).toBe("a/b c");
+  expect(canonicalPathParam("*", "a/b%2Fc")).toBe("a/b%2Fc");
+});
+
+test("rendered cache paths keep a param's segment boundary", () => {
   expect(resolvePath("/item/*", { _splat: "a/b" })).toBe("/item/a/b");
   expect(resolvePath("/item/:id", { id: "a?b#c%" })).toBe("/item/a%3Fb%23c%25");
 });

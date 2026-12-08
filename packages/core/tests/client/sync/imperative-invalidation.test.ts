@@ -55,6 +55,33 @@ test("handler invalidate() reports and journals before the route's own URL", asy
   }
 });
 
+test("handler invalidate() identifies a raw param value as the GET for its URL reads it", async () => {
+  const { database, sync } = sqliteSync("imperative-encoded", undefined);
+  const app = new Elysia()
+    .use(furinSync(sync))
+    .use(createSyncChangesPlugin(sync))
+    .get("/cards/:id", ({ params }) => params)
+    .post("/cards", ({ invalidate }) => {
+      invalidate("/cards/:id", { id: "a/b c" });
+      return { ok: true };
+    });
+  try {
+    const read = await app.handle(new Request("http://localhost/cards/a%2Fb%20c"));
+    const response = await app.handle(post("/cards", "encoded"));
+
+    expect(JSON.parse(read.headers.get("x-furin-query") ?? "null")).toMatchObject({
+      id: "/cards/:id",
+      scope: { id: "a%2Fb c" },
+    });
+    expect(JSON.parse(response.headers.get("x-furin-queries") ?? "null")).toContainEqual({
+      id: "/cards/:id",
+      scope: { id: "a%2Fb c" },
+    });
+  } finally {
+    database.close();
+  }
+});
+
 test("handler invalidate() accepts cache tags beside GET URLs", async () => {
   const { database, sync } = sqliteSync("imperative-merged", undefined);
   const app = new Elysia()

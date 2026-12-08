@@ -79,7 +79,6 @@ export function installDom(): void {
   nativeWebApis = snapshotNativeWebApis();
   GlobalRegistrator.register({
     settings: {
-      disableCSSFileLoading: true,
       disableJavaScriptEvaluation: true,
       disableJavaScriptFileLoading: true,
     },

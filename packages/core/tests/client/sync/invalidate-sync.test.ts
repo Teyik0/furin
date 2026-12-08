@@ -148,3 +148,22 @@ test("a background invalidation with explicit provenance is targeted only for th
     database.close();
   }
 });
+
+test("invalidateSync() tags a raw param value as the GET for its URL reads it", async () => {
+  const { database, sync } = notifiedSqliteSync("invalidate-sync-encoded");
+  try {
+    await invalidateSync(sync, "/cards/:id", { id: "a/b c" });
+
+    expect(await sync.adapter.readChanges({ after: "0", limit: 10 })).toMatchObject({
+      changes: [
+        {
+          invalidations: [
+            { kind: "tags", tags: [queryTag({ id: "/cards/:id", scope: { id: "a%2Fb c" } })] },
+          ],
+        },
+      ],
+    });
+  } finally {
+    database.close();
+  }
+});

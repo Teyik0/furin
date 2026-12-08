@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { defineDesktopConfig, validateDesktopConfig } from "../src/config";
+import { expect, expectTypeOf, test } from "bun:test";
+import { type DesktopConfig, defineDesktopConfig, validateDesktopConfig } from "../src/config";
 
 test("desktop versions accept prerelease and build metadata together", () => {
   const config = {
@@ -49,6 +49,20 @@ test("desktop configuration rejects unsupported main processes and empty entrypo
   expect(() => validateDesktopConfig({ ...config, build: { bun: { entrypoint: "" } } })).toThrow(
     "nonempty path"
   );
+});
+
+test("file associations require extensions even though the SDK makes them optional", () => {
+  type Association = NonNullable<DesktopConfig["app"]["fileAssociations"]>[number];
+  expectTypeOf<Association["ext"]>().toEqualTypeOf<string[]>();
+  expect(() =>
+    validateDesktopConfig({
+      app: {
+        name: "Tofu",
+        identifier: "app.tofu.dev",
+        fileAssociations: [{ name: "Markdown", uti: "net.daringfireball.markdown" }],
+      },
+    })
+  ).toThrow();
 });
 
 test("SDK additions reject malformed schemes, copy paths and signing flags", () => {

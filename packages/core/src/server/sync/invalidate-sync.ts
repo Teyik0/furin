@@ -4,7 +4,7 @@ import type { InvalidationRule } from "../auto-invalidate/types.ts";
 import { IS_DEV } from "../runtime-env.ts";
 import type { SyncRuntimeOptions } from "./adapter.ts";
 import { normalizedInvalidations } from "./atomic.ts";
-import type { SyncParams, SyncPattern } from "./queries.ts";
+import { canonicalScope, type SyncParams, type SyncPattern } from "./queries.ts";
 import { publishCursor, resolveSyncRuntime } from "./runtime.ts";
 
 export interface SyncInvalidationOptions {
@@ -44,7 +44,10 @@ export async function invalidateSync(
     typeof target === "string"
       ? {
           tags: [
-            queryTag({ id: target, scope: (paramsOrOptions as QueryScope | undefined) ?? {} }),
+            queryTag({
+              id: target,
+              scope: canonicalScope(paramsOrOptions as QueryScope | undefined),
+            }),
           ],
         }
       : target;
