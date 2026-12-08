@@ -133,6 +133,7 @@ export async function renderRootNotFound(
             boundaryOptions: undefined,
             chain: [root.route],
             data,
+            i18n: i18nOptions(currentInstance()) !== undefined,
             page: undefined,
             reset: SERVER_RESET_NOOP,
             rootBoundary: root,

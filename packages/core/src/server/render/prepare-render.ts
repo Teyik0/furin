@@ -239,6 +239,7 @@ export async function prepareRender(
     boundaryOptions: undefined,
     chain: route.routeChain,
     data: componentProps,
+    i18n: i18nOptions(currentInstance()) !== undefined,
     page: { component: route.page.component, pattern: route.pattern },
     reset: SERVER_RESET_NOOP,
     rootBoundary: root,

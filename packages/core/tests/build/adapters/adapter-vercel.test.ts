@@ -439,6 +439,52 @@ export const route = defineRoute("/docs/$slug")
     expect(result.calls).toBe(0);
   });
 
+  test("localizes an i18n app listed in config.apps", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+const i18n = {
+  locales: ["fr", "en", "de"],
+  resolve: async () => ({ defaultLocale: "fr", locales: ["fr", "en"] }),
+  tags: ["locales"],
+};
+const app = new Elysia().use(await furin({ i18n, pagesDir: "./src/pages", style: "tanstack" }));
+export default app;
+`
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/about.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/about").config({ mode: "ssg" }).page(() => <main>About</main>);`
+    );
+    await buildApp({
+      apps: [
+        {
+          i18n: { locales: ["fr", "en", "de"], tags: ["locales"] },
+          pagesDir: "src/pages",
+          style: "tanstack",
+        },
+      ],
+      rootDir: app.path,
+      target: "vercel",
+    });
+
+    const config = JSON.parse(
+      readFileSync(join(app.path, ".vercel/output/config.json"), "utf8")
+    ) as { routes: { dest?: string; has?: unknown; src?: string }[] };
+    const destination = (path: string) =>
+      config.routes.find(
+        (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
+      )?.dest;
+    expect(destination("/fr/about")).toBe("/fr/about-ssg?__furin_path=$__furin_path");
+    expect(destination("/about")).toBe("/__server");
+  });
+
   test("routes only the furin({ i18n }) locales to prerenders, and every other path to the redirecting function", async () => {
     // Vercel's system variable: without i18n.origin, hreflang links use the production domain.
     process.env.VERCEL_PROJECT_PRODUCTION_URL = "shop.example";

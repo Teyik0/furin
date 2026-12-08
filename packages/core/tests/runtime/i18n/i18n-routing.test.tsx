@@ -14,9 +14,10 @@ import { mountProductionPages } from "../../support/production-app.ts";
 const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
 
 const FILES: { [path: string]: string } = {
-  "__root.tsx": `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+  "__root.tsx": `import { defineRootRoute, getLocale, HeadContent, Scripts } from "@teyik0/furin";
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
+  .notFound(() => <p>missing:{getLocale()}</p>)
   .layout(({ children, locale }) => (
     <html lang={locale}><head><HeadContent /></head><body>{children}<Scripts /></body></html>
   ));`,
@@ -39,21 +40,28 @@ export const route = defineRoute("/blog/$slug")
   .staticParams(() => [{ slug: "hello" }])
   .loader(({ locale, params }) => ({ title: params.slug + "@" + locale }))
   .page(({ title }) => <p>post:{title}</p>);`,
-  "docs/$slug.tsx": `import { defineRoute } from "@teyik0/furin";
+  "docs/$slug.tsx": `import { defineRoute, getLocale } from "@teyik0/furin";
 import { t } from "elysia";
 export const route = defineRoute("/docs/$slug")
   .config({ mode: "ssg", dynamicParams: false, params: t.Object({ slug: t.String() }) })
-  .staticParams(({ params }) => [{ slug: "guide-" + params.locale }])
+  .staticParams(({ params }) => [
+    { slug: "guide-" + (getLocale() === params.locale ? params.locale : "mismatch") },
+  ])
   .page(({ params }) => <p>doc:{params.slug}</p>);`,
 };
 
 let live: { defaultLocale: string; locales: string[] } = { defaultLocale: "fr", locales: [] };
 let resolveCalls = 0;
+let hold: Promise<void> = Promise.resolve();
+let onResolve: () => void = () => undefined;
 const i18n: FurinI18nOptions = {
   locales: ["fr", "en", "de"],
-  resolve: () => {
+  resolve: async () => {
     resolveCalls += 1;
-    return Promise.resolve({ defaultLocale: live.defaultLocale, locales: [...live.locales] });
+    onResolve();
+    const snapshot = { defaultLocale: live.defaultLocale, locales: [...live.locales] };
+    await hold;
+    return snapshot;
   },
   tags: ["locales"],
   origin: "https://shop.example",
@@ -180,6 +188,32 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
 
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+    // The URL's locale, as useLocale() reads it after hydration.
+    expect(await response.text()).toContain("missing:<!-- -->de");
+  });
+
+  test("ignores a malformed locale cookie", async () => {
+    const response = await get("/about", { cookie: "FURIN_LOCALE=%" });
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/fr/about");
+  });
+
+  test("does not cache a locale list that revalidateTag() overtook", async () => {
+    const started = Promise.withResolvers<undefined>();
+    const gate = Promise.withResolvers<undefined>();
+    onResolve = () => started.resolve(undefined);
+    hold = gate.promise;
+    const stale = get("/de/about");
+    await started.promise;
+    live = { defaultLocale: "fr", locales: ["fr", "en", "de"] };
+    await revalidateTag("locales");
+    onResolve = () => undefined;
+    hold = Promise.resolve();
+    gate.resolve(undefined);
+
+    expect((await stale).status).toBe(404);
+    expect((await get("/de/about")).status).toBe(200);
   });
 
   test("leaves Elysia routes outside the pages alone", async () => {

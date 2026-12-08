@@ -80,6 +80,7 @@ async function resolveAppSpecs(
     // a protocol-relative URL), trailing slashes are trimmed, and invalid
     // prefixes throw before any build output is written.
     return options.apps.map((app) => ({
+      ...(app.i18n ? { i18n: app.i18n } : {}),
       pagesDir: resolve(rootDir, app.pagesDir),
       prefix: normalizePrefix(app.prefix),
       style: app.style,

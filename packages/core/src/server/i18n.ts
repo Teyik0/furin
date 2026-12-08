@@ -66,6 +66,8 @@ const i18nSlot = instanceSlot<{ options: FurinI18nOptions | undefined }>(() => (
   options: undefined,
 }));
 const pending = new Map<string, Promise<LiveLocales>>();
+// Bumped by each expiry: a resolve() it overtook must not cache its list.
+let generation = 0;
 const localeStorage = new AsyncLocalStorage<LocaleScope>();
 const RUNTIME_CACHE_NAMESPACE = "furin-i18n";
 
@@ -143,14 +145,21 @@ export async function liveLocales(
   if (running) {
     return running;
   }
+  const started = generation;
   const resolving = options
     .resolve()
     .then(async (live) => {
       const checked = assertLiveLocales(live, options);
-      await cache.set(key, checked, { tags: [...options.tags] });
+      if (started === generation) {
+        await cache.set(key, checked, { tags: [...options.tags] });
+      }
       return checked;
     })
-    .finally(() => pending.delete(key));
+    .finally(() => {
+      if (pending.get(key) === resolving) {
+        pending.delete(key);
+      }
+    });
   pending.set(key, resolving);
   return resolving;
 }
@@ -163,6 +172,8 @@ export async function expireLiveLocales(
   const i18nTags = new Set(instances.flatMap((instance) => i18nOptions(instance)?.tags ?? []));
   const expired = tags.filter((tag) => i18nTags.has(tag));
   if (expired.length > 0) {
+    generation += 1;
+    pending.clear();
     await getCache({ namespace: RUNTIME_CACHE_NAMESPACE }).expireTag(expired);
   }
 }
@@ -204,8 +215,14 @@ export function localeField(params: unknown): { locale?: string } {
   return locale === undefined ? {} : { locale };
 }
 
-/** Locale of the page being rendered, read from its params. */
+/**
+ * Locale of the page being rendered, read from its params. Without
+ * `furin({ i18n })`, a `locale` param is a page param like any other.
+ */
 export function localeOfParams(params: unknown): string | undefined {
+  if (i18nOptions(currentInstance()) === undefined) {
+    return;
+  }
   const value = (params as { [LOCALE_PARAM]?: unknown } | undefined)?.[LOCALE_PARAM];
   return typeof value === "string" ? value : undefined;
 }
@@ -250,7 +267,7 @@ function cookieLocale(request: Request): string | undefined {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const separator = part.indexOf("=");
     if (separator !== -1 && part.slice(0, separator).trim() === LOCALE_COOKIE) {
-      return decodeURIComponent(part.slice(separator + 1).trim());
+      return decodeSegment(part.slice(separator + 1).trim());
     }
   }
 }
@@ -329,7 +346,7 @@ export async function gateLocale(
   if (options.locales.includes(segment as Locale)) {
     return {
       kind: "not-found",
-      scope: { live, locale: live.defaultLocale, path: stripLocaleSegment(logicalPath) },
+      scope: { live, locale: segment, path: stripLocaleSegment(logicalPath) },
     };
   }
   const { search } = new URL(request.url);

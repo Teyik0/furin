@@ -1,6 +1,6 @@
 import type { AdapterTargetManifest } from "../adapter/types.ts";
 import type { FurinPlugin, FurinTarget, StaticExportConfig } from "../config";
-import type { RouteStyle } from "../plugin/route-manifest.ts";
+import type { RouteI18n, RouteStyle } from "../plugin/route-manifest.ts";
 import type { RouteRegistrySnapshot } from "../plugin/route-registry.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
 import type { ClientBoundary } from "../rsc/build/discover.ts";
@@ -83,6 +83,8 @@ type AnyTargetManifest =
 
 /** One mounted app in a multi-instance build. */
 interface BuildAppSpec {
+  /** The app's `furin({ i18n })` locales and tags, when the server entry is not evaluated. */
+  i18n?: RouteI18n;
   pagesDir: string;
   /** Mount prefix (`""` or absent = root). */
   prefix?: string;

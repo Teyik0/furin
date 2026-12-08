@@ -94,3 +94,15 @@ test("navigate() keeps the current locale unless the target names one", async ()
     rendered.cleanup();
   }
 });
+
+test("navigate() reads the locale of the committed page, not of a pending history entry", async () => {
+  const { rendered, router } = await mountLocalized();
+  try {
+    // Back to an English entry whose page has not committed yet.
+    window.history.replaceState(null, "", "/en");
+    await act(() => router().navigate("/menu" as never));
+    expect(window.location.pathname).toBe("/fr/menu");
+  } finally {
+    rendered.cleanup();
+  }
+});

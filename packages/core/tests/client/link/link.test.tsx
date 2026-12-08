@@ -87,6 +87,7 @@ function pageTree(match: LoadedClientRoute, data: { [key: string]: unknown }): R
     boundaryOptions: undefined,
     chain: collectRouteChainFromRoute(match.pageRoute),
     data,
+    i18n: false,
     page: { component: match.component, pattern: match.pattern },
     reset: () => undefined,
     rootBoundary: undefined,

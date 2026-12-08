@@ -466,6 +466,7 @@ export function RouterProvider({
     },
     chain,
     data: renderedData,
+    i18n: i18n === true,
     pending: navigation.pending,
     page: state.match
       ? { component: state.match.component, pattern: state.match.pattern }

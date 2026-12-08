@@ -367,8 +367,7 @@ async function runLoadersInternal(
     // live request → evlog request-scoped logger, synthetic render → detached
     // createLogger() from runInSyntheticRenderScope, outside any context → no-op.
     const ctxRecord = includeRequestData
-      ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, {
-          locale: localeOfParams(ctx.params),
+      ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, localeField(ctx.params), {
           log: getLogger(),
         })
       : createPublicLoaderContext(ctx);
@@ -551,10 +550,11 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
       "[furin] Cached public loaders cannot access request, cookie, headers, or set. Move request-specific work to requestLoader."
     );
   };
+  const locale = localeOfParams(ctx.params);
   Object.defineProperties(publicContext, {
     cookie: { enumerable: true, get: fail },
     headers: { enumerable: true, get: fail },
-    locale: { enumerable: true, value: localeOfParams(ctx.params) },
+    ...(locale === undefined ? {} : { locale: { enumerable: true, value: locale } }),
     log: { enumerable: true, value: getLogger() },
     params: { enumerable: true, value: ctx.params },
     path: { enumerable: true, value: ctx.path },

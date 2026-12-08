@@ -29,6 +29,8 @@ export interface RouteElementInput {
   chain: readonly RuntimeRoute[];
   /** Flat render data: the page's props plus `__furinMatches`. */
   data: RuntimeData;
+  /** `furin({ i18n })`: `data.locale` is the page's locale, not a loader field. */
+  i18n: boolean;
   /** `undefined` when no page matched the URL. */
   page: { component: ElementType; pattern: string } | undefined;
   /** Client navigations only: renders in place of everything below the layout at `depth`. */
@@ -65,18 +67,18 @@ function segmentProps(matches: readonly RouteMatch[], context: RuntimeData): Run
   return props;
 }
 
-/** `furin({ i18n })`'s `locale` prop; none without i18n. */
-function localeOf(data: RuntimeData): { locale?: unknown } {
-  return data.locale === undefined ? {} : { locale: data.locale };
+/** `furin({ i18n })`'s `locale` prop; without i18n, `locale` is a loader field like any other. */
+function localeOf(data: RuntimeData, i18n: boolean): { locale?: unknown } {
+  return i18n ? { locale: data.locale } : {};
 }
 
 /**
  * What each layout that loaded receives, root first: its own loader data
  * merged over its ancestors', plus `params`, `path` and `query`.
  */
-export function routeSegmentProps(data: RuntimeData): RuntimeData[] {
+export function routeSegmentProps(data: RuntimeData, i18n: boolean): RuntimeData[] {
   return segmentProps(decodeRouteMatches(data), {
-    ...localeOf(data),
+    ...localeOf(data, i18n),
     params: data.params,
     path: data.path,
     query: data.query,
@@ -159,9 +161,14 @@ function failureElement(
  * receives the flat payload.
  */
 export function resolveRouteElement(input: RouteElementInput): ReactNode {
-  const { boundaries, chain, data, page } = input;
+  const { boundaries, chain, data, i18n, page } = input;
   const matches = decodeRouteMatches(data);
-  const context = { ...localeOf(data), params: data.params, path: data.path, query: data.query };
+  const context = {
+    ...localeOf(data, i18n),
+    params: data.params,
+    path: data.path,
+    query: data.query,
+  };
   const props = segmentProps(matches, context);
 
   const { pending } = input;

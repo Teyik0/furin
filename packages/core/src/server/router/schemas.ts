@@ -6,6 +6,7 @@ import {
   type SearchParamsInput,
   type SearchRouteMetadata,
 } from "../../shared/search-params.ts";
+import { localeOfParams } from "../i18n.ts";
 import { buildRouteRegex } from "./patterns.ts";
 
 import { mergeRouteSchemas } from "./schema-merge.ts";
@@ -324,7 +325,7 @@ export async function parseRouteParams(
     return result;
   }
   // The locale segment of an i18n mount is no page param: schemas never declare it.
-  const locale = params[LOCALE_PARAM];
+  const locale = localeOfParams(params);
   return {
     ok: true,
     params: locale === undefined ? result.value : { ...result.value, [LOCALE_PARAM]: locale },

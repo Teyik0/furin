@@ -8,7 +8,12 @@ import type {
 } from "../../client/internal/runtime-types.ts";
 import { LOCALE_PARAM, localizePattern } from "../../shared/i18n.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
-import { localeParamBranches, pagePattern } from "../i18n.ts";
+import {
+  localeOfParams,
+  localeParamBranches,
+  pagePattern,
+  runInParamsLocaleScope,
+} from "../i18n.ts";
 import { isDevelopment } from "../instance.ts";
 import { buildRouteMatcher, canonicalPathParam } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
@@ -162,8 +167,9 @@ export async function resolveStaticParams(
       branches,
       STATIC_PARAMS_CONCURRENCY,
       async (params) => {
-        const values = await stage.run(
-          createStaticParamsContext(route, stage.ancestors, params, origin)
+        // getLocale() reads the branch's locale, in staticParams() and its ancestor loaders.
+        const values = await runInParamsLocaleScope(params, route.pattern, async () =>
+          stage.run(createStaticParamsContext(route, stage.ancestors, params, origin))
         );
         if (!Array.isArray(values)) {
           throw new TypeError(
@@ -271,7 +277,7 @@ export async function isUnknownStaticPath(
 function knownPathKey(pattern: string, params: RuntimeParams): string {
   return resolvePath(
     pattern,
-    LOCALE_PARAM in params ? { ...params, [LOCALE_PARAM]: LOCALE_PARAM } : params
+    localeOfParams(params) === undefined ? params : { ...params, [LOCALE_PARAM]: LOCALE_PARAM }
   );
 }
 
