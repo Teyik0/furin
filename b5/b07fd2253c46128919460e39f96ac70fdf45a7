@@ -1,0 +1,31 @@
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_b730c6a9a99299::t_16473e79336278 126-134
+  s_b730c6a9a99299::t_7e7c3f489d963b 59,123
+apps/docs/src/content/docs/i18n.mdx
+  s_b730c6a9a99299::t_c5a2c0c4465571 28,119-121
+  s_b730c6a9a99299::t_d6e784c5a0c979 27,124
+apps/docs/src/content/docs/configuration.mdx
+  s_b730c6a9a99299::t_d6e784c5a0c979 165
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_b730c6a9a99299::t_7e7c3f489d963b 443-444,471-475,498
+packages/core/src/server/i18n.ts
+  s_b730c6a9a99299::t_bc71c50dab8d79 39,108
+  s_b730c6a9a99299::t_04c5b158a41f0d 83,96-107,109,220,227-228,231
+  s_b730c6a9a99299::t_16473e79336278 17,37-38,40-42,235-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5b07fd2253c46128919460e39f96ac70fdf45a7",
+  "prompts": {},
+  "sessions": {
+    "s_b730c6a9a99299": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e27f424c-f4a0-4dd9-b7bc-6fb668b2a45e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
