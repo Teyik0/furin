@@ -1,0 +1,83 @@
+packages/core/src/server/render/request-loaders.ts
+  s_b730c6a9a99299::t_b06aa3f6392415 5,55
+packages/core/src/config.ts
+  s_b730c6a9a99299::t_bd2d1e250e0896 59-60
+packages/core/src/server/render/not-found.ts
+  s_b730c6a9a99299::t_40b22e3504e543 136
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_b730c6a9a99299::t_9941be0b549243 442-487
+packages/core/src/server/render/route-head.ts
+  s_b730c6a9a99299::t_3bf70a633ac96f 10-11
+  s_b730c6a9a99299::t_40b22e3504e543 118
+packages/core/src/server/i18n.ts
+  s_b730c6a9a99299::t_b06aa3f6392415 69-70,148,153-155,158-162,175-176,218-221,223-225,270,349
+packages/core/src/client/router/context.ts
+  s_b730c6a9a99299::t_4962f98e826fc6 102-103,107-108,111,117-120,124,150,157,173,180
+packages/core/tests/client/navigation/route-api.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 55
+packages/core/tests/rendering/ssr/page-identity.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 22
+packages/core/src/server/render/static-params.ts
+  s_b730c6a9a99299::t_cc2d04b537f036 11-16,170-172
+  s_b730c6a9a99299::t_b06aa3f6392415 280
+packages/core/tests/runtime/i18n/locale-without-i18n.test.tsx
+  s_b730c6a9a99299::t_306e981c0f7dcf 1-15,17,19-20,22-24,27-59,61-88
+  s_b730c6a9a99299::t_8e2f255d7909d2 16,21
+  s_b730c6a9a99299::t_8041e2fde206b5 26
+  s_b730c6a9a99299::t_2a22ee47bb51da 60
+  s_b730c6a9a99299::t_b5574056a72d52 18,25
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_b730c6a9a99299::t_35512fbcd28570 43,47-49
+  s_b730c6a9a99299::t_2a22ee47bb51da 56,61,203-206,208,211,213
+  s_b730c6a9a99299::t_1d7b4e06fd9f85 17,20,55,59,62-64,191-202,207,209-210,212,214-216
+packages/core/src/server/render/prepare-render.ts
+  s_b730c6a9a99299::t_40b22e3504e543 242
+packages/core/tests/client/navigation/i18n-locale.test.tsx
+  s_b730c6a9a99299::t_87f4600a8af7bf 97-108
+packages/core/src/client/router/navigation.ts
+  s_b730c6a9a99299::t_4962f98e826fc6 8-9
+apps/docs/src/content/docs/configuration.mdx
+  s_b730c6a9a99299::t_ca5ee1dfc574e6 32,58
+packages/core/src/client/router/provider.tsx
+  s_b730c6a9a99299::t_40b22e3504e543 469
+packages/core/src/build/index.ts
+  s_b730c6a9a99299::t_bd2d1e250e0896 83
+packages/core/tests/runtime/plugin/react-singleton-integration.test.ts
+  s_b730c6a9a99299::t_f78cfa91a026b3 45,197
+packages/core/src/client/route-element.tsx
+  s_b730c6a9a99299::t_40b22e3504e543 32-33,70-72,79,81,164
+  s_b730c6a9a99299::t_ca5ee1dfc574e6 166-171
+packages/core/src/server/router/schemas.ts
+  s_b730c6a9a99299::t_ca5ee1dfc574e6 9
+  s_b730c6a9a99299::t_b06aa3f6392415 328
+packages/core/src/build/types.ts
+  s_b730c6a9a99299::t_bd2d1e250e0896 3,86-87
+packages/core/tests/client/link/link-boundaries.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 127
+packages/core/tests/client/link/link.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 90
+packages/core/tests/rendering/errors/route-group-boundaries.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 58,76
+packages/core/tests/rendering/errors/render-element-boundaries.test.tsx
+  s_b730c6a9a99299::t_f78cfa91a026b3 70
+packages/core/src/build/discover-mounts.ts
+  s_b730c6a9a99299::t_165429c1bd9f8c 61-66
+packages/core/src/server/render/loaders.ts
+  s_b730c6a9a99299::t_b06aa3f6392415 370,553,557
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2982dd9e48c8b8dbb0eb52a13c752919aaead8ec",
+  "prompts": {},
+  "sessions": {
+    "s_b730c6a9a99299": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e27f424c-f4a0-4dd9-b7bc-6fb668b2a45e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
