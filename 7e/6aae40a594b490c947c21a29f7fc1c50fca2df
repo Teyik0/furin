@@ -1,0 +1,19 @@
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_b730c6a9a99299::t_231efbd5e80089 283-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7e6aae40a594b490c947c21a29f7fc1c50fca2df",
+  "prompts": {},
+  "sessions": {
+    "s_b730c6a9a99299": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e27f424c-f4a0-4dd9-b7bc-6fb668b2a45e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
