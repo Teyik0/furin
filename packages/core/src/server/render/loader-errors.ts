@@ -171,6 +171,10 @@ export async function normalizeLoaderError(
       type: "error",
     };
   }
+  // The client only sees the digest: log the error it stands for.
+  getLogger().error(err instanceof Error ? err : new Error(String(err)), {
+    furin: { digest: computeErrorDigest(err) },
+  });
   return {
     deferredPromises,
     error: err,

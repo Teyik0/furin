@@ -394,6 +394,34 @@ export const api = new Elysia().get("/api/message", () => {
 );
 
 test.each(["ssg", "isr"] as const)(
+  "Vercel reports the loader error that failed a production %s prerender",
+  async (mode) => {
+    const app = createApiPrerenderApp(mode);
+    try {
+      writeAppFile(
+        app.path,
+        "src/pages/index.tsx",
+        `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/")
+  .config({ mode: ${JSON.stringify(mode)}, revalidate: 60 })
+  .staticParams(() => [{}])
+  .loader(() => {
+    throw new Error("upstream API is redeploying");
+  })
+  .page(() => <main>never</main>);`
+      );
+      const build = await runCli(["build", "--target", "vercel"], { cwd: app.path });
+      expect(build.exitCode).toBe(1);
+      expect(build.stderr).toContain("Production prerender failed");
+      expect(build.stderr).toContain("upstream API is redeploying");
+    } finally {
+      app.cleanup();
+    }
+  },
+  30_000
+);
+
+test.each(["ssg", "isr"] as const)(
   "Vercel preserves a %s prerender's legitimate 404 response",
   async (mode) => {
     const app = createApiPrerenderApp(mode);

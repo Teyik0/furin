@@ -375,12 +375,21 @@ async function buildProductionFallbacks(
     { body: string; headers: { [name: string]: string }; status: number }[]
   >(
     (resultPath) => `
+// Like Vercel, wait for waitUntil() work: the request log carries a failed render's error.
+const pending = [];
+globalThis[Symbol.for("@vercel/request-context")] = { get: () => ({ waitUntil: (promise) => pending.push(promise) }) };
 const handler = (await import(${JSON.stringify(pathToFileURL(join(functionsDir, "__server.func/index.js")).href)})).default;
 const results = [];
 for (const [index, url] of ${JSON.stringify(requests)}.entries()) {
   const response = await handler.fetch(new Request(url));
-  if (response.status >= 500 || (response.status >= 400 && ${JSON.stringify(jobs.map(({ spec }) => spec.config.chain !== undefined))}[index])) throw new Error("Production prerender failed for " + url + ": HTTP " + response.status);
-  results.push({ body: await response.text(), headers: Object.fromEntries(response.headers), status: response.status });
+  const body = await response.text();
+  await Promise.allSettled(pending.splice(0));
+  if (response.status >= 500 || (response.status >= 400 && ${JSON.stringify(jobs.map(({ spec }) => spec.config.chain !== undefined))}[index])) {
+    // Furin's HTML error page never carries the cause; another body may.
+    const excerpt = response.headers.get("content-type")?.startsWith("text/html") ? "" : "\\n" + body.slice(0, 2000);
+    throw new Error("Production prerender failed for " + url + ": HTTP " + response.status + excerpt);
+  }
+  results.push({ body, headers: Object.fromEntries(response.headers), status: response.status });
 }
 await Bun.write(${JSON.stringify(resultPath)}, JSON.stringify(results));
 process.exit(0);
