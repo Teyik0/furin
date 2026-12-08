@@ -236,8 +236,8 @@
     "magic-string": "^1.4.5",
     "react-server-dom-webpack": "~19.3.1",
     "seroval": "^1.9.0",
-    "yuku-ast": "0.13.0",
-    "yuku-parser": "0.13.0"
+    "yuku-ast": "0.19.0",
+    "yuku-parser": "0.19.0"
   },
   "devDependencies": {
     "@opentelemetry/api": "~1.9.1",

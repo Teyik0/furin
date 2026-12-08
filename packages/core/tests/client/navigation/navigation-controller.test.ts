@@ -189,9 +189,9 @@ test("a navigation applies only the target route's stylesheets, once they load",
   const href = `${server.url.origin}/auth.css`;
   // The shared DOM fails stylesheets at once; this test needs a real load.
   const { happyDOM } = window as unknown as {
-    happyDOM: { settings: { disableCSSFileLoading: boolean } };
+    happyDOM: { settings: { enableCSSFileLoading: boolean } };
   };
-  happyDOM.settings.disableCSSFileLoading = false;
+  happyDOM.settings.enableCSSFileLoading = true;
   const styles = document.createElement("script");
   styles.type = "application/json";
   styles.id = ROUTE_STYLES_ID;

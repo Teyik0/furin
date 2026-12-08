@@ -21,7 +21,7 @@
     "@mdx-js/mdx": "^3.1.1",
     "@orama/orama": "^3.1.18",
     "@tailwindcss/typography": "^0.5.20",
-    "@tanstack/highlight": "1.0.0",
+    "@tanstack/highlight": "1.2.12",
     "@tanstack/react-query": "^5.108.7",
     "@teyik0/furin": "workspace:*",
     "bun-plugin-tailwind": "^0.1.2",

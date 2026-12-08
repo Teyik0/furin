@@ -28,11 +28,11 @@
     "@biomejs/biome": "2.5.14",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@happy-dom/global-registrator": "^20.14.6",
+    "@happy-dom/global-registrator": "^21.0.4",
     "@types/bun": "^1.4.5",
     "knip": "^6.53.0",
     "lefthook": "^2.3.2",
-    "pkg-pr-new": "0.0.91",
+    "pkg-pr-new": "0.0.95",
     "react-doctor": "^0.9.23",
     "typescript": "7.0.2",
     "ultracite": "7.12.4"
