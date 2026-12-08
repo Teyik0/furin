@@ -1,0 +1,39 @@
+packages/core/src/server/router/patterns.ts
+  s_da43327eb804ad::t_af19b5af0acd1d 129-131,134,140-146
+  s_da43327eb804ad::t_ff049bf3f73595 147-148
+packages/core/tests/rendering/ssg/dynamic-params.test.tsx
+  s_da43327eb804ad::t_ff6b5624b1f21d 114-131
+packages/core/tests/client/sync/imperative-invalidation.test.ts
+  s_da43327eb804ad::t_ff6b5624b1f21d 58-84
+packages/core/tests/routing/discovery/patterns.test.ts
+  s_da43327eb804ad::t_3a548a531e44e3 6
+  s_da43327eb804ad::t_ff6b5624b1f21d 12-31
+CHANGELOG.md
+  s_da43327eb804ad::t_2385e868eacca7 11
+  s_da43327eb804ad::t_cee3d6c0ce203e 10
+packages/core/src/server/render/static-params.ts
+  s_da43327eb804ad::t_af19b5af0acd1d 11,248-257
+packages/core/tests/client/sync/invalidate-sync.test.ts
+  s_da43327eb804ad::t_ff6b5624b1f21d 151-169
+packages/core/src/server/sync/invalidate-sync.ts
+  s_da43327eb804ad::t_a11dbd07a39b5f 7,47-50
+packages/core/src/server/sync/queries.ts
+  s_da43327eb804ad::t_a11dbd07a39b5f 11,121,127-134
+  s_da43327eb804ad::t_97046229d8e3bb 135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7bf13de254f5ffbf88af65173363d1016021da2f",
+  "prompts": {},
+  "sessions": {
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
