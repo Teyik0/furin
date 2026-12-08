@@ -6,10 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.9] — 2026-12-08
+
+### Added
+- **Routing i18n** — `furin({ i18n: { locales, resolve, tags, origin } })` puts the locale in front of every page URL (`/fr/cart`); API routes are untouched. `locales` lists every locale the app can serve; `resolve()` returns the live ones and the default, cached in the runtime cache under `tags`, so one `revalidateTag()` takes a locale online or offline and purges the cached pages, CDN included. A URL without a locale redirects (`307`, never cached) to the visitor's locale: cookie, then `Accept-Language`, then the default. A listed locale that is offline answers an uncached `404`. SSG and ISR pages render once per live locale, `staticParams()` receives `params.locale`, and on Vercel only the listed locales reach prerenders. Loaders, `head()` and components get `locale`; `getLocale()` (server and browser, e.g. Paraglide's `overwriteGetLocale`) and `useLocale()` read it; `<Link>` and `navigate()` keep it, and their `locale` prop switches it. `<HeadContent />` adds `hreflang` alternates and `x-default`, absolute on `i18n.origin`, which defaults to Vercel's production domain like Next.js's `metadataBase`. Register `locale` on `Register` to type it as a union. A static export (`--target static`) rejects `i18n`.
+
 ### Changed
 - **BREAKING: Elysia `2.0.0-rc.7`** — Furin now requires Elysia `2.0.0-rc.7`. A named path param that Elysia matches keeps an encoded slash: `/item/a%2Fb` gives `params.id === "a%2Fb"` (it was `"a/b"`). Other escapes are still decoded (`caf%C3%A9` gives `"café"`). Catch-all params and routes Furin matches itself (a root catch-all, prerendering) follow the same rule. A raw `"a/b"` given to `staticParams()`, `invalidate()` or `invalidateSync()` still matches the request for `/item/a%2Fb`.
 - **Loader data uses `seroval` `~1.8.6`** — the decoder now rejects a payload whose regular expressions hold more than 32 Unicode property escapes (`\p{…}`) in total, which bounds the work a hostile payload can force on the browser. Return such patterns as strings and build the `RegExp` in the component.
 - **`@teyik0/furin-electrobun` requires `electrobun` `~2.0.8`** — Electrobun 2.0.8 keeps `httpOnly` and `sameSite: "strict"` on macOS session cookies ([electrobun#589](https://github.com/blackboardsh/electrobun/issues/589)). Desktop preparation rejects older releases instead of the TLS window refusing to open at launch.
+
+### Fixed
+- **Vercel production prerender errors** — a loader that fails while `furin build --target vercel` prerenders a page now shows its error instead of a generic failure.
 
 ## [0.9.0-alpha.8] — 2026-12-06
 
@@ -771,7 +779,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...HEAD
+[0.9.0-alpha.9]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...v0.9.0-alpha.9
 [0.9.0-alpha.8]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...v0.9.0-alpha.8
 [0.9.0-alpha.7]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.6...v0.9.0-alpha.7
 [0.9.0-alpha.6]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.5...v0.9.0-alpha.6

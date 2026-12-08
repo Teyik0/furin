@@ -7,6 +7,7 @@ import {
   serializedRouteMatches,
 } from "../../shared/route-matches.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
+import { localeOfParams } from "../i18n.ts";
 import { buildRouteRegex } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { observeQueryReads } from "../sync/query-context.ts";
@@ -36,7 +37,14 @@ export function layoutKeepToken(
   const deps =
     reads === undefined ? query : Object.fromEntries(reads.map((key) => [key, query[key]]));
   const hash = Bun.hash(
-    JSON.stringify([index, route.routeChain[index]?.sourcePath, params, deps])
+    // The root layout has no pattern of its own: an i18n mount keys it by locale too.
+    JSON.stringify([
+      index,
+      route.routeChain[index]?.sourcePath,
+      params,
+      deps,
+      localeOfParams(ctx.params),
+    ])
   ).toString(36);
   return reads === undefined ? hash : `${hash}~${reads.map(encodeURIComponent).join("+")}`;
 }

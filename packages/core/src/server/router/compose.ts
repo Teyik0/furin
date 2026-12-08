@@ -13,6 +13,11 @@ export interface ComposedRouteNode<Route extends ComposedRoute> {
   prefix: string;
 }
 
+/** A composed route tree served under one more leading segment, `furin({ i18n })`'s locale. */
+export function composeUnderSegment(segment: string, tree: AnyElysia): AnyElysia {
+  return new Elysia({ prefix: segment }).use(tree);
+}
+
 /**
  * The Elysia app of a route tree, for production (called by the generated
  * route registry) and development. Pages and child nodes mount inside their

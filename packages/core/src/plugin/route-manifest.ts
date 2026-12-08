@@ -16,7 +16,20 @@ export const DEFAULT_PAGES_DIRS: { [Style in RouteStyle]: string } = {
   tanstack: "src/routes",
 };
 
+/** What a build knows of `furin({ i18n })`: the static half of its options. */
+export interface RouteI18n {
+  /** Every locale the mount can ever serve. */
+  readonly locales: readonly string[];
+  /** Cache tags every page carries. */
+  readonly tags: readonly string[];
+}
+
 export interface RouteInstanceSpec {
+  /**
+   * `furin({ i18n })`: its page patterns start with the locale segment
+   * everywhere but the route types.
+   */
+  i18n?: RouteI18n;
   pagesDir: string;
   prefix: string;
   style: RouteStyle;

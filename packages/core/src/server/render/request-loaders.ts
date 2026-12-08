@@ -2,6 +2,7 @@ import type { Context } from "elysia";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import type { RequestLoaderContext } from "../../define-route.ts";
 import { getLogger } from "../context-logger.ts";
+import { localeField } from "../i18n.ts";
 import type { ResolvedRoute } from "../router/types.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { assertPublicLoaderKey } from "./loader-segments.ts";
@@ -51,12 +52,13 @@ function createRequestLoaderContext(ctx: Context): RequestLoaderContext {
       get: (name: string) => headers.get(name),
       has: (name: string) => headers.has(name),
     }),
+    ...localeField(ctx.params),
     log: getLogger(),
     params: ctx.params,
     path: ctx.path,
     query: ctx.query,
     request: ctx.request,
-  });
+  }) as RequestLoaderContext;
 }
 
 function requestLoaderIndexes(route: ResolvedRoute): number[] {

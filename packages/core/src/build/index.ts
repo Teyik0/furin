@@ -11,6 +11,7 @@ import { vercel } from "../adapter/vercel.ts";
 import { BUILD_TARGETS, type BuildTarget, type FurinTarget } from "../config";
 import { assertValidRouteConfig } from "../plugin/route-config.ts";
 import type { RouteInstanceSpec } from "../plugin/route-manifest.ts";
+import { localizeRoutes } from "../server/i18n.ts";
 import { normalizePrefix } from "../server/instance.ts";
 import { assertNoPrefixSlugCollisions, assertOnePagesDirPerMount } from "../shared/prefix.ts";
 import { withProductionBuild } from "../shared/production-build.ts";
@@ -79,6 +80,7 @@ async function resolveAppSpecs(
     // a protocol-relative URL), trailing slashes are trimmed, and invalid
     // prefixes throw before any build output is written.
     return options.apps.map((app) => ({
+      ...(app.i18n ? { i18n: app.i18n } : {}),
       pagesDir: resolve(rootDir, app.pagesDir),
       prefix: normalizePrefix(app.prefix),
       style: app.style,
@@ -88,6 +90,7 @@ async function resolveAppSpecs(
     const mounted = await discoverFurinMounts(serverEntry, rootDir);
     if (mounted.length > 0) {
       return mounted.map((app) => ({
+        ...(app.i18n ? { i18n: app.i18n } : {}),
         pagesDir: resolve(rootDir, app.pagesDir),
         prefix: app.prefix,
         style: app.style,
@@ -188,10 +191,14 @@ async function buildAppInternal(options: BuildAppOptions): Promise<BuildAppResul
   // Serverless targets bundle no server entry, but its furin({ style }) mounts
   // still name the apps to build when config `apps` does not.
   const mountEntry = serverEntry ?? existingServerEntry(options, rootDir);
-  const apps = await scanApps(options, mountEntry, rootDir);
+  const scanned = await scanApps(options, mountEntry, rootDir);
   // furin-env.d.ts is one file at the project root, owned by the root-mounted
   // app — the same rule as the dev server, so builds keep types current too.
-  writeAppRouteTypes(apps, rootDir);
+  writeAppRouteTypes(scanned, rootDir);
+  // An i18n mount serves its pages under their locale: typed links stay unprefixed.
+  const apps = scanned.map((app) =>
+    app.i18n ? { ...app, routes: localizeRoutes(app.routes, app.i18n.tags) } : app
+  );
   // The root-mounted app drives single-app manifest fields and the static target.
   const primaryApp = (apps.find((app) => app.prefix === "") ?? apps[0]) as RuntimeTargetApp;
 

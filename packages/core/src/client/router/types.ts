@@ -8,6 +8,7 @@ import type {
   ElysiaRouteQuery,
 } from "../../shared/elysia-contract.ts";
 import type { ErrorComponent } from "../../shared/error.ts";
+import type { Locale } from "../../shared/i18n.ts";
 import type { NotFoundComponent } from "../../shared/not-found.ts";
 import type { RoutePending } from "../../shared/pending.ts";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
@@ -241,6 +242,11 @@ export interface LinkBaseProps<To extends RouteTo>
    */
   inactiveProps?: () => React.AnchorHTMLAttributes<HTMLAnchorElement>;
   /**
+   * `furin({ i18n })`: the locale of the destination, for a language
+   * switcher. Defaults to the current locale. Following the link remembers it.
+   */
+  locale?: Locale;
+  /**
    * Typed path params for this route pattern: `/board/:boardId` with
    * `{ boardId: 42 }` renders `/board/42`. Auto-completed from the route's
    * params schema; schema numbers accept both `42` and `"42"`.
@@ -310,6 +316,8 @@ export interface NavigationOptions {
 
 /** Options of navigations that name their destination's `search` (not raw hrefs). */
 export interface TargetNavigationOptions extends NavigationOptions {
+  /** `furin({ i18n })`: the destination's locale, remembered. Defaults to the current one. */
+  locale?: Locale;
   /**
    * Same route and params: commit the new URL and search in place, without
    * running loaders or setting `isNavigating`. Another destination navigates
@@ -355,6 +363,11 @@ export interface RouterContextValue {
   defaultPreload: PreloadStrategy;
   defaultPreloadDelay: number;
   defaultPreloadStaleTime: number;
+  /**
+   * `furin({ i18n })`: every page URL starts with its locale. Links and
+   * structured navigations then keep the current locale.
+   */
+  i18n?: boolean;
   /**
    * Evicts one or more prefetch cache entries, mirroring a `revalidatePath()` call
    * made on the server. Called automatically by the `window.fetch` interceptor when
@@ -469,6 +482,8 @@ export interface RouterProviderProps {
   defaultPreload: PreloadStrategy;
   defaultPreloadDelay: number;
   defaultPreloadStaleTime: number;
+  /** `furin({ i18n })`: page URLs start with their locale (see `RouterContextValue.i18n`). */
+  i18n?: boolean;
   initialData: RuntimeData;
   /**
    * Slice 10 — server-logged error digest threaded from

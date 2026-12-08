@@ -1,3 +1,4 @@
+import { delocalizePattern } from "../shared/i18n.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { generateIndexHtml } from "../server/render/shell.ts";
@@ -5,7 +6,7 @@ import {
   buildRouteRegex,
   compareRouteSpecificity,
 } from "../server/router/patterns.ts";
-import type { RouteStyle } from "../plugin/route-manifest.ts";
+import type { RouteI18n, RouteStyle } from "../plugin/route-manifest.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
 import { type BuildRouteInput, routeBuildInfo } from "./route-metadata.ts";
 import type { ClientBoundary } from "../rsc/build/discover.ts";
@@ -46,10 +47,11 @@ export function generateHydrateEntry(
   routes: BuildRouteInput[],
   rootLayout: string,
   basePath: string,
-  clientLogging: boolean
+  clientLogging: boolean,
+  i18n: boolean
 ): string {
   // Dev HMR matches registry keys against each module's absolute path.
-  return hydrateEntry(routes, rootLayout, basePath, clientLogging, (path) => path);
+  return hydrateEntry(routes, rootLayout, basePath, clientLogging, i18n, (path) => path);
 }
 
 /**
@@ -61,9 +63,10 @@ export function generateProductionHydrateEntry(
   routes: BuildRouteInput[],
   rootLayout: string,
   basePath: string,
-  clientLogging: boolean
+  clientLogging: boolean,
+  i18n: boolean
 ): string {
-  return hydrateEntry(routes, rootLayout, basePath, clientLogging, (path) =>
+  return hydrateEntry(routes, rootLayout, basePath, clientLogging, i18n, (path) =>
     Bun.hash(path).toString(16)
   );
 }
@@ -73,6 +76,7 @@ function hydrateEntry(
   rootLayout: string,
   basePath: string,
   clientLogging: boolean,
+  i18n: boolean,
   modulePathKey: (path: string) => string
 ): string {
   const rootDirectory = toPosixPath(rootLayout).split("/").slice(0, -1).join("/");
@@ -215,6 +219,7 @@ hydrateApp({
   basePath: ${JSON.stringify(basePath)},
   dev: import.meta.hot ? devHydration : undefined,
   hydrateRoot,
+  i18n: ${i18n},
   log: ${clientLogging ? "log" : "undefined"},
   rootKey: ${JSON.stringify(rootComponentKey)},
   rootRoute: __furin_root_route,
@@ -226,6 +231,8 @@ ${routeEntries.join(",\n")}
 }
 
 interface DevRouteTypesApp {
+  /** `furin({ i18n })`: its routes carry the locale segment the route types leave out. */
+  i18n?: RouteI18n | undefined;
   pagesDir: string;
   routes: ResolvedRoute[];
   style: RouteStyle;
@@ -252,8 +259,11 @@ function writeDevRouteTypes(
   // An app that never started has no stop hook to release it: skip it once
   // its pages directory is gone.
   const live = [...apps].filter(([, { pagesDir }]) => existsSync(pagesDir));
+  const rootApp = live.find(([appPrefix]) => appPrefix === "")?.[1];
   return writeRouteTypes(
-    live.find(([appPrefix]) => appPrefix === "")?.[1].routes ?? [],
+    rootApp?.i18n === undefined
+      ? (rootApp?.routes ?? [])
+      : rootApp.routes.map((route) => ({ ...route, pattern: delocalizePattern(route.pattern) })),
     projectRoot,
     live.map(([appPrefix, { pagesDir, style }]) => ({ pagesDir, prefix: appPrefix, style }))
   );
@@ -276,7 +286,10 @@ export function writeDevFiles(
     clientBoundaries,
     pages,
     prefix,
-  }: BuildClientOptions & { pages: { pagesDir: string; style: RouteStyle }; prefix: string },
+  }: BuildClientOptions & {
+    pages: { i18n?: RouteI18n | undefined; pagesDir: string; style: RouteStyle };
+    prefix: string;
+  },
   projectRoot: string,
   serverSourceVersion?: string
 ): void {
@@ -292,7 +305,8 @@ export function writeDevFiles(
       : `\nif (import.meta.hot) import.meta.hot.data.furinServerSourceVersion = ${JSON.stringify(serverSourceVersion)};\n`;
   const hydrateCode =
     generateClientReferenceEntry(clientBoundaries ?? []) +
-    generateHydrateEntry(routes, rootLayout, basePath, clientLogging) + serverVersion;
+    generateHydrateEntry(routes, rootLayout, basePath, clientLogging, pages.i18n !== undefined) +
+    serverVersion;
   const hydratePath = join(outDir, "_hydrate.tsx");
   const existingHydrate = existsSync(hydratePath) ? readFileSync(hydratePath, "utf8") : "";
   let changed = false;

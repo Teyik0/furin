@@ -58,7 +58,15 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
     if (property.type !== "Property" || property.computed) {
       return; // A spread can carry any option.
     }
-    const key = property.key.type === "Identifier" ? property.key.name : undefined;
+    const key =
+      property.key.type === "Identifier"
+        ? property.key.name
+        : property.key.type === "Literal"
+          ? String(property.key.value)
+          : undefined;
+    if (key === "i18n") {
+      return; // Its locales are only known by evaluating the entry.
+    }
     if (key === "pagesDir" || key === "prefix" || key === "style") {
       values.set(key, literalString(property.value, entryDir));
       if (values.get(key) === undefined) {

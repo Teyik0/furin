@@ -56,6 +56,8 @@ export const configSchema = t.Object({
   apps: t.Optional(
     t.Array(
       t.Object({
+        /** The app's `furin({ i18n })` locales and tags: an `apps` build does not evaluate the server entry. */
+        i18n: t.Optional(t.Object({ locales: t.Array(t.String()), tags: t.Array(t.String()) })),
         pagesDir: t.String(),
         prefix: t.Optional(t.String()),
         style: routeStyleSchema,

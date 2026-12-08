@@ -425,6 +425,11 @@ export async function buildStaticTarget(
   options: BuildAppOptions
 ): Promise<StaticTargetBuildManifest> {
   const { root, routes } = app;
+  if (app.i18n) {
+    throw new Error(
+      "[furin] `--target static` cannot export furin({ i18n }): its locales are resolved, and its visitors redirected, at request time. Build the bun or vercel target."
+    );
+  }
   assertNoRequestLoaders(routes, root);
 
   const staticConfig: StaticExportConfig = options.staticConfig ?? {};

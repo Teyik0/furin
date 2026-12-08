@@ -59,7 +59,7 @@ async function developmentClientInputs(app: TmpApp): Promise<string[]> {
   const { root, routes } = await scanPages({ pagesDir: join(app.path, "src/pages"), prefix: "", style: "tanstack" });
   const hydratePath = join(app.path, ".furin/_hydrate.tsx");
   mkdirSync(join(app.path, ".furin"), { recursive: true });
-  writeFileSync(hydratePath, generateHydrateEntry(routes, root.path, "", false));
+  writeFileSync(hydratePath, generateHydrateEntry(routes, root.path, "", false, false));
   const result = await Bun.build({
     entrypoints: [hydratePath],
     metafile: true,

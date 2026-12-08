@@ -1,0 +1,412 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { CacheTag } from "../furin.ts";
+import {
+  delocalizePattern,
+  firstSegment,
+  LOCALE_COOKIE,
+  LOCALE_PARAM,
+  type Locale,
+  localizePattern,
+  SERVER_LOCALE_READER,
+  stripLocaleSegment,
+  withLocaleSegment,
+} from "../shared/i18n.ts";
+import { physicalPath } from "../shared/prefix.ts";
+import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
+import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
+import { IS_DEV } from "./runtime-env.ts";
+
+export type { Locale } from "../shared/i18n.ts";
+
+/** The locales a mount serves right now, read from `i18n.resolve()`. */
+export interface LiveLocales {
+  /** Where a URL without locale segment goes when the visitor states no preference. */
+  readonly defaultLocale: Locale;
+  /** Locales whose pages are served; any other locale of `i18n.locales` answers 404. */
+  readonly locales: readonly Locale[];
+}
+
+/** `furin({ i18n })`: the locale segment every page URL starts with. */
+export interface FurinI18nOptions {
+  /**
+   * Every locale the application can ever serve. A first URL segment outside
+   * this list is a path, not a locale: the request is redirected under the
+   * detected locale. Fixed at build time.
+   */
+  readonly locales: readonly Locale[];
+  /**
+   * Public origin of the hreflang links, which search engines want absolute:
+   * `"https://example.com"`. Defaults to Vercel's production domain, like
+   * Next.js's `metadataBase`; elsewhere the links stay path-absolute.
+   */
+  readonly origin?: string;
+  /**
+   * The locales served right now. Cached in the runtime cache (the platform's
+   * on Vercel) under `tags`, so `revalidateTag()` of one of them resolves
+   * again, everywhere the platform purges it.
+   */
+  readonly resolve: () => Promise<LiveLocales>;
+  /**
+   * Cache tags of the locale list. Every page of the mount carries them, so
+   * one `revalidateTag()` drops the cached list and every cached page, whose
+   * alternates and existence depend on it.
+   */
+  readonly tags: readonly CacheTag[];
+}
+
+/** The locale a render serves, and the live locales it was resolved against. */
+export interface LocaleScope {
+  readonly live: LiveLocales;
+  readonly locale: string;
+  /** Logical path without its locale segment: `/panier`. */
+  readonly path: string;
+}
+
+const i18nSlot = instanceSlot<{ options: FurinI18nOptions | undefined }>(() => ({
+  options: undefined,
+}));
+const pending = new Map<string, Promise<LiveLocales>>();
+// Bumped by each expiry: a resolve() it overtook must not cache its list.
+let generation = 0;
+const localeStorage = new AsyncLocalStorage<LocaleScope>();
+const RUNTIME_CACHE_NAMESPACE = "furin-i18n";
+
+export function bindI18n(instance: FurinInstance, options: FurinI18nOptions | undefined): void {
+  if (options !== undefined) {
+    assertI18nOptions(options);
+  }
+  i18nSlot(instance).options = options;
+}
+
+export function i18nOptions(instance: FurinInstance): FurinI18nOptions | undefined {
+  return i18nSlot(instance).options;
+}
+
+function assertI18nOptions({ locales, origin, tags }: FurinI18nOptions): void {
+  if (locales.length === 0 || new Set(locales).size !== locales.length) {
+    throw new Error("[furin] i18n.locales must list distinct locales.");
+  }
+  const invalid = locales.find((locale) => locale.length === 0 || locale.includes("/"));
+  if (invalid !== undefined) {
+    throw new Error(`[furin] i18n.locales: ${JSON.stringify(invalid)} is not a URL segment.`);
+  }
+  if (tags.length === 0) {
+    throw new Error(
+      "[furin] i18n.tags needs at least one cache tag: revalidateTag() of it is how a locale goes live or offline."
+    );
+  }
+  if (origin !== undefined && !URL.canParse(origin)) {
+    throw new Error(`[furin] i18n.origin: ${JSON.stringify(origin)} is not an absolute URL.`);
+  }
+  if (publicOrigin(origin) === "" && !IS_DEV) {
+    console.warn(
+      "[furin] i18n.origin is not set: hreflang links are path-absolute, which search engines may ignore."
+    );
+  }
+}
+
+function publicOrigin(origin: string | undefined): string {
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = origin ?? (vercel ? `https://${vercel}` : undefined);
+  return base === undefined ? "" : new URL(base).origin;
+}
+
+function assertLiveLocales(live: LiveLocales, { locales }: FurinI18nOptions): LiveLocales {
+  const unknown = live.locales.find((locale) => !locales.includes(locale));
+  if (unknown !== undefined) {
+    throw new Error(
+      `[furin] i18n.resolve() returned ${JSON.stringify(unknown)}, which i18n.locales does not list.`
+    );
+  }
+  if (!live.locales.includes(live.defaultLocale)) {
+    throw new Error(
+      `[furin] i18n.resolve() returned the default locale ${JSON.stringify(live.defaultLocale)}, which is not live.`
+    );
+  }
+  return { defaultLocale: live.defaultLocale, locales: [...live.locales] };
+}
+
+function cacheKey(instance: FurinInstance): string {
+  return `${runtimeCacheScope() ?? ""}:${instance.prefix || "/"}`;
+}
+
+/** The live locales of an i18n mount, from the runtime cache or `i18n.resolve()`. */
+export async function liveLocales(
+  instance: FurinInstance,
+  options: FurinI18nOptions
+): Promise<LiveLocales> {
+  const cache = getCache({ namespace: RUNTIME_CACHE_NAMESPACE });
+  const key = cacheKey(instance);
+  const cached = (await cache.get(key)) as LiveLocales | null;
+  if (cached !== null) {
+    return cached;
+  }
+  const running = pending.get(key);
+  if (running) {
+    return running;
+  }
+  const started = generation;
+  const resolving = options
+    .resolve()
+    .then(async (live) => {
+      const checked = assertLiveLocales(live, options);
+      if (started === generation) {
+        await cache.set(key, checked, { tags: [...options.tags] });
+      }
+      return checked;
+    })
+    .finally(() => {
+      if (pending.get(key) === resolving) {
+        pending.delete(key);
+      }
+    });
+  pending.set(key, resolving);
+  return resolving;
+}
+
+/** `revalidateTag()`: drops the locale lists of the `instances` cached under one of `tags`. */
+export async function expireLiveLocales(
+  instances: readonly FurinInstance[],
+  tags: readonly string[]
+): Promise<void> {
+  const i18nTags = new Set(instances.flatMap((instance) => i18nOptions(instance)?.tags ?? []));
+  const expired = tags.filter((tag) => i18nTags.has(tag));
+  if (expired.length > 0) {
+    generation += 1;
+    pending.clear();
+    await getCache({ namespace: RUNTIME_CACHE_NAMESPACE }).expireTag(expired);
+  }
+}
+
+export function runInLocaleScope<T>(scope: LocaleScope, fn: () => T): T {
+  return localeStorage.run(scope, fn);
+}
+
+/**
+ * Runs a render outside a page request (build prerender, SSG warmup, ISR
+ * revalidation) in the scope of the locale its params name.
+ */
+export async function runInParamsLocaleScope<T>(
+  params: { [key: string]: unknown },
+  path: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const instance = currentInstance();
+  const options = i18nOptions(instance);
+  const locale = localeOfParams(params);
+  if (options === undefined || locale === undefined) {
+    return fn();
+  }
+  const current = localeStorage.getStore();
+  const live = current?.live ?? (await liveLocales(instance, options));
+  return localeStorage.run({ live, locale, path: stripLocaleSegment(path) }, fn);
+}
+
+export function currentLocaleScope(): LocaleScope | undefined {
+  return localeStorage.getStore();
+}
+
+/**
+ * The `locale` field of a page's data: absent without i18n, so a page's data
+ * stays plain JSON.
+ */
+export function localeField(params: unknown): { locale?: string } {
+  const locale = localeOfParams(params);
+  return locale === undefined ? {} : { locale };
+}
+
+/**
+ * Locale of the page being rendered, read from its params. Without
+ * `furin({ i18n })`, a `locale` param is a page param like any other.
+ */
+export function localeOfParams(params: unknown): string | undefined {
+  if (i18nOptions(currentInstance()) === undefined) {
+    return;
+  }
+  const value = (params as { [LOCALE_PARAM]?: unknown } | undefined)?.[LOCALE_PARAM];
+  return typeof value === "string" ? value : undefined;
+}
+
+// `getLocale()` reads the render in scope: the SSG build renders several locales at once.
+(globalThis as { [SERVER_LOCALE_READER]?: () => string | undefined })[SERVER_LOCALE_READER] = () =>
+  localeStorage.getStore()?.locale;
+
+/**
+ * `<link rel="alternate" hreflang>` of the page in scope: one per live
+ * locale, and `x-default` on its path without locale, which redirects to the
+ * visitor's. Absolute on `i18n.origin`.
+ */
+export function localeAlternates(): { href: string; hrefLang: string; rel: string }[] {
+  const scope = localeStorage.getStore();
+  if (scope === undefined) {
+    return [];
+  }
+  const instance = currentInstance();
+  const origin = publicOrigin(i18nOptions(instance)?.origin);
+  return [
+    ...scope.live.locales.map((locale) => ({
+      href: `${origin}${physicalPath(instance.prefix, withLocaleSegment(scope.path, encodeURIComponent(locale)))}`,
+      hrefLang: locale,
+      rel: "alternate",
+    })),
+    {
+      href: `${origin}${physicalPath(instance.prefix, scope.path)}`,
+      hrefLang: "x-default",
+      rel: "alternate",
+    },
+  ];
+}
+
+/** What a page request under an i18n mount turns into. */
+export type LocaleGate =
+  | { kind: "locale"; scope: LocaleScope }
+  | { kind: "not-found"; scope: LocaleScope }
+  | { kind: "redirect"; response: Response };
+
+function cookieLocale(request: Request): string | undefined {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const separator = part.indexOf("=");
+    if (separator !== -1 && part.slice(0, separator).trim() === LOCALE_COOKIE) {
+      return decodeSegment(part.slice(separator + 1).trim());
+    }
+  }
+}
+
+/** `Accept-Language` languages by preference: `fr-CH, fr;q=0.9, en;q=0.8`. */
+function acceptedLanguages(request: Request): string[] {
+  return (request.headers.get("accept-language") ?? "")
+    .split(",")
+    .flatMap((entry, index) => {
+      const [tag = "", ...parameters] = entry.trim().split(";");
+      const quality = parameters
+        .map((parameter) => parameter.trim())
+        .find((parameter) => parameter.startsWith("q="));
+      const q = quality === undefined ? 1 : Number(quality.slice(2));
+      return tag === "" || tag === "*" || !(q > 0) ? [] : [{ index, q, tag: tag.toLowerCase() }];
+    })
+    .sort((left, right) => right.q - left.q || left.index - right.index)
+    .map(({ tag }) => tag);
+}
+
+/** Cookie, then `Accept-Language` (exact tag, then its language), then the default. */
+export function detectLocale(request: Request, live: LiveLocales): string {
+  const cookie = cookieLocale(request);
+  if (cookie !== undefined && live.locales.includes(cookie as Locale)) {
+    return cookie;
+  }
+  const byLowercase = new Map(live.locales.map((locale) => [locale.toLowerCase(), locale]));
+  for (const tag of acceptedLanguages(request)) {
+    const match = byLowercase.get(tag) ?? byLowercase.get(tag.split("-")[0] ?? "");
+    if (match !== undefined) {
+      return match;
+    }
+  }
+  return live.defaultLocale;
+}
+
+/** Varies on the visitor: never cached, by the CDN or the browser. */
+function localeRedirect(location: string): Response {
+  return new Response(null, {
+    headers: {
+      "cache-control": "private, no-store",
+      location,
+      vary: "Cookie, Accept-Language",
+    },
+    status: 307,
+  });
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * Serves a page path of an i18n mount: under a live locale, as a 404 under an
+ * offline one, or redirected under the visitor's locale when its first
+ * segment is no locale at all.
+ */
+export async function gateLocale(
+  instance: FurinInstance,
+  options: FurinI18nOptions,
+  request: Request,
+  logicalPath: string
+): Promise<LocaleGate> {
+  const live = await liveLocales(instance, options);
+  const segment = decodeSegment(firstSegment(logicalPath));
+  if (live.locales.includes(segment as Locale)) {
+    return {
+      kind: "locale",
+      scope: { live, locale: segment, path: stripLocaleSegment(logicalPath) },
+    };
+  }
+  if (options.locales.includes(segment as Locale)) {
+    return {
+      kind: "not-found",
+      scope: { live, locale: segment, path: stripLocaleSegment(logicalPath) },
+    };
+  }
+  const { search } = new URL(request.url);
+  const target = withLocaleSegment(logicalPath, detectLocale(request, live));
+  return {
+    kind: "redirect",
+    response: localeRedirect(physicalPath(instance.prefix, target) + search),
+  };
+}
+
+interface LocalizableRoute {
+  layouts: readonly { path: string; pattern: string }[];
+  pattern: string;
+  tags?: string[] | undefined;
+}
+
+/** Every page of an i18n mount depends on the live locales: it carries their tags. */
+export function withI18nTags<Route extends { tags?: string[] | undefined }>(
+  routes: readonly Route[],
+  tags: readonly string[]
+): Route[] {
+  return routes.map((route) => ({
+    ...route,
+    tags: [...new Set([...(route.tags ?? []), ...tags])],
+  }));
+}
+
+/**
+ * Page and layout patterns with the locale segment first, as an i18n mount
+ * serves them, and the i18n cache tags on every page.
+ */
+export function localizeRoutes<Route extends LocalizableRoute>(
+  routes: readonly Route[],
+  tags: readonly string[]
+): Route[] {
+  return withI18nTags(routes, tags).map((route) => ({
+    ...route,
+    layouts: route.layouts.map((layout) => ({
+      ...layout,
+      pattern: localizePattern(layout.pattern),
+    })),
+    pattern: localizePattern(route.pattern),
+  }));
+}
+
+/**
+ * The first branch of every static path of the current mount: one per live
+ * locale under `furin({ i18n })`, else a single empty one.
+ */
+export async function localeParamBranches(): Promise<{ [LOCALE_PARAM]?: string }[]> {
+  const instance = currentInstance();
+  const options = i18nOptions(instance);
+  if (options === undefined) {
+    return [{}];
+  }
+  const { locales } = currentLocaleScope()?.live ?? (await liveLocales(instance, options));
+  return locales.map((locale) => ({ [LOCALE_PARAM]: locale }));
+}
+
+/** A page pattern of the current mount without its locale segment, if it has one. */
+export function pagePattern(pattern: string): string {
+  return i18nOptions(currentInstance()) === undefined ? pattern : delocalizePattern(pattern);
+}

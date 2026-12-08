@@ -19,6 +19,7 @@ function routeTree(route: ResolvedRoute, data: { [key: string]: unknown }): Reac
     boundaryOptions: undefined,
     chain: route.routeChain,
     data,
+    i18n: false,
     page: { component: route.page.component, pattern: route.pattern },
     reset: () => undefined,
     rootBoundary: undefined,

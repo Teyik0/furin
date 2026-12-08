@@ -1,0 +1,157 @@
+# Internationalization
+
+Furin handles the locale in the URL: every page of a `furin({ i18n })` mount is served under a locale prefix (`/fr/cart`, `/en/cart`). Messages stay in your own library, such as [Paraglide JS](https://inlang.com/m/gerre34r/library-inlang-paraglideJs) or typed dictionaries. Furin gives them the current locale.
+
+```ts
+// src/server.ts
+import { Elysia } from "elysia";
+import { furin } from "@teyik0/furin";
+
+const app = new Elysia()
+  .get("/locales", () => db.locales.findMany()) // API routes keep their paths
+  .use(
+    await furin({
+      i18n: {
+        // Every locale the application can ever serve.
+        locales: ["fr", "en", "de"],
+        // The locales served right now, and the default one.
+        resolve: async () => {
+          const rows = await db.locales.findMany({ where: { online: true } });
+          return {
+            defaultLocale: rows.find((row) => row.isDefault)?.code ?? "fr",
+            locales: rows.map((row) => row.code),
+          };
+        },
+        // revalidateTag() of one of these tags resolves the locales again.
+        tags: ["locales"],
+        // Public origin of the hreflang links. Defaults to Vercel's production domain.
+        origin: "https://example.com",
+      },
+      style: "nextjs",
+    })
+  );
+```
+
+Register the locale type once, so `locale` is typed everywhere:
+
+```ts
+// src/furin.d.ts
+declare module "@teyik0/furin/routes" {
+  interface Register {
+    locale: "fr" | "en" | "de";
+  }
+}
+```
+
+## URLs
+
+The locale is the first path segment of every page. You do not create a `[locale]` folder: `src/app/cart/page.tsx` serves `/fr/cart` and `/en/cart`. [Route ids](/docs/routing#route-ids) and the `to` of `<Link>` stay unprefixed.
+
+| Request                                   | Response                                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `/fr/cart`, `fr` online                   | The page, rendered in `fr`                                                                     |
+| `/de/cart`, `de` in `locales` but offline | The root not-found page, `404`, `cache-control: private, no-store`                             |
+| `/cart`, `/` or any path without a locale | `307` to the visitor's locale: the `FURIN_LOCALE` cookie, then `Accept-Language`, then the default |
+
+The redirect is never cached (`cache-control: private, no-store`, `vary: Cookie, Accept-Language`). Elysia routes outside the pages, such as `/api/*`, are untouched.
+
+## Reading the locale
+
+```tsx
+import { defineRoute, getLocale, useLocale } from "@teyik0/furin";
+
+export const route = defineRoute("/cart")
+  .config({ mode: "ssr" })
+  .loader(({ locale }) => ({ cart: getCart(locale) }))
+  .head(({ locale }) => ({ meta: [{ title: locale === "fr" ? "Panier" : "Cart" }] }))
+  .page(({ cart, locale }) => <Cart cart={cart} locale={locale} />);
+
+function Price({ amount }: { amount: number }) {
+  const locale = useLocale(); // re-renders when a navigation changes the locale
+  return <>{new Intl.NumberFormat(locale).format(amount)}</>;
+}
+```
+
+- `locale` is in the context of every loader, `requestLoader()`, `head()`, and in the props of the root, layouts and pages.
+- `useLocale()` reads the locale of the current page in a component.
+- `getLocale()` works outside React too, on the server and in the browser. On the server it reads the render in scope, so parallel SSG renders of several locales each see their own.
+
+## Links and navigation
+
+`<Link>` and `navigate()` keep the current locale. Pass `locale` to switch it, for example in a language switcher:
+
+```tsx
+import { Link, useRouter } from "@teyik0/furin/link";
+
+<Link to="/cart">Cart</Link> {/* /fr/cart on a French page */}
+<Link locale="en" to="/cart">English</Link> {/* /en/cart */}
+
+const router = useRouter();
+await router.navigate({ locale: "en", to: "/cart" });
+```
+
+A `locale` you pass explicitly is saved in the `FURIN_LOCALE` cookie. Later redirects of paths without a locale then use it.
+
+## SSG, ISR and invalidation
+
+`staticParams()` runs once per online locale and receives it in `params.locale`. Each locale is prerendered, cached and tagged separately:
+
+```tsx
+export const route = defineRoute("/blog/[slug]")
+  .config({ mode: "ssg", params: t.Object({ slug: t.String() }) })
+  .staticParams(async ({ params }) =>
+    (await listPosts(params.locale)).map(({ slug }) => ({ slug }))
+  );
+```
+
+The resolved locales are kept in the [runtime cache](/docs/caching) under `i18n.tags`, and every page of the mount carries those tags. A single call takes a locale offline or brings one online:
+
+```ts
+await db.locales.update({ where: { code: "de" }, data: { online: false } });
+await revalidateTag("locales"); // drops the cached locales and every cached page, CDN included
+```
+
+## hreflang
+
+`<HeadContent />` adds a `<link rel="alternate" hreflang>` for each online locale of the page, plus an `x-default` link to the path without a locale, which redirects visitors to their own:
+
+```html
+<link href="https://example.com/fr/cart" hreflang="fr" rel="alternate" />
+<link href="https://example.com/en/cart" hreflang="en" rel="alternate" />
+<link href="https://example.com/cart" hreflang="x-default" rel="alternate" />
+```
+
+Search engines expect fully qualified hreflang URLs, so the hrefs start with `i18n.origin`. Like Next.js's `metadataBase`, it defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL` on Vercel. Elsewhere, without it, the hrefs stay path-absolute and the production server warns once at startup. The origin is never read from the request: SSG pages have no request, and a cached page must not carry a spoofed `Host`.
+
+## Paraglide JS
+
+Paraglide's messages read the locale through `getLocale()`. Point it at Furin's once, in a module imported by both the server and the client, such as your root route:
+
+```ts
+// src/app/layout.tsx
+import { getLocale } from "@teyik0/furin";
+import { overwriteGetLocale } from "../paraglide/runtime.js";
+
+overwriteGetLocale(() => getLocale());
+```
+
+```tsx
+import { m } from "../paraglide/messages.js";
+
+export const route = defineRoute("/cart")
+  .config({ mode: "ssr" })
+  .page(() => <h1>{m.cart_title()}</h1>);
+```
+
+Switch languages with `<Link locale>`, not with Paraglide's `setLocale()`: the URL is what holds the locale.
+
+## Deployment
+
+- **Bun**: nothing to configure.
+- **Vercel**: prerenders are routed for the locales of `i18n.locales` only. Paths without a locale reach the server function, which answers the uncached redirect.
+- **Static export** (`--target static`) rejects `furin({ i18n })`: locale resolution and redirects need a server.
+
+## Not covered
+
+- Translated path segments (`/fr/panier` for `/en/cart`).
+- A message catalog: use Paraglide or your own dictionaries.

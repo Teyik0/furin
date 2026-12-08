@@ -6,6 +6,7 @@ import { applySchemaDefaults, coerceRouteInput } from "./server/router/schemas.t
 import type { FurinSchema, FurinUnwrap, FurinUnwrapInput } from "./shared/elysia-contract.ts";
 import { getSchemaValidator, isTypeBoxObjectSchema } from "./shared/elysia-contract.ts";
 import type { ErrorComponent } from "./shared/error.ts";
+import type { LocaleContext } from "./shared/i18n.ts";
 import type { NotFoundComponent } from "./shared/not-found.ts";
 import type { RemountDependency, RemountDeps } from "./shared/page-key.ts";
 import type { PendingComponent, PendingOptions, RoutePending } from "./shared/pending.ts";
@@ -52,6 +53,7 @@ type ReservedRenderContextKey =
   | "children"
   | "finally"
   | "key"
+  | keyof LocaleContext
   | "params"
   | "path"
   | "query"
@@ -150,7 +152,7 @@ type PromisedData<Data extends LoaderData> = {
   [Key in keyof Data]: Promise<Awaited<Data[Key]>>;
 };
 
-export interface RequestLoaderContext<Params = NoFields, Query = NoFields> {
+interface RequestLoaderContextBase<Params, Query> {
   readonly cookies: { get: (name: string) => unknown };
   readonly headers: {
     entries: () => IterableIterator<[string, string]>;
@@ -163,6 +165,13 @@ export interface RequestLoaderContext<Params = NoFields, Query = NoFields> {
   readonly query: Query;
   readonly request: Request;
 }
+
+/** What a `requestLoader()` reads; `locale` once the application registers its locales. */
+export type RequestLoaderContext<Params = NoFields, Query = NoFields> = RequestLoaderContextBase<
+  Params,
+  Query
+> &
+  LocaleContext;
 
 interface SharedRouteConfig {
   tags?: readonly string[];
@@ -207,7 +216,8 @@ export type DefineRouteConfig<Params = NoFields, Query = NoFields> = RenderingCo
 type ConfigFor<Params, Query> = DefineRouteConfig<Params, Query>;
 
 type StaticParamsContext<ParentParams, ParentData extends LoaderData> = {
-  params: Partial<ParentParams>;
+  /** Under `furin({ i18n })`, `locale`: one call per live locale. */
+  params: Partial<ParentParams> & LocaleContext;
 } & PromisedData<PublicParentData<ParentData>>;
 
 type StaticParamsResult<Params, ParentParams> = Omit<Params, keyof ParentParams> & Partial<Params>;
@@ -227,7 +237,7 @@ type RouteMetadata = RenderingConfig & {
   staticParams?: (context: ErasedStaticParamsContext) => Awaitable<readonly unknown[]>;
 };
 
-type PublicLoaderContext<Params, Query> = {
+type PublicLoaderContext<Params, Query> = LocaleContext & {
   params: Params;
   query: Query;
   path: string;
@@ -258,7 +268,7 @@ type LoaderContext<
   ParentData extends LoaderData,
   Mode extends RenderingMode = "ssr",
 > = (Mode extends "ssr"
-  ? {
+  ? LocaleContext & {
       params: Params;
       query: Query;
       log: RequestLogger;
@@ -332,7 +342,7 @@ type RenderContext<
   ParentData extends LoaderData,
   Data extends LoaderData,
   RequestData extends LoaderData,
-> = {
+> = LocaleContext & {
   params: Params;
   path: string;
   query: Query;

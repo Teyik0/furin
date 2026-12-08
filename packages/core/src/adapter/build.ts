@@ -254,6 +254,7 @@ export async function buildAdapterTarget(
   const adapterApps: AdapterApp[] = apps.map((app, index) => ({
     buildId: (builds[index] as RuntimeAppBuild).buildId,
     clientDir: (builds[index] as RuntimeAppBuild).clientDir,
+    ...(app.i18n ? { locales: app.i18n.locales } : {}),
     prefix: app.prefix,
     prerenders: prerenders.find((prerender) => prerender.prefix === app.prefix)?.paths ?? [],
     routes: app.routes.map((route) => adapterRoute(app, route)),

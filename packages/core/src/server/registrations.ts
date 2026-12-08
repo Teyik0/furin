@@ -1,7 +1,9 @@
-import type { RouteStyle } from "../plugin/route-manifest.ts";
+import type { RouteI18n, RouteStyle } from "../plugin/route-manifest.ts";
 
 /** A `furin({ pagesDir, prefix, style })` call, as declared by the application. */
 export interface FurinRegistration {
+  /** `furin({ i18n })`'s locales and tags; absent without i18n. */
+  readonly i18n?: RouteI18n;
   /** pagesDir as declared (the style's default when omitted); relative to the project root. */
   readonly pagesDir: string;
   /** Normalized mount prefix (`""` for root). */

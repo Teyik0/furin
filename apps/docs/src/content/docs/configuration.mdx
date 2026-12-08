@@ -29,7 +29,7 @@ CLI flags override the corresponding file settings. Paths are resolved from the 
 | `pagesDir` | `string` | Detected mounts | Pages directory for one root-mounted app; requires `style` |
 | `style` | `"nextjs" \| "tanstack"` | None | [Routing style](/docs/routing) of `pagesDir` |
 | `serverEntry` | `string` | `src/server.ts` | Elysia entry for server builds |
-| `apps` | `{ pagesDir; prefix?; style }[]` | Auto-detected | Explicit multi-instance build inputs |
+| `apps` | `{ pagesDir; prefix?; style; i18n? }[]` | Auto-detected | Explicit multi-instance build inputs; `i18n: { locales, tags }` repeats an app's `furin({ i18n })` |
 | `clientLogging` | `boolean` | `false` | Include the browser evlog HTTP drain |
 | `reactCompiler` | `boolean` | `true` | Enable Bun's React compiler in client builds |
 | `optimizeImports` | `string[]` | Bun defaults | Extra package barrels for Bun import optimization |
@@ -55,7 +55,7 @@ export default defineConfig({
 });
 ```
 
-List the apps in `apps` when the server entry cannot be evaluated at build time.
+List the apps in `apps` when the server entry cannot be evaluated at build time. An app mounted with `furin({ i18n })` repeats its `locales` and `tags` there, for example `{ pagesDir: "./src/routes", style: "tanstack", i18n: { locales: ["fr", "en"], tags: ["locales"] } }`: the build prefixes its page routes with the locale.
 
 ## Client Logging
 
@@ -162,6 +162,7 @@ await furin({
 | `style` | Required. File-routing convention of `pagesDir`: `"nextjs"` or `"tanstack"`; see [File-Based Routing](/docs/routing) |
 | `pagesDir` | Runtime pages identity; defaults to `src/app` in the `nextjs` style and `src/routes` in the `tanstack` style |
 | `prefix` | Full physical path of pages, framework endpoints, public assets, and client assets; the client bundle is built for it |
+| `i18n` | Locale prefix on every page URL: the `locales` universe, an async `resolve()` of the live locales, the `tags` that `revalidateTag()` uses to re-resolve them, and the hreflang `origin`; see [Internationalization](/docs/i18n) |
 | `clientDir` | Override production client assets; build artifacts normally resolve this automatically |
 | `clientLogging` | Enable the browser log drain in development and the `/_furin/ingest` endpoint; production browser bundles also need `clientLogging` in `furin.config.ts` |
 | `logger` | Per-instance evlog middleware options; configure process-wide settings such as sampling with `initLogger()` in the server entry |

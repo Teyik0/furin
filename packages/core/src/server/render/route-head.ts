@@ -7,6 +7,8 @@ import { routeSegmentProps } from "../../client/route-element.tsx";
 import type { HeadOptions, MetaDescriptor } from "../../client.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
+import { i18nOptions, localeAlternates } from "../i18n.ts";
+import { currentInstance } from "../instance.ts";
 import { SearchReads } from "./search-reads.ts";
 
 type HeadLink = NonNullable<HeadOptions["links"]>[number];
@@ -113,7 +115,7 @@ export function resolveRouteHead(
 ): RouteHead {
   const reads = new SearchReads(declared);
   const tracked = { ...data, query: reads.track((data.query ?? {}) as SearchParamsInput) };
-  const layoutProps = routeSegmentProps(tracked);
+  const layoutProps = routeSegmentProps(tracked, i18nOptions(currentInstance()) !== undefined);
   const segments = [
     ...chain.map((layout, index) => () => layout.head?.(layoutProps[index] ?? tracked)),
     () => page?.head?.({ ...tracked }),
@@ -128,6 +130,11 @@ export function resolveRouteHead(
     } catch (error) {
       return { failure: { error, index }, head: mergeHeads(heads), searchReads: reads.list() };
     }
+  }
+  // A page rendered whole under a locale links its translations.
+  const alternates = page === undefined ? [] : localeAlternates();
+  if (alternates.length > 0) {
+    heads.push({ links: alternates });
   }
   return { failure: undefined, head: mergeHeads(heads), searchReads: reads.list() };
 }

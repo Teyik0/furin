@@ -1,6 +1,6 @@
 import type { AdapterTargetManifest } from "../adapter/types.ts";
 import type { FurinPlugin, FurinTarget, StaticExportConfig } from "../config";
-import type { RouteStyle } from "../plugin/route-manifest.ts";
+import type { RouteI18n, RouteStyle } from "../plugin/route-manifest.ts";
 import type { RouteRegistrySnapshot } from "../plugin/route-registry.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
 import type { ClientBoundary } from "../rsc/build/discover.ts";
@@ -21,6 +21,8 @@ export interface BuildClientOptions {
   clientDirName?: string;
   /** Inject the evlog client logger into the hydrate entry. Off by default. */
   clientLogging: boolean;
+  /** `furin({ i18n })`: page URLs start with their locale. */
+  i18n?: boolean;
   /** Client boundaries found in the unstripped server graph. */
   clientBoundaries?: readonly ClientBoundary[];
   /** Write Bun's complete build metafile to this path when provided. */
@@ -81,6 +83,8 @@ type AnyTargetManifest =
 
 /** One mounted app in a multi-instance build. */
 interface BuildAppSpec {
+  /** The app's `furin({ i18n })` locales and tags, when the server entry is not evaluated. */
+  i18n?: RouteI18n;
   pagesDir: string;
   /** Mount prefix (`""` or absent = root). */
   prefix?: string;

@@ -52,6 +52,7 @@ function routeTree(target: ResolvedRoute, data: { [key: string]: unknown }): Rea
     boundaryOptions: undefined,
     chain: target.routeChain,
     data,
+    i18n: false,
     page: { component: target.page.component, pattern: target.pattern },
     reset: () => undefined,
     rootBoundary: undefined,

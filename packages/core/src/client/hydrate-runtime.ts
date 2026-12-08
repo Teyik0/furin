@@ -152,6 +152,8 @@ export interface HydrateAppOptions {
    * importable before a DOM exists (react-dom/client reads it on import).
    */
   hydrateRoot: typeof hydrateRoot;
+  /** `furin({ i18n })`: page URLs start with their locale. */
+  i18n: boolean;
   /** evlog's `log` when client logging is on. */
   log: HydrationLog | undefined;
   rootKey: string;
@@ -285,6 +287,7 @@ function hydrateDocument(options: HydrateAppOptions, pathname: string): Promise<
   const providerDefaults = {
     autoRefresh: true,
     basePath,
+    i18n: options.i18n,
     defaultPreload: "intent",
     defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,

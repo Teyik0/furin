@@ -154,6 +154,7 @@ export async function buildClient(
     basePath,
     clientLogging,
     clientDirName,
+    i18n,
     metafilePath,
     optimizeImports,
     reactCompiler,
@@ -179,7 +180,7 @@ export async function buildClient(
   // The production bundle registers these exports. Importing them here would
   // reopen application resources in the parent before AOT.
   const hydrateCode =
-    generateClientReferenceEntry(boundaries) + generateProductionHydrateEntry(routes, rootLayout, basePath, clientLogging);
+    generateClientReferenceEntry(boundaries) + generateProductionHydrateEntry(routes, rootLayout, basePath, clientLogging, i18n === true);
   const hydratePath = join(
     outDir,
     dirName === "client" ? "_hydrate.tsx" : `_hydrate-${dirName}.tsx`

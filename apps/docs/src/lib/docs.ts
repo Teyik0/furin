@@ -111,6 +111,16 @@ export const DOCS_NAV: DocNavSection[] = [
         sourcePath: "src/content/docs/head-seo.mdx",
         title: "Head & SEO",
       },
+      {
+        description:
+          "Serve every page under a locale prefix, redirect by cookie and Accept-Language, and plug in Paraglide.",
+        githubPath: "apps/docs/src/content/docs/i18n.mdx",
+        href: "/docs/i18n",
+        label: "Internationalization",
+        openIn: DEFAULT_OPEN_IN,
+        sourcePath: "src/content/docs/i18n.mdx",
+        title: "Internationalization",
+      },
     ],
     title: "Routing",
   },

@@ -36,6 +36,8 @@ export interface AdapterApp {
   buildId: string;
   /** Built browser assets (content-hashed chunks and `index.html`). */
   clientDir: string;
+  /** `furin({ i18n })`'s locales: every page pattern starts with `/:locale`, one of them. */
+  locales?: readonly string[];
   /** Full mount prefix, `""` for root. */
   prefix: string;
   /** Known SSG/ISR URLs, enumerated by the production bundle. */
