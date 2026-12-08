@@ -1,0 +1,290 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { type AnyElysia, Elysia } from "elysia";
+import { type FurinI18nOptions, furin, knownPagePaths, revalidateTag } from "../../../src/furin.ts";
+import { __resetCacheState } from "../../../src/server/cache/index.ts";
+import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
+import { __resetCompileContext } from "../../../src/server/internal.ts";
+import { collectPrerenders } from "../../../src/server/prerender.ts";
+import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
+import { mountProductionPages } from "../../support/production-app.ts";
+
+// Inside the package so the fixture resolves `@teyik0/furin` and React.
+const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
+
+const FILES: { [path: string]: string } = {
+  "__root.tsx": `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+export const route = defineRootRoute()
+  .config({ mode: "ssg" })
+  .layout(({ children, locale }) => (
+    <html lang={locale}><head><HeadContent /></head><body>{children}<Scripts /></body></html>
+  ));`,
+  "index.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/")
+  .config({ mode: "ssg" })
+  .page(({ locale }) => <p>home:{locale}</p>);`,
+  "about.tsx": `import { defineRoute, getLocale } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
+export const route = defineRoute("/about")
+  .config({ mode: "ssr" })
+  .loader(({ locale }) => ({ loaded: locale, ambient: getLocale() }))
+  .page(({ loaded, ambient }) => (
+    <p>about:{loaded}:{ambient}<Link to="/blog/hello">post</Link></p>
+  ));`,
+  "blog/$slug.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/blog/$slug")
+  .config({ mode: "ssg", params: t.Object({ slug: t.String() }) })
+  .staticParams(() => [{ slug: "hello" }])
+  .loader(({ locale, params }) => ({ title: params.slug + "@" + locale }))
+  .page(({ title }) => <p>post:{title}</p>);`,
+  "docs/$slug.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/docs/$slug")
+  .config({ mode: "ssg", dynamicParams: false, params: t.Object({ slug: t.String() }) })
+  .staticParams(({ params }) => [{ slug: "guide-" + params.locale }])
+  .page(({ params }) => <p>doc:{params.slug}</p>);`,
+};
+
+let live: { defaultLocale: string; locales: string[] } = { defaultLocale: "fr", locales: [] };
+let resolveCalls = 0;
+const i18n: FurinI18nOptions = {
+  locales: ["fr", "en", "de"],
+  resolve: () => {
+    resolveCalls += 1;
+    return Promise.resolve({ defaultLocale: live.defaultLocale, locales: [...live.locales] });
+  },
+  tags: ["locales"],
+};
+
+const withApi = (app: AnyElysia) =>
+  new Elysia()
+    .get("/api/ping", () => "pong")
+    .get("/api/known", async () => (await knownPagePaths()).map(({ path }) => path).toSorted())
+    .use(app);
+
+// Production first: the development runtime registers a process-wide page plugin.
+describe.each(["production", "development"] as const)("i18n routing (%s)", (mode) => {
+  let pagesDir: string;
+  let app: AnyElysia;
+  let originalDevMode: boolean;
+  const get = (path: string, headers?: HeadersInit) =>
+    app.handle(new Request(`http://localhost${path}`, { headers }));
+
+  beforeAll(async () => {
+    originalDevMode = IS_DEV;
+    mkdirSync(TMP_ROOT, { recursive: true });
+    pagesDir = mkdtempSync(join(TMP_ROOT, "i18n-routing-"));
+    for (const [path, source] of Object.entries(FILES)) {
+      mkdirSync(dirname(join(pagesDir, path)), { recursive: true });
+      writeFileSync(join(pagesDir, path), source);
+    }
+    if (mode === "development") {
+      __setDevMode(true);
+      app = withApi(new Elysia().use(await furin({ i18n, pagesDir, style: "tanstack" })));
+    } else {
+      __setDevMode(false);
+      const mounted = await mountProductionPages(
+        { pagesDir, prefix: "", style: "tanstack" },
+        "test",
+        undefined,
+        i18n
+      );
+      app = withApi(mounted.app);
+    }
+  });
+
+  beforeEach(async () => {
+    live = { defaultLocale: "fr", locales: ["fr", "en"] };
+    await revalidateTag("locales");
+  });
+
+  afterAll(() => {
+    __resetCacheState();
+    __resetCompileContext();
+    __clearInstanceRegistry();
+    __setDevMode(originalDevMode);
+    if (typeof pagesDir === "string") {
+      rmSync(pagesDir, { force: true, recursive: true });
+    }
+  });
+
+  test("serves each page under a live locale, which the loader, getLocale() and the root read", async () => {
+    const response = await get("/en/about");
+
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain("about:<!-- -->en<!-- -->:<!-- -->en");
+  });
+
+  test("links each page to its live translations, and x-default to the detecting URL", async () => {
+    const html = await (await get("/en/about")).text();
+
+    expect(html).toContain('<link href="/fr/about" hrefLang="fr" rel="alternate"/>');
+    expect(html).toContain('<link href="/en/about" hrefLang="en" rel="alternate"/>');
+    expect(html).toContain('<link href="/about" hrefLang="x-default" rel="alternate"/>');
+    expect(html).not.toContain('hrefLang="de"');
+  });
+
+  test("keeps the current locale in the server-rendered links", async () => {
+    const html = await (await get("/en/about")).text();
+
+    expect(html).toContain('href="/en/blog/hello"');
+  });
+
+  test("keeps each staticParams page apart per locale", async () => {
+    const [fr, en] = await Promise.all([get("/fr/blog/hello"), get("/en/blog/hello")]);
+
+    expect(await fr.text()).toContain("post:<!-- -->hello@fr");
+    expect(await en.text()).toContain("post:<!-- -->hello@en");
+  });
+
+  test("redirects a path without locale to the default locale, uncached", async () => {
+    const redirects = [
+      ["/", "/fr"],
+      ["/about?x=1", "/fr/about?x=1"],
+      ["/blog/hello", "/fr/blog/hello"],
+    ] as const;
+    const responses = await Promise.all(redirects.map(([path]) => get(path)));
+
+    for (const [index, response] of responses.entries()) {
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(redirects[index]?.[1] ?? "");
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      expect(response.headers.get("vary")).toBe("Cookie, Accept-Language");
+    }
+  });
+
+  test("detects the locale from the cookie, then Accept-Language", async () => {
+    const byLanguage = await get("/about", { "accept-language": "de-DE, en-GB;q=0.9, fr;q=0.8" });
+    expect(byLanguage.headers.get("location")).toBe("/en/about");
+
+    const byCookie = await get("/about", {
+      "accept-language": "en",
+      cookie: "theme=dark; FURIN_LOCALE=fr",
+    });
+    expect(byCookie.headers.get("location")).toBe("/fr/about");
+  });
+
+  test("answers an uncached 404 under an offline locale, which can go live later", async () => {
+    const response = await get("/de/about");
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  test("leaves Elysia routes outside the pages alone", async () => {
+    const response = await get("/api/ping");
+
+    expect(await response.text()).toBe("pong");
+  });
+
+  test("resolves the live locales once, until revalidateTag() of an i18n tag", async () => {
+    const calls = resolveCalls;
+    await get("/fr/about");
+    await get("/en/about");
+    expect(resolveCalls).toBe(calls + 1);
+
+    live = { defaultLocale: "en", locales: ["en", "de"] };
+    expect((await get("/de/about")).status).toBe(404);
+
+    await revalidateTag("locales");
+    expect((await get("/de/about")).status).toBe(200);
+    expect((await get("/fr/about")).status).toBe(404);
+    expect((await get("/about")).headers.get("location")).toBe("/en/about");
+  });
+
+  test("knows each static page and staticParams() path once per live locale", async () => {
+    const paths = (await (await get("/api/known")).json()) as string[];
+
+    expect(paths).toEqual([
+      "/en",
+      "/en/about",
+      "/en/blog/hello",
+      "/en/docs/guide-en",
+      "/fr",
+      "/fr/about",
+      "/fr/blog/hello",
+      "/fr/docs/guide-fr",
+    ]);
+  });
+
+  test("drops the cached SSG pages of a locale revalidateTag() takes offline", async () => {
+    expect((await get("/en/blog/hello")).status).toBe(200);
+
+    live = { defaultLocale: "fr", locales: ["fr"] };
+    await revalidateTag("locales");
+
+    expect((await get("/en/blog/hello")).status).toBe(404);
+    expect((await get("/fr/blog/hello")).status).toBe(200);
+  });
+
+  test("limits dynamicParams: false to the page params, never to a locale gone live later", async () => {
+    expect((await get("/fr/docs/guide-fr")).status).toBe(200);
+    expect((await get("/fr/docs/unknown")).status).toBe(404);
+
+    live = { defaultLocale: "fr", locales: ["fr", "en", "de"] };
+    await revalidateTag("locales");
+
+    expect((await get("/de/docs/guide-fr")).status).toBe(200);
+  });
+});
+
+describe("i18n build prerender", () => {
+  let pagesDir: string;
+  let originalDevMode: boolean;
+
+  beforeAll(async () => {
+    originalDevMode = IS_DEV;
+    __setDevMode(false);
+    mkdirSync(TMP_ROOT, { recursive: true });
+    pagesDir = mkdtempSync(join(TMP_ROOT, "i18n-prerender-"));
+    for (const [path, source] of Object.entries(FILES)) {
+      mkdirSync(dirname(join(pagesDir, path)), { recursive: true });
+      writeFileSync(join(pagesDir, path), source);
+    }
+    live = { defaultLocale: "fr", locales: ["fr", "en"] };
+    await mountProductionPages(
+      { pagesDir, prefix: "", style: "tanstack" },
+      "test",
+      undefined,
+      i18n
+    );
+    await revalidateTag("locales");
+  });
+
+  afterAll(() => {
+    __resetCacheState();
+    __resetCompileContext();
+    __clearInstanceRegistry();
+    __setDevMode(originalDevMode);
+    rmSync(pagesDir, { force: true, recursive: true });
+  });
+
+  test("renders every SSG staticParams page once per live locale, tagged with the i18n tags", async () => {
+    const [prerender] = await collectPrerenders(true);
+
+    const ssg = prerender?.ssg ?? {};
+    expect(Object.keys(ssg).toSorted()).toEqual([
+      "/en/blog/hello",
+      "/en/docs/guide-en",
+      "/fr/blog/hello",
+      "/fr/docs/guide-fr",
+    ]);
+    expect(ssg).toMatchObject({
+      "/en/blog/hello": { html: expect.stringContaining('<html lang="en">') },
+      "/fr/blog/hello": { tags: expect.arrayContaining(["locales"]) },
+    });
+    expect(JSON.stringify(ssg)).toContain("post:<!-- -->hello@en");
+    expect(prerender?.paths.map(({ path }) => path).toSorted()).toEqual([
+      "/en",
+      "/en/blog/hello",
+      "/en/docs/guide-en",
+      "/fr",
+      "/fr/blog/hello",
+      "/fr/docs/guide-fr",
+    ]);
+  });
+});

@@ -6,7 +6,9 @@ import type {
   RuntimeRoute,
   RuntimeStaticParams,
 } from "../../client/internal/runtime-types.ts";
+import { LOCALE_PARAM, localizePattern } from "../../shared/i18n.ts";
 import { mapWithConcurrency } from "../../shared/utils/index.ts";
+import { localeParamBranches, pagePattern } from "../i18n.ts";
 import { isDevelopment } from "../instance.ts";
 import { buildRouteMatcher, canonicalPathParam } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
@@ -42,7 +44,8 @@ function collectStaticParamsStages(route: ResolvedRoute): StaticParamsStage[] {
 function ancestorPattern(route: ResolvedRoute, ancestors: RuntimeRoute[]): string {
   const ancestorSourcePath = ancestors.at(-1)?.sourcePath;
   if (ancestors.length <= 1) {
-    return "/";
+    // An i18n root serves `/:locale`.
+    return route.pattern === pagePattern(route.pattern) ? "/" : localizePattern("/");
   }
   return route.layouts.find(({ path }) => path === ancestorSourcePath)?.pattern ?? route.pattern;
 }
@@ -149,7 +152,8 @@ export async function resolveStaticParams(
     return;
   }
 
-  let branches: RuntimeParams[] = [{}];
+  // Each locale of an i18n mount is a branch: staticParams() read it from params.
+  let branches: RuntimeParams[] = await localeParamBranches();
   for (const stage of stages) {
     // Stages are dependent (parent params feed the next stage), while sibling
     // branches are independent and can run through a bounded worker pool.
@@ -247,7 +251,7 @@ export async function isUnknownStaticPath(
   if (paths === undefined) {
     paths = new Set(
       known.map((entry) =>
-        resolvePath(
+        knownPathKey(
           route.pattern,
           Object.fromEntries(
             Object.entries(entry).map(([name, value]) => [name, canonicalPathParam(name, value)])
@@ -257,7 +261,18 @@ export async function isUnknownStaticPath(
     );
     knownPathSets.set(known, paths);
   }
-  return !paths.has(resolvePath(route.pattern, params));
+  return !paths.has(knownPathKey(route.pattern, params));
+}
+
+/**
+ * `dynamicParams: false` limits the page params, never the locale: a locale
+ * that went live after the build serves the build's paths too.
+ */
+function knownPathKey(pattern: string, params: RuntimeParams): string {
+  return resolvePath(
+    pattern,
+    LOCALE_PARAM in params ? { ...params, [LOCALE_PARAM]: LOCALE_PARAM } : params
+  );
 }
 
 /**
@@ -274,8 +289,8 @@ export async function expandStaticPaths(
   origin: string
 ): Promise<StaticPath[] | undefined> {
   let paramSets: RuntimeParams[];
-  if (!DYNAMIC_SEGMENT_RE.test(route.pattern)) {
-    paramSets = [{}];
+  if (!DYNAMIC_SEGMENT_RE.test(pagePattern(route.pattern))) {
+    paramSets = await localeParamBranches();
   } else if (hasStaticParams(route)) {
     paramSets = (await cachedStaticParams(route, origin)) ?? [];
   } else {

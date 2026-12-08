@@ -11,6 +11,7 @@ import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { getLogger } from "../context-logger.ts";
+import { localeField, localeOfParams } from "../i18n.ts";
 import { isDevelopment } from "../instance.ts";
 import { resolveRouteRevalidate } from "../router/patterns.ts";
 import { declaredQueryParams } from "../router/schemas.ts";
@@ -304,6 +305,7 @@ async function recoverLoaderError(
   const syncData = {
     ...allSync,
     [ROUTE_MATCHES_KEY]: matches,
+    ...localeField(ctx.params),
     params: ctx.params,
     path: ctx.path,
     query: ctx.query,
@@ -365,7 +367,10 @@ async function runLoadersInternal(
     // live request → evlog request-scoped logger, synthetic render → detached
     // createLogger() from runInSyntheticRenderScope, outside any context → no-op.
     const ctxRecord = includeRequestData
-      ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, { log: getLogger() })
+      ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, {
+          locale: localeOfParams(ctx.params),
+          log: getLogger(),
+        })
       : createPublicLoaderContext(ctx);
     // Cached public segments see only the query their cache key carries.
     const publicCtxRecord = mixed
@@ -503,6 +508,7 @@ async function runLoadersInternal(
     // Route context is always injected into syncData so components receive
     // params, query and path regardless of the serialisation path (SSR, SPA
     // nav, dev cache).
+    Object.assign(allSync, localeField(ctx.params));
     allSync.params = ctx.params;
     allSync.path = ctx.path;
     allSync.query = ctx.query;
@@ -548,6 +554,7 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
   Object.defineProperties(publicContext, {
     cookie: { enumerable: true, get: fail },
     headers: { enumerable: true, get: fail },
+    locale: { enumerable: true, value: localeOfParams(ctx.params) },
     log: { enumerable: true, value: getLogger() },
     params: { enumerable: true, value: ctx.params },
     path: { enumerable: true, value: ctx.path },

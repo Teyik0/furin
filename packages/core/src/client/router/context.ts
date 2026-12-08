@@ -1,4 +1,5 @@
 import { type Context, createContext, use, useCallback, useContext, useMemo } from "react";
+import { localeOfHref, localizeHref, rememberLocale } from "../../shared/i18n.ts";
 import {
   applyLinkParams,
   logicalTo,
@@ -96,21 +97,29 @@ function targetSearch(target: RuntimeRouteTarget, routes: StableRouter["searchRo
   );
 }
 
-/** `next` with its path read as logical (see `logicalTo`). */
-function logicalTarget<Target extends RuntimeRouteTarget>(
+/**
+ * `next` with its path read as logical (see `logicalTo`), under its locale:
+ * the target's own, else the current page's.
+ */
+function logicalTarget<Target extends RuntimeRouteTarget & { locale?: string }>(
   next: string | Target,
-  basePath: string
+  { basePath, i18n }: Pick<StableRouter, "basePath" | "i18n">
 ): string | Target {
+  const locale =
+    (typeof next === "string" ? undefined : next.locale) ??
+    (typeof window === "undefined"
+      ? undefined
+      : localeOfHref(i18n, logicalTo(window.location.pathname, basePath)));
   return typeof next === "string"
-    ? logicalTo(next, basePath)
-    : { ...next, to: logicalTo(next.to, basePath) };
+    ? localizeHref(logicalTo(next, basePath), locale)
+    : { ...next, to: localizeHref(logicalTo(next.to, basePath), locale) };
 }
 
 export function useTypedNavigation(context: StableRouter): Pick<Router, "navigate" | "prefetch"> {
-  const { basePath, navigate: navigateHref, prefetch: prefetchHref, searchRoutes } = context;
+  const { basePath, i18n, navigate: navigateHref, prefetch: prefetchHref, searchRoutes } = context;
   const navigate: RouterNavigate = useCallback(
     (input: string | (RuntimeRouteTarget & TargetNavigationOptions), opts?: NavigationOptions) => {
-      const next = logicalTarget(input, basePath);
+      const next = logicalTarget(input, { basePath, i18n });
       const href = typeof next === "string" ? next : resolveRouteTarget(next, searchRoutes);
       const policy = navigationHrefPolicy(
         href,
@@ -126,6 +135,9 @@ export function useTypedNavigation(context: StableRouter): Pick<Router, "navigat
       if (typeof next === "string") {
         return navigateHref(href, opts);
       }
+      if (next.locale !== undefined) {
+        rememberLocale(next.locale);
+      }
       return navigateHref(href, {
         replace: next.replace,
         resetScroll: next.resetScroll,
@@ -133,14 +145,14 @@ export function useTypedNavigation(context: StableRouter): Pick<Router, "navigat
         shallow: next.shallow,
       });
     },
-    [basePath, navigateHref, searchRoutes]
+    [basePath, i18n, navigateHref, searchRoutes]
   );
   const prefetch: Prefetch = useCallback(
     (
       input: string | (RuntimeRouteTarget & { staleTime?: number }),
       opts?: { staleTime?: number }
     ) => {
-      const next = logicalTarget(input, basePath);
+      const next = logicalTarget(input, { basePath, i18n });
       const href = typeof next === "string" ? next : resolveRouteTarget(next, searchRoutes);
       const policy = navigationHrefPolicy(
         href,
@@ -156,7 +168,7 @@ export function useTypedNavigation(context: StableRouter): Pick<Router, "navigat
           : { search: targetSearch(next, searchRoutes), staleTime: next.staleTime }
       );
     },
-    [basePath, prefetchHref, searchRoutes]
+    [basePath, i18n, prefetchHref, searchRoutes]
   );
   return { navigate, prefetch };
 }

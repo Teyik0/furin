@@ -21,6 +21,8 @@ export interface BuildClientOptions {
   clientDirName?: string;
   /** Inject the evlog client logger into the hydrate entry. Off by default. */
   clientLogging: boolean;
+  /** `furin({ i18n })`: page URLs start with their locale. */
+  i18n?: boolean;
   /** Client boundaries found in the unstripped server graph. */
   clientBoundaries?: readonly ClientBoundary[];
   /** Write Bun's complete build metafile to this path when provided. */

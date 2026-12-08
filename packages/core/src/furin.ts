@@ -15,6 +15,7 @@ import {
   setInstanceCachePurger,
   setInstanceCacheTagPurger,
 } from "./server/cache/purger.ts";
+import { bindI18n, type FurinI18nOptions } from "./server/i18n.ts";
 import {
   createInstance,
   type FurinInstance,
@@ -28,6 +29,7 @@ import type { ModeOptions, ModeRuntime } from "./server/mode.ts";
 import { createProdRuntime } from "./server/prod/runtime.ts";
 import { recordFurinRegistration } from "./server/registrations.ts";
 import { createNotFoundHandling } from "./server/render/not-found-plugin.ts";
+import { composeUnderSegment } from "./server/router/compose.ts";
 import {
   bindPageGuard,
   createRequestScope,
@@ -41,6 +43,7 @@ import {
   resolveSyncPath,
 } from "./server/sync/config.ts";
 import { bindSyncValidation } from "./server/sync/validation.ts";
+import { LOCALE_PARAM } from "./shared/i18n.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
 import { toPosixPath } from "./shared/utils/index.ts";
@@ -143,6 +146,13 @@ export interface FurinOptions {
    * and unaffected.
    */
   clientLogging?: boolean;
+  /**
+   * Routing i18n: every page URL starts with a locale segment (`/fr/cart`),
+   * implicit in the pages directory and in `<Link to>`. A URL without one
+   * redirects to the visitor's locale (cookie, `Accept-Language`, default);
+   * a locale that is not live answers 404. Elysia routes are left alone.
+   */
+  i18n?: FurinI18nOptions;
   /** Request logging options. Configure global evlog settings with `initLogger()` in the application. */
   logger?: FurinLoggerOptions;
   /**
@@ -253,6 +263,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
     cacheTagPurger,
     clientDir,
     clientLogging,
+    i18n,
     logger,
     pageCache,
     pagesDir,
@@ -283,6 +294,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   setInstanceCachePurger(instance, cachePurger);
   setInstanceCacheTagPurger(instance, cacheTagPurger);
   registerInstance(instance);
+  bindI18n(instance, i18n);
   if (beforeHandle) {
     bindPageGuard(instance, beforeHandle);
   }
@@ -346,7 +358,9 @@ async function createFurinApp(options: FurinOptions): Promise<{
         : new Elysia()
     )
     .decorate(FURIN_RENDER_DECORATOR, dispatchNativeRoute)
-    .use(mode.nativeRoutes)
+    // The locale segment prefixes every page route; Elysia drops it from
+    // params a schema validates, so the renderer reads it from the URL.
+    .use(i18n ? composeUnderSegment(`/:${LOCALE_PARAM}`, mode.nativeRoutes) : mode.nativeRoutes)
     .use(createNotFoundHandling(instance));
   return { app, hasSync: Boolean(localSync), instance };
 }
@@ -381,6 +395,9 @@ export async function furin(options: FurinOptions) {
     pagesDir: options.pagesDir ?? DEFAULT_PAGES_DIRS[options.style],
     prefix: normalizePrefix(options.prefix),
     style: options.style,
+    ...(options.i18n
+      ? { i18n: { locales: [...options.i18n.locales], tags: [...options.i18n.tags] } }
+      : {}),
   };
   if (recordFurinRegistration(registration)) {
     // The build only discovers mounts: no runtime, nothing to mount.
@@ -417,6 +434,7 @@ export async function furin(options: FurinOptions) {
 
 export { FurinErrorBoundary, FurinNotFoundBoundary } from "./client/boundaries.tsx";
 export { HeadContent, Scripts } from "./client/document.tsx";
+export { getLocale, useLocale } from "./client/locale.ts";
 export type { RouteStyle } from "./plugin/route-manifest.ts";
 export type { Register } from "./routes.ts";
 export type { InvalidationInput, InvalidationRule } from "./server/auto-invalidate/index.ts";
@@ -426,6 +444,7 @@ export {
   revalidateTag,
 } from "./server/auto-invalidate/index.ts";
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
+export type { FurinI18nOptions, LiveLocales, Locale } from "./server/i18n.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
 export {
   createLocalSyncClient,

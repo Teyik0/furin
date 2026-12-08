@@ -3,10 +3,12 @@ import { join, resolve } from "node:path";
 import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
 import type { RouteInstanceSpec, RouteStyle } from "../../plugin/route-manifest.ts";
+import { delocalizePattern } from "../../shared/i18n.ts";
 import { prefixSlug } from "../../shared/prefix.ts";
 import { toPosixPath } from "../../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
 import { createInstrumentationPlugin } from "../devtools/plugin.ts";
+import { i18nOptions, localizeRoutes } from "../i18n.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
 import { bindRuntimeRoutes, createRouteRenderer } from "../router/dispatch.ts";
@@ -81,7 +83,10 @@ function ownerAddsRouteHooks(app: AnyElysia, owner: AnyElysia): boolean {
 
 async function loadDevelopmentRoutes(routeInstance: RouteInstanceSpec) {
   const { scanPages } = await import("../router/discovery.ts");
-  return scanPages(routeInstance);
+  const scanned = await scanPages(routeInstance);
+  return routeInstance.i18n === undefined
+    ? scanned
+    : { ...scanned, routes: localizeRoutes(scanned.routes, routeInstance.i18n.tags) };
 }
 
 function createDevelopmentRouteSnapshot(
@@ -90,8 +95,10 @@ function createDevelopmentRouteSnapshot(
   routes: ResolvedRoute[]
 ): DevelopmentRouteSnapshot {
   const searchRoutes = createSearchRouteMetadata(routes);
-  // The development shell binds each page handler to its route pattern.
-  const routesByPattern = new Map(routes.map((route) => [route.pattern, route]));
+  // The development shell binds each page handler to its manifest pattern.
+  const shellPattern =
+    i18nOptions(instance) === undefined ? (pattern: string) => pattern : delocalizePattern;
+  const routesByPattern = new Map(routes.map((route) => [shellPattern(route.pattern), route]));
   return {
     render: createRouteRenderer(
       instance,
@@ -180,7 +187,13 @@ export async function createDevRuntime(
     "../../plugin/dev-routes.ts"
   );
   const { routeModuleSpecifier } = await import("../../plugin/route-tree.ts");
-  const routeInstance: RouteInstanceSpec = { pagesDir: resolvedPagesDir, prefix, style };
+  const i18n = i18nOptions(instance);
+  const routeInstance: RouteInstanceSpec = {
+    pagesDir: resolvedPagesDir,
+    prefix,
+    style,
+    ...(i18n ? { i18n: { locales: i18n.locales, tags: i18n.tags } } : {}),
+  };
   registerDevRoutesPlugin([routeInstance]);
 
   // Furin never rewrites route sources: it only fills empty route files and
@@ -316,7 +329,7 @@ export async function createDevRuntime(
         clientLogging: clientLogging ?? false,
         clientBoundaries,
         outDir: furinDir,
-        pages: { pagesDir: resolvedPagesDir, style },
+        pages: { i18n: routeInstance.i18n, pagesDir: resolvedPagesDir, style },
         publicPath: `${prefix}/_client/`,
         prefix,
         rootLayout: snapshot.root.path,

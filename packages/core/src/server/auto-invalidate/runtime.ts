@@ -14,6 +14,7 @@ import {
   currentInstrumentationRequest,
   emitCacheInvalidated,
 } from "../devtools/instrumentation.ts";
+import { expireLiveLocales } from "../i18n.ts";
 import { allInstances, withInstance } from "../instance.ts";
 import { effectiveResponseStatus } from "../sync/response.ts";
 import { getAutoInvalidateRegistry } from "./registry.ts";
@@ -114,6 +115,8 @@ export async function revalidateTag(tags: string | readonly string[]): Promise<b
   // caches only — the cross-app fan-out of `revalidatePath` would also evict
   // a sibling app's unrelated page that merely shares the pathname.
   const instances = allInstances();
+  // An i18n tag also drops the cached locale list the pages were rendered against.
+  await expireLiveLocales(instances, tagList);
   callCacheTagPurger(instances, tagList);
   const results = await Promise.all(
     instances.map((instance) => invalidateTagsForInstance(instance, tagList))

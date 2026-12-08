@@ -18,6 +18,7 @@ import {
   escapeRegExp,
   routePatternRegexSource,
 } from "../server/router/patterns.ts";
+import { delocalizePattern } from "../shared/i18n.ts";
 import { physicalPath } from "../shared/prefix.ts";
 import { BUNDLE_SCRIPT_TIMEOUT_MS, runBundleScript } from "./prerender.ts";
 import { frameworkSourceModule } from "./runtime-build.ts";
@@ -136,12 +137,22 @@ function cacheTagHeader(path: string, tags: readonly string[]): string {
   return [path, ...tags].map(encodeCacheTag).join(",");
 }
 
-function routePatternSource(prefix: string, pattern: string): string {
-  const { source } = routePatternRegexSource(physicalPath(prefix, pattern), {
-    catchAll: ".*",
-    param: "[^/]+",
-  });
-  return `(?<${ISR_PATH_PARAM}>${source})`;
+const PARAM_SOURCES = { catchAll: ".*", param: "[^/]+" };
+
+/**
+ * An i18n app's locale segment matches its locales only: a path without
+ * locale reaches the server function, which redirects it per visitor.
+ */
+function routePatternSource(app: Pick<AdapterApp, "locales" | "prefix">, pattern: string): string {
+  const { locales, prefix } = app;
+  if (locales === undefined) {
+    const { source } = routePatternRegexSource(physicalPath(prefix, pattern), PARAM_SOURCES);
+    return `(?<${ISR_PATH_PARAM}>${source})`;
+  }
+  const page = delocalizePattern(pattern);
+  const { source } = routePatternRegexSource(page === "/" ? "" : page, PARAM_SOURCES);
+  const locale = `(?:${locales.map(escapeRegExp).join("|")})`;
+  return `(?<${ISR_PATH_PARAM}>${escapeRegExp(prefix)}/${locale}${source})`;
 }
 
 function exactPathSource(path: string): string {
@@ -243,7 +254,7 @@ function createPrerenderSpecs(
         continue;
       }
       const physicalPattern = physicalPath(app.prefix, route.pattern);
-      const source = routePatternSource(app.prefix, route.pattern);
+      const source = routePatternSource(app, route.pattern);
       const functionName = functionNameForPath(physicalPattern, route.mode, names);
       specs.set(source, {
         config: {
@@ -270,7 +281,7 @@ function createPrerenderSpecs(
         continue;
       }
       const path = physicalPath(app.prefix, prerender.path);
-      let spec = specs.get(routePatternSource(app.prefix, route.pattern)) as PrerenderSpec;
+      let spec = specs.get(routePatternSource(app, route.pattern)) as PrerenderSpec;
       if (DYNAMIC_SEGMENT_RE.test(route.pattern)) {
         const functionName = functionNameForPath(path, route.mode, names);
         spec = {
@@ -315,7 +326,7 @@ function runtimeData(
       .flatMap((app) =>
         app.routes.map((route) => ({
           pattern: physicalPath(app.prefix, route.pattern),
-          source: `^(?:${routePatternSource(app.prefix, route.pattern)})$`,
+          source: `^(?:${routePatternSource(app, route.pattern)})$`,
           tags: route.tags,
         }))
       )
@@ -326,7 +337,7 @@ function runtimeData(
         buildId: app.buildId,
         patterns: app.routes
           .filter((route) => route.ppr)
-          .map((route) => `^(?:${routePatternSource(app.prefix, route.pattern)})$`),
+          .map((route) => `^(?:${routePatternSource(app, route.pattern)})$`),
         prefix: app.prefix,
       }))
       .filter((build) => build.patterns.length > 0),
@@ -468,7 +479,7 @@ function buildOutputConfig(apps: AdapterApp[], specs: PrerenderSpec[]): VercelBu
         .map((route) => ({
           dest: "/__server",
           pattern: physicalPath(app.prefix, route.pattern),
-          src: routePatternSource(app.prefix, route.pattern),
+          src: routePatternSource(app, route.pattern),
         }))
     ),
   ].sort((left, right) => compareRouteSpecificity(right.pattern, left.pattern));

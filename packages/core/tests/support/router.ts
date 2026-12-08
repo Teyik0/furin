@@ -63,6 +63,8 @@ export interface RenderedRouter {
 
 export interface RenderRouterOptions {
   basePath: string;
+  /** `furin({ i18n })`: page URLs start with their locale. */
+  i18n?: boolean;
   initialData: RuntimeData;
   initialMatch: LoadedClientRoute | null;
   routes: ClientRoute[];
@@ -86,6 +88,7 @@ export async function renderRouter(options: RenderRouterOptions): Promise<Render
     defaultPreload: "intent",
     defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,
+    i18n: options.i18n,
     initialData: options.initialData,
     initialDigest: undefined,
     initialMatch: options.initialMatch,

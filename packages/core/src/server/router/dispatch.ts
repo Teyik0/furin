@@ -7,11 +7,19 @@ import type {
   FurinRouteKey,
   InvalidPageInput,
 } from "../../define-route.ts";
+import { LOCALE_PARAM } from "../../shared/i18n.ts";
 import { stripNavigationDataSearch } from "../../shared/navigation-data.ts";
 import { FurinNotFoundError } from "../../shared/not-found.ts";
 import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
+import {
+  type FurinI18nOptions,
+  gateLocale,
+  i18nOptions,
+  type LocaleScope,
+  runInLocaleScope,
+} from "../i18n.ts";
 import {
   adoptScopedRequest,
   allInstances,
@@ -352,11 +360,12 @@ export function createRouteRenderer(
     return answer === undefined ? renderInvalidInput(context, route, input) : answer;
   };
 
-  const render = async (
+  const renderPage = async (
     context: FurinNativeRouteContext,
     route: ResolvedRoute,
     params: { [key: string]: unknown },
-    paramsValidated: boolean
+    paramsValidated: boolean,
+    locale: string | undefined
   ): Promise<unknown> => {
     // Every page render, native or through the not-found path (root
     // catch-alls, pages added in development), passes the guard first.
@@ -379,7 +388,11 @@ export function createRouteRenderer(
     if (!parsedQuery.ok) {
       return renderInvalidInput(context, route, "query");
     }
-    context.params = parsedParams.params;
+    // Elysia drops the locale from params a schema validates: it is the URL's.
+    context.params =
+      locale === undefined
+        ? parsedParams.params
+        : { ...parsedParams.params, [LOCALE_PARAM]: locale };
     context.query = parsedQuery.query;
     const ctx = context as unknown as Context;
     const logicalHref = logicalPath + requestUrl.search;
@@ -417,16 +430,7 @@ export function createRouteRenderer(
     );
   };
 
-  const notFound = (context: FurinNativeRouteContext): Promise<unknown> => {
-    const { request } = context;
-    const path = toLogical(new URL(request.url).pathname, prefix);
-    const matched =
-      (request.method === "GET" || request.method === "HEAD") && !isFurinAssetPath(path)
-        ? matchRoute(path)
-        : null;
-    if (matched && ports.routes.has(matched.route)) {
-      return render(context, matched.route, matched.params, false);
-    }
+  const renderMissingPage = (context: FurinNativeRouteContext): Promise<unknown> => {
     // The router loads a URL without a page as a document, which renders the
     // root not-found page: rendering it for the data request would be wasted.
     if (isNavigationDataRequest()) {
@@ -434,7 +438,68 @@ export function createRouteRenderer(
         new Response(null, { headers: { "cache-control": "private, no-store" }, status: 404 })
       );
     }
-    return renderRootNotFound(root, request, listenerOrigin(context));
+    return renderRootNotFound(root, context.request, listenerOrigin(context));
+  };
+
+  /**
+   * An i18n mount serves its pages under a live locale only: a path whose
+   * first segment is no locale redirects under the visitor's, an offline
+   * locale's path renders the root not-found page.
+   */
+  const withLocale = async (
+    context: FurinNativeRouteContext,
+    options: FurinI18nOptions,
+    serve: (scope: LocaleScope) => Promise<unknown>
+  ): Promise<unknown> => {
+    const { request } = context;
+    const gate = await gateLocale(
+      instance,
+      options,
+      request,
+      toLogical(new URL(request.url).pathname, prefix)
+    );
+    if (gate.kind === "redirect") {
+      return gate.response;
+    }
+    if (gate.kind === "locale") {
+      return runInLocaleScope(gate.scope, () => serve(gate.scope));
+    }
+    // The locale can go live again: no cache keeps its 404.
+    const missing = await runInLocaleScope(gate.scope, () => renderMissingPage(context));
+    if (missing instanceof Response) {
+      missing.headers.set("cache-control", "private, no-store");
+    }
+    return missing;
+  };
+
+  const render = (
+    context: FurinNativeRouteContext,
+    route: ResolvedRoute,
+    params: { [key: string]: unknown },
+    paramsValidated: boolean
+  ): Promise<unknown> => {
+    const options = i18nOptions(instance);
+    return options === undefined
+      ? renderPage(context, route, params, paramsValidated, undefined)
+      : withLocale(context, options, (scope) =>
+          renderPage(context, route, params, paramsValidated, scope.locale)
+        );
+  };
+
+  const notFound = (context: FurinNativeRouteContext): Promise<unknown> => {
+    const { request } = context;
+    const path = toLogical(new URL(request.url).pathname, prefix);
+    const isPagePath =
+      (request.method === "GET" || request.method === "HEAD") && !isFurinAssetPath(path);
+    const matched = isPagePath ? matchRoute(path) : null;
+    if (matched && ports.routes.has(matched.route)) {
+      return render(context, matched.route, matched.params, false);
+    }
+    const options = i18nOptions(instance);
+    if (isPagePath && options !== undefined) {
+      return withLocale(context, options, () => renderMissingPage(context));
+    }
+    return renderMissingPage(context);
   };
 
   return {
@@ -446,7 +511,10 @@ export function createRouteRenderer(
       }
       if (invalidInput !== undefined) {
         // Production validated the input natively: the guard has not run yet.
-        return guardInvalidInput(context, route, invalidInput);
+        const options = i18nOptions(instance);
+        return options === undefined
+          ? guardInvalidInput(context, route, invalidInput)
+          : withLocale(context, options, () => guardInvalidInput(context, route, invalidInput));
       }
       // Production's native route has already validated and decoded params;
       // the development shell is schema-free so it follows edited schemas.

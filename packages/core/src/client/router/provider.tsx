@@ -9,6 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { localeOfHref } from "../../shared/i18n.ts";
 import { type DeferredQueryValue, projectDeferredQueryData } from "../../shared/query-bindings.ts";
 import { findRouteFailure } from "../../shared/route-matches.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
@@ -16,6 +17,7 @@ import type { QuerySeed } from "../../shared/sync-query.ts";
 import { collectRouteChainFromRoute } from "../../shared/utils/index.ts";
 import { setBrowserSyncAuthentication } from "../browser-events.ts";
 import { DocumentProvider, useDocumentState } from "../document.tsx";
+import { setBrowserLocaleSource } from "../locale.ts";
 import { QueryStoreContext } from "../query.tsx";
 import { QueryStore, receiveQueryHandoffs } from "../query-store.ts";
 import { resolveRouteElement } from "../route-element.tsx";
@@ -109,6 +111,7 @@ export function RouterProvider({
   initialDigest,
   autoRefresh,
   basePath,
+  i18n,
   defaultPreload,
   defaultPreloadDelay,
   defaultPreloadStaleTime,
@@ -238,6 +241,8 @@ export function RouterProvider({
   );
   const { href: currentHref, isNavigating, resetVersion: boundaryResetVersion, state } = navigation;
   const { navigate, refresh, invalidatePath: invalidatePrefetch } = controller;
+  // `getLocale()` reads the committed URL, so a page reads its own locale while it renders.
+  useState(() => setBrowserLocaleSource(() => localeOfHref(i18n, controller.getSnapshot().href)));
   const prefetch = useCallback(
     (href: string, opts: { search?: SearchParamsInput; staleTime?: number } | undefined) => {
       controller.prefetch(href, opts?.staleTime, opts?.search);
@@ -472,6 +477,7 @@ export function RouterProvider({
   const stableRouter = useMemo<StableRouter>(
     () => ({
       basePath,
+      i18n,
       defaultPreload,
       defaultPreloadDelay,
       defaultPreloadStaleTime,
@@ -486,6 +492,7 @@ export function RouterProvider({
     }),
     [
       basePath,
+      i18n,
       defaultPreload,
       defaultPreloadDelay,
       defaultPreloadStaleTime,

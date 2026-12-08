@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { localeOfHref, localizeHref, rememberLocale } from "../shared/i18n.ts";
 import {
   findSearchDefaultsForRouteTarget,
   type SearchParamsInput,
@@ -48,10 +49,11 @@ interface LinkHref {
  */
 function resolveLinkHref<To extends RouteTo>(
   { to, params, search, hash }: Pick<LinkBaseProps<To>, "to" | "params" | "search" | "hash">,
-  router: Pick<StableRouter, "basePath" | "searchRoutes">
+  router: Pick<StableRouter, "basePath" | "searchRoutes">,
+  locale: string | undefined
 ): LinkHref {
   const resolvedTo = applyLinkParams(
-    logicalTo(to as string, router.basePath),
+    localizeHref(logicalTo(to as string, router.basePath), locale),
     params as Record<string, string | number> | null | undefined
   );
   const searchDefaults = findSearchDefaultsForRouteTarget(resolvedTo, router.searchRoutes);
@@ -110,6 +112,7 @@ function LinkInteractive<To extends RouteTo>({
   params,
   search,
   hash,
+  locale,
   preload,
   preloadDelay,
   preloadStaleTime,
@@ -135,8 +138,18 @@ function LinkInteractive<To extends RouteTo>({
 
   // logicalHref: route-relative path (no basePath), used for navigation + active state.
   // physicalHref (href): what the browser sees — basePath + logicalHref.
-  const { activeHref, logicalHref, href } = resolveLinkHref({ hash, params, search, to }, router);
-  const logicalPath = logicalTo(to as string, router.basePath);
+  const currentLocale = useSyncExternalStore(
+    store.subscribe,
+    () => localeOfHref(router.i18n, store.getCurrentHref()),
+    () => localeOfHref(router.i18n, store.getCurrentHref())
+  );
+  const targetLocale = locale ?? currentLocale;
+  const { activeHref, logicalHref, href } = resolveLinkHref(
+    { hash, params, search, to },
+    router,
+    targetLocale
+  );
+  const logicalPath = localizeHref(logicalTo(to as string, router.basePath), targetLocale);
   // Keyed by `logicalHref`, which encodes `to`, `params` and `search`: inline objects keep one identity.
   const targetSearch = useMemo(
     () =>
@@ -247,6 +260,9 @@ function LinkInteractive<To extends RouteTo>({
       return;
     }
     e.preventDefault();
+    if (locale !== undefined) {
+      rememberLocale(locale);
+    }
     // When there is no RouterProvider, fall back to a full-page navigation so
     // the link is still functional (e.g. in storybooks or third-party pages).
     if (typeof window !== "undefined" && router.navigate === CLIENT_FALLBACK_ROUTER.navigate) {
@@ -333,7 +349,11 @@ function renderLinkElement<To extends RouteTo>(
   props: LinkBaseProps<To>,
   router: RouterContextValue
 ): React.ReactElement {
-  const { activeHref, href } = resolveLinkHref(props, router);
+  const { activeHref, href } = resolveLinkHref(
+    props,
+    router,
+    props.locale ?? localeOfHref(router.i18n, router.currentHref)
+  );
   const isActive = activeHref !== undefined && router.currentHref === activeHref;
   const { resolvedChildren, extraProps } = resolveLinkState(props, isActive);
 
@@ -343,6 +363,7 @@ function renderLinkElement<To extends RouteTo>(
     params: _params,
     search: _search,
     hash: _hash,
+    locale: _locale,
     children: _children,
     activeProps: _ap,
     inactiveProps: _ip,

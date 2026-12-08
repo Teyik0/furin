@@ -9,6 +9,7 @@ import { FurinNotFoundError } from "../../shared/not-found.ts";
 import { ROUTE_MATCHES_KEY, type SerializedRouteMatch } from "../../shared/route-matches.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import { getLogger } from "../context-logger.ts";
+import { i18nOptions } from "../i18n.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import { parseRouteQuery } from "../router/schemas.ts";
 import type { RootLayout } from "../router/types.ts";
@@ -80,6 +81,7 @@ export async function renderRootNotFound(
     defaultPreload: "intent",
     defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,
+    i18n: i18nOptions(currentInstance()) !== undefined,
     invalidatePrefetch: (_path, _type) => {
       /* noop */
     },

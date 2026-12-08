@@ -21,6 +21,7 @@ import {
 } from "../../shared/route-matches.ts";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
 import type { QuerySeed } from "../../shared/sync-query.ts";
+import { i18nOptions } from "../i18n.ts";
 import { currentInstance, isDevelopment } from "../instance.ts";
 import { declaredQueryParams } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
@@ -254,6 +255,7 @@ export async function prepareRender(
     defaultPreload: "intent",
     defaultPreloadDelay: 50,
     defaultPreloadStaleTime: 30_000,
+    i18n: i18nOptions(currentInstance()) !== undefined,
     invalidatePrefetch: (_path, _type) => {
       /* noop */
     },

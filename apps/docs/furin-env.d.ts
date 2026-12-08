@@ -166,6 +166,12 @@ declare module "@teyik0/furin/routes" {
       parent: typeof import("./src/pages/docs/route").route;
       pathParams: {};
     };
+    "/docs/i18n": {
+      kind: "page";
+      pattern: "/docs/i18n";
+      parent: typeof import("./src/pages/docs/route").route;
+      pathParams: {};
+    };
     "/docs/layouts": {
       kind: "page";
       pattern: "/docs/layouts";
@@ -257,6 +263,7 @@ declare module "@teyik0/furin/routes" {
     "/docs/error-handling": typeof import("./src/pages/docs/error-handling").route;
     "/docs/getting-started": typeof import("./src/pages/docs/getting-started").route;
     "/docs/head-seo": typeof import("./src/pages/docs/head-seo").route;
+    "/docs/i18n": typeof import("./src/pages/docs/i18n").route;
     "/docs/layouts": typeof import("./src/pages/docs/layouts").route;
     "/docs/link-navigation": typeof import("./src/pages/docs/link-navigation").route;
     "/docs/logging": typeof import("./src/pages/docs/logging").route;

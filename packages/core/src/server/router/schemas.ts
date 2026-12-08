@@ -1,5 +1,6 @@
 import type { RuntimeRoute } from "../../client/internal/runtime-types.ts";
 import { type FurinSchema, getSchemaValidator } from "../../shared/elysia-contract.ts";
+import { LOCALE_PARAM } from "../../shared/i18n.ts";
 import {
   collectSearchDefaults,
   type SearchParamsInput,
@@ -319,7 +320,15 @@ export async function parseRouteParams(
   }
 
   const result = await validateRouteInput(params, schema, "params");
-  return result.ok ? { ok: true, params: result.value } : result;
+  if (!result.ok) {
+    return result;
+  }
+  // The locale segment of an i18n mount is no page param: schemas never declare it.
+  const locale = params[LOCALE_PARAM];
+  return {
+    ok: true,
+    params: locale === undefined ? result.value : { ...result.value, [LOCALE_PARAM]: locale },
+  };
 }
 
 export function createSearchRouteMetadata(

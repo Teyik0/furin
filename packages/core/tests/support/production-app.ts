@@ -1,10 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
-import { type FurinOptions, furin } from "../../src/furin.ts";
+import { type FurinI18nOptions, type FurinOptions, furin } from "../../src/furin.ts";
 import type { RouteInstanceSpec } from "../../src/plugin/route-manifest.ts";
 import { materializedRouteModuleSource } from "../../src/plugin/route-registry.ts";
 import type { PageCacheAdapter } from "../../src/server/cache/page-cache.ts";
+import { localizeRoutes } from "../../src/server/i18n.ts";
 import { allInstances, type FurinInstance } from "../../src/server/instance.ts";
 import {
   __setCompileContext,
@@ -95,12 +96,14 @@ async function mount(
   pagesDir: string,
   pageCache: PageCacheAdapter | undefined,
   sync: FurinSyncOption | undefined,
-  beforeHandle: FurinOptions["beforeHandle"]
+  beforeHandle: FurinOptions["beforeHandle"],
+  i18n?: FurinI18nOptions
 ): Promise<MountedApp> {
   __setCompileContext(context);
   const app = new Elysia().use(
     await furin({
       beforeHandle,
+      i18n,
       pageCache,
       pagesDir,
       prefix: context.prefix,
@@ -174,9 +177,13 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
 export async function mountProductionPages(
   instance: RouteInstanceSpec,
   buildId: string,
-  beforeHandle?: FurinOptions["beforeHandle"]
+  beforeHandle?: FurinOptions["beforeHandle"],
+  i18n?: FurinI18nOptions
 ): Promise<MountedApp> {
-  const { root, routes } = await scanPages(instance);
+  const scanned = await scanPages(instance);
+  const { root } = scanned;
+  // The build localizes an i18n mount's page patterns.
+  const routes = i18n ? localizeRoutes(scanned.routes, i18n.tags) : scanned.routes;
   const paths = new Set<string | undefined>([root.path]);
   const routeMetadata: NonNullable<CompileContext["routeMetadata"]> = {};
   for (const route of routes) {
@@ -230,6 +237,7 @@ export async function mountProductionPages(
     root.path.slice(0, root.path.lastIndexOf("/")),
     undefined,
     undefined,
-    beforeHandle
+    beforeHandle,
+    i18n
   );
 }

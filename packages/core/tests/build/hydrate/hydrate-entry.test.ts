@@ -36,17 +36,17 @@ describe("generateHydrateEntry", () => {
     const code = generateHydrateEntry([
       { ...makeRoute('/say"hi', '/app/pages/say"hi.tsx'),
         routeChain: [{ __type: "FURIN_ROUTE", sourcePath: '/app/pages/layout"name/_route.tsx', layout: () => null }] } as ResolvedRoute,
-    ], '/app/pages/root"layout.tsx', "", false);
+    ], '/app/pages/root"layout.tsx', "", false, false);
     expect(() => new Bun.Transpiler({ loader: "tsx" }).transformSync(code)).not.toThrow();
   });
   test("forwards the imported page's remount dependencies into the client route", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
 
     expect(code).toContain("remountDeps: __furin_page_route.remountDeps");
   });
 
   test("imports the hydration runtime via package specifier so client links share one RouterContext", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
     expect(code).toContain('import { devHydration, hydrateApp } from "@teyik0/furin/client";');
     expect(code).toContain("dev: import.meta.hot ? devHydration : undefined");
     expect(code).toContain('import { hydrateRoot } from "react-dom/client";');
@@ -67,7 +67,7 @@ describe("generateHydrateEntry", () => {
       ],
     } as ResolvedRoute;
 
-    const code = generateHydrateEntry([route], ROOT, "", false);
+    const code = generateHydrateEntry([route], ROOT, "", false, false);
 
     expect(code).toContain('searchDefaults: {"page":1}');
   });
@@ -85,7 +85,7 @@ describe("generateHydrateEntry", () => {
       ],
     } as ResolvedRoute;
 
-    const code = generateHydrateEntry([route], ROOT, "", false);
+    const code = generateHydrateEntry([route], ROOT, "", false, false);
 
     expect(code).toContain('import("/app/src/pages/boards/_route.tsx")');
     expect(code).toContain(
@@ -96,7 +96,7 @@ describe("generateHydrateEntry", () => {
   });
 
   test("clientLogging off (default) — omits evlog from the client entry", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
     expect(code).not.toContain('from "evlog"');
     expect(code).not.toContain('from "evlog/http"');
     expect(code).not.toContain("initLogger(");
@@ -104,7 +104,7 @@ describe("generateHydrateEntry", () => {
   });
 
   test("clientLogging on — injects evlog imports and initLogger", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", true);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", true, false);
     expect(code).toContain('import { initLogger, log } from "evlog";');
     expect(code).toContain('import { createHttpLogDrain } from "evlog/http";');
     expect(code).toContain("initLogger(");
@@ -118,7 +118,7 @@ describe("generateHydrateEntry", () => {
       [makeRoute("/v1.0", "/app/src/pages/v1.0.tsx")],
       ROOT,
       "",
-      false
+      false, false
     );
 
     const expression = code.match(/new RegExp\(("[^\n]+?")\)/)?.[1];
@@ -136,7 +136,7 @@ describe("generateHydrateEntry", () => {
       ],
       ROOT,
       "",
-      false,
+      false, false
     );
 
     expect(code.indexOf('pattern: "/contact"')).toBeLessThan(
@@ -148,18 +148,23 @@ describe("generateHydrateEntry", () => {
   });
 
   test("with basePath — log drain endpoint is prefixed", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", true);
+    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", true, false);
     expect(code).toContain('endpoint: "/furin/_furin/ingest"');
   });
 
   test("without basePath — log drain endpoint is the bare path", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", true);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", true, false);
     expect(code).toContain('endpoint: "/_furin/ingest"');
   });
 
   test("hands the base path to the hydration runtime", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "/furin", false, false);
     expect(code).toContain('basePath: "/furin",');
+  });
+
+  test("tells the hydration runtime that page URLs start with their locale", () => {
+    expect(generateHydrateEntry(ROUTES, ROOT, "", false, true)).toContain("i18n: true,");
+    expect(generateHydrateEntry(ROUTES, ROOT, "", false, false)).toContain("i18n: false,");
   });
 
   test("client bundle keeps shared router contexts when a page imports Link", async () => {
@@ -193,7 +198,7 @@ describe("generateHydrateEntry", () => {
 
       writeFileSync(
         hydratePath,
-        generateHydrateEntry([makeRoute("/", pagePath)], rootPath, "", false)
+        generateHydrateEntry([makeRoute("/", pagePath)], rootPath, "", false, false)
       );
 
       const result = await runProcess(
@@ -285,7 +290,7 @@ const ERROR_AND_NOT_FOUND_BOUNDARY_RE =
 describe("generateHydrateEntry — boundary chain emission", () => {
   test("no segmentBoundaries → no `segmentBoundaries:` field in the emitted route", () => {
     const routes = [makeRoute("/", "/app/src/pages/index.tsx")];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
     expect(code).not.toContain("segmentBoundaries: [");
   });
 
@@ -294,7 +299,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     const routes = [
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
     ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
 
     expect(code).not.toMatch(STATIC_BOUNDARY_IMPORT_RE);
     expect(code).toMatch(ERROR_LAZY_IMPORT_RE);
@@ -308,7 +313,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
     const route = makeRouteWithBoundaries("/page", "/app/src/pages/(outer)/page.tsx", [
       { depth: 0, errorPath: "/app/src/pages/(outer)/layout.tsx" },
     ]);
-    const code = generateHydrateEntry([route], ROOT, "", false);
+    const code = generateHydrateEntry([route], ROOT, "", false, false);
     expect(code).toContain("isRoot: false");
   });
 
@@ -319,7 +324,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
         { depth: 1, notFoundPath },
       ]),
     ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
     expect(code).not.toMatch(STATIC_BOUNDARY_IMPORT_RE);
     expect(code).toMatch(NOT_FOUND_LAZY_IMPORT_RE);
     expect(code).toMatch(NOT_FOUND_BOUNDARY_DEPTH1_RE);
@@ -331,7 +336,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
       makeRouteWithBoundaries("/", "/app/src/pages/index.tsx", [{ depth: 0, errorPath }]),
       makeRouteWithBoundaries("/about", "/app/src/pages/about.tsx", [{ depth: 0, errorPath }]),
     ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
 
     expect(code).not.toMatch(STATIC_BOUNDARY_IMPORT_RE);
     const lazyMatches = code.match(/import\("\/app\/src\/pages\/layout\.tsx"\)/g);
@@ -345,7 +350,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
         { depth: 0, errorPath, notFoundPath: errorPath },
       ]),
     ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
     expect(code).toMatch(ERROR_AND_NOT_FOUND_BOUNDARY_RE);
   });
 
@@ -356,7 +361,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
         { depth: 1, pendingPath: pagePath },
       ]),
     ];
-    const code = generateHydrateEntry(routes, ROOT, "", false);
+    const code = generateHydrateEntry(routes, ROOT, "", false, false);
     expect(code).toMatch(ROUTE_PENDING_BOUNDARY_RE);
   });
 });
@@ -370,7 +375,7 @@ describe("generateHydrateEntry — boundary chain emission", () => {
 
 describe("generateHydrateEntry — HMR hardening", () => {
   test("keeps page and root component identities stable across hot updates", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
 
     expect(code).toContain('hotComponent("page:/app/src/pages/index.tsx"');
     expect(code).toContain('rootKey: "root:/app/src/pages/root.tsx"');
@@ -380,14 +385,14 @@ describe("generateHydrateEntry — HMR hardening", () => {
   });
 
   test("does NOT emit import.meta.hot.accept after the IIFE", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
     // The accept handler was removed because Bun re-evaluates the entry module
     // anyway, so the IIFE itself handles both mount and re-render paths.
     expect(code).not.toContain("import.meta.hot.accept(() => {");
   });
 
   test("reloads after the native HMR WebSocket reconnects", () => {
-    const code = generateHydrateEntry(ROUTES, ROOT, "", false);
+    const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
 
     expect(code).toContain('import.meta.hot.on("bun:ws:disconnect"');
     expect(code).toContain('import.meta.hot.on("bun:ws:connect"');

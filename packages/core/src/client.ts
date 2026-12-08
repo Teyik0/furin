@@ -23,6 +23,7 @@ export {
 } from "./client/hmr.ts";
 /** @internal Called by the generated `_hydrate.tsx` entry; not a public API. */
 export { devHydration, hydrateApp } from "./client/hydrate-runtime.ts";
+export { getLocale, useLocale } from "./client/locale.ts";
 export { useMutation } from "./client/mutation.ts";
 export { useInfiniteQuery, useQuery } from "./client/query.tsx";
 export type { LiveQuery } from "./client/query-store.ts";

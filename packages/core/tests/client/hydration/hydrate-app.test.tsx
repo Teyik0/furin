@@ -70,6 +70,7 @@ function options(overrides: Partial<HydrateAppOptions>): HydrateAppOptions {
   return {
     activeHotKeys: [],
     basePath: "",
+    i18n: false,
     dev: undefined,
     hydrateRoot,
     log: undefined,

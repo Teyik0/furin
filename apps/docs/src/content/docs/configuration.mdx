@@ -162,6 +162,7 @@ await furin({
 | `style` | Required. File-routing convention of `pagesDir`: `"nextjs"` or `"tanstack"`; see [File-Based Routing](/docs/routing) |
 | `pagesDir` | Runtime pages identity; defaults to `src/app` in the `nextjs` style and `src/routes` in the `tanstack` style |
 | `prefix` | Full physical path of pages, framework endpoints, public assets, and client assets; the client bundle is built for it |
+| `i18n` | Locale prefix on every page URL: the `locales` universe, an async `resolve()` of the live locales, and the `tags` that `revalidateTag()` uses to re-resolve them; see [Internationalization](/docs/i18n) |
 | `clientDir` | Override production client assets; build artifacts normally resolve this automatically |
 | `clientLogging` | Enable the browser log drain in development and the `/_furin/ingest` endpoint; production browser bundles also need `clientLogging` in `furin.config.ts` |
 | `logger` | Per-instance evlog middleware options; configure process-wide settings such as sampling with `initLogger()` in the server entry |

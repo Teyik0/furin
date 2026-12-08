@@ -2,6 +2,7 @@ import type { Context } from "elysia";
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
 import { getLogger, runInSyntheticRenderScope } from "../context-logger.ts";
+import { runInParamsLocaleScope } from "../i18n.ts";
 import { mergeRouteSchemas } from "../router/schema-merge.ts";
 import { parseRouteParams, parseRouteQuery } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
@@ -90,69 +91,70 @@ export function renderForPath(
   search?: string,
   requestContext?: Context
 ): Promise<RenderResult | Response> {
-  return runInSyntheticRenderScope(
-    async () => {
-      const resolvedPath = resolvePath(route.pattern, params);
-      const requestUrl = new URL(`${resolvedPath}${search ?? ""}`, origin);
-      const query: { [key: string]: string | string[] } = Object.create(null);
-      for (const [key, value] of requestUrl.searchParams) {
-        const previous = query[key];
-        if (previous === undefined) {
-          query[key] = value;
-        } else if (Array.isArray(previous)) {
-          previous.push(value);
-        } else {
-          query[key] = [previous, value];
-        }
+  const resolvedPath = resolvePath(route.pattern, params);
+  const render = async (): Promise<RenderResult | Response> => {
+    const requestUrl = new URL(`${resolvedPath}${search ?? ""}`, origin);
+    const query: { [key: string]: string | string[] } = Object.create(null);
+    for (const [key, value] of requestUrl.searchParams) {
+      const previous = query[key];
+      if (previous === undefined) {
+        query[key] = value;
+      } else if (Array.isArray(previous)) {
+        previous.push(value);
+      } else {
+        query[key] = [previous, value];
       }
-      const ctx: Context =
-        requestContext ??
-        ({
-          cookie: {},
-          headers: {},
-          params,
-          path: resolvedPath,
-          query,
-          redirect: (url: string, redirectStatus: number | undefined) =>
-            new Response(null, { headers: { Location: url }, status: redirectStatus ?? 302 }),
-          request: new Request(requestUrl),
-          set: { headers: {} },
-        } as Context);
+    }
+    const ctx: Context =
+      requestContext ??
+      ({
+        cookie: {},
+        headers: {},
+        params,
+        path: resolvedPath,
+        query,
+        redirect: (url: string, redirectStatus: number | undefined) =>
+          new Response(null, { headers: { Location: url }, status: redirectStatus ?? 302 }),
+        request: new Request(requestUrl),
+        set: { headers: {} },
+      } as Context);
 
-      if (requestContext === undefined) {
-        await normalizePrerenderContext(route, ctx);
-      }
+    if (requestContext === undefined) {
+      await normalizePrerenderContext(route, ctx);
+    }
 
-      const loaderResult = await (hasMixedLoaderModes(route)
-        ? runSegmentPublicLoaders(route, ctx)
-        : runPublicLoaders(route, ctx));
-      const prepared = await prepareRender(
-        route,
-        ctx,
-        root,
-        basePath,
-        true,
-        loaderResult,
-        searchRoutes
-      );
-      if (prepared instanceof Response) {
-        return prepared;
-      }
+    const loaderResult = await (hasMixedLoaderModes(route)
+      ? runSegmentPublicLoaders(route, ctx)
+      : runPublicLoaders(route, ctx));
+    const prepared = await prepareRender(
+      route,
+      ctx,
+      root,
+      basePath,
+      true,
+      loaderResult,
+      searchRoutes
+    );
+    if (prepared instanceof Response) {
+      return prepared;
+    }
 
-      getLogger().set({
-        furin: {
-          cache: mode === "isr" ? "revalidated" : "miss",
-          loader_ms: prepared.loader_ms,
-          render: mode,
-          route: route.pattern,
-          ...(prepared.errorDigest ? { digest: prepared.errorDigest } : {}),
-        },
-      });
+    getLogger().set({
+      furin: {
+        cache: mode === "isr" ? "revalidated" : "miss",
+        loader_ms: prepared.loader_ms,
+        render: mode,
+        route: route.pattern,
+        ...(prepared.errorDigest ? { digest: prepared.errorDigest } : {}),
+      },
+    });
 
-      return renderBufferedResult(prepared, root);
-    },
-    { render: mode, route: route.pattern }
-  );
+    return renderBufferedResult(prepared, root);
+  };
+  return runInSyntheticRenderScope(() => runInParamsLocaleScope(params, resolvedPath, render), {
+    render: mode,
+    route: route.pattern,
+  });
 }
 
 export async function renderToHTML(

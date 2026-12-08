@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { type AnyElysia, Elysia } from "elysia";
+import { localizePattern } from "../../shared/i18n.ts";
 import { resolveClientDirFromArgv } from "../assets/client-dir.ts";
 import { createProductionAssetsPlugin } from "../assets/production.ts";
 import { setSSGCache } from "../cache/ssg.ts";
+import { i18nOptions, withI18nTags } from "../i18n.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { CompileContext, EmbeddedAppData } from "../internal.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
@@ -119,7 +121,18 @@ export async function createProdRuntime(
   if (!ctx) {
     throw new Error("[furin] No pre-built assets found. Run `bunx furin build` first.");
   }
-  const { root, routes } = loadProdRoutes(ctx);
+  const loaded = loadProdRoutes(ctx);
+  const { root } = loaded;
+  const i18n = i18nOptions(instance);
+  // The build localized the patterns of an i18n mount; the runtime tags its pages.
+  const routes = i18n ? withI18nTags(loaded.routes, i18n.tags) : loaded.routes;
+  const unlocalized =
+    i18n && routes.find(({ pattern }) => !pattern.startsWith(localizePattern("/")));
+  if (unlocalized) {
+    throw new Error(
+      `[furin] furin({ i18n }) serves ${JSON.stringify(unlocalized.pattern)} without its locale segment: the build ran without i18n. Rebuild the application.`
+    );
+  }
   if (ctx.staticParams) {
     adoptBuildStaticParams(routes, ctx.staticParams);
   }

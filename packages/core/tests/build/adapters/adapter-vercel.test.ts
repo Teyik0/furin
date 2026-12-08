@@ -439,6 +439,93 @@ export const route = defineRoute("/docs/$slug")
     expect(result.calls).toBe(0);
   });
 
+  test("routes only the furin({ i18n }) locales to prerenders, and every other path to the redirecting function", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+const i18n = {
+  locales: ["fr", "en", "de"],
+  resolve: async () => ({ defaultLocale: "fr", locales: ["fr", "en"] }),
+  tags: ["locales"],
+};
+const app = new Elysia().use(await furin({ i18n, pagesDir: "./src/pages", style: "tanstack" }));
+export default app;
+`
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/blog/$slug.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/blog/$slug")
+  .config({ mode: "ssg", params: t.Object({ slug: t.String() }) })
+  .staticParams(() => [{ slug: "hello" }])
+  .page(({ params }) => <main>Post {params.slug}</main>);`
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+
+    const outputDir = join(app.path, ".vercel/output");
+    const functionsDir = join(outputDir, "functions");
+    const config = JSON.parse(readFileSync(join(outputDir, "config.json"), "utf8")) as {
+      routes: { dest?: string; has?: unknown; src?: string }[];
+    };
+    const destination = (path: string) =>
+      config.routes.find(
+        (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
+      )?.dest;
+
+    expect(destination("/fr/blog/hello")).toBe("/fr/blog/hello-ssg?__furin_path=$__furin_path");
+    expect(destination("/de/blog/other")).toBe(
+      "/[locale]/blog/[slug]-ssg?__furin_path=$__furin_path"
+    );
+    expect(destination("/blog/hello")).toBe("/__server");
+    expect(destination("/it/blog/hello")).toBe("/__server");
+    const fr = JSON.parse(
+      readFileSync(join(functionsDir, "fr/blog/hello-ssg.prerender-config.json"), "utf8")
+    );
+    expect(fr.initialHeaders["vercel-cache-tag"]).toContain("locales");
+    expect(readFileSync(join(functionsDir, "fr/blog", fr.fallback), "utf8")).toContain(
+      'href="/en/blog/hello" hrefLang="en"'
+    );
+
+    const handlerUrl = pathToFileURL(join(functionsDir, "__server.func/index.js")).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const answer = async (url) => {
+          const response = await handler.fetch(new Request("http://furin.test" + url));
+          return { cacheControl: response.headers.get("cache-control"), location: response.headers.get("location"), status: response.status };
+        };
+        console.log("__FURIN_RESULT__" + JSON.stringify({ offline: await answer("/de/blog/hello"), redirect: await answer("/blog/hello") }));
+        process.exit(0);`,
+      ],
+      { cwd: app.path, stderr: "pipe", stdout: "pipe" }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("__FURIN_RESULT__"));
+    if (line === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+    const result = JSON.parse(line.slice("__FURIN_RESULT__".length));
+    expect(result.redirect).toEqual({
+      cacheControl: "private, no-store",
+      location: "/fr/blog/hello",
+      status: 307,
+    });
+    expect(result.offline.status).toBe(404);
+    expect(result.offline.cacheControl).toContain("no-store");
+  });
+
   test("rejects a server entry that neither exports its app nor calls listen", async () => {
     const app = createTmpApp("cli-app");
     tmpApps.push(app);

@@ -65,12 +65,18 @@ function segmentProps(matches: readonly RouteMatch[], context: RuntimeData): Run
   return props;
 }
 
+/** `furin({ i18n })`'s `locale` prop; none without i18n. */
+function localeOf(data: RuntimeData): { locale?: unknown } {
+  return data.locale === undefined ? {} : { locale: data.locale };
+}
+
 /**
  * What each layout that loaded receives, root first: its own loader data
  * merged over its ancestors', plus `params`, `path` and `query`.
  */
 export function routeSegmentProps(data: RuntimeData): RuntimeData[] {
   return segmentProps(decodeRouteMatches(data), {
+    ...localeOf(data),
     params: data.params,
     path: data.path,
     query: data.query,
@@ -155,7 +161,7 @@ function failureElement(
 export function resolveRouteElement(input: RouteElementInput): ReactNode {
   const { boundaries, chain, data, page } = input;
   const matches = decodeRouteMatches(data);
-  const context = { params: data.params, path: data.path, query: data.query };
+  const context = { ...localeOf(data), params: data.params, path: data.path, query: data.query };
   const props = segmentProps(matches, context);
 
   const { pending } = input;
