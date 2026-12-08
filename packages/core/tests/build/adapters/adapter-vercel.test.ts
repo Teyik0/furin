@@ -440,6 +440,8 @@ export const route = defineRoute("/docs/$slug")
   });
 
   test("routes only the furin({ i18n }) locales to prerenders, and every other path to the redirecting function", async () => {
+    // Vercel's system variable: without i18n.origin, hreflang links use the production domain.
+    process.env.VERCEL_PROJECT_PRODUCTION_URL = "shop.example";
     const app = createTmpApp("cli-app");
     tmpApps.push(app);
     writeAppFile(
@@ -466,7 +468,11 @@ export const route = defineRoute("/blog/$slug")
   .staticParams(() => [{ slug: "hello" }])
   .page(({ params }) => <main>Post {params.slug}</main>);`
     );
-    await buildApp({ rootDir: app.path, target: "vercel" });
+    try {
+      await buildApp({ rootDir: app.path, target: "vercel" });
+    } finally {
+      delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    }
 
     const outputDir = join(app.path, ".vercel/output");
     const functionsDir = join(outputDir, "functions");
@@ -489,7 +495,7 @@ export const route = defineRoute("/blog/$slug")
     );
     expect(fr.initialHeaders["vercel-cache-tag"]).toContain("locales");
     expect(readFileSync(join(functionsDir, "fr/blog", fr.fallback), "utf8")).toContain(
-      'href="/en/blog/hello" hrefLang="en"'
+      'href="https://shop.example/en/blog/hello" hrefLang="en"'
     );
 
     const handlerUrl = pathToFileURL(join(functionsDir, "__server.func/index.js")).href;

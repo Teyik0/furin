@@ -14,6 +14,7 @@ import {
 import { physicalPath } from "../shared/prefix.ts";
 import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
+import { IS_DEV } from "./runtime-env.ts";
 
 export type { Locale } from "../shared/i18n.ts";
 
@@ -33,6 +34,12 @@ export interface FurinI18nOptions {
    * detected locale. Fixed at build time.
    */
   readonly locales: readonly Locale[];
+  /**
+   * Public origin of the hreflang links, which search engines want absolute:
+   * `"https://example.com"`. Defaults to Vercel's production domain, like
+   * Next.js's `metadataBase`; elsewhere the links stay path-absolute.
+   */
+  readonly origin?: string;
   /**
    * The locales served right now. Cached in the runtime cache (the platform's
    * on Vercel) under `tags`, so `revalidateTag()` of one of them resolves
@@ -73,7 +80,7 @@ export function i18nOptions(instance: FurinInstance): FurinI18nOptions | undefin
   return i18nSlot(instance).options;
 }
 
-function assertI18nOptions({ locales, tags }: FurinI18nOptions): void {
+function assertI18nOptions({ locales, origin, tags }: FurinI18nOptions): void {
   if (locales.length === 0 || new Set(locales).size !== locales.length) {
     throw new Error("[furin] i18n.locales must list distinct locales.");
   }
@@ -86,6 +93,20 @@ function assertI18nOptions({ locales, tags }: FurinI18nOptions): void {
       "[furin] i18n.tags needs at least one cache tag: revalidateTag() of it is how a locale goes live or offline."
     );
   }
+  if (origin !== undefined && !URL.canParse(origin)) {
+    throw new Error(`[furin] i18n.origin: ${JSON.stringify(origin)} is not an absolute URL.`);
+  }
+  if (publicOrigin(origin) === "" && !IS_DEV) {
+    console.warn(
+      "[furin] i18n.origin is not set: hreflang links are path-absolute, which search engines may ignore."
+    );
+  }
+}
+
+function publicOrigin(origin: string | undefined): string {
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = origin ?? (vercel ? `https://${vercel}` : undefined);
+  return base === undefined ? "" : new URL(base).origin;
 }
 
 function assertLiveLocales(live: LiveLocales, { locales }: FurinI18nOptions): LiveLocales {
@@ -196,21 +217,26 @@ export function localeOfParams(params: unknown): string | undefined {
 /**
  * `<link rel="alternate" hreflang>` of the page in scope: one per live
  * locale, and `x-default` on its path without locale, which redirects to the
- * visitor's. Path-absolute: the host the page is served from is the right one.
+ * visitor's. Absolute on `i18n.origin`.
  */
 export function localeAlternates(): { href: string; hrefLang: string; rel: string }[] {
   const scope = localeStorage.getStore();
   if (scope === undefined) {
     return [];
   }
-  const { prefix } = currentInstance();
+  const instance = currentInstance();
+  const origin = publicOrigin(i18nOptions(instance)?.origin);
   return [
     ...scope.live.locales.map((locale) => ({
-      href: physicalPath(prefix, withLocaleSegment(scope.path, encodeURIComponent(locale))),
+      href: `${origin}${physicalPath(instance.prefix, withLocaleSegment(scope.path, encodeURIComponent(locale)))}`,
       hrefLang: locale,
       rel: "alternate",
     })),
-    { href: physicalPath(prefix, scope.path), hrefLang: "x-default", rel: "alternate" },
+    {
+      href: `${origin}${physicalPath(instance.prefix, scope.path)}`,
+      hrefLang: "x-default",
+      rel: "alternate",
+    },
   ];
 }
 

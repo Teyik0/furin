@@ -56,6 +56,7 @@ const i18n: FurinI18nOptions = {
     return Promise.resolve({ defaultLocale: live.defaultLocale, locales: [...live.locales] });
   },
   tags: ["locales"],
+  origin: "https://shop.example",
 };
 
 const withApi = (app: AnyElysia) =>
@@ -119,12 +120,18 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     expect(html).toContain("about:<!-- -->en<!-- -->:<!-- -->en");
   });
 
-  test("links each page to its live translations, and x-default to the detecting URL", async () => {
+  test("links each page to its live translations, and x-default to the detecting URL, on i18n.origin", async () => {
     const html = await (await get("/en/about")).text();
 
-    expect(html).toContain('<link href="/fr/about" hrefLang="fr" rel="alternate"/>');
-    expect(html).toContain('<link href="/en/about" hrefLang="en" rel="alternate"/>');
-    expect(html).toContain('<link href="/about" hrefLang="x-default" rel="alternate"/>');
+    expect(html).toContain(
+      '<link href="https://shop.example/fr/about" hrefLang="fr" rel="alternate"/>'
+    );
+    expect(html).toContain(
+      '<link href="https://shop.example/en/about" hrefLang="en" rel="alternate"/>'
+    );
+    expect(html).toContain(
+      '<link href="https://shop.example/about" hrefLang="x-default" rel="alternate"/>'
+    );
     expect(html).not.toContain('hrefLang="de"');
   });
 

@@ -24,6 +24,8 @@ const app = new Elysia()
         },
         // revalidateTag() of one of these tags resolves the locales again.
         tags: ["locales"],
+        // Public origin of the hreflang links. Defaults to Vercel's production domain.
+        origin: "https://example.com",
       },
       style: "nextjs",
     })
@@ -114,12 +116,12 @@ await revalidateTag("locales"); // drops the cached locales and every cached pag
 `<HeadContent />` adds a `<link rel="alternate" hreflang>` for each online locale of the page, plus an `x-default` link to the path without a locale, which redirects visitors to their own:
 
 ```html
-<link href="/fr/cart" hreflang="fr" rel="alternate" />
-<link href="/en/cart" hreflang="en" rel="alternate" />
-<link href="/cart" hreflang="x-default" rel="alternate" />
+<link href="https://example.com/fr/cart" hreflang="fr" rel="alternate" />
+<link href="https://example.com/en/cart" hreflang="en" rel="alternate" />
+<link href="https://example.com/cart" hreflang="x-default" rel="alternate" />
 ```
 
-The hrefs are path-absolute. Add your own absolute alternates in `head()` if your SEO tooling needs fully qualified URLs.
+Search engines expect fully qualified hreflang URLs, so the hrefs start with `i18n.origin`. Like Next.js's `metadataBase`, it defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL` on Vercel. Elsewhere, without it, the hrefs stay path-absolute and the production server warns once at startup. The origin is never read from the request: SSG pages have no request, and a cached page must not carry a spoofed `Host`.
 
 ## Paraglide JS
 
