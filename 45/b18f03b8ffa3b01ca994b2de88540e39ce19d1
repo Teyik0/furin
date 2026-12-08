@@ -1,0 +1,832 @@
+packages/electrobun/src/standard-host.ts
+  s_ff0a38d0ea4798::t_61fd4761e3238d 278,284-286
+  s_da43327eb804ad::t_ac8d8aa3d33d2a 21-22,28-31,50
+.github/FUNDING.yml
+  s_da43327eb804ad::t_c949c6dd042867 1
+.github/dependabot.yaml
+  s_da43327eb804ad::t_4a94ce060251e9 4-5,7,9-10,12
+.github/workflows/cd.yaml
+  s_da43327eb804ad::t_65a1263f8e989e 5
+.github/workflows/ci.yaml
+  s_da43327eb804ad::t_b34ff64b09ff5b 5,43-45,124-185,260,610
+.github/workflows/pages.yaml
+  s_da43327eb804ad::t_31b602b19ff4c6 5
+.github/workflows/performance-comment.yaml
+  s_da43327eb804ad::t_1a40c035d38f53 5-6
+.github/workflows/vercel-benchmark.yaml
+  s_da43327eb804ad::t_79893aa0234486 6-7
+.zed/settings.json
+  s_da43327eb804ad::t_9f99a471c3e819 28-33,48-53,68-73,89-94
+CHANGELOG.md
+  s_da43327eb804ad::t_1103c5a8736e03 12,16,22,26,34,41,49,54,61,66,76,81,92,98,143,156,168,203,207,214,220,227,237,246,262,267,274,283,289,295,310,318,332,342,357,361,369,376,383,390,402,411,442,451,459,466,470,478,485,493,501,506,516,524,528,539,546,556,560,573,582,590,596,604,624,632,644,650,658,666,670,677,683,691,697,702,708,716,721,725,731
+README.md
+  s_da43327eb804ad::t_5580d2474e43a5 6-10,37-44,60-64
+apps/docs/scripts/generate-llms-txt.ts
+  s_da43327eb804ad::t_f162979a270dda 3-4
+apps/docs/src/components/doc-content.tsx
+  s_da43327eb804ad::t_f57a257fb39c94 1-2
+apps/docs/src/components/doc-page.tsx
+  s_da43327eb804ad::t_f0b81569c94e43 7
+apps/docs/src/components/docs-mobile-nav.tsx
+  s_da43327eb804ad::t_b6965b4a6fa47b 42,62
+apps/docs/src/components/docs-search-dialog.tsx
+  s_da43327eb804ad::t_b8250fd3f6ccbf 15-16,18-19,24,67,109,111,116,121,304,313,342
+apps/docs/src/components/docs-search-trigger.tsx
+  s_da43327eb804ad::t_6e11ec2adb46ce 30,36
+apps/docs/src/components/docs-section-cards.tsx
+  s_da43327eb804ad::t_d1274aff22f546 13,16,23,26,29
+apps/docs/src/components/giscus-comments.tsx
+  s_da43327eb804ad::t_c5d989e1f76b26 56-57,59
+apps/docs/src/components/hero-section.tsx
+  s_da43327eb804ad::t_aa2cc54c587f14 21,104,107
+apps/docs/src/components/landing/chime-canvas.tsx
+  s_da43327eb804ad::t_6e3dfabfedab5f 4-5
+apps/docs/src/components/landing/copy-command.tsx
+  s_da43327eb804ad::t_202b9821872528 38,47
+apps/docs/src/components/landing/landing-server.tsx
+  s_da43327eb804ad::t_a0aa6ead4c45c9 2-3,14-15,178,185,203,226,266,275,278,299,329,332,336-337,394
+apps/docs/src/components/landing/reveal.tsx
+  s_da43327eb804ad::t_83ddcafc514055 1-2
+apps/docs/src/components/landing/ship-section.tsx
+  s_da43327eb804ad::t_82d560e5f1c1a1 28,40,59
+apps/docs/src/components/landing/stack-reveal.tsx
+  s_da43327eb804ad::t_96a42937faac26 1-2
+apps/docs/src/components/landing/sync-demo.tsx
+  s_da43327eb804ad::t_0ea691e2a79be2 1-2,50,55,74,145
+apps/docs/src/components/landing/sync-section.tsx
+  s_da43327eb804ad::t_5028dda64dc4a6 46,84,105-106
+apps/docs/src/components/root-layout.tsx
+  s_da43327eb804ad::t_dbad4f7fe94031 23,28,50,61,76,84,92,100
+apps/docs/src/components/ui/button.tsx
+  s_da43327eb804ad::t_5d8e08bd9a4dce 1-2,9,29,33
+apps/docs/src/components/ui/dialog.tsx
+  s_da43327eb804ad::t_655d41de7f9b0d 26,41,54
+apps/docs/src/components/ui/dropdown-menu.tsx
+  s_da43327eb804ad::t_364073e55fc1a2 27,46,63,76
+apps/docs/src/components/ui/input.tsx
+  s_da43327eb804ad::t_b72dbdead7c2bb 9
+apps/docs/src/components/ui/scroll-area.tsx
+  s_da43327eb804ad::t_eb4ce736a8ac7c 28,36
+apps/docs/src/components/ui/sheet.tsx
+  s_da43327eb804ad::t_fe48a5ec7ce895 26,48,50,52,54,56,71,81
+apps/docs/src/lib/bun-mdx-plugin.ts
+  s_da43327eb804ad::t_e7c34276a91aad 6
+apps/docs/src/lib/docs-heading.ts
+  s_da43327eb804ad::t_1b5d32640925de 5-6
+apps/docs/src/lib/docs-platform.ts
+  s_da43327eb804ad::t_ed9294b52f0773 5
+apps/docs/src/lib/docs-search-client.ts
+  s_da43327eb804ad::t_29c987b0f8ad41 1-4
+apps/docs/src/lib/docs-search-shared.ts
+  s_da43327eb804ad::t_d3df5999b1c164 44
+apps/docs/src/lib/docs-search.ts
+  s_da43327eb804ad::t_cd936dc9974ca8 5-7,22-23,43-48,54-61,65
+apps/docs/src/lib/docs-server.ts
+  s_da43327eb804ad::t_16e848e0fc8e23 10
+apps/docs/src/lib/rehype-callouts.ts
+  s_da43327eb804ad::t_05cdea66ae8b0e 60,62-63
+apps/docs/src/lib/rehype-highlight.ts
+  s_da43327eb804ad::t_26170522be0697 7-8
+apps/docs/src/lib/strip-mdx.ts
+  s_da43327eb804ad::t_a9c45c919a16a0 8-12,67
+apps/docs/src/lib/utils.ts
+  s_da43327eb804ad::t_da5d10e3fe1f04 1-2
+apps/docs/src/pages/docs/route.tsx
+  s_da43327eb804ad::t_f131f66e2e0fcf 34
+apps/docs/src/pages/index.tsx
+  s_da43327eb804ad::t_8207c1fa5f9e04 13-14
+apps/docs/src/server.ts
+  s_da43327eb804ad::t_da7f8f7e2c6f05 2-3
+apps/docs/tests/docs-pages.test.ts
+  s_da43327eb804ad::t_d78530e5e83df2 9-10,179,208
+apps/docs/tests/landing-composite.test.tsx
+  s_da43327eb804ad::t_cf9f383d12d3d4 18
+apps/docs/tests/sync-demo.test.tsx
+  s_da43327eb804ad::t_dad26491c27b90 12
+apps/docs/tests/typography.test.tsx
+  s_da43327eb804ad::t_1eb291d6d23423 17
+apps/scaffolder/README.md
+  s_da43327eb804ad::t_0aa1cc95c19024 68-71
+apps/scaffolder/src/args.ts
+  s_da43327eb804ad::t_6e86abf3fb0e37 2-3
+apps/scaffolder/src/engine/helpers.ts
+  s_da43327eb804ad::t_2ca2832dc84c5d 11-12,14-16
+apps/scaffolder/src/pipeline/stages/5-generation.ts
+  s_da43327eb804ad::t_0ed3db3069b241 6-7
+apps/scaffolder/src/utils/disk.ts
+  s_da43327eb804ad::t_763f57182f2c89 4
+apps/scaffolder/src/utils/path.ts
+  s_da43327eb804ad::t_ff55e2be11461d 1
+apps/scaffolder/src/utils/project-name.ts
+  s_da43327eb804ad::t_b5c51925be6276 6
+apps/scaffolder/templates/full/src/components/ui/button.tsx
+  s_da43327eb804ad::t_3fd3eea28d10e9 2-3,8,22,24,28-29
+apps/scaffolder/templates/full/src/components/ui/card.tsx
+  s_da43327eb804ad::t_bb5ed5fe7b1ca7 8,33
+apps/scaffolder/templates/full/src/components/ui/input.tsx
+  s_da43327eb804ad::t_d83efef8da91b9 8
+apps/scaffolder/templates/full/src/lib/utils.ts
+  s_da43327eb804ad::t_60c5cd6852b86c 1-2
+apps/scaffolder/templates/full/src/pages/index.tsx
+  s_da43327eb804ad::t_8fb8d3e8120446 14-15,26
+apps/scaffolder/templates/simple/src/pages/index.tsx
+  s_da43327eb804ad::t_017d9d32464ff2 19,22,25,31-32,35,38
+apps/scaffolder/tests/package-catalog.test.ts
+  s_da43327eb804ad::t_6634ea33840bf2 3-4,15
+apps/scaffolder/tests/package.test.ts
+  s_da43327eb804ad::t_070c0a93cee816 7
+apps/scaffolder/tests/scaffolded-project-typecheck.test.ts
+  s_da43327eb804ad::t_238faefef7cacc 5-6
+apps/scaffolder/tests/templates.test.ts
+  s_da43327eb804ad::t_487ff67e28c040 13,15
+biome.jsonc
+  s_da43327eb804ad::t_3e5e6eee82e1b0 39-45
+bun.lock
+  s_da43327eb804ad::t_5f96577060a902 8,18,263,265,267,269,271,273,275,277,279-283,1941
+examples/electrobun-todo/src/api/modules/todos/model.ts
+  s_da43327eb804ad::t_7748572378e6f1 1-2
+examples/electrobun-todo/src/api/modules/todos/service.ts
+  s_da43327eb804ad::t_f7901d54629168 2-5
+examples/electrobun-todo/src/lib/api.ts
+  s_da43327eb804ad::t_335fbd6e33b416 4-5
+examples/electrobun-todo/tests/todo-app.test.tsx
+  s_da43327eb804ad::t_d44eff4b18a11d 10-11,13-14
+examples/task-manager/e2e/task-manager.e2e.ts
+  s_da43327eb804ad::t_affc540df31178 10
+examples/task-manager/src/api/modules/boards/service.ts
+  s_da43327eb804ad::t_b40006407e3a5e 2-3
+examples/task-manager/src/api/modules/cards/service.ts
+  s_da43327eb804ad::t_11aad430cc4319 2-3
+examples/task-manager/src/components/board-card.tsx
+  s_da43327eb804ad::t_8d9f0faf9f719d 25,28,41,47,51,61
+examples/task-manager/src/components/board-page-content.tsx
+  s_da43327eb804ad::t_b20a36c6a7f123 5,48,51,59,65,69,77
+examples/task-manager/src/components/create-board-form.tsx
+  s_da43327eb804ad::t_e36cdb6c4f2c95 40,50,59
+examples/task-manager/src/components/ui/kanban.tsx
+  s_da43327eb804ad::t_7507d47b522f08 4-5,80,85,197,200,261,392,411,421,443
+examples/task-manager/src/lib/api.ts
+  s_da43327eb804ad::t_a1c8be47c88d0d 4-5
+examples/task-manager/src/lib/utils.ts
+  s_da43327eb804ad::t_12ff076fdc8cd0 1-2
+examples/task-manager/src/routes/board/$boardId/card/$cardId.tsx
+  s_da43327eb804ad::t_a79b57a87c05a0 102,117,123-124,127,134,141,156,163,180,190,202,209,219-220
+examples/task-manager/src/routes/board/$boardId/index.tsx
+  s_da43327eb804ad::t_b0c910d7a76c36 47,49,52,57
+examples/task-manager/src/routes/board/route.tsx
+  s_da43327eb804ad::t_82d3aa64edcd8c 31-32,38,45,61,75,77,86
+examples/task-manager/src/routes/globals.css
+  s_da43327eb804ad::t_191176a4568972 73-74
+examples/task-manager/src/routes/index.tsx
+  s_da43327eb804ad::t_c081edf831ff41 38-39,42,58,67,82
+examples/task-manager/tests/card-detail-page.test.tsx
+  s_da43327eb804ad::t_514ad89f8cd402 55
+examples/task-manager/tests/create-board-form.test.tsx
+  s_da43327eb804ad::t_26623adbec1047 48-52
+examples/task-manager/tests/db-error-mapping.test.ts
+  s_da43327eb804ad::t_7a767b19903b2c 9
+examples/task-manager/tests/kanban-sync.test.tsx
+  s_da43327eb804ad::t_7aee124e1dbdea 36,239-243
+examples/weather/src/api/weather-page.ts
+  s_da43327eb804ad::t_f40a6594994bc6 1-2
+examples/weather/src/components/current-weather-card.tsx
+  s_da43327eb804ad::t_30998339ce9186 10,20
+examples/weather/src/components/forecast-grid.tsx
+  s_da43327eb804ad::t_482829a67ceafe 9,18,20
+examples/weather/src/components/weather-page.tsx
+  s_da43327eb804ad::t_170b304e71cd83 2-3,34,57,97
+examples/weather/src/lib/cities.ts
+  s_da43327eb804ad::t_75b1f98cd4aa03 11-12
+examples/weather/tests/weather-cache.test.ts
+  s_da43327eb804ad::t_7b5855d02d2417 2-3
+package.json
+  s_da43327eb804ad::t_d72a6857a75132 28,38
+packages/core/README.md
+  s_da43327eb804ad::t_e78d196fa4c2e0 6-10
+packages/core/biome.jsonc
+  s_da43327eb804ad::t_c9f756fd7f94fc 2
+packages/core/src/adapter/build.ts
+  s_da43327eb804ad::t_65f29ea13fa092 5-6,11-12,16-17,21-22
+packages/core/src/adapter/package.ts
+  s_da43327eb804ad::t_a757d29206e862 3-4
+packages/core/src/adapter/runtime-build.ts
+  s_da43327eb804ad::t_39426c0074f02e 7-8,41-46
+packages/core/src/adapter/server-bundle.ts
+  s_da43327eb804ad::t_bd03f72f1dc725 9-10,12-15
+packages/core/src/adapter/static.ts
+  s_da43327eb804ad::t_19e6a62cbef986 9-10,27-28,32
+packages/core/src/adapter/vercel.ts
+  s_da43327eb804ad::t_1e703bcefbbe4b 23-24,59-61
+packages/core/src/adapter/vercel/bootstrap.ts
+  s_da43327eb804ad::t_72c274afafa173 3-4
+packages/core/src/adapter/vercel/handler.ts
+  s_da43327eb804ad::t_cefada65f940c9 20-21
+packages/core/src/cache.ts
+  s_da43327eb804ad::t_0705df9f440777 1-4,6
+packages/core/src/cli/config.ts
+  s_da43327eb804ad::t_bbe0d46744df6a 6-7
+packages/core/src/cli/dev.ts
+  s_da43327eb804ad::t_656c2a127d2c86 6
+packages/core/src/cli/index.ts
+  s_da43327eb804ad::t_1f09ff385ef932 6-7,122
+packages/core/src/cli/preview.ts
+  s_da43327eb804ad::t_8234cc653f6cee 5-6
+packages/core/src/client/boundaries.tsx
+  s_da43327eb804ad::t_329b7bba2402a6 1-2,4-7
+packages/core/src/client/dev-error-overlay.ts
+  s_da43327eb804ad::t_ad4bf9bb26740b 54-55
+packages/core/src/client/document.tsx
+  s_da43327eb804ad::t_2b8d1ba90b6bdc 1-2
+packages/core/src/client/link.tsx
+  s_da43327eb804ad::t_53ee86cb9caa3c 5-6
+packages/core/src/client/mutation.ts
+  s_da43327eb804ad::t_86c08533aee4c1 4-5
+packages/core/src/client/query-store.ts
+  s_da43327eb804ad::t_b71cb6894d6241 1-2
+packages/core/src/client/query.tsx
+  s_da43327eb804ad::t_28500d7dde1173 1,10-11
+packages/core/src/client/route-api.tsx
+  s_da43327eb804ad::t_2f66008283bc91 2-3
+packages/core/src/client/route-element.tsx
+  s_da43327eb804ad::t_dff9adecd85b0f 1-2,6-9
+packages/core/src/client/router/context.ts
+  s_da43327eb804ad::t_21f09f3bcc9a91 1-4
+packages/core/src/client/router/link-utils.ts
+  s_da43327eb804ad::t_63c16e1c5a78c7 3-4,7,9,89,94,215
+packages/core/src/client/router/navigation-controller.ts
+  s_da43327eb804ad::t_6070d7004ebac0 523
+packages/core/src/client/router/provider.tsx
+  s_da43327eb804ad::t_7ab8e1207fb78a 12-13,33-34
+packages/core/src/client/router/search/index.ts
+  s_da43327eb804ad::t_0ac42b7283514f 3-4,6-7
+packages/core/src/client/router/use-sync-stream.ts
+  s_da43327eb804ad::t_d6bd30efe0ee54 7-8
+packages/core/src/client/sync-catch-up.ts
+  s_da43327eb804ad::t_bf8abba41a6014 4-5,27
+packages/core/src/client/sync-client.ts
+  s_da43327eb804ad::t_f81ce18060ae52 1-4,6
+packages/core/src/client/sync.ts
+  s_da43327eb804ad::t_ec4a976db00fe9 1-7,9,13-14,16-17
+packages/core/src/define-route.ts
+  s_da43327eb804ad::t_ca445825fa3daf 2-3
+packages/core/src/furin.ts
+  s_da43327eb804ad::t_dc4b615115b36e 2-3,5-6,11-13,20-23,33-34
+packages/core/src/plugin/client-plugin.ts
+  s_da43327eb804ad::t_1db3c5163ede2d 7-9
+packages/core/src/plugin/dead-code-elimination.ts
+  s_da43327eb804ad::t_882a2b15ed1296 15-16,356
+packages/core/src/plugin/dev-routes.ts
+  s_da43327eb804ad::t_be8a278c31bc4d 1-2,4-7,10-12
+packages/core/src/plugin/hmr-data-signature.ts
+  s_da43327eb804ad::t_226cdbb7dcd229 6-7
+packages/core/src/plugin/hmr-hook-signature.ts
+  s_da43327eb804ad::t_0758271f3d151d 6
+packages/core/src/plugin/route-config.ts
+  s_da43327eb804ad::t_df8f57cfba8f3d 8-12,14,29
+packages/core/src/plugin/route-manifest.ts
+  s_da43327eb804ad::t_a57c8f56543176 74-76,78,80
+packages/core/src/plugin/route-modules.ts
+  s_da43327eb804ad::t_ed5c8265f947a2 16
+packages/core/src/plugin/route-registry.ts
+  s_da43327eb804ad::t_391197b974f6a4 2-4,15-16,18,20-22
+packages/core/src/plugin/route-tree.ts
+  s_da43327eb804ad::t_193282e85a439f 3-4
+packages/core/src/plugin/strip-server-stages.ts
+  s_da43327eb804ad::t_25f404de62f6d0 5-10,47
+packages/core/src/plugin/strip-server.ts
+  s_da43327eb804ad::t_d0dda9da27be03 4
+packages/core/src/plugin/transform-client-module.ts
+  s_da43327eb804ad::t_9786738ebbb5cd 7-8
+packages/core/src/plugin/transform-client.ts
+  s_da43327eb804ad::t_4e75f17112b903 11-12
+packages/core/src/plugin/transform-dev-page.ts
+  s_da43327eb804ad::t_b464677cc54779 11-12
+packages/core/src/plugin/transform-isomorphic.ts
+  s_da43327eb804ad::t_347bf31f7d69bb 20-21,26,259,417,591
+packages/core/src/rsc.tsx
+  s_da43327eb804ad::t_1568e8806abbe2 3-4,7-10
+packages/core/src/rsc/codec.ts
+  s_da43327eb804ad::t_35973368810023 7-8
+packages/core/src/rsc/flight-drain.ts
+  s_da43327eb804ad::t_f6e770d87c4eb4 2-3
+packages/core/src/rsc/render-error.ts
+  s_da43327eb804ad::t_0d09904346d4ca 21-23
+packages/core/src/rsc/shared.tsx
+  s_da43327eb804ad::t_ea3ec3e4977030 1-2
+packages/core/src/rsc/slot-proxy.ts
+  s_da43327eb804ad::t_6ce135b3c24d0c 1-2
+packages/core/src/rsc/version.ts
+  s_da43327eb804ad::t_a69cab7a95c690 4
+packages/core/src/server/assets/production.ts
+  s_da43327eb804ad::t_3ce2e978c8c4d9 4-5
+packages/core/src/server/auto-invalidate/registry.ts
+  s_da43327eb804ad::t_82bb0280760a3f 1-2
+packages/core/src/server/bounded-body.ts
+  s_da43327eb804ad::t_cbff1ac29e944d 14
+packages/core/src/server/browser-events/plugin.ts
+  s_da43327eb804ad::t_07cf25adc6cdb5 1-2,8-9
+packages/core/src/server/cache/dev-loader.ts
+  s_da43327eb804ad::t_f2e2dd031add07 12-13,15-16
+packages/core/src/server/cache/invalidation.ts
+  s_da43327eb804ad::t_4db79dc6adc714 7,20-21
+packages/core/src/server/cache/isr-ssg.ts
+  s_da43327eb804ad::t_dc7bae77d32df2 2-3
+packages/core/src/server/cache/isr.ts
+  s_da43327eb804ad::t_c6e69bf7664070 1-4,7-8
+packages/core/src/server/cache/page-cache-state.ts
+  s_da43327eb804ad::t_5b24d457f46d2d 1-2
+packages/core/src/server/cache/page-cache.ts
+  s_da43327eb804ad::t_ec73e05060646f 3
+packages/core/src/server/cache/purger.ts
+  s_da43327eb804ad::t_2292e8f0e2a5aa 1-2
+packages/core/src/server/cache/redis/index.ts
+  s_da43327eb804ad::t_e9db9a846c1978 2-7
+packages/core/src/server/cache/registry.ts
+  s_da43327eb804ad::t_f03a4a321094ed 1-2
+packages/core/src/server/cache/route-cache.ts
+  s_da43327eb804ad::t_06198e2b5dc1e8 3-4
+packages/core/src/server/cache/ssg.ts
+  s_da43327eb804ad::t_b56e91fae0c5e3 2-5,8-9
+packages/core/src/server/dev-page-imports.ts
+  s_da43327eb804ad::t_49ac09dedc7f6c 18
+packages/core/src/server/dev-page-plugin.ts
+  s_da43327eb804ad::t_9a4670483c80f0 63,76-82,84,99
+packages/core/src/server/dev/diagnostics.ts
+  s_da43327eb804ad::t_3baea9b632a337 5-9,11-13
+packages/core/src/server/dev/graph.ts
+  s_da43327eb804ad::t_8fb537a4af432d 4-5
+packages/core/src/server/dev/plugin.ts
+  s_da43327eb804ad::t_97c690baf0e760 1-2,6-7
+packages/core/src/server/dev/runtime.production.ts
+  s_da43327eb804ad::t_e878ebc3f8c0f0 1-2
+packages/core/src/server/dev/runtime.ts
+  s_da43327eb804ad::t_de7e8bd4e93ea4 4-5,10-11
+packages/core/src/server/dev/server-only-module.ts
+  s_da43327eb804ad::t_a7ba8910903eb0 3
+packages/core/src/server/dev/stack-location.ts
+  s_da43327eb804ad::t_cb25504a2dad70 4-6
+packages/core/src/server/dev/symbolicate.ts
+  s_da43327eb804ad::t_24ffa4f26d26a9 20-23
+packages/core/src/server/devtools/hub.ts
+  s_da43327eb804ad::t_080b46a13922f6 1-4
+packages/core/src/server/devtools/instrumentation.production.ts
+  s_da43327eb804ad::t_94691832301970 1-2
+packages/core/src/server/devtools/instrumentation.ts
+  s_da43327eb804ad::t_42c8c79cc4b47d 1-2,7-8
+packages/core/src/server/devtools/plugin.ts
+  s_da43327eb804ad::t_2f4a800b44ba12 3-8,10-11
+packages/core/src/server/devtools/request-context.ts
+  s_da43327eb804ad::t_68b38d3e32cead 2-3,7
+packages/core/src/server/evlog.ts
+  s_da43327eb804ad::t_1d1ce512201929 4,10-11
+packages/core/src/server/instance.ts
+  s_da43327eb804ad::t_a3a7d4657e6972 49
+packages/core/src/server/internal.ts
+  s_da43327eb804ad::t_f7378d1df0b450 9-10,14-15
+packages/core/src/server/lang-detect.ts
+  s_da43327eb804ad::t_bd854ade38c769 3-5
+packages/core/src/server/logging/ingest-plugin.ts
+  s_da43327eb804ad::t_50c3fb9d6e5107 5-6
+packages/core/src/server/prerender.ts
+  s_da43327eb804ad::t_8d379cde05f486 3-4
+packages/core/src/server/prod/runtime.ts
+  s_da43327eb804ad::t_790fd44772a914 3-4,8-9,20-21
+packages/core/src/server/render/assemble.ts
+  s_da43327eb804ad::t_9ed9bdb352f616 92
+packages/core/src/server/render/buffered-render.ts
+  s_da43327eb804ad::t_113faeb7b5d7f7 12-13
+packages/core/src/server/render/document-stream.ts
+  s_da43327eb804ad::t_1a92fe48171d5e 1-2,11-12
+packages/core/src/server/render/document.tsx
+  s_da43327eb804ad::t_6af592d3ffd1e6 1-4
+packages/core/src/server/render/isr-revalidation.ts
+  s_da43327eb804ad::t_b6eab725ffc8e3 5,20-21
+packages/core/src/server/render/isr.ts
+  s_da43327eb804ad::t_ed662fffefc15a 5,29-30,32-33
+packages/core/src/server/render/loaders.ts
+  s_da43327eb804ad::t_83824e4143868d 15
+packages/core/src/server/render/mixed-cache.ts
+  s_da43327eb804ad::t_75f486027a10b0 12-13,20-21
+packages/core/src/server/render/not-found-plugin.ts
+  s_da43327eb804ad::t_60d7794420c6a1 1-2
+packages/core/src/server/render/not-found.ts
+  s_da43327eb804ad::t_df84ba667b0e4d 2-3,9-10
+packages/core/src/server/render/ppr-document.ts
+  s_da43327eb804ad::t_f786fc098191b3 16-19,262
+packages/core/src/server/render/ppr-route.ts
+  s_da43327eb804ad::t_4b46f58f3de7a2 10-11,15-16,21-23
+packages/core/src/server/render/prepare-render.ts
+  s_da43327eb804ad::t_021a93d68871f0 2-3,17-18,23-24
+packages/core/src/server/render/shell.ts
+  s_da43327eb804ad::t_21e0b42cd1baad 16-20,25-28
+packages/core/src/server/render/ssr-transport.ts
+  s_da43327eb804ad::t_e0cee5f653dc43 66
+packages/core/src/server/render/static-params.ts
+  s_da43327eb804ad::t_d426b767a9ebf1 19
+packages/core/src/server/render/template.ts
+  s_da43327eb804ad::t_e9a24e340a1924 9,38-39,59,91
+packages/core/src/server/router/discovery.ts
+  s_da43327eb804ad::t_e57c4a0c41fc2e 4-9,11,16-17,189
+packages/core/src/server/router/dispatch.ts
+  s_da43327eb804ad::t_20d3e451a46325 1-2,12,27-28
+packages/core/src/server/router/hmr.ts
+  s_da43327eb804ad::t_eeb22a0c696109 7,22-23,25
+packages/core/src/server/router/patterns.ts
+  s_da43327eb804ad::t_a239f337f049cb 68
+packages/core/src/server/router/plugin.ts
+  s_da43327eb804ad::t_5c1d001727a5c3 18-20,28-29
+packages/core/src/server/router/schema-merge.ts
+  s_da43327eb804ad::t_d1d17502d0db4a 2-3
+packages/core/src/server/router/schemas.ts
+  s_da43327eb804ad::t_78deee9ad5b3eb 2-5
+packages/core/src/server/security/csp.ts
+  s_da43327eb804ad::t_f83506bd12c51e 10
+packages/core/src/server/server-entry.ts
+  s_da43327eb804ad::t_3610faf46d8661 1-2
+packages/core/src/server/static-export.ts
+  s_da43327eb804ad::t_b3e32dc538a1db 6-7
+packages/core/src/server/sync/atomic.ts
+  s_da43327eb804ad::t_d7ce91dd166f33 1-2,22,32
+packages/core/src/server/sync/drizzle/index.ts
+  s_da43327eb804ad::t_5490df62591e00 2-3
+packages/core/src/server/sync/invalidate-sync.ts
+  s_da43327eb804ad::t_9a5208b99e1e46 1-2
+packages/core/src/server/sync/local-client.ts
+  s_da43327eb804ad::t_ffbb5d7440ac05 2-3,6-7
+packages/core/src/server/sync/plugin.ts
+  s_da43327eb804ad::t_1471b13857fbba 1-4,89
+packages/core/src/server/sync/postgres/index.ts
+  s_da43327eb804ad::t_b02ab663ebcfb7 26
+packages/core/src/server/sync/queries.ts
+  s_da43327eb804ad::t_b973a37dc55edf 3-4
+packages/core/src/server/sync/query-context.ts
+  s_da43327eb804ad::t_78857dd6c7ebcf 6-7
+packages/core/src/server/sync/redis/index.ts
+  s_da43327eb804ad::t_91edf55ff43023 29
+packages/core/src/server/sync/response.ts
+  s_da43327eb804ad::t_7a243f32f20ff0 1-2
+packages/core/src/server/sync/sqlite/index.ts
+  s_da43327eb804ad::t_573c1269be4b67 22
+packages/core/src/server/sync/stream.ts
+  s_da43327eb804ad::t_01368590a6de15 6-7,10-11,22
+packages/core/src/shared/await.tsx
+  s_da43327eb804ad::t_02dd83f06f7f23 1-2
+packages/core/src/shared/deferred-ndjson.ts
+  s_da43327eb804ad::t_76e482259f96a3 91,290
+packages/core/src/shared/elysia-contract.ts
+  s_da43327eb804ad::t_3ea50bc0ae8ee0 1-2
+packages/core/src/shared/invalidation-header.ts
+  s_da43327eb804ad::t_0840276ff305c1 1
+packages/core/src/shared/parser.ts
+  s_da43327eb804ad::t_164c3aad9c7ee8 1-2
+packages/core/src/shared/route-frame.ts
+  s_da43327eb804ad::t_b1804c9131119f 4-7,466
+packages/core/src/shared/sync-query.ts
+  s_da43327eb804ad::t_1c345c3464591c 17
+packages/core/src/shared/utils/index.ts
+  s_da43327eb804ad::t_06319748b47242 50
+packages/core/tests/architecture/parser-dependency.test.ts
+  s_da43327eb804ad::t_15203809bda6a6 16
+packages/core/tests/browser/hmr-conformance.webview.test.ts
+  s_da43327eb804ad::t_acfb285d4b7f3a 4-5,7-8,10-11,792,812,866,880,897,919,943,959,972,991,1008,1033,1057,1082,1104,1120,1136
+packages/core/tests/browser/rsc-image-preload.webview.test.ts
+  s_da43327eb804ad::t_63c0ab97948a9d 8
+packages/core/tests/cli/dev.test.ts
+  s_da43327eb804ad::t_a629fa6b3db064 6
+packages/core/tests/client/boundaries/await.test.tsx
+  s_da43327eb804ad::t_e5f14b17c8444f 4-5
+packages/core/tests/client/boundaries/error-boundary-navigation.test.tsx
+  s_da43327eb804ad::t_394d27bfed9999 3-8,10,16
+packages/core/tests/client/boundaries/extension-rejection.test.ts
+  s_da43327eb804ad::t_89f0436f2098ae 12
+packages/core/tests/client/boundaries/loader-fallback-hydration.test.tsx
+  s_da43327eb804ad::t_73343d465729a4 2-3,5-8,13-14
+packages/core/tests/client/boundaries/render-boundaries.test.tsx
+  s_da43327eb804ad::t_ab84b4d77492d2 28-29,31-32
+packages/core/tests/client/boundaries/route-matches-hydration.test.tsx
+  s_da43327eb804ad::t_e15413d0ecc3c1 2-3,5-8,14-15,22-23
+packages/core/tests/client/hmr-component.test.ts
+  s_da43327eb804ad::t_3a818443624d54 4-5
+packages/core/tests/client/link/interactive.test.tsx
+  s_da43327eb804ad::t_63db4924b81e22 3-4,6-7
+packages/core/tests/client/link/link-boundaries.test.tsx
+  s_da43327eb804ad::t_0e236cb561e08b 13-17,51
+packages/core/tests/client/link/link-intent-preload.test.tsx
+  s_da43327eb804ad::t_17da0eda017cd1 11-12
+packages/core/tests/client/link/link.test.tsx
+  s_da43327eb804ad::t_3163db258d85ed 37-40
+packages/core/tests/client/link/route-matching-trailing-slash.test.ts
+  s_da43327eb804ad::t_00b0c7962fa7d1 4-5
+packages/core/tests/client/link/router-provider-intercept.test.tsx
+  s_da43327eb804ad::t_3368334d10f7ac 5-6,14-15
+packages/core/tests/client/link/router-provider-not-found.test.tsx
+  s_da43327eb804ad::t_2aa07471707d55 5-6,9
+packages/core/tests/client/link/scroll-restoration.test.tsx
+  s_da43327eb804ad::t_4efefa69792574 9-10,36
+packages/core/tests/client/navigation/multi-instance.test.tsx
+  s_da43327eb804ad::t_a48cba3f033b35 4-5,56-57
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_da43327eb804ad::t_7edb6559ad1b38 3-4
+packages/core/tests/client/navigation/page-fetch.test.ts
+  s_da43327eb804ad::t_77baa296d7dbd6 4-5,8
+packages/core/tests/client/navigation/pending.test.tsx
+  s_da43327eb804ad::t_322816aff0d277 14-15
+packages/core/tests/client/navigation/remount-deps.test.tsx
+  s_da43327eb804ad::t_1b62790d658b32 15
+packages/core/tests/client/navigation/route-api.test.tsx
+  s_da43327eb804ad::t_15bcdbb466c7bb 2-3,31
+packages/core/tests/client/navigation/router-cache.test.tsx
+  s_da43327eb804ad::t_fda0257b32e459 6-7,13-14
+packages/core/tests/client/navigation/router-context.test.tsx
+  s_da43327eb804ad::t_612261a96f2156 4-5,11
+packages/core/tests/client/navigation/use-search.test.tsx
+  s_da43327eb804ad::t_345604f83a5330 3-4,6-7,10,19
+packages/core/tests/client/sync/adapters/postgres-sync-adapter.test.ts
+  s_da43327eb804ad::t_9be4febdd2dd02 11
+packages/core/tests/client/sync/adapters/postgres-sync-notifier.test.ts
+  s_da43327eb804ad::t_b0ef8e98c0a257 5
+packages/core/tests/client/sync/adapters/sqlite-sync-adapter.test.ts
+  s_da43327eb804ad::t_be5461da6c480e 15-16
+packages/core/tests/client/sync/atomic-furin-sync.test.ts
+  s_da43327eb804ad::t_036613b2a34749 6-7
+packages/core/tests/client/sync/infinite-query.test.tsx
+  s_da43327eb804ad::t_d69b68da7ad404 5-6,8-9
+packages/core/tests/client/sync/local-sync.test.ts
+  s_da43327eb804ad::t_ea92a06743c2b3 6-7
+packages/core/tests/client/sync/mutation-client.test.tsx
+  s_da43327eb804ad::t_00f2cf6ca28c2e 6-7
+packages/core/tests/client/sync/query-client.test.tsx
+  s_da43327eb804ad::t_258c05fb4ce816 5-6,8-9
+packages/core/tests/client/sync/query-store.test.ts
+  s_da43327eb804ad::t_a8316b4e9f21f6 6
+packages/core/tests/client/sync/router-provider-sync.test.tsx
+  s_da43327eb804ad::t_d871b36726b9cc 5-6,21-22,36
+packages/core/tests/client/sync/security-regressions.test.ts
+  s_da43327eb804ad::t_4d8598e898abea 2-3
+packages/core/tests/contract/atomic-sync-types.type.test.ts
+  s_da43327eb804ad::t_2153207a2c533c 11-12
+packages/core/tests/contract/define-route-keyed.test.ts
+  s_da43327eb804ad::t_ab24707272e424 9-10
+packages/core/tests/contract/furin-plugin-types.type.test.ts
+  s_da43327eb804ad::t_d4579d9dcfae17 8-9
+packages/core/tests/contract/mutation-types.type.test.ts
+  s_da43327eb804ad::t_ac5c182b277b85 7-8
+packages/core/tests/contract/query-types.type.test.ts
+  s_da43327eb804ad::t_cb8ac890276f18 6-7
+packages/core/tests/contract/remount-deps.type.test.ts
+  s_da43327eb804ad::t_91c6b1b77d15e4 5-6
+packages/core/tests/contract/standalone-sync-types.type.test.ts
+  s_da43327eb804ad::t_b6d8147b3aacbd 6-9
+packages/core/tests/contract/sync-client-types.type.test.ts
+  s_da43327eb804ad::t_8da24a356ce1bb 6-7
+packages/core/tests/contract/sync-invalidate-types.type.test.ts
+  s_da43327eb804ad::t_3e7159f7eb0ffe 6-7
+packages/core/tests/contract/vercel-regions.test.ts
+  s_da43327eb804ad::t_df92193e473222 2-3
+packages/core/tests/dev/hmr/deferred-page.fixture.ts
+  s_da43327eb804ad::t_9ea38506bde29e 3-4,12
+packages/core/tests/dev/hmr/dev-css-resource.integration.test.ts
+  s_da43327eb804ad::t_4f25ed9e769cec 80
+packages/core/tests/dev/hmr/dev-diagnostics.integration.test.ts
+  s_da43327eb804ad::t_c0d507d93bd004 39
+packages/core/tests/dev/hmr/dev-hmr-aliased-footer.integration.test.ts
+  s_da43327eb804ad::t_cd14af909f5426 42
+packages/core/tests/dev/hmr/dev-hmr-cache-invalidation.integration.test.ts
+  s_da43327eb804ad::t_e8d74b948e03b2 9
+packages/core/tests/dev/hmr/dev-hmr-parent-child.integration.test.ts
+  s_da43327eb804ad::t_97a95555199d2c 10,12,323,355
+packages/core/tests/dev/hmr/dev-hmr.integration.test.ts
+  s_da43327eb804ad::t_a2737e77207993 196,226,259
+packages/core/tests/dev/hmr/dev-page-plugin.test.ts
+  s_da43327eb804ad::t_504d57d0414c1e 19
+packages/core/tests/dev/hmr/dev-root-identity.integration.test.ts
+  s_da43327eb804ad::t_56c639cc57b641 14
+packages/core/tests/dev/hmr/dev-route-rebuild.test.ts
+  s_da43327eb804ad::t_031210e229ce8b 4
+packages/core/tests/dev/hmr/dev-route-topology.integration.test.ts
+  s_da43327eb804ad::t_cd6a64a0fac26d 125,179
+packages/core/tests/dev/hmr/dev-route-typegen-watch.integration.test.ts
+  s_da43327eb804ad::t_4c69f4a176375c 7-8
+packages/core/tests/dev/hmr/dev-routing-styles.integration.test.ts
+  s_da43327eb804ad::t_ae14bc730ab2ff 4-5
+packages/core/tests/dev/hmr/dev-server-helper.integration.test.ts
+  s_da43327eb804ad::t_cf09e75622664f 48
+packages/core/tests/dev/hmr/rewrite-module-specifiers.test.ts
+  s_da43327eb804ad::t_a156cbcc116fbb 7
+packages/core/tests/rendering/deferred/deferred-client.test.ts
+  s_da43327eb804ad::t_379a10348017bb 48
+packages/core/tests/rendering/deferred/deferred-endpoint.test.ts
+  s_da43327eb804ad::t_ad6fd7e6d0f53b 2-3,12-13,15
+packages/core/tests/rendering/deferred/deferred-hydration-race.test.ts
+  s_da43327eb804ad::t_da75b986f2cd9f 8-9
+packages/core/tests/rendering/deferred/deferred-render.test.ts
+  s_da43327eb804ad::t_161e2948724038 5-6
+packages/core/tests/rendering/deferred/render-deferred-suspense.test.ts
+  s_da43327eb804ad::t_83de6bc20daf26 120,183,247,314,368
+packages/core/tests/rendering/document/document-head.test.tsx
+  s_da43327eb804ad::t_e46ca8bdbbb7f5 3-4
+packages/core/tests/rendering/document/document-root.test.tsx
+  s_da43327eb804ad::t_b87b50a9857c7a 3-6,97-99,124-125,172
+packages/core/tests/rendering/document/document-script.test.tsx
+  s_da43327eb804ad::t_405dc6bfd7e1ad 39
+packages/core/tests/rendering/errors/render-digest.test.ts
+  s_da43327eb804ad::t_c2f2e1d628b246 9
+packages/core/tests/rendering/errors/render-element-boundaries.test.tsx
+  s_da43327eb804ad::t_f7111a14b4d455 19-20
+packages/core/tests/rendering/errors/render-error.test.ts
+  s_da43327eb804ad::t_2f3a30efa120dc 248-250
+packages/core/tests/rendering/errors/render-not-found.test.ts
+  s_da43327eb804ad::t_6fe5b1a618206d 2-3,11-12,21-22
+packages/core/tests/rendering/errors/route-group-boundaries.test.tsx
+  s_da43327eb804ad::t_910ac5794ef574 4-5
+packages/core/tests/rendering/errors/test-routes.ts
+  s_da43327eb804ad::t_a19a8200e65373 1-2
+packages/core/tests/rendering/rsc/rsc-build.test.ts
+  s_da43327eb804ad::t_d4a652447b485a 11
+packages/core/tests/rendering/rsc/rsc-client-references.test.ts
+  s_da43327eb804ad::t_c4635d74e5196e 20-21,855,857,862,1015
+packages/core/tests/rendering/rsc/rsc-client.test.tsx
+  s_da43327eb804ad::t_52e7fc75a1d365 3-6
+packages/core/tests/rendering/rsc/rsc-suspense.scenario.tsx
+  s_da43327eb804ad::t_41420e63b141d6 1-2
+packages/core/tests/rendering/rsc/rsc.scenario.tsx
+  s_da43327eb804ad::t_07c335cae0b9c1 4-5,29,156
+packages/core/tests/rendering/rsc/slot-proxy.test.ts
+  s_da43327eb804ad::t_25d61fae49d378 2-3
+packages/core/tests/rendering/ssr/loaders.test.ts
+  s_da43327eb804ad::t_620316d2a63589 21
+packages/core/tests/rendering/ssr/module-preload.test.tsx
+  s_da43327eb804ad::t_f649a2672c3ae2 4-5,21
+packages/core/tests/rendering/ssr/page-identity.test.tsx
+  s_da43327eb804ad::t_af7954209c10e7 3-6
+packages/core/tests/rendering/ssr/ppr-document.test.tsx
+  s_da43327eb804ad::t_132d0d62b36309 21,217
+packages/core/tests/rendering/ssr/ppr.test.tsx
+  s_da43327eb804ad::t_f3539b3582e635 4-5,11-12,24-27,55
+packages/core/tests/rendering/ssr/query-loaders.test.tsx
+  s_da43327eb804ad::t_773ab560c4960e 4-5
+packages/core/tests/rendering/ssr/transport-lifecycle.test.tsx
+  s_da43327eb804ad::t_04ea569778e3ed 9-10,17-18,25-26
+packages/core/tests/routing/cache/cache-headers.test.ts
+  s_da43327eb804ad::t_78ad8d3a615832 13
+packages/core/tests/routing/cache/dev-isr-loader-cache.scenario.ts
+  s_da43327eb804ad::t_01dc131a255fea 4-5,15-16,24
+packages/core/tests/routing/cache/dev-loader-cache-primitives.test.ts
+  s_da43327eb804ad::t_209c24b6ad084a 3
+packages/core/tests/routing/discovery/discovery-diagnostics.test.ts
+  s_da43327eb804ad::t_efa89f4b25e553 5-6
+packages/core/tests/routing/discovery/route-dependencies.test.ts
+  s_da43327eb804ad::t_158c57aa4c3f15 4
+packages/core/tests/routing/discovery/route-manifest.test.ts
+  s_da43327eb804ad::t_92575d6a7de0e3 5-6
+packages/core/tests/routing/errors/furinjs-not-found.test.ts
+  s_da43327eb804ad::t_599118a921d798 2-3,6
+packages/core/tests/routing/validation/validation.test.ts
+  s_da43327eb804ad::t_c0232d154c2ba3 22-23
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_da43327eb804ad::t_1497901f006b46 16-17
+packages/core/tests/runtime/cache/page-cache-adapter.test.ts
+  s_da43327eb804ad::t_8eb84a77efdeb2 2-3
+packages/core/tests/runtime/cache/page-cache-isr.test.ts
+  s_da43327eb804ad::t_974576e94be481 4-5,16-17
+packages/core/tests/runtime/cache/page-cache-ssg.test.ts
+  s_da43327eb804ad::t_9b0500e70b64c1 3-4,7-8
+packages/core/tests/runtime/cache/runtime-cache.test.ts
+  s_da43327eb804ad::t_1962084ea300a0 3
+packages/core/tests/runtime/instance/instance.test.ts
+  s_da43327eb804ad::t_1f2b617c981247 11,25
+packages/core/tests/runtime/multi-instance/multi-instance.integration.test.ts
+  s_da43327eb804ad::t_6d08bbfe07cde3 10
+packages/core/tests/runtime/multi-instance/nested-mount.integration.test.ts
+  s_da43327eb804ad::t_556052a37044bf 5
+packages/core/tests/runtime/plugin/browser-ingest.test.ts
+  s_da43327eb804ad::t_dc97e86d324fda 3-4
+packages/core/tests/runtime/plugin/data-endpoint-cache.test.tsx
+  s_da43327eb804ad::t_2d0eb98c613b25 7-8
+packages/core/tests/runtime/plugin/data-endpoint-render-cache.test.ts
+  s_da43327eb804ad::t_22a3af263bf490 4-5,7-8
+packages/core/tests/runtime/plugin/dev-routes-plugin.integration.test.ts
+  s_da43327eb804ad::t_05cea903eede27 3-4
+packages/core/tests/runtime/plugin/furinjs-runtime.test.ts
+  s_da43327eb804ad::t_2b907e742cd426 5-6,9-10
+packages/core/tests/runtime/plugin/furinjs.test.ts
+  s_da43327eb804ad::t_195487d2a0cdcd 4-5,11
+packages/core/tests/runtime/plugin/not-found-sequence.test.ts
+  s_da43327eb804ad::t_f778229359adef 5-6
+packages/core/tests/runtime/plugin/react-singleton-integration.test.ts
+  s_da43327eb804ad::t_23d1df62900ead 20
+packages/core/tests/runtime/plugin/route-topology-watcher.integration.test.ts
+  s_da43327eb804ad::t_ec51a422059a57 2,5
+packages/core/tests/runtime/plugin/server-only-identity.test.ts
+  s_da43327eb804ad::t_8c4e28116bfb80 15
+packages/core/tests/runtime/request-scope/request-scope-integration.test.ts
+  s_da43327eb804ad::t_001e040128035a 2-3,6
+packages/core/tests/runtime/security/csp.test.tsx
+  s_da43327eb804ad::t_41ad73b2eb9228 16-17,96
+packages/core/tests/runtime/sync/principal-journal.integration.test.ts
+  s_da43327eb804ad::t_5c00db1ed90230 4-5
+packages/core/tests/support/app-fixtures.ts
+  s_da43327eb804ad::t_e6ca715b1488d8 16
+packages/core/tests/support/build-lock.ts
+  s_da43327eb804ad::t_4c35e7a1e3432f 40
+packages/core/tests/support/compile-context.ts
+  s_da43327eb804ad::t_273db77fe4c35c 2-3
+packages/core/tests/support/hmr-proxy.test.ts
+  s_da43327eb804ad::t_1dcf0661d6274e 2-3,5-6
+packages/core/tests/support/hmr-proxy.ts
+  s_da43327eb804ad::t_fde5a814a23d68 1-2,4-5
+packages/core/tests/support/hmr.ts
+  s_da43327eb804ad::t_ee0e55c44d4684 29
+packages/core/tests/support/http.ts
+  s_da43327eb804ad::t_d9af0be83707b3 14
+packages/core/tests/support/navigation-data.ts
+  s_da43327eb804ad::t_0224ee3cef85b4 4
+packages/core/tests/support/process.test.ts
+  s_da43327eb804ad::t_fa05981cc3613c 7
+packages/core/tests/support/process.ts
+  s_da43327eb804ad::t_a0bb2732f8c446 106
+packages/core/tests/support/production-app.ts
+  s_da43327eb804ad::t_a6c122870de63a 3-4,9-12
+packages/core/tests/support/router.ts
+  s_da43327eb804ad::t_c36af03298b57c 1-4,6-7
+packages/core/tests/support/with-build-stub.ts
+  s_da43327eb804ad::t_dbf00aae514d00 4
+packages/electrobun/README.md
+  s_da43327eb804ad::t_3b0e77db9c7972 37-52,88-89,97-98,107-112,175-176,241-242,244-245,252,270-274
+packages/electrobun/prepare-sdk.ts
+  s_da43327eb804ad::t_8f6a8856c0d658 31,40
+packages/electrobun/src/associations.ts
+  s_da43327eb804ad::t_7df643e28d6779 20-27
+packages/electrobun/src/cli.ts
+  s_da43327eb804ad::t_ab3993d86bd5e3 11-13
+packages/electrobun/src/client.ts
+  s_da43327eb804ad::t_772f70f604b93e 6-7
+packages/electrobun/src/config.ts
+  s_da43327eb804ad::t_9e7182636b7290 6-11
+packages/electrobun/src/desktop-dev.ts
+  s_da43327eb804ad::t_a88eca60dfbbc6 6-9,11-14
+packages/electrobun/src/package-name.ts
+  s_da43327eb804ad::t_927e5b1abbe6ef 1
+packages/electrobun/src/prepare.ts
+  s_da43327eb804ad::t_4205c18e0cb0a5 3-4
+packages/electrobun/src/project.ts
+  s_da43327eb804ad::t_739a3418d353df 5-6,96
+packages/electrobun/src/runtime.ts
+  s_da43327eb804ad::t_c6f8fd18f01220 5-6
+packages/electrobun/src/server.ts
+  s_da43327eb804ad::t_b1937ca91f8569 1-2,14,116,119
+packages/electrobun/src/web-dev.ts
+  s_da43327eb804ad::t_b54185874510c1 2-3,6
+packages/electrobun/tests/admission.test.ts
+  s_da43327eb804ad::t_cb8908db8d4241 8-9
+packages/electrobun/tests/build-output.integration.test.ts
+  s_da43327eb804ad::t_9e5120514ba018 5,7
+packages/electrobun/tests/desktop-client.test.ts
+  s_da43327eb804ad::t_4397c4a1d4946c 7-8
+packages/electrobun/tests/desktop-dev.test.ts
+  s_da43327eb804ad::t_6f5b84f5091224 9
+packages/electrobun/tests/lifecycle-context.test.ts
+  s_da43327eb804ad::t_2259c188c8a253 9
+packages/electrobun/tests/standard-host.test.ts
+  s_da43327eb804ad::t_8c43e9118f0f34 42,88-90,253-264
+packages/electrobun/tests/web-dev.test.ts
+  s_da43327eb804ad::t_72819d1e2f2251 7
+scripts/compare-vercel-framework-reports.ts
+  s_da43327eb804ad::t_5168571e50fac4 23
+scripts/measure-client-bundle.ts
+  s_da43327eb804ad::t_74d1909ce587fa 11
+scripts/measure-dev-startup.ts
+  s_da43327eb804ad::t_d74a98a3cd69dd 9
+scripts/measure-vercel-server-bundle.ts
+  s_da43327eb804ad::t_37369dc86d21a0 13
+scripts/release-target.ts
+  s_da43327eb804ad::t_48eaf67e600b04 12
+packages/core/src/rsc-server.tsx
+  s_da43327eb804ad::t_a33a3f2679fed9 1-2,13-14
+packages/core/src/rsc/transport-benchmark.ts
+  s_da43327eb804ad::t_2202ac85e28a5c 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "45b18f03b8ffa3b01ca994b2de88540e39ce19d1",
+  "prompts": {},
+  "sessions": {
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_ff0a38d0ea4798": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a6752324-f966-4bd8-a61a-b297b762a8ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
