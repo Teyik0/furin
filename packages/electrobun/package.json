@@ -68,7 +68,7 @@
     "tscheck": "bun prepare-sdk.ts && bun check -p tsconfig.json"
   },
   "devDependencies": {
-    "@elysia/eden": "2.0.0-rc.1",
+    "@elysia/eden": "2.0.0-rc.2",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "electrobun": "2.0.8",

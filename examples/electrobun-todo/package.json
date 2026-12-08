@@ -15,7 +15,7 @@
     "tscheck": "furin-electrobun prepare && bun check -p tsconfig.json"
   },
   "dependencies": {
-    "@elysia/eden": "2.0.0-rc.1",
+    "@elysia/eden": "2.0.0-rc.2",
     "@fontsource-variable/manrope": "5.2.8",
     "@fontsource/ibm-plex-mono": "5.2.7",
     "@teyik0/furin": "workspace:*",

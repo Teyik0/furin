@@ -1,8 +1,6 @@
 import type { KnipConfig } from "knip";
 
 const config: KnipConfig = {
-  // `bun check` is Bun's built-in type checker, not a package binary.
-  ignoreBinaries: ["check"],
   ignoreExportsUsedInFile: true,
   workspaces: {
     ".": {
@@ -19,7 +17,7 @@ const config: KnipConfig = {
     },
     "apps/docs": {
       // Furin uses file-based routing: every route file is an entry point
-      entry: ["src/server.ts", "furin.config.ts", "src/pages/**/*.{ts,tsx}"],
+      entry: ["furin.config.ts", "src/pages/**/*.{ts,tsx}"],
       project: ["src/**/*.{ts,tsx,css,mdx}"],
     },
     "apps/scaffolder": {
@@ -27,15 +25,15 @@ const config: KnipConfig = {
       ignore: ["templates/**"],
     },
     "examples/task-manager": {
-      entry: ["src/server.ts", "furin.config.ts", "src/routes/**/*.{ts,tsx}"],
+      entry: ["furin.config.ts", "src/routes/**/*.{ts,tsx}"],
       project: ["src/**/*.{ts,tsx,css}"],
     },
     "examples/weather": {
-      entry: ["src/server.ts", "furin.config.ts", "src/app/**/*.{ts,tsx}"],
+      entry: ["furin.config.ts", "src/app/**/*.{ts,tsx}"],
       project: ["src/**/*.{ts,tsx,css}"],
     },
     "examples/electrobun-todo": {
-      entry: ["src/server.ts", "src/desktop.ts", "furin.config.ts", "src/pages/**/*.{ts,tsx}"],
+      entry: ["src/desktop.ts", "furin.config.ts", "src/pages/**/*.{ts,tsx}"],
       // Font packages are loaded by CSS @import, which Knip does not compile.
       ignoreDependencies: ["@fontsource-variable/manrope", "@fontsource/ibm-plex-mono"],
       project: ["src/**/*.{ts,tsx}"],
@@ -66,9 +64,6 @@ const config: KnipConfig = {
         "tests/**/*.{ts,tsx}",
         "tests/fixtures/sync-prisma/schema.prisma",
       ],
-      // generate:sync-prisma runs the prisma CLI by file path, and only the
-      // generated test client imports @prisma/client.
-      ignoreDependencies: ["prisma", "@prisma/client"],
       ignore: [
         "src/server/dev-page-plugin.production.ts",
         "src/server/dev/runtime.production.ts",

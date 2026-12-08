@@ -96,8 +96,8 @@ describe("serializeDeferredRejection — preserves rejection semantics over Cros
       const result = fromCrossJSON(chunk, {});
 
       expect((result as Error).message).toBe("An unexpected error occurred.");
-      expect((result as Error).stack).not.toContain("database-password");
-      expect((result as Error).stack).not.toContain("/private/server.ts");
+      expect((result as Error).stack ?? "").not.toContain("database-password");
+      expect((result as Error).stack ?? "").not.toContain("/private/server.ts");
       expect((result as { __furinDigest?: string }).__furinDigest).toHaveLength(10);
       expect(wire).not.toContain("database-password");
       expect(wire).not.toContain("/private/server.ts");

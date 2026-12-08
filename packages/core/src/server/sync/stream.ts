@@ -14,7 +14,7 @@ import { markInternalRead } from "./queries.ts";
 import { bindSyncSnapshotCursor } from "./query-context.ts";
 import { prepareSyncRuntime, type ResolvedSyncRuntime, resolveSyncRuntime } from "./runtime.ts";
 
-export type { ChangePage as SyncChangePage, SyncChange } from "./adapter.ts";
+export type { ChangePage as SyncChangePage } from "./adapter.ts";
 
 /** Bursts of commits wake browsers once per window, always with the latest cursor. */
 const BROADCAST_WINDOW_MS = 100;
