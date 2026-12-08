@@ -2,7 +2,7 @@ import type { AnyElysia, Context, Elysia } from "elysia";
 import { createContext } from "elysia/context";
 
 // Every Elysia private member the core package reads or patches lives here, behind one module
-// (@teyik0/furin-electrobun reads `~ext` itself). Elysia is pinned (2.0.0-rc.1);
+// (@teyik0/furin-electrobun reads `~ext` itself). Elysia is pinned (2.0.0-rc.7);
 // tests/architecture/elysia-internals.test.ts fails when one changes shape.
 
 type ElysiaConfig = AnyElysia["~config"];
@@ -46,7 +46,7 @@ export function wrapMutationHandlers(
   wrap: (handle: RouteHandle | unknown) => RouteHandle
 ): void {
   const compileHandler = app.handler.bind(app);
-  app.handler = (index, immediate, route, aliases, table) => {
+  app.handler = (index, immediate, route, table) => {
     // Passing the complete tuple also preserves the wrapper in Elysia's JIT path.
     const nativeRoute =
       route ??
@@ -68,21 +68,20 @@ export function wrapMutationHandlers(
       // Elysia resolves mount placeholders and rewrites their Request paths during compilation.
       (typeof nativeRoute[2] === "function" && "~mount" in nativeRoute[2])
     ) {
-      return compileHandler(index, immediate, route, aliases, table);
+      return compileHandler(index, immediate, route, table);
     }
     const [method, path, handle, owner, hooks, chain, inherited, macroScope] = nativeRoute;
     return compileHandler(
       index,
       immediate,
       [method, path, wrap(handle), owner, hooks, chain, inherited, macroScope],
-      aliases,
       table
     );
   };
   const dispatch = app["~dispatch"].bind(app);
   app["~dispatch"] = (index, context) => {
     // Dynamic JIT routes dispatch directly without calling handler() first.
-    app.handler(index, false, undefined, undefined, app["~routeTable"]);
+    app.handler(index, false, undefined, app["~routeTable"]);
     return dispatch(index, context);
   };
 }

@@ -187,7 +187,7 @@ try {
       '  .loader(({ params }) => ({ id: params.id })).page(({ id }) => <main>{id}</main>);',
     ].join("\\n"));
     const parent = new Elysia().use(await furin({ style: "tanstack", pagesDir: join(app.path, "src/pages") }));
-    for (const [path, expected] of [["caf%C3%A9", "café"], ["a%2Fb", "a/b"], ["name/", "name"]]) {
+    for (const [path, expected] of [["caf%C3%A9", "café"], ["a%2Fb", "a%2Fb"], ["name/", "name"]]) {
       const html = await parent.handle(new Request("http://furin/item/" + path));
       expect(html.status).toBe(200);
       expect(await html.text()).toContain("<main>" + expected + "</main>");

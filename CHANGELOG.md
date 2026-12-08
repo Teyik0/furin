@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING: Elysia `2.0.0-rc.7`** — Furin now requires Elysia `2.0.0-rc.7`. Path params keep an encoded slash: `/item/a%2Fb` gives `params.id === "a%2Fb"` (it was `"a/b"`), so a param never contains `/`. Other escapes are still decoded (`caf%C3%A9` gives `"café"`).
+- **`@teyik0/furin-electrobun` requires `electrobun` `~2.0.8`** — Electrobun 2.0.8 keeps `httpOnly` and `sameSite: "strict"` on macOS session cookies ([electrobun#589](https://github.com/blackboardsh/electrobun/issues/589)). Desktop preparation rejects older releases instead of the TLS window refusing to open at launch.
+
 ## [0.9.0-alpha.8] — 2026-12-06
 
 ### Added
