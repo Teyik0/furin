@@ -1,0 +1,25 @@
+packages/core/src/server/render/loader-errors.ts
+  s_e80a44ae5df3fa::t_d5269b66aecbe6 174-177
+packages/core/tests/build/aot-prerender-isolation.test.ts
+  s_e80a44ae5df3fa::t_9b821db001b8c5 397-423
+  s_e80a44ae5df3fa::t_6b06a9adb71eed 396
+packages/core/src/adapter/vercel.ts
+  s_e80a44ae5df3fa::t_61baa8cf63a39c 378-380,386-391
+  s_e80a44ae5df3fa::t_e89d48732822e8 385,392
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8db62668774159e2f3bf0c487dfad9e4f1a5c493",
+  "prompts": {},
+  "sessions": {
+    "s_e80a44ae5df3fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a733690-fb48-4dcc-875d-2e6576660f90",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
