@@ -1,0 +1,19 @@
+packages/electrobun/native-host.md
+  s_da43327eb804ad::t_dc9f469fff8ca8 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "29ec54d68249a870dc95ff4e551bbeff458755ac",
+  "prompts": {},
+  "sessions": {
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
