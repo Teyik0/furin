@@ -280,11 +280,12 @@ describe("i18n build prerender", () => {
       "/fr/blog/hello",
       "/fr/docs/guide-fr",
     ]);
+    // Serialized first: Bun's toMatchObject can leave its matchers in the received object.
+    expect(JSON.stringify(ssg)).toContain("post:<!-- -->hello@en");
     expect(ssg).toMatchObject({
       "/en/blog/hello": { html: expect.stringContaining('<html lang="en">') },
       "/fr/blog/hello": { tags: expect.arrayContaining(["locales"]) },
     });
-    expect(JSON.stringify(ssg)).toContain("post:<!-- -->hello@en");
     expect(prerender?.paths.map(({ path }) => path).toSorted()).toEqual([
       "/en",
       "/en/blog/hello",
