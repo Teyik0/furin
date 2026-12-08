@@ -137,9 +137,9 @@ async function installLauncher(root: string, version: string) {
 test("the SDK version comes from the installed launcher it runs", async () => {
   const root = await mkdtemp(join(tmpdir(), "furin-sdk-version-"));
   try {
-    await installLauncher(root, "2.0.6");
+    await installLauncher(root, "2.0.8");
     const sdk = await resolveSdk(root);
-    expect(sdk.version).toBe("2.0.6");
+    expect(sdk.version).toBe("2.0.8");
     expect(sdk.launcher).toBe(join(root, "node_modules/electrobun/bin/electrobun.cjs"));
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -151,7 +151,19 @@ test("an Electrobun release outside the supported range fails with both versions
   try {
     await installLauncher(root, "2.1.0");
     await expect(resolveSdk(root)).rejects.toThrow(
-      "electrobun 2.1.0 is installed; Furin supports ~2.0.2"
+      "electrobun 2.1.0 is installed; Furin supports ~2.0.8"
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an Electrobun release whose macOS cookie API drops HttpOnly is rejected", async () => {
+  const root = await mkdtemp(join(tmpdir(), "furin-sdk-cookie-"));
+  try {
+    await installLauncher(root, "2.0.6");
+    await expect(resolveSdk(root)).rejects.toThrow(
+      "electrobun 2.0.6 is installed; Furin supports ~2.0.8"
     );
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -191,7 +203,7 @@ test("a devkit without electrobun/main fails with the supported range", async ()
       JSON.stringify({ exports: { "./bun": "./api/bun/index.ts" } })
     );
     await expect(prepareSdkResolution(generated)).rejects.toThrow(
-      "Electrobun devkit no longer exposes electrobun/main; Furin supports electrobun ~2.0.2"
+      "Electrobun devkit no longer exposes electrobun/main; Furin supports electrobun ~2.0.8"
     );
   } finally {
     await rm(root, { recursive: true, force: true });

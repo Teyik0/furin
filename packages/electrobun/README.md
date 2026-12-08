@@ -205,7 +205,7 @@ bunx --bun furin-electrobun prepare
 }
 ```
 
-Preserve your existing compiler options instead of copying the example's second extends path. `prepare`, `dev` and desktop builds regenerate exact aliases from the SDK export map; rerun preparation after relocating a checkout. Published Furin declarations reference original `electrobun/main` types, never a build machine's absolute paths. No GUI is needed to prepare/typecheck. First preparation needs network access; later runs reuse the SDK cache. Electrobun is a peer dependency in the range `~2.0.2`; install it with `bun add -d electrobun@~2.0.2`. Preparation rejects a release outside that range. All tools run through Bun.
+Preserve your existing compiler options instead of copying the example's second extends path. `prepare`, `dev` and desktop builds regenerate exact aliases from the SDK export map; rerun preparation after relocating a checkout. Published Furin declarations reference original `electrobun/main` types, never a build machine's absolute paths. No GUI is needed to prepare/typecheck. First preparation needs network access; later runs reuse the SDK cache. Electrobun is a peer dependency in the range `~2.0.8`; install it with `bun add -d electrobun@~2.0.8`. Preparation rejects a release outside that range. All tools run through Bun.
 
 ## Development and production
 

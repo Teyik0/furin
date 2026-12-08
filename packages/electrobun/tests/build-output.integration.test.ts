@@ -166,7 +166,7 @@ test("package build removes stale outputs and emits config and server exports", 
       project,
       { app: { name: "Probe", identifier: "local.furin.probe", version: "1.0.0" } },
       {
-        electrobunVersion: "2.0.2",
+        electrobunVersion: "2.0.8",
         mode: "dev",
         root: project,
         serverEntry: join(project, "src/server.ts"),

@@ -29,7 +29,7 @@ type FileAssociation = NonNullable<SdkApp["fileAssociations"]>[number];
 export interface DesktopConfig extends DesktopSdkConfig {
   app: Omit<SdkApp, "version" | "fileAssociations"> & {
     version?: string;
-    fileAssociations?: (FileAssociation & { mimeType?: string })[];
+    fileAssociations?: (FileAssociation & { ext: string[]; mimeType?: string })[];
   };
   /** Absolute override or runtime user-data policy; omitted preserves the SDK default. */
   dataDir?: string | RuntimeDataDirectory;
