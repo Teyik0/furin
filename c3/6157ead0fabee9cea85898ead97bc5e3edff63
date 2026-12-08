@@ -1,0 +1,44 @@
+packages/electrobun/tests/shutdown.test.ts
+  s_da43327eb804ad::t_3c1ef4a557590d 31
+packages/electrobun/tests/startup-failure.test.ts
+  s_da43327eb804ad::t_3c1ef4a557590d 28
+packages/electrobun/tests/build-output.integration.test.ts
+  s_da43327eb804ad::t_3c1ef4a557590d 169
+packages/electrobun/tests/prepare.test.ts
+  s_da43327eb804ad::t_3c1ef4a557590d 71,127,163
+packages/electrobun/src/config.ts
+  s_da43327eb804ad::t_b9edc2322ee311 32
+packages/electrobun/tests/config.test.ts
+  s_da43327eb804ad::t_2853456c516c55 1-2,54-65
+  s_da43327eb804ad::t_3239ec3ee57f9f 66-67
+packages/electrobun/tests/fixtures/sdk.ts
+  s_da43327eb804ad::t_3c1ef4a557590d 21
+apps/docs/src/content/desktop/installation.mdx
+  s_da43327eb804ad::t_309ceea4b2f673 8
+bun.lock
+  s_da43327eb804ad::t_2293565ed0ab83 89,201,208,1209
+examples/electrobun-todo/package.json
+  s_da43327eb804ad::t_390468dea167cf 34
+packages/electrobun/README.md
+  s_da43327eb804ad::t_57b52a709660d8 208
+packages/electrobun/package.json
+  s_da43327eb804ad::t_911b2f5978ce80 74,81
+packages/electrobun/tests/sdk-resolution.test.ts
+  s_da43327eb804ad::t_f7a2bdc517eff5 140,142,154-166,206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c36157ead0fabee9cea85898ead97bc5e3edff63",
+  "prompts": {},
+  "sessions": {
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
