@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_da43327eb804ad::t_1d543fd37cfb7b 10
+README.md
+  s_da43327eb804ad::t_a03b4b5f643c4a 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fdfc6f9f5b114e2340e24ab1d9c1b76bbbc34960",
+  "prompts": {},
+  "sessions": {
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
