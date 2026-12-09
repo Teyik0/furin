@@ -1,0 +1,26 @@
+packages/core/src/client/router/route-styles.ts
+  s_3268e7bb7597db::t_213f09e466a7ec 32-56,60,63,66-70,77
+packages/core/src/client/router/provider.tsx
+  s_3268e7bb7597db::t_936778844c2d79 44,482-492
+packages/core/tests/browser/i18n-production-hydration.webview.test.ts
+  s_3268e7bb7597db::t_d61341627e7df5 131-132,146,151-161,186-188,191-193,196-200,209-211
+  s_3268e7bb7597db::t_f77d306f520258 206-208
+CHANGELOG.md
+  s_3268e7bb7597db::t_115f0660bd906f 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8180844de6f7161e61ede47b70ff609363b806e0",
+  "prompts": {},
+  "sessions": {
+    "s_3268e7bb7597db": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09a17ebd-d4a2-4010-9fe0-0b3496279b6e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
