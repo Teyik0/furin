@@ -1,0 +1,21 @@
+packages/electrobun/package.json
+  s_b730c6a9a99299::t_00bf05e69e8037 3
+apps/scaffolder/package.json
+  s_b730c6a9a99299::t_00bf05e69e8037 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f954626c11eef294b9a0fa8342da5fca9e2c5d7c",
+  "prompts": {},
+  "sessions": {
+    "s_b730c6a9a99299": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e27f424c-f4a0-4dd9-b7bc-6fb668b2a45e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
