@@ -1,5 +1,6 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: prerendering runs routes sequentially for deterministic output
 import type { SsgCacheEntry } from "./cache/index.ts";
+import { i18nOptions, liveLocales } from "./i18n.ts";
 import { allInstances, type FurinInstance, withInstance } from "./instance.ts";
 import { hasRequestLoader } from "./render/request-loaders.ts";
 import { prerenderSSG } from "./render/ssg.ts";
@@ -32,6 +33,8 @@ export interface AppPrerender {
   ssg: SsgSnapshot | undefined;
   /** `staticParams()` values the production server reads instead of calling it. */
   staticParams: BuildStaticParams;
+  /** Why this mount prerendered nothing, for the build log. */
+  warning?: string;
 }
 
 interface PrerenderSource {
@@ -96,6 +99,24 @@ export async function renderSsgSnapshot(
 }
 
 /**
+ * Why a `furin({ i18n })` mount prerenders nothing: a build without its locale
+ * source (no API in CI) leaves its pages to render on demand, as a failing
+ * loader does, and requests call `resolve()` again.
+ */
+async function unresolvedLocales(instance: FurinInstance): Promise<string | undefined> {
+  const options = i18nOptions(instance);
+  if (options === undefined) {
+    return;
+  }
+  try {
+    await liveLocales(instance, options);
+  } catch (error) {
+    const mount = instance.prefix === "" ? "the root app" : `the app at "${instance.prefix}"`;
+    return `[furin] i18n.resolve() failed at build time (${error instanceof Error ? error.message : String(error)}): nothing is prerendered for ${mount}, whose pages render on demand.`;
+  }
+}
+
+/**
  * Collects the build-time prerender output of every production runtime in
  * this process. `render` is false when the platform caches public pages.
  */
@@ -107,13 +128,19 @@ export async function collectPrerenders(render: boolean): Promise<AppPrerender[]
       continue;
     }
     const { root, routes } = source;
+    const { prefix } = instance;
     prerenders.push(
-      await withInstance(instance, async () => ({
-        paths: await listPrerenderPaths(routes, root, PRERENDER_ORIGIN),
-        prefix: instance.prefix,
-        ssg: render ? await renderSsgSnapshot(routes, root, PRERENDER_ORIGIN) : undefined,
-        staticParams: await resolveBuildStaticParams(routes, PRERENDER_ORIGIN),
-      }))
+      await withInstance(instance, async () => {
+        const warning = await unresolvedLocales(instance);
+        return warning === undefined
+          ? {
+              paths: await listPrerenderPaths(routes, root, PRERENDER_ORIGIN),
+              prefix,
+              ssg: render ? await renderSsgSnapshot(routes, root, PRERENDER_ORIGIN) : undefined,
+              staticParams: await resolveBuildStaticParams(routes, PRERENDER_ORIGIN),
+            }
+          : { paths: [], prefix, ssg: render ? {} : undefined, staticParams: {}, warning };
+      })
     );
   }
   return prerenders;

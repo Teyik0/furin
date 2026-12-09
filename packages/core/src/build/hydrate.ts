@@ -265,7 +265,12 @@ function writeDevRouteTypes(
       ? (rootApp?.routes ?? [])
       : rootApp.routes.map((route) => ({ ...route, pattern: delocalizePattern(route.pattern) })),
     projectRoot,
-    live.map(([appPrefix, { pagesDir, style }]) => ({ pagesDir, prefix: appPrefix, style }))
+    live.map(([appPrefix, { i18n, pagesDir, style }]) => ({
+      ...(i18n ? { i18n } : {}),
+      pagesDir,
+      prefix: appPrefix,
+      style,
+    }))
   );
 }
 

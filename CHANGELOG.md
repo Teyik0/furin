@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.10] — 2026-12-09
+
+### Fixed
+- **`furin({ i18n })` production hydration** — `furin build` (bun and vercel targets) now builds the client bundle with the i18n mount's locale handling. A page calling `getLocale()` no longer throws while hydrating, and `<Link>` and `navigate()` keep the locale in the browser.
+- **`furin typegen` declares `i18n.tags`** — a tag listed only in `furin({ i18n: { tags } })` is now a key of `FurinCacheTags`, so `revalidateTag("locales")` type-checks.
+- **A failing `i18n.resolve()` no longer fails `furin build`** — when the locale source is unreachable at build time (no API in CI), the build prints one warning and prerenders nothing for that mount, as it does for a page whose loader fails. Its pages render on demand, and `resolve()` runs again at request time.
+
 ## [0.9.0-alpha.9] — 2026-12-08
 
 ### Added
@@ -779,7 +786,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.10...HEAD
+[0.9.0-alpha.10]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...v0.9.0-alpha.10
 [0.9.0-alpha.9]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...v0.9.0-alpha.9
 [0.9.0-alpha.8]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...v0.9.0-alpha.8
 [0.9.0-alpha.7]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.6...v0.9.0-alpha.7
