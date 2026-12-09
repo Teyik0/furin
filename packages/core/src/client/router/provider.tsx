@@ -41,6 +41,7 @@ import {
 import { createOptimisticRuntime, registerOptimisticRuntime } from "./optimistic.ts";
 import { fetchPageState } from "./page-fetch.ts";
 import { resolvePendingScreen } from "./pending.ts";
+import { activateRouteStyles } from "./route-styles.ts";
 import { createSearchStore, SearchStoreContext } from "./search-store.ts";
 import { detectStaticMode } from "./spa-response.ts";
 import type {
@@ -478,7 +479,17 @@ export function RouterProvider({
   // A message that reads getLocale() (Paraglide) has no React dependency, so
   // the React Compiler would keep its old text: a new locale remounts the
   // routes, as Paraglide's setLocale() reloads the page.
-  const routesElement = <Fragment key={localeOfHref(i18n, currentHref)}>{pageElement}</Fragment>;
+  const locale = localeOfHref(i18n, currentHref);
+  const routesElement = <Fragment key={locale}>{pageElement}</Fragment>;
+  const committedLocale = useRef(locale);
+  useLayoutEffect(() => {
+    if (committedLocale.current === locale) {
+      return;
+    }
+    committedLocale.current = locale;
+    // The remounted head links the first page's stylesheets again, active.
+    activateRouteStyles(state.match?.pattern);
+  }, [locale, state.match?.pattern]);
 
   const stableRouter = useMemo<StableRouter>(
     () => ({

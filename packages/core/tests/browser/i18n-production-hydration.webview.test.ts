@@ -128,7 +128,8 @@ export const route = defineRootRoute()
       <body>
         <header>
           <CartLabel className="nav" />
-          <Link data-testid="to-fr" locale="fr" to="/">FR</Link>
+          <Link data-testid="to-b" to="/b">B</Link>
+          <Link data-testid="to-fr" locale="fr" to="/b">FR</Link>
         </header>
         {children}
         <Scripts />
@@ -142,10 +143,22 @@ export const route = defineRootRoute()
         "src/pages/index.tsx",
         `import { defineRoute } from "@teyik0/furin";
 import { useEffect } from "react";
+import "../home.css";
 export const route = defineRoute("/").config({ mode: "ssr" }).page(() => {
   useEffect(() => { document.documentElement.dataset.ready = "true"; }, []);
   return <main>Home</main>;
 });
+`
+      );
+      // Route CSS: the home page's stylesheet must stay off on /b, across the locale switch too.
+      writeAppFile(app.path, "src/home.css", "body { background-color: rgb(9, 9, 9); }");
+      writeAppFile(app.path, "src/b.css", "main { color: rgb(4, 5, 6); }");
+      writeAppFile(
+        app.path,
+        "src/pages/b.tsx",
+        `import { defineRoute } from "@teyik0/furin";
+import "../b.css";
+export const route = defineRoute("/b").config({ mode: "ssr" }).page(() => <main data-testid="b">B</main>);
 `
       );
       const build = await runCli(["build", "--target", "bun"], { cwd: app.path });
@@ -170,20 +183,32 @@ export const route = defineRoute("/").config({ mode: "ssr" }).page(() => {
       expect(
         await view.evaluate("document.querySelector('[data-testid=\"cart\"]').textContent")
       ).toBe("Cart");
-      await view.evaluate(`(() => { window.__sameDocument = true;
-      document.querySelector('[data-testid="to-fr"]').click(); })()`);
-      await view.evaluate(`new Promise((resolve, reject) => {
+      const navigate = async (testId: string, pathname: string) => {
+        await view?.evaluate(`document.querySelector('[data-testid="${testId}"]').click()`);
+        await view?.evaluate(`new Promise((resolve, reject) => {
       const timeout = setTimeout(() => { clearInterval(poll); reject(new Error("Navigation timed out")); }, 10000);
       const poll = setInterval(() => {
-        if (location.pathname === "/fr") { clearTimeout(timeout); clearInterval(poll); resolve(true); }
+        if (location.pathname === "${pathname}" && document.querySelector('[data-testid="b"]')) {
+          clearTimeout(timeout); clearInterval(poll); resolve(true);
+        }
       }, 20);
     })`);
-      await Bun.sleep(200);
+        await Bun.sleep(200);
+      };
+      await view.evaluate("window.__sameDocument = true");
+      await navigate("to-b", "/en/b");
+      await navigate("to-fr", "/fr/b");
       expect(await view.evaluate("window.__sameDocument")).toBe(true);
       expect(
         await view.evaluate("document.querySelector('[data-testid=\"cart\"]').textContent")
       ).toBe("Panier");
       expect(await view.evaluate("getComputedStyle(document.body).color")).toBe("rgb(1, 2, 3)");
+      expect(await view.evaluate("getComputedStyle(document.querySelector('main')).color")).toBe(
+        "rgb(4, 5, 6)"
+      );
+      expect(await view.evaluate("getComputedStyle(document.body).backgroundColor")).toBe(
+        "rgba(0, 0, 0, 0)"
+      );
     } finally {
       view?.close();
       server?.kill();

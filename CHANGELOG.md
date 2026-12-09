@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [0.9.0-alpha.11] — 2026-12-09
 
 ### Fixed
-- **`furin({ i18n })` language switch with the React Compiler** — a client navigation that changes the locale (`<Link locale>`, `navigate({ locale })`) now remounts the page and its layouts. A component whose output depends only on a message reading `getLocale()` (Paraglide) used to keep the old language in production builds, where the React Compiler memoizes it. Component state is reset on a language switch, as Paraglide's `setLocale()` reload does.
+- **`furin({ i18n })` language switch with the React Compiler** — a client navigation that changes the locale (`<Link locale>`, `navigate({ locale })`) now remounts the page and its layouts. A component whose output depends only on a message reading `getLocale()` (Paraglide) used to keep the old language in production builds, where the React Compiler memoizes it. Component state is reset on a language switch, as Paraglide's `setLocale()` reload does. The destination page keeps only its own route stylesheets.
 
 ## [0.9.0-alpha.10] — 2026-12-09
 
