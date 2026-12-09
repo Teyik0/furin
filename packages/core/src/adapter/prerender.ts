@@ -95,18 +95,24 @@ export async function runBundleScript<T>(
  * Runs the build-time prerender pass inside the built production code, in a
  * child process, so the build never renders from sources in its own process.
  */
-export function prerenderFromBundle(
+export async function prerenderFromBundle(
   module: PrerenderModule,
   cwd: string,
   render: boolean
 ): Promise<AppPrerender[]> {
-  return runBundleScript(
+  const prerenders = await runBundleScript<AppPrerender[]>(
     (resultPath) => prerenderScript(module, render, resultPath),
     cwd,
     "[furin] Production prerender failed",
     { NODE_ENV: "production" },
     BUNDLE_SCRIPT_TIMEOUT_MS
   );
+  for (const { warning } of prerenders) {
+    if (warning !== undefined) {
+      console.warn(warning);
+    }
+  }
+  return prerenders;
 }
 
 /** Renders a static export inside its temporary production bundle, in a child process. */

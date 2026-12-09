@@ -53,3 +53,30 @@ export default new Elysia().use(await furin({ pagesDir: \`\${import.meta.dir}/pa
     app.cleanup();
   }
 });
+
+test("furin typegen declares the furin({ i18n }) tags as cache tags", async () => {
+  const app = createTmpApp("cli-app");
+  try {
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import Elysia from "elysia";
+const i18n = {
+  locales: ["en", "fr"],
+  resolve: async () => ({ defaultLocale: "en", locales: ["en", "fr"] }),
+  tags: ["locales"],
+};
+export default new Elysia().use(await furin({ i18n, pagesDir: "./src/pages", style: "tanstack" }));`
+    );
+
+    const result = await runCli(["typegen"], { cwd: app.path });
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(readFileSync(join(app.path, "furin-env.d.ts"), "utf8")).toContain(
+      "locales: 'locales';"
+    );
+  } finally {
+    app.cleanup();
+  }
+});

@@ -80,7 +80,13 @@ export function writeRouteTypes(
     pattern: route.pattern,
   }));
 
-  const sortedTags = [...new Set(routes.flatMap((route) => route.tags ?? []))].sort();
+  const sortedTags = [
+    ...new Set([
+      ...routes.flatMap((route) => route.tags ?? []),
+      // Every page of an i18n mount carries its tags.
+      ...(apps ?? []).flatMap((app) => app.i18n?.tags ?? []),
+    ]),
+  ].sort();
   const tagBlock =
     sortedTags.length > 0
       ? `\n\ndeclare module "@teyik0/furin" {\n  interface FurinCacheTags {\n${sortedTags

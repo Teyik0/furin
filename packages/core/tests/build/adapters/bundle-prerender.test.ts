@@ -5,7 +5,7 @@ import { buildApp } from "../../../src/build/index.ts";
 import { ssgRouteCache } from "../../../src/server/cache/ssg.ts";
 import { getProductionTemplate } from "../../../src/server/render/template.ts";
 import { createTmpApp, type TmpApp, writeAppFile } from "../../support/app-fixtures.ts";
-import { runProcess } from "../../support/process.ts";
+import { runCli, runProcess } from "../../support/process.ts";
 
 const tmpApps: TmpApp[] = [];
 
@@ -150,3 +150,52 @@ test("a build script killed from outside is not reported as a timeout", async ()
   expect(String(error)).toContain("[furin] Killed script");
   expect(String(error)).not.toContain("timed out");
 });
+
+test("a build whose i18n.resolve() fails prerenders nothing for that mount, which then renders on demand", async () => {
+  const app = createOriginApp();
+  writeAppFile(
+    app.path,
+    "src/server.ts",
+    `import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+const i18n = {
+  locales: ["en", "fr"],
+  resolve: async () => {
+    if (process.env.FURIN_TEST_PHASE === "build") {
+      throw new Error("connect ECONNREFUSED");
+    }
+    return { defaultLocale: "en", locales: ["en", "fr"] };
+  },
+  tags: ["locales"],
+};
+export default new Elysia().use(await furin({ i18n, pagesDir: "./src/pages", style: "tanstack" }));
+`
+  );
+  const build = await runCli(["build", "--target", "bun"], {
+    cwd: app.path,
+    env: { FURIN_TEST_PHASE: "build" },
+  });
+
+  expect(build.exitCode, build.stderr).toBe(0);
+  expect(
+    `${build.stdout}${build.stderr}`.split(
+      "i18n.resolve() failed at build time (connect ECONNREFUSED)"
+    )
+  ).toHaveLength(2);
+  const snapshot = await Bun.file(join(app.path, ".furin/build/bun/furin-prerender.json")).json();
+  expect(snapshot[""]).toEqual({ ssg: {}, staticParams: {} });
+
+  const result = await runProcess(
+    [
+      process.execPath,
+      "-e",
+      'const { default: app } = await import(process.argv[1]); const response = await app.handle(new Request("http://localhost/fr/blog/hello-world")); console.log(response.status, await response.text());',
+      join(app.path, ".furin/build/bun/_furin-app.js"),
+    ],
+    { cwd: app.path, env: { FURIN_TEST_PHASE: "runtime" }, timeoutMs: 10_000 }
+  );
+
+  expect(result.exitCode, result.stderr).toBe(0);
+  expect(result.stdout).toContain("200 <!DOCTYPE html>");
+  expect(result.stdout).toContain("during-<!-- -->runtime");
+}, 60_000);

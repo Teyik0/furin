@@ -377,6 +377,7 @@ export async function buildRuntimeApp(
       basePath: prefix,
       clientDirName,
       clientLogging: options.clientLogging ?? false,
+      i18n: app.i18n !== undefined,
       metafilePath: options.analyze
         ? join(dirname(targetDir), "analysis", `${targetName}-${clientDirName}.json`)
         : undefined,
