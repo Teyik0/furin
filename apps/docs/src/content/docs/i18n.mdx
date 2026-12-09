@@ -92,6 +92,8 @@ await router.navigate({ locale: "en", to: "/cart" });
 
 A `locale` you pass explicitly is saved in the `FURIN_LOCALE` cookie. Later redirects of paths without a locale then use it.
 
+A client navigation that changes the locale remounts the page, layouts included, as Paraglide's `setLocale()` reloads it. Messages that read `getLocale()` then render in the new language, even in components the React Compiler memoizes. Component state does not survive a language switch.
+
 ## SSG, ISR and invalidation
 
 `staticParams()` runs once per online locale and receives it in `params.locale`. Each locale is prerendered, cached and tagged separately:

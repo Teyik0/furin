@@ -1,6 +1,7 @@
 import { log } from "evlog";
 import type React from "react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -40,6 +41,7 @@ import {
 import { createOptimisticRuntime, registerOptimisticRuntime } from "./optimistic.ts";
 import { fetchPageState } from "./page-fetch.ts";
 import { resolvePendingScreen } from "./pending.ts";
+import { activateRouteStyles } from "./route-styles.ts";
 import { createSearchStore, SearchStoreContext } from "./search-store.ts";
 import { detectStaticMode } from "./spa-response.ts";
 import type {
@@ -474,6 +476,22 @@ export function RouterProvider({
     reset: resetRoute,
     rootBoundary: rootBoundaries?.[0],
   });
+  // A message that reads getLocale() (Paraglide) has no React dependency, so
+  // the React Compiler would keep its old text: a new locale remounts the
+  // routes, as Paraglide's setLocale() reloads the page.
+  const locale = localeOfHref(i18n, currentHref);
+  const routesElement = <Fragment key={locale}>{pageElement}</Fragment>;
+  const committedLocale = useRef(locale);
+  // An unknown URL keeps the committed match but renders the root not-found.
+  const stylesPattern = state.notFoundBoundaries === undefined ? state.match?.pattern : undefined;
+  useLayoutEffect(() => {
+    if (committedLocale.current === locale) {
+      return;
+    }
+    committedLocale.current = locale;
+    // The remounted head links the first page's stylesheets again, active.
+    activateRouteStyles(stylesPattern);
+  }, [locale, stylesPattern]);
 
   const stableRouter = useMemo<StableRouter>(
     () => ({
@@ -525,7 +543,7 @@ export function RouterProvider({
   const routerTree = (
     <RouterStoreContext.Provider value={routerStore}>
       <SearchStoreContext.Provider value={searchStore}>
-        {buildRouterTree(routerContext, pageElement, {
+        {buildRouterTree(routerContext, routesElement, {
           digest: initialDigest,
           document: initialDocumentState !== null,
           onReset: () => {

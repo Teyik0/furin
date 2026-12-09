@@ -29,36 +29,50 @@ function linkStylesheet(href: string): Promise<void> {
   return load;
 }
 
+function readRouteStyles(): Record<string, string[]> {
+  return JSON.parse(document.getElementById(ROUTE_STYLES_ID)?.textContent || "{}") as Record<
+    string,
+    string[]
+  >;
+}
+
+/**
+ * Applies the stylesheets of the route `pattern` (none for `undefined`) and
+ * turns off every other route's stylesheet, so route CSS never outlives its route.
+ */
+export function activateRouteStyles(pattern: string | undefined): void {
+  const routeStyles = readRouteStyles();
+  const routeHrefs = new Set(Object.values(routeStyles).flat());
+  const targetHrefs = new Set(pattern === undefined ? [] : (routeStyles[pattern] ?? []));
+  for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+    const href = link.getAttribute("href") ?? "";
+    if (targetHrefs.has(href)) {
+      link.removeAttribute("media");
+    } else if (routeHrefs.has(href)) {
+      link.media = INACTIVE_MEDIA;
+    }
+  }
+}
+
 /**
  * Loads the stylesheets of the route `pattern` (none for `undefined`) without
  * applying them to the page on screen, and resolves (once they load or fail,
- * or after `STYLES_TIMEOUT_MS`) with the switch to call when the route commits: it applies them and turns
- * off every other route's stylesheet, so route CSS never outlives its route.
+ * or after `STYLES_TIMEOUT_MS`) with the switch to call when the route commits.
  */
 export async function prepareRouteStyles(pattern: string | undefined): Promise<() => void> {
-  const routeStyles = JSON.parse(
-    document.getElementById(ROUTE_STYLES_ID)?.textContent || "{}"
-  ) as Record<string, string[]>;
+  const routeStyles = readRouteStyles();
   const routeHrefs = new Set(Object.values(routeStyles).flat());
   const targetHrefs = new Set(pattern === undefined ? [] : (routeStyles[pattern] ?? []));
-  const routeLinks = () =>
-    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).filter(
-      (link) => routeHrefs.has(link.getAttribute("href") ?? "")
-    );
-  const linked = new Set(routeLinks().map((link) => link.getAttribute("href")));
+  const linked = new Set(
+    Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'))
+      .map((link) => link.getAttribute("href") ?? "")
+      .filter((href) => routeHrefs.has(href))
+  );
   await Promise.race([
     Promise.all(
       [...targetHrefs].map((href) => (linked.has(href) ? loading.get(href) : linkStylesheet(href)))
     ),
     new Promise((resolve) => setTimeout(resolve, STYLES_TIMEOUT_MS)),
   ]);
-  return () => {
-    for (const link of routeLinks()) {
-      if (targetHrefs.has(link.getAttribute("href") ?? "")) {
-        link.removeAttribute("media");
-      } else {
-        link.media = INACTIVE_MEDIA;
-      }
-    }
-  };
+  return () => activateRouteStyles(pattern);
 }
