@@ -1,0 +1,43 @@
+packages/core/src/build/hydrate.ts
+  s_3268e7bb7597db::t_603b6569d15ae2 268-273
+packages/core/tests/build/route-typegen.test.ts
+  s_3268e7bb7597db::t_a6d5949c91f302 77
+  s_3268e7bb7597db::t_cc502ea7419085 56-76,78-82
+CHANGELOG.md
+  s_3268e7bb7597db::t_e29c573e42e535 9-15,789-790
+packages/core/package.json
+  s_3268e7bb7597db::t_e29c573e42e535 3
+packages/core/src/server/prerender.ts
+  s_3268e7bb7597db::t_3040d7b3052396 3,105,107-108,110-114,116-118,131,136-141
+  s_3268e7bb7597db::t_4842b0ff40938e 36-37,101-104,106,109,115,133-135,142-143
+packages/core/tests/build/adapters/bundle-prerender.test.ts
+  s_3268e7bb7597db::t_dae9ec54bb56f0 153-173,178,185-198,200-201
+  s_3268e7bb7597db::t_fa860615982be7 8,174-177,179-184
+  s_3268e7bb7597db::t_4f4d9d7901d10d 199
+packages/core/src/build/route-types.ts
+  s_3268e7bb7597db::t_603b6569d15ae2 83-89
+packages/core/tests/browser/i18n-production-hydration.webview.test.ts
+  s_3268e7bb7597db::t_344e277a60a674 1-74
+packages/core/src/adapter/runtime-build.ts
+  s_3268e7bb7597db::t_81af548c64a449 380
+packages/core/src/adapter/prerender.ts
+  s_3268e7bb7597db::t_4842b0ff40938e 98,103,110-115
+bun.lock
+  s_3268e7bb7597db::t_498f1d3103b1f7 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5893a8cb462b9afed687ae54582f223e36f3c7bf",
+  "prompts": {},
+  "sessions": {
+    "s_3268e7bb7597db": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "09a17ebd-d4a2-4010-9fe0-0b3496279b6e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
