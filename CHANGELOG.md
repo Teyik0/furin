@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.11] — 2026-12-09
+
+### Fixed
+- **`furin({ i18n })` language switch with the React Compiler** — a client navigation that changes the locale (`<Link locale>`, `navigate({ locale })`) now remounts the page and its layouts. A component whose output depends only on a message reading `getLocale()` (Paraglide) used to keep the old language in production builds, where the React Compiler memoizes it. Component state is reset on a language switch, as Paraglide's `setLocale()` reload does.
+
 ## [0.9.0-alpha.10] — 2026-12-09
 
 ### Fixed
@@ -786,7 +791,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.10...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.11...HEAD
+[0.9.0-alpha.11]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.10...v0.9.0-alpha.11
 [0.9.0-alpha.10]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...v0.9.0-alpha.10
 [0.9.0-alpha.9]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...v0.9.0-alpha.9
 [0.9.0-alpha.8]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.7...v0.9.0-alpha.8

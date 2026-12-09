@@ -1,6 +1,7 @@
 import { log } from "evlog";
 import type React from "react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -474,6 +475,10 @@ export function RouterProvider({
     reset: resetRoute,
     rootBoundary: rootBoundaries?.[0],
   });
+  // A message that reads getLocale() (Paraglide) has no React dependency, so
+  // the React Compiler would keep its old text: a new locale remounts the
+  // routes, as Paraglide's setLocale() reloads the page.
+  const routesElement = <Fragment key={localeOfHref(i18n, currentHref)}>{pageElement}</Fragment>;
 
   const stableRouter = useMemo<StableRouter>(
     () => ({
@@ -525,7 +530,7 @@ export function RouterProvider({
   const routerTree = (
     <RouterStoreContext.Provider value={routerStore}>
       <SearchStoreContext.Provider value={searchStore}>
-        {buildRouterTree(routerContext, pageElement, {
+        {buildRouterTree(routerContext, routesElement, {
           digest: initialDigest,
           document: initialDocumentState !== null,
           onReset: () => {
