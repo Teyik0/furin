@@ -482,14 +482,16 @@ export function RouterProvider({
   const locale = localeOfHref(i18n, currentHref);
   const routesElement = <Fragment key={locale}>{pageElement}</Fragment>;
   const committedLocale = useRef(locale);
+  // An unknown URL keeps the committed match but renders the root not-found.
+  const stylesPattern = state.notFoundBoundaries === undefined ? state.match?.pattern : undefined;
   useLayoutEffect(() => {
     if (committedLocale.current === locale) {
       return;
     }
     committedLocale.current = locale;
     // The remounted head links the first page's stylesheets again, active.
-    activateRouteStyles(state.match?.pattern);
-  }, [locale, state.match?.pattern]);
+    activateRouteStyles(stylesPattern);
+  }, [locale, stylesPattern]);
 
   const stableRouter = useMemo<StableRouter>(
     () => ({
