@@ -1,0 +1,19 @@
+apps/docs/src/components/code-copy-bridge.tsx
+  s_b730c6a9a99299::t_a3c9b072ef481b 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9ca255332f968efcd780df471cb51c9b8eb1e25f",
+  "prompts": {},
+  "sessions": {
+    "s_b730c6a9a99299": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e27f424c-f4a0-4dd9-b7bc-6fb668b2a45e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
