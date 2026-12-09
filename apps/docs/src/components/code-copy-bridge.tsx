@@ -14,6 +14,8 @@ function resetButton(button: HTMLElement): void {
  * Clicks copy the enclosing window's code text; static markup stays inert.
  */
 export function CodeCopyBridge() {
+  // The cleanup clears every pending reset timer; the rule misses timers set in a promise callback.
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     const timers = new Map<HTMLElement, number>();
 
