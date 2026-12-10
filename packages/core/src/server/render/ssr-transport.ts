@@ -2,6 +2,7 @@ import { toCrossJSON } from "seroval";
 import type { RuntimeData } from "../../client/internal/runtime-types.ts";
 import { isJsonObject } from "../../shared/compact-json.ts";
 import { serializeRouteFrames } from "../../shared/route-frame.ts";
+import { relayDeferredQueries } from "../sync/query-context.ts";
 import {
   buildDeferredResolution,
   buildDeferredScript,
@@ -296,7 +297,7 @@ function waitForDeferred(
   if (signal === undefined) {
     return promise;
   }
-  return new Promise((resolve, reject) => {
+  const relay = new Promise((resolve, reject) => {
     const abort = () => reject(signal.reason);
     if (signal.aborted) {
       reject(signal.reason);
@@ -314,4 +315,6 @@ function waitForDeferred(
       }
     );
   });
+  relayDeferredQueries(relay, promise);
+  return relay;
 }

@@ -9,7 +9,8 @@ export interface QueryIdentity {
 }
 
 export interface QueryReadIdentity extends QueryIdentity {
-  session: string;
+  /** The principal hash of a signed-in read; absent: a public read, the same for every visitor. */
+  session?: string;
   /** Keyed tokens of `queryTags(identity)`, matched against other principals' changes. */
   tokens?: readonly string[];
 }
@@ -53,7 +54,8 @@ export function mergeQuerySeeds(target: QuerySeed[], incoming: readonly QuerySee
     const bindings = [...(seed.bindings ?? [])];
     let { data } = seed;
     if (
-      previous?.identity.session === seed.identity.session &&
+      previous !== undefined &&
+      previous.identity.session === seed.identity.session &&
       queryTag(previous.identity) === queryTag(seed.identity)
     ) {
       // A dependency-only copy must not erase a body another loader field exposed whole.

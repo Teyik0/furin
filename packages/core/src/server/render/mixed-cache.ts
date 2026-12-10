@@ -167,8 +167,9 @@ async function createSegmentSnapshot(
   return JSON.stringify({
     data: await toCrossJSONAsync(data),
     dependencies,
+    // The segment is served to every visitor: a session-bound read never enters it.
     queries: bindQueryData(data, currentQueryEnvironment()?.store.dehydrate() ?? []).filter(
-      (seed) => (seed.bindings?.length ?? 0) > 0
+      (seed) => (seed.bindings?.length ?? 0) > 0 && seed.identity.session === undefined
     ),
     searchReads: searchReads.list(),
   } satisfies SegmentSnapshot);

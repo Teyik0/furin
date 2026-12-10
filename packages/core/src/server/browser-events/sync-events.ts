@@ -9,6 +9,11 @@ import { subscribeSyncCursor } from "../sync/stream.ts";
 import type { BrowserEventSubscription } from "./types.ts";
 
 export const HEARTBEAT_INTERVAL_MS = 30_000;
+/**
+ * Under Bun.serve's default idleTimeout (10 s): every Bun hop (browser → app → API) resets a
+ * stream silent that long, so each must see bytes before it.
+ */
+const SSE_HEARTBEAT_INTERVAL_MS = 5000;
 const SSE_CONNECTION_LIFETIME_MS = 60_000;
 const MAX_DEVELOPMENT_CONNECTIONS = 100;
 const MAX_BROWSER_EVENT_CONNECTIONS_PER_PEER = 10;
@@ -101,7 +106,7 @@ export function createSyncEventStreamHandler(
           if (!closed) {
             controller.enqueue(SSE_ENCODER.encode(": ping\n\n"));
           }
-        }, HEARTBEAT_INTERVAL_MS);
+        }, SSE_HEARTBEAT_INTERVAL_MS);
         heartbeat.unref?.();
         const finish = (): void => {
           if (closed) {

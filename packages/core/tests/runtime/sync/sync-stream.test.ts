@@ -140,3 +140,27 @@ test("a listed origin reads sync responses with credentials, refusals included",
     (await request("/_furin/sync/events", { headers: { origin: "https://evil.test" } })).status
   ).toBe(403);
 });
+
+test("the sync event stream outlives Bun's default idle timeout", async () => {
+  const { app } = api();
+  // Bun.serve's default idleTimeout (10 s) resets a silent stream; the client sees it by ~12 s.
+  const server = Bun.serve({ fetch: (request) => app.handle(request), port: 0 });
+  cleanup.push(() => server.stop(true));
+  const response = await fetch(new URL("/_furin/sync/events", server.url), { headers: alice });
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error("Expected an event stream");
+  }
+  const closedBy = Date.now() + 14_000;
+  let ended = false;
+  while (!ended && Date.now() < closedBy) {
+    // biome-ignore lint/performance/noAwaitInLoops: an SSE stream arrives in sequential chunks.
+    const chunk = await Promise.race([
+      reader.read().catch(() => ({ done: true })),
+      Bun.sleep(closedBy - Date.now()).then(() => undefined),
+    ]);
+    ended = chunk?.done === true;
+  }
+  await reader.cancel().catch(() => undefined);
+  expect(ended).toBe(false);
+}, 25_000);

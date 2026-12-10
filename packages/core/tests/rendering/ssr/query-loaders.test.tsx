@@ -159,7 +159,6 @@ test("a cached public loader preserves nested GET bindings without another API r
       set.headers["x-furin-query"] = JSON.stringify({
         id: "board.cards",
         scope: { boardId: "alpha" },
-        session: "alice",
       });
       return { cards: [{ title: "Cached" }] };
     })
@@ -206,6 +205,52 @@ test("a cached public loader preserves nested GET bindings without another API r
   } finally {
     clearMixedPublicCache();
     autoInvalidateRegistry.unregisterPath("/cached-query-test");
+  }
+});
+
+test("a cached public segment never hands a session-bound read to the next visitor", async () => {
+  __setDevMode(true);
+  const api = treaty(
+    new Elysia().get("/stock", ({ set }) => {
+      set.headers["x-furin-query"] = JSON.stringify({
+        id: "/stock",
+        scope: {},
+        session: "service-session-5d1c",
+      });
+      return { units: 4 };
+    })
+  ).use(furinSyncClient);
+  const route = {
+    mode: "ssr",
+    path: "/session-segment-test.tsx",
+    pattern: "/session-segment-test",
+    routeChain: [],
+    page: {
+      mode: "isr",
+      revalidate: 60,
+      loader: async () => ({ stock: (await api.stock.get.live()).data }),
+    },
+  } as unknown as ResolvedRoute;
+  const context = {
+    request: new Request("http://localhost/session-segment-test"),
+    path: "/session-segment-test",
+    params: {},
+    query: {},
+    set: { headers: {} },
+  } as unknown as Context;
+  try {
+    await runMixedLoaders(route, context);
+    const cached = await runMixedLoaders(route, context);
+    if (cached.type !== "data") {
+      throw new Error("Loader failed");
+    }
+    expect(cached.syncData.stock).toEqual({ units: 4 });
+    expect(JSON.stringify(cached.syncData.__furinQueries ?? [])).not.toContain(
+      "service-session-5d1c"
+    );
+  } finally {
+    clearMixedPublicCache();
+    autoInvalidateRegistry.unregisterPath("/session-segment-test");
   }
 });
 

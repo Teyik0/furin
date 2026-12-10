@@ -11,7 +11,7 @@ afterEach(() => {
   }
 });
 
-test("a signed-out read under furinSync succeeds without becoming a live query", async () => {
+test("a signed-out read under furinSync is a public live query, without a session", async () => {
   const { database, sync } = sqliteSync("anonymous-read", undefined);
   databases.push(database);
   let handlerRuns = 0;
@@ -34,10 +34,14 @@ test("a signed-out read under furinSync succeeds without becoming a live query",
     });
   const anonymous = await app.handle(new Request("http://localhost/public/posts"));
   expect(anonymous.status).toBe(200);
-  expect(anonymous.headers.get("x-furin-query")).toBeNull();
+  const publicRead = JSON.parse(anonymous.headers.get("x-furin-query") ?? "null");
+  expect(publicRead).toMatchObject({ id: "/public/posts", scope: {} });
+  expect(publicRead).not.toHaveProperty("session");
   const signedIn = await app.handle(
     new Request("http://localhost/public/posts", { headers: { authorization: "alice" } })
   );
-  expect(signedIn.headers.get("x-furin-query")).not.toBeNull();
+  const privateRead = JSON.parse(signedIn.headers.get("x-furin-query") ?? "null");
+  expect(privateRead.session).toBeString();
+  expect(privateRead.tokens).toEqual(publicRead.tokens);
   expect(handlerRuns).toBe(2);
 });
