@@ -964,7 +964,7 @@ furin({
 
 ### Authentication
 
-A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/changes` when polling). The runtime then stops and does not retry, and makes no catch-up request; if the session was valid earlier in the page, it also clears Sync's cached queries; after the application refreshes its session, `router.refresh()` or a full navigation resumes. Network failures retry with bounded exponential backoff and catch up from the last journal cursor.
+A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/changes` when polling). The runtime then stops and does not retry. With a stream, it makes no catch-up request and clears Sync's cached queries only if the session was valid earlier in the page; when polling, a `401` from `/changes` always clears them; after the application refreshes its session, `router.refresh()` or a full navigation resumes. Network failures retry with bounded exponential backoff and catch up from the last journal cursor.
 
 ## Adapter Choice
 
