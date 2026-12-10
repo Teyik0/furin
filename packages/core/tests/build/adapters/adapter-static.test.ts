@@ -149,6 +149,18 @@ describe("static export validation", () => {
     expect(error.message).toContain("cannot export furin({ i18n })");
   });
 
+  test("rejects furin({ site }), whose pages render for the site of each request", async () => {
+    const error = await rejectionError(
+      buildStaticTarget(
+        { pagesDir: "/", prefix: "", root, routes: [], site: true, style: "tanstack" },
+        "/tmp/furin-static-test",
+        "/tmp/furin-static-test/.build",
+        { target: "static" }
+      )
+    );
+    expect(error.message).toContain("cannot export furin({ site })");
+  });
+
   test("rejects SSG pages below SSR or ISR layouts", async () => {
     expect((await exportRoutes([mixedRoute], root)).message).toContain("ssr layout");
     const isrRoute = { ...mixedRoute, routeChain: [{ ...mixedLayout, mode: "isr" as const, revalidate: 5 }] };

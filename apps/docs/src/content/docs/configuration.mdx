@@ -29,7 +29,7 @@ CLI flags override the corresponding file settings. Paths are resolved from the 
 | `pagesDir` | `string` | Detected mounts | Pages directory for one root-mounted app; requires `style` |
 | `style` | `"nextjs" \| "tanstack"` | None | [Routing style](/docs/routing) of `pagesDir` |
 | `serverEntry` | `string` | `src/server.ts` | Elysia entry for server builds |
-| `apps` | `{ pagesDir; prefix?; style; i18n? }[]` | Auto-detected | Explicit multi-instance build inputs; `i18n: { locales, tags }` repeats an app's `furin({ i18n })` |
+| `apps` | `{ pagesDir; prefix?; style; i18n?; site? }[]` | Auto-detected | Explicit multi-instance build inputs; `i18n: { locales, tags }` repeats an app's `furin({ i18n })`, `site: true` its `furin({ site })` |
 | `clientLogging` | `boolean` | `false` | Include the browser evlog HTTP drain |
 | `reactCompiler` | `boolean` | `true` | Enable Bun's React compiler in client builds |
 | `optimizeImports` | `string[]` | Bun defaults | Extra package barrels for Bun import optimization |
@@ -163,6 +163,7 @@ await furin({
 | `pagesDir` | Runtime pages identity; defaults to `src/app` in the `nextjs` style and `src/routes` in the `tanstack` style |
 | `prefix` | Full physical path of pages, framework endpoints, public assets, and client assets; the client bundle is built for it |
 | `i18n` | Locale prefix on every page URL: the `locales` universe, an async `resolve()` of the live locales, the `tags` that `revalidateTag()` uses to re-resolve them, and the hreflang `origin`; see [Internationalization](/docs/i18n) |
+| `site` | `(host) => site`: serves one site per domain from this mount, with every cache kept per site and `site` in the loader contexts; see [Several Sites](/docs/multi-instance#several-sites-one-deployment) |
 | `clientDir` | Override production client assets; build artifacts normally resolve this automatically |
 | `clientLogging` | Enable the browser log drain in development and the `/_furin/ingest` endpoint; production browser bundles also need `clientLogging` in `furin.config.ts` |
 | `logger` | Per-instance evlog middleware options; configure process-wide settings such as sampling with `initLogger()` in the server entry |

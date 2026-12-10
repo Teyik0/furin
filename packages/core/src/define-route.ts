@@ -10,6 +10,7 @@ import type { LocaleContext } from "./shared/i18n.ts";
 import type { NotFoundComponent } from "./shared/not-found.ts";
 import type { RemountDependency, RemountDeps } from "./shared/page-key.ts";
 import type { PendingComponent, PendingOptions, RoutePending } from "./shared/pending.ts";
+import type { SiteContext } from "./shared/site.ts";
 
 type NoFields = NonNullable<unknown>;
 type Awaitable<T> = Promise<T> | T;
@@ -176,12 +177,16 @@ interface RequestLoaderContextBase<Params, Query> {
   readonly request: Request;
 }
 
-/** What a `requestLoader()` reads; `locale` once the application registers its locales. */
+/**
+ * What a `requestLoader()` reads; `locale` and `site` once the application
+ * registers them.
+ */
 export type RequestLoaderContext<Params = NoFields, Query = NoFields> = RequestLoaderContextBase<
   Params,
   Query
 > &
-  LocaleContext;
+  LocaleContext &
+  SiteContext;
 
 interface SharedRouteConfig {
   tags?: readonly string[];
@@ -247,12 +252,13 @@ type RouteMetadata = RenderingConfig & {
   staticParams?: (context: ErasedStaticParamsContext) => Awaitable<readonly unknown[]>;
 };
 
-type PublicLoaderContext<Params, Query> = LocaleContext & {
-  params: Params;
-  query: Query;
-  path: string;
-  log: RequestLogger;
-} & Pick<Context, "redirect">;
+type PublicLoaderContext<Params, Query> = LocaleContext &
+  SiteContext & {
+    params: Params;
+    query: Query;
+    path: string;
+    log: RequestLogger;
+  } & Pick<Context, "redirect">;
 
 /**
  * @internal The request context of the application registered through
@@ -278,11 +284,12 @@ type LoaderContext<
   ParentData extends LoaderData,
   Mode extends RenderingMode = "ssr",
 > = (Mode extends "ssr"
-  ? LocaleContext & {
-      params: Params;
-      query: Query;
-      log: RequestLogger;
-    } & Omit<RegisteredRequestContext<Register>, "params" | "query">
+  ? LocaleContext &
+      SiteContext & {
+        params: Params;
+        query: Query;
+        log: RequestLogger;
+      } & Omit<RegisteredRequestContext<Register>, "params" | "query">
   : PublicLoaderContext<Params, Query>) &
   PromisedData<Mode extends "ssr" ? SsrLoaderParentData<ParentData> : PublicParentData<ParentData>>;
 

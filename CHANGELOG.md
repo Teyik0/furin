@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.14] — 2026-12-11
+
+### Added
+- **`furin({ site })`: several sites, one deployment** — `site: (host) => string` maps the request's `Host` to its site, such as one shop per domain. Every cache of the mount keeps one entry per site: ISR and SSG pages, their navigation data, PPR shells and mixed public segments, the shared `pageCache` and the i18n locale list. Loaders and `requestLoader()` read `site`, cached ones included (register `site: string` in `Register` to type it). `revalidatePath()` drops a path for every site. A site mount prerenders nothing at build time or at startup: its pages render on demand, once per site. The Vercel adapter emits no Prerender Function for it, since Vercel keys prerenders on the path alone: its server function and the CDN, which keys on the host, cache its pages. `--target static` rejects it. An `apps` entry of `furin.config.ts` declares it with `site: true`.
+- **Per-site i18n** — `i18n.resolve`, `i18n.origin` and `i18n.tags` receive `{ site }`: each site resolves its own live locales, links its hreflang alternates on its own origin, and tags its pages with its own tags, so `revalidateTag("locales:shop-a.com")` re-resolves one site only. `origin` and `tags` also accept a function; the string and array forms are unchanged.
+
 ## [0.9.0-alpha.13] — 2026-12-10
 
 ### Fixed

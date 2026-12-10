@@ -32,6 +32,8 @@ export interface RouteInstanceSpec {
   i18n?: RouteI18n;
   pagesDir: string;
   prefix: string;
+  /** `furin({ site })`: its pages render per site, on demand, never at build time. */
+  site?: true;
   style: RouteStyle;
 }
 

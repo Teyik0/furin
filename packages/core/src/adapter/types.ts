@@ -43,6 +43,11 @@ export interface AdapterApp {
   /** Known SSG/ISR URLs, enumerated by the production bundle. */
   prerenders: AdapterPrerender[];
   routes: AdapterRoute[];
+  /**
+   * `furin({ site })`: one deployment serves several sites, one per host.
+   * A platform cache keyed on the path alone must not cache its pages.
+   */
+  site?: true;
 }
 
 /** The production server bundle built from the adapter's runtime module. */

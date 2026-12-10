@@ -60,6 +60,8 @@ export const configSchema = t.Object({
         i18n: t.Optional(t.Object({ locales: t.Array(t.String()), tags: t.Array(t.String()) })),
         pagesDir: t.String(),
         prefix: t.Optional(t.String()),
+        /** The app calls `furin({ site })`: an `apps` build does not evaluate the server entry. */
+        site: t.Optional(t.Literal(true)),
         style: routeStyleSchema,
       })
     )

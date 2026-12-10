@@ -15,6 +15,7 @@ import {
 import { buildRouteMatcher, resolveDocumentMode } from "./router/patterns.ts";
 import { createSearchRouteMetadata } from "./router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./router/types.ts";
+import { hasSite } from "./site.ts";
 
 // Build-time prerendering runs inside the production bundle, so pages render
 // with exactly the code, plugins and configuration that will serve them.
@@ -131,6 +132,10 @@ export async function collectPrerenders(render: boolean): Promise<AppPrerender[]
     const { prefix } = instance;
     prerenders.push(
       await withInstance(instance, async () => {
+        // A site mount renders on demand: its pages need the site of a request.
+        if (hasSite(instance)) {
+          return { paths: [], prefix, ssg: render ? {} : undefined, staticParams: {} };
+        }
         const warning = await unresolvedLocales(instance);
         return warning === undefined
           ? {

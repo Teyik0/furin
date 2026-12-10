@@ -578,6 +578,69 @@ export const route = defineRoute("/blog/$slug")
     expect(result.offline.cacheControl).toContain("no-store");
   });
 
+  test("serves a furin({ site }) app from its function, whose cache keeps each host apart", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+const app = new Elysia().use(
+  await furin({ pagesDir: "./src/pages", site: (host) => host, style: "tanstack" })
+);
+export default app;
+`
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/news.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/news")
+  .config({ mode: "isr", revalidate: 90 })
+  .loader((context) => ({ shop: (context as unknown as { site: string }).site }))
+  .page(({ shop }) => <main>{"shop=" + shop}</main>);`
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+
+    const outputDir = join(app.path, ".vercel/output");
+    const config = JSON.parse(readFileSync(join(outputDir, "config.json"), "utf8")) as {
+      routes: { dest?: string; has?: unknown; src?: string }[];
+    };
+    const destination = (path: string) =>
+      config.routes.find(
+        (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
+      )?.dest;
+    // Vercel keys a prerender on its path: every host would share it.
+    expect(destination("/news")).toBe("/__server");
+    expect(existsSync(join(outputDir, "functions/news-isr.prerender-config.json"))).toBe(false);
+
+    const handlerUrl = pathToFileURL(join(outputDir, "functions/__server.func/index.js")).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const page = (host) => handler.fetch(new Request("http://" + host + "/news")).then((response) => response.text());
+        console.log("__FURIN_RESULT__" + JSON.stringify([await page("shop-a.example"), await page("shop-b.example")]));
+        process.exit(0);`,
+      ],
+      { cwd: app.path, stderr: "pipe", stdout: "pipe" }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("__FURIN_RESULT__"));
+    if (line === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+    const [shopA, shopB] = JSON.parse(line.slice("__FURIN_RESULT__".length)) as string[];
+    expect(shopA).toContain("shop=shop-a.example");
+    expect(shopB).toContain("shop=shop-b.example");
+  });
+
   test("rejects a server entry that neither exports its app nor calls listen", async () => {
     const app = createTmpApp("cli-app");
     tmpApps.push(app);

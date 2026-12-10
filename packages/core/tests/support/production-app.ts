@@ -5,7 +5,7 @@ import { type FurinI18nOptions, type FurinOptions, furin } from "../../src/furin
 import type { RouteInstanceSpec } from "../../src/plugin/route-manifest.ts";
 import { materializedRouteModuleSource } from "../../src/plugin/route-registry.ts";
 import type { PageCacheAdapter } from "../../src/server/cache/page-cache.ts";
-import { localizeRoutes } from "../../src/server/i18n.ts";
+import { localizeRoutes, staticI18nTags } from "../../src/server/i18n.ts";
 import { allInstances, type FurinInstance } from "../../src/server/instance.ts";
 import {
   __setCompileContext,
@@ -78,6 +78,7 @@ export interface ProductionAppOptions {
   pages: readonly ProductionPage[];
   prefix?: string;
   root: RouteTerminal;
+  site?: FurinOptions["site"];
   ssgCache?: CompileContext["ssgCache"];
   sync?: FurinSyncOption;
 }
@@ -97,7 +98,8 @@ async function mount(
   pageCache: PageCacheAdapter | undefined,
   sync: FurinSyncOption | undefined,
   beforeHandle: FurinOptions["beforeHandle"],
-  i18n?: FurinI18nOptions
+  i18n?: FurinI18nOptions,
+  site?: FurinOptions["site"]
 ): Promise<MountedApp> {
   __setCompileContext(context);
   const app = new Elysia().use(
@@ -107,6 +109,7 @@ async function mount(
       pageCache,
       pagesDir,
       prefix: context.prefix,
+      site,
       style: "tanstack",
       sync,
     })
@@ -166,7 +169,9 @@ export function mountProductionApp(options: ProductionAppOptions): Promise<Mount
     pagesDir,
     options.pageCache,
     options.sync,
-    undefined
+    undefined,
+    undefined,
+    options.site
   );
 }
 
@@ -178,12 +183,13 @@ export async function mountProductionPages(
   instance: RouteInstanceSpec,
   buildId: string,
   beforeHandle?: FurinOptions["beforeHandle"],
-  i18n?: FurinI18nOptions
+  i18n?: FurinI18nOptions,
+  site?: FurinOptions["site"]
 ): Promise<MountedApp> {
   const scanned = await scanPages(instance);
   const { root } = scanned;
   // The build localizes an i18n mount's page patterns.
-  const routes = i18n ? localizeRoutes(scanned.routes, i18n.tags) : scanned.routes;
+  const routes = i18n ? localizeRoutes(scanned.routes, staticI18nTags(i18n)) : scanned.routes;
   const paths = new Set<string | undefined>([root.path]);
   const routeMetadata: NonNullable<CompileContext["routeMetadata"]> = {};
   for (const route of routes) {
@@ -238,6 +244,7 @@ export async function mountProductionPages(
     undefined,
     undefined,
     beforeHandle,
-    i18n
+    i18n,
+    site
   );
 }

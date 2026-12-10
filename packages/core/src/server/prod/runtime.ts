@@ -5,7 +5,7 @@ import { localizePattern } from "../../shared/i18n.ts";
 import { resolveClientDirFromArgv } from "../assets/client-dir.ts";
 import { createProductionAssetsPlugin } from "../assets/production.ts";
 import { setSSGCache } from "../cache/ssg.ts";
-import { i18nOptions, withI18nTags } from "../i18n.ts";
+import { i18nOptions, staticI18nTags, withI18nTags } from "../i18n.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { CompileContext, EmbeddedAppData } from "../internal.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
@@ -22,6 +22,7 @@ import { bindRuntimeRoutes, createRouteRenderer, type PagePorts } from "../route
 import { buildRouteMatcher } from "../router/patterns.ts";
 import { createSearchRouteMetadata } from "../router/schemas.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { hasSite } from "../site.ts";
 import { type FurinSyncOption, isRemoteSync, resolveRemoteSync } from "../sync/config.ts";
 
 /**
@@ -125,7 +126,7 @@ export async function createProdRuntime(
   const { root } = loaded;
   const i18n = i18nOptions(instance);
   // The build localized the patterns of an i18n mount; the runtime tags its pages.
-  const routes = i18n ? withI18nTags(loaded.routes, i18n.tags) : loaded.routes;
+  const routes = i18n ? withI18nTags(loaded.routes, staticI18nTags(i18n)) : loaded.routes;
   const unlocalized =
     i18n && routes.find(({ pattern }) => !pattern.startsWith(localizePattern("/")));
   if (unlocalized) {
@@ -190,7 +191,8 @@ export async function createProdRuntime(
       app
         .use(options.requestHooks)
         .onStart(async ({ server }) => {
-          if (ctx.ssgCache) {
+          // A site mount has no site to warm its pages for before a request.
+          if (ctx.ssgCache || hasSite(instance)) {
             return;
           }
           const origin = server?.url?.origin ?? "http://localhost:3000";

@@ -88,6 +88,8 @@ interface BuildAppSpec {
   pagesDir: string;
   /** Mount prefix (`""` or absent = root). */
   prefix?: string;
+  /** The app calls `furin({ site })`, when the server entry is not evaluated. */
+  site?: true;
   style: RouteStyle;
 }
 

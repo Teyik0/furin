@@ -248,7 +248,9 @@ function createPrerenderSpecs(
   const names = new Map<string, string>();
   const jobs: FallbackJob[] = [];
 
-  for (const app of apps) {
+  // Vercel keys a prerender on its path: a site app's function caches per host.
+  const sharedPathApps = apps.filter((app) => app.site === undefined);
+  for (const app of sharedPathApps) {
     for (const route of app.routes) {
       if (route.mode === "ssr" || rendersOnlyKnownPaths(route)) {
         continue;
@@ -274,7 +276,7 @@ function createPrerenderSpecs(
     }
   }
 
-  for (const app of apps) {
+  for (const app of sharedPathApps) {
     for (const prerender of app.prerenders) {
       const route = app.routes.find((candidate) => candidate.pattern === prerender.pattern);
       if (route === undefined || route.mode === "ssr") {

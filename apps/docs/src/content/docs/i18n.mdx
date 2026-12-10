@@ -147,11 +147,33 @@ export const route = defineRoute("/cart")
 
 Switch languages with `<Link locale>`, not with Paraglide's `setLocale()`: the URL is what holds the locale.
 
+## Several sites
+
+Under [`furin({ site })`](/docs/multi-instance#several-sites-one-deployment), each site has its own locales. `resolve`, `tags` and `origin` receive the site of the request:
+
+```ts
+await furin({
+  site: (host) => host.replace(/^www\./, ""),
+  i18n: {
+    locales: ["fr", "en", "de"],
+    resolve: async ({ site }) => shopLocales(await db.shops.findByDomain(site)),
+    tags: ({ site }) => [`locales:${site}`],
+    origin: ({ site }) => `https://${site}`,
+  },
+  style: "nextjs",
+});
+
+await revalidateTag("locales:shop-a.com"); // shop-a.com only
+```
+
+Each site's list is cached separately, its pages carry its own tags, and its hreflang links use its own origin. The origin comes from the site, which `furin({ site })` derives from the host: a spoofed `Host` makes another site, never another site's links.
+
 ## Deployment
 
 - **Bun**: nothing to configure.
 - **Vercel**: prerenders are routed for the locales of `i18n.locales` only. Paths without a locale reach the server function, which answers the uncached redirect.
 - **Static export** (`--target static`) rejects `furin({ i18n })`: locale resolution and redirects need a server.
+- **Several sites**: see [Several Sites, One Deployment](/docs/multi-instance#several-sites-one-deployment).
 
 ## Not covered
 

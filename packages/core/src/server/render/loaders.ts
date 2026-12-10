@@ -16,6 +16,7 @@ import { isDevelopment } from "../instance.ts";
 import { resolveRouteRevalidate } from "../router/patterns.ts";
 import { declaredQueryParams } from "../router/schemas.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { currentSite, siteField } from "../site.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { LayoutKeeps } from "./layout-keep.ts";
 import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
@@ -367,9 +368,13 @@ async function runLoadersInternal(
     // live request → evlog request-scoped logger, synthetic render → detached
     // createLogger() from runInSyntheticRenderScope, outside any context → no-op.
     const ctxRecord = includeRequestData
-      ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, localeField(ctx.params), {
-          log: getLogger(),
-        })
+      ? Object.assign(
+          Object.create(Object.getPrototypeOf(ctx)),
+          ctx,
+          localeField(ctx.params),
+          siteField(),
+          { log: getLogger() }
+        )
       : createPublicLoaderContext(ctx);
     // Cached public segments see only the query their cache key carries.
     const publicCtxRecord = mixed
@@ -551,6 +556,7 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
     );
   };
   const locale = localeOfParams(ctx.params);
+  const site = currentSite();
   Object.defineProperties(publicContext, {
     cookie: { enumerable: true, get: fail },
     headers: { enumerable: true, get: fail },
@@ -562,6 +568,7 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
     redirect: { enumerable: true, value: ctx.redirect },
     request: { enumerable: true, get: fail },
     set: { enumerable: true, get: fail },
+    ...(site === undefined ? {} : { site: { enumerable: true, value: site } }),
   });
   return publicContext;
 }

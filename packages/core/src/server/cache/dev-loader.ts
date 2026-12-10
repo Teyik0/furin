@@ -12,7 +12,7 @@ import {
 } from "../devtools/instrumentation.ts";
 import { allStateBuckets, currentInstance, type FurinInstance, withInstance } from "../instance.ts";
 import { registerCacheInvalidator } from "./registry";
-import { createRouteCache, type RevalidateType } from "./route-cache";
+import { createRouteCache, pathWithoutSearch, type RevalidateType } from "./route-cache";
 
 export interface DevLoaderCacheEntry {
   dependencies: string[];
@@ -164,8 +164,7 @@ export function setDevSSGLoaderCache(key: string, entry: DevLoaderCacheEntry): v
 }
 
 export function urlPathFromCacheKey(key: string): string | null {
-  const searchStart = key.indexOf("?");
-  const keyWithoutSearch = searchStart === -1 ? key : key.slice(0, searchStart);
+  const keyWithoutSearch = pathWithoutSearch(key);
   const sep = keyWithoutSearch.lastIndexOf(":/");
   if (sep === -1) {
     return null;

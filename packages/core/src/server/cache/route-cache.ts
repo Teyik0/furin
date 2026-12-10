@@ -7,6 +7,9 @@ import {
 } from "../../shared/search-params.ts";
 import { mergeRouteSchemas } from "../router/schema-merge.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { siteCacheKey } from "../site.ts";
+
+const SEARCH_OR_SITE = /[?#]/;
 
 export type RevalidateType = "page" | "layout";
 
@@ -47,8 +50,9 @@ function defaultPathFromKey(key: string): string {
   return key;
 }
 
+/** The path of a cache key: without its query, nor its `#site`. */
 export function pathWithoutSearch(path: string): string {
-  const searchStart = path.indexOf("?");
+  const searchStart = path.search(SEARCH_OR_SITE);
   if (searchStart === -1) {
     return path;
   }
@@ -62,8 +66,9 @@ export function pathWithoutSearch(path: string): string {
  * URLs: undeclared params dropped, schema defaults omitted, params sorted. So
  * `?page=01`, `?page=1` and `?junk=x&page=1` share one entry. The context's
  * request URL carries exactly that search, so every URL sharing the key would
- * have rendered the same output. Invalid queries never get here: route
- * validation rejects them first.
+ * have rendered the same output. Under `furin({ site })` the key ends with
+ * the site: each site caches its own render. Invalid queries never get here:
+ * route validation rejects them first.
  */
 export function canonicalCacheRequest(
   route: ResolvedRoute,
@@ -80,7 +85,9 @@ export function canonicalCacheRequest(
         );
   params.sort();
   const search = params.toString();
-  const cacheKey = search === "" ? pathWithoutSearch(path) : `${pathWithoutSearch(path)}?${search}`;
+  const cacheKey = siteCacheKey(
+    search === "" ? pathWithoutSearch(path) : `${pathWithoutSearch(path)}?${search}`
+  );
   const url = new URL(ctx.request.url);
   url.search = search;
   return {
