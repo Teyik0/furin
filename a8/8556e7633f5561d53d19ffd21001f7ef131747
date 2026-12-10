@@ -1,0 +1,114 @@
+apps/docs/src/content/docs/configuration.mdx
+  s_239f2087effd49::t_cf9e878c55eaa9 32,166
+packages/core/tests/runtime/multi-site/site-i18n.test.tsx
+  s_239f2087effd49::t_aef2b6d879a83d 73
+  s_239f2087effd49::t_e39f302b1eb1ca 1-47,51-53,55-72,74-92,94,98-105
+  s_239f2087effd49::t_a123223132e0bc 93,95-97
+  s_239f2087effd49::t_61f1b6f3bc2bae 48-50,54
+packages/core/src/server/prerender.ts
+  s_239f2087effd49::t_9187e67fd0ff83 18,135-138
+packages/core/tests/support/production-app.ts
+  s_239f2087effd49::t_406a90895ac854 81,101-102,112,172-174,186-187,247-248
+  s_239f2087effd49::t_61f1b6f3bc2bae 8,192
+packages/core/src/adapter/types.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 46-50
+packages/core/src/server/site.ts
+  s_239f2087effd49::t_a6eff69fd21a21 2,22-25
+  s_239f2087effd49::t_3cb343db35b4e8 1,3-21,26-46
+packages/core/src/adapter/static.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 433-437
+packages/core/src/server/registrations.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 11-12
+CHANGELOG.md
+  s_239f2087effd49::t_0f642953fd20d3 9-14
+packages/core/src/server/cache/dev-loader.ts
+  s_239f2087effd49::t_be0fde57b2ddc1 15
+  s_239f2087effd49::t_1497f4107f0db5 167
+packages/core/package.json
+  s_239f2087effd49::t_0f642953fd20d3 3
+apps/docs/src/content/docs/multi-instance.mdx
+  s_239f2087effd49::t_cf9e878c55eaa9 109-155
+packages/core/src/server/dev/runtime.ts
+  s_239f2087effd49::t_61f1b6f3bc2bae 11,195
+packages/core/src/build/discover-mounts.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 57,71-73,88
+packages/core/src/server/render/ssg.ts
+  s_239f2087effd49::t_1559a923736bb0 75,77,89,94,100,103,238,243-246
+  s_239f2087effd49::t_160d41ddfbdc51 22
+packages/core/src/build/types.ts
+  s_239f2087effd49::t_8c040c57ce5ac5 91-92
+packages/core/src/server/router/dispatch.ts
+  s_239f2087effd49::t_61f1b6f3bc2bae 22,407-411,422,437
+  s_239f2087effd49::t_aef2b6d879a83d 39
+  s_239f2087effd49::t_a6eff69fd21a21 277-279
+packages/core/src/adapter/build.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 261
+packages/core/src/build/index.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 86,97
+packages/core/src/config.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 63-64
+packages/core/src/server/i18n.ts
+  s_239f2087effd49::t_398d75fbe814d9 223-224
+  s_239f2087effd49::t_05011d6b446158 15,19,41-44,46,48-51,53,55,59-60,101-114,120-124,127-153,178,198,202,220-222,296-299
+  s_239f2087effd49::t_0a72b7a8fada1c 56-58,62
+packages/core/tests/runtime/multi-site/site-cache.test.tsx
+  s_239f2087effd49::t_f52230faa36cc4 3,66-92
+  s_239f2087effd49::t_03b0167cfd2499 26-27
+  s_239f2087effd49::t_6990c12d1fef6b 115-137,160
+  s_239f2087effd49::t_7360f5c5030163 1-2,4-5,7-25,28-65,93-114
+  s_239f2087effd49::t_0380e593729946 6,138-159
+packages/core/src/server/render/loaders.ts
+  s_239f2087effd49::t_a56acf3dee40e2 371-377,559,571
+  s_239f2087effd49::t_aef2b6d879a83d 19
+packages/core/src/shared/site.ts
+  s_239f2087effd49::t_05011d6b446158 1-10
+packages/core/src/furin.ts
+  s_239f2087effd49::t_a56acf3dee40e2 179-186,280,309
+  s_239f2087effd49::t_ef6d4b4a41281f 410
+  s_239f2087effd49::t_61f1b6f3bc2bae 18,412
+  s_239f2087effd49::t_aef2b6d879a83d 39,462
+  s_239f2087effd49::t_a3fe44150256c4 178
+packages/core/src/plugin/route-manifest.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 35-36
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_239f2087effd49::t_611dfc6d75fbdd 581-643
+packages/core/src/server/render/request-loaders.ts
+  s_239f2087effd49::t_0a0bb79881d5c7 62
+  s_239f2087effd49::t_aef2b6d879a83d 7
+packages/core/src/adapter/vercel.ts
+  s_239f2087effd49::t_ef6d4b4a41281f 251-253,279
+packages/core/src/server/cache/route-cache.ts
+  s_239f2087effd49::t_1497f4107f0db5 10-12,53,55,69-71,88-90
+apps/docs/src/content/docs/i18n.mdx
+  s_239f2087effd49::t_cf9e878c55eaa9 150-170,176
+packages/core/src/server/prod/runtime.ts
+  s_239f2087effd49::t_9187e67fd0ff83 194-195
+  s_239f2087effd49::t_d867c7d05eed10 25
+  s_239f2087effd49::t_61f1b6f3bc2bae 8,129
+packages/core/src/server/router/hmr.ts
+  s_239f2087effd49::t_aef2b6d879a83d 31
+  s_239f2087effd49::t_1497f4107f0db5 385
+packages/core/tests/build/adapters/adapter-static.test.ts
+  s_239f2087effd49::t_f88504c4b1c76e 152-163
+packages/core/src/define-route.ts
+  s_239f2087effd49::t_aef2b6d879a83d 13,257-261
+  s_239f2087effd49::t_39cb19413e9c41 180-183,188-189,255-256,287-292
+bun.lock
+  s_239f2087effd49::t_8c592816cf36ba 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a88556e7633f5561d53d19ffd21001f7ef131747",
+  "prompts": {},
+  "sessions": {
+    "s_239f2087effd49": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2b1b38ea-03b7-49ba-a17a-5c065c8e96fa",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
