@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.13] — 2026-12-10
+
+### Fixed
+- **Discriminated-union loader data** — a loader that returns a discriminated union (`{ kind: "BUNDLE"; pack } | { kind: "SINGLE"; comments }`) keeps it in `.head()`, `.page()` and `.layout()`, and in the routes that inherit it as parent data: `props.kind === "BUNDLE"` narrows `props.pack`. Only the keys shared by every variant were kept before. A child loader key that conflicts with the parent's union is still reported.
+- **Cached public segments and another API base** — when an ISR page under an SSR layout is served from its segment cache, its query seeds keep their `path`. A browser client on another base than the server client (an internal API URL) adopts the seed again, instead of requesting the read after hydration (a `useInfiniteQuery`'s first page). A session-bound read still never travels in a public page: no session, no body, no path.
+
 ## [0.9.0-alpha.12] — 2026-12-10
 
 ### Changed
@@ -802,7 +808,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.12...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.13...HEAD
+[0.9.0-alpha.13]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.12...v0.9.0-alpha.13
 [0.9.0-alpha.12]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.11...v0.9.0-alpha.12
 [0.9.0-alpha.11]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.10...v0.9.0-alpha.11
 [0.9.0-alpha.10]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...v0.9.0-alpha.10

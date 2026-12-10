@@ -8,10 +8,12 @@ import { __resetCacheState } from "../../../src/server/cache/index.ts";
 import { withInstance } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
-import { queryTag } from "../../../src/shared/sync-query.ts";
+import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
+import { type QuerySeed, queryTag } from "../../../src/shared/sync-query.ts";
 import { mountProductionApp } from "../../support/production-app.ts";
 
 const SESSION = "service-session-5d1c";
+const ROUTE_TEMPLATE = /<template[^>]*id="__FURIN_ROUTE_FRAMES__"[^>]*>([\s\S]*?)<\/template>/;
 let previousDevMode: boolean;
 beforeEach(() => {
   previousDevMode = IS_DEV;
@@ -23,6 +25,15 @@ afterEach(() => {
   __resetCompileContext();
   __setDevMode(previousDevMode);
 });
+
+async function transportedSeeds(payload: string): Promise<QuerySeed[]> {
+  const { body } = new Response(payload);
+  if (!body) {
+    throw new Error("Route frame payload missing");
+  }
+  const { syncData } = await parseDeferredNdjson(body, undefined);
+  return (syncData.__furinQueries as QuerySeed[] | undefined) ?? [];
+}
 
 /** An API the server client reaches with its own credentials: every read is session-bound. */
 function serviceApi() {
@@ -94,6 +105,16 @@ test("an ISR page never transports a session-bound read, as a seed or a useQuery
   expect(html).toContain("price-<!-- -->none");
   expect(html).not.toContain(SESSION);
   expect(navigation).not.toContain(SESSION);
+  // Nor a path the browser would adopt them by.
+  const template = html.match(ROUTE_TEMPLATE)?.[1] ?? "";
+  const transported = await Promise.all([
+    transportedSeeds(template.replaceAll("&lt;", "<").replaceAll("&amp;", "&")),
+    transportedSeeds(navigation),
+  ]);
+  for (const seeds of transported) {
+    expect(seeds.length).toBeGreaterThan(0);
+    expect(seeds.map((seed) => seed.path)).toEqual(seeds.map(() => undefined));
+  }
   // Still a dependency of the cached page: invalidating the read purges it.
   expect(
     withInstance(instance, () =>

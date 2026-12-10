@@ -208,6 +208,55 @@ test("a cached public loader preserves nested GET bindings without another API r
   }
 });
 
+test("a cached public segment keeps the path a browser client on another base adopts", async () => {
+  __setDevMode(true);
+  let reads = 0;
+  // The server client's base (e.ly) is not the page origin the browser client reads from.
+  const api = treaty(
+    new Elysia().get("/products", ({ query, set }) => {
+      reads += 1;
+      set.headers["x-furin-query"] = JSON.stringify({ id: "/products", scope: {} });
+      return [{ id: `product-${query.skip}` }];
+    })
+  ).use(furinSyncClient);
+  const route = {
+    mode: "ssr",
+    path: "/cached-seed-path.tsx",
+    pattern: "/cached-seed-path",
+    routeChain: [],
+    page: {
+      mode: "isr",
+      revalidate: 60,
+      loader: async () => ({
+        products: (await api.products.get.live({ query: { skip: "0", take: "25" } })).data,
+      }),
+    },
+  } as unknown as ResolvedRoute;
+  const context = {
+    request: new Request("http://localhost/cached-seed-path"),
+    path: "/cached-seed-path",
+    params: {},
+    query: {},
+    set: { headers: {} },
+  } as unknown as Context;
+  try {
+    const first = await runMixedLoaders(route, context);
+    const cached = await runMixedLoaders(route, context);
+    expect(reads).toBe(1);
+    for (const result of [first, cached]) {
+      if (result.type !== "data") {
+        throw new Error("Loader failed");
+      }
+      expect(result.syncData.__furinQueries).toMatchObject([
+        { data: [{ id: "product-0" }], path: "/products?skip=0&take=25" },
+      ]);
+    }
+  } finally {
+    clearMixedPublicCache();
+    autoInvalidateRegistry.unregisterPath("/cached-seed-path");
+  }
+});
+
 test("a cached public segment never hands a session-bound read to the next visitor", async () => {
   __setDevMode(true);
   const api = treaty(
@@ -245,9 +294,10 @@ test("a cached public segment never hands a session-bound read to the next visit
       throw new Error("Loader failed");
     }
     expect(cached.syncData.stock).toEqual({ units: 4 });
-    expect(JSON.stringify(cached.syncData.__furinQueries ?? [])).not.toContain(
-      "service-session-5d1c"
-    );
+    // Neither its session nor a path a browser would adopt it by.
+    const seeds = JSON.stringify(cached.syncData.__furinQueries ?? []);
+    expect(seeds).not.toContain("service-session-5d1c");
+    expect(seeds).not.toContain('"path"');
   } finally {
     clearMixedPublicCache();
     autoInvalidateRegistry.unregisterPath("/session-segment-test");

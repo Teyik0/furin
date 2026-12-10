@@ -847,6 +847,11 @@ export class QueryStore {
         continue;
       }
       const url = this.seedUrl(seed, localOrigin);
+      // A server store restoring a cached segment keeps the read's path for its own seeds; set
+      // before `observe`, which drops it again for a session-bound read in a public page.
+      if (localOrigin === undefined && seed.path !== undefined) {
+        this.paths.set(this.key(url), seed.path);
+      }
       this.observe(
         url,
         {
