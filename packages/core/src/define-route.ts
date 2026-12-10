@@ -104,20 +104,25 @@ type SsrLoaderParentData<Data extends LoaderData> = SsrParentData<Data> & {
 interface NoRequestLoader extends LoaderData {
   readonly [noRequestLoader]: never;
 }
-type PublicParentData<Data extends LoaderData> = Omit<
-  Data,
-  {
-    [Key in keyof Data]: Data[Key] extends
-      | PrivateField<unknown>
-      | SsrField<unknown>
-      | { parentType: PrivateField<unknown> }
-      | { parentType: SsrField<unknown> }
-      | { loaderType: PrivateField<unknown> }
-      | { loaderType: SsrField<unknown> }
-      ? Key
-      : never;
-  }[keyof Data]
->;
+// Distributes over `Data` (as `WithoutParentDataConflicts` does) so a loader
+// returning a discriminated union stays discriminable: `Omit`/`keyof` on the
+// whole union would keep only the keys shared by every variant.
+type PublicParentData<Data extends LoaderData> = Data extends unknown
+  ? Omit<
+      Data,
+      {
+        [Key in keyof Data]: Data[Key] extends
+          | PrivateField<unknown>
+          | SsrField<unknown>
+          | { parentType: PrivateField<unknown> }
+          | { parentType: SsrField<unknown> }
+          | { loaderType: PrivateField<unknown> }
+          | { loaderType: SsrField<unknown> }
+          ? Key
+          : never;
+      }[keyof Data]
+    >
+  : never;
 type RequestDataOfRoute<Route> = Route extends { requestLoader: infer RequestLoaderFn }
   ? NonNullable<RequestLoaderFn> extends (...args: never[]) => infer Result
     ? Awaited<Result> extends NoRequestLoader
@@ -141,13 +146,18 @@ type DataOfRoute<Route> = WithoutParentDataConflicts<
   WithoutParentDataConflicts<
     InheritedDataOfRoute<Route>,
     "ssr" extends (Route extends { mode: infer Mode } ? Mode : never)
-      ? { [Key in keyof OwnDataOfRoute<Route>]: SsrField<OwnDataOfRoute<Route>[Key]> }
+      ? SsrData<OwnDataOfRoute<Route>>
       : OwnDataOfRoute<Route>
   >,
   {
     [Key in keyof RequestDataOfRoute<Route>]: PrivateField<Awaited<RequestDataOfRoute<Route>[Key]>>;
   }
 >;
+// A mapped type over a type parameter distributes over a union; mapped inline
+// over `OwnDataOfRoute<Route>` it would keep only the shared keys.
+type SsrData<Data extends LoaderData> = {
+  [Key in keyof Data]: SsrField<Data[Key]>;
+};
 type PromisedData<Data extends LoaderData> = {
   [Key in keyof Data]: Promise<Awaited<Data[Key]>>;
 };
@@ -324,12 +334,16 @@ type ParentDataConflicts<ParentData extends LoaderData, Data extends LoaderData>
   };
 };
 
-type WithoutParentDataConflicts<ParentData extends LoaderData, Data extends LoaderData> = Omit<
-  ParentData,
-  keyof Data
-> &
-  Omit<Data, keyof ParentDataConflicts<ParentData, Data>> &
-  ParentDataConflicts<ParentData, Data>;
+type WithoutParentDataConflicts<
+  ParentData extends LoaderData,
+  Data extends LoaderData,
+> = ParentData extends unknown
+  ? Data extends unknown
+    ? Omit<ParentData, keyof Data> &
+        Omit<Data, keyof ParentDataConflicts<ParentData, Data>> &
+        ParentDataConflicts<ParentData, Data>
+    : never
+  : never;
 
 type RenderLoaderData<
   ParentData extends LoaderData,
