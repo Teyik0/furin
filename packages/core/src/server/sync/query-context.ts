@@ -26,6 +26,7 @@ const contexts = (contextGlobal[QUERY_CONTEXT] ??= new AsyncLocalStorage<QueryCo
 setServerQueryEnvironment(() => contexts.getStore());
 const trackedQueryPaths = instanceSlot(() => new Set<string>());
 const deferredQueries = new WeakMap<Promise<unknown>, QuerySeed[]>();
+const deferredSources = new WeakMap<Promise<unknown>, Promise<unknown>>();
 const cursorReaders = instanceSlot<{
   inFlight: Promise<string | undefined> | undefined;
   read: (() => Promise<string>) | undefined;
@@ -99,13 +100,28 @@ function exposesBody(seed: QuerySeed): boolean {
   );
 }
 
-/** Reads whose body is not exposed keep their identity and bindings for cache tags and sync. */
-function transportableSeeds(seeds: readonly QuerySeed[]): QuerySeed[] {
-  return seeds.map((seed) => (exposesBody(seed) ? seed : { ...seed, data: undefined }));
+/**
+ * Reads whose body is not exposed keep their identity and bindings for cache tags and sync.
+ * A public page is cached for every visitor: a session-bound read is only a dependency there.
+ */
+function transportableSeeds(seeds: readonly QuerySeed[], publicPage: boolean): QuerySeed[] {
+  return seeds.map((seed) => {
+    if (publicPage && seed.identity.session !== undefined) {
+      // A dependency only (cache tags, loader refreshes): neither the session nor its body.
+      const { session: _session, ...identity } = seed.identity;
+      return { ...seed, data: undefined, identity };
+    }
+    return exposesBody(seed) ? seed : { ...seed, data: undefined };
+  });
 }
 
 export function deferredQuerySeeds(promise: Promise<unknown>): QuerySeed[] | undefined {
-  return deferredQueries.get(promise);
+  return deferredQueries.get(deferredSources.get(promise) ?? promise);
+}
+
+/** `relay` settles with `source` (an abortable wait): it carries the queries `source` read. */
+export function relayDeferredQueries(relay: Promise<unknown>, source: Promise<unknown>): void {
+  deferredSources.set(relay, source);
 }
 
 /** Runs `run`, calling `onRead` for each Sync query it reads; the enclosing capture still sees them. */
@@ -154,7 +170,10 @@ export function captureQueryReads<Result extends LoaderResult>(
   owner?: "eden-request-queries"
 ): Promise<Result> {
   const { origin } = new URL(ctx.request.url);
-  const store = new QueryStore(origin, pageHeaders?.get("cookie") ?? undefined);
+  const publicPage = pageHeaders === undefined;
+  const store = publicPage
+    ? QueryStore.forPublicPage(origin)
+    : new QueryStore(origin, pageHeaders.get("cookie") ?? undefined);
   const registry = getAutoInvalidateRegistry();
   const trackedPaths = trackedQueryPaths(currentInstance());
   const requestUrl = new URL(ctx.request.url);
@@ -192,7 +211,10 @@ export function captureQueryReads<Result extends LoaderResult>(
     const seeds = store.dehydrate();
     if (result.type === "data" && seeds.length > 0) {
       const captured = [...((result.syncData.__furinQueries as QuerySeed[] | undefined) ?? [])];
-      mergeQuerySeeds(captured, transportableSeeds(bindQueryData(result.syncData, seeds)));
+      mergeQuerySeeds(
+        captured,
+        transportableSeeds(bindQueryData(result.syncData, seeds), publicPage)
+      );
       result.syncData = { ...result.syncData, __furinQueries: captured };
     }
     if (result.type === "data" && result.deferredPromises) {
@@ -204,7 +226,7 @@ export function captureQueryReads<Result extends LoaderResult>(
               const captured = deferredQueries.get(promise) ?? [];
               mergeQuerySeeds(
                 captured,
-                transportableSeeds(bindQueryData({ [key]: value }, completed))
+                transportableSeeds(bindQueryData({ [key]: value }, completed), publicPage)
               );
               deferredQueries.set(promise, captured);
             }

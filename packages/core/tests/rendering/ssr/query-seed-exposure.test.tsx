@@ -44,7 +44,7 @@ type Account = Awaited<ReturnType<ReturnType<typeof accountApi>["account"]["get"
 
 // biome-ignore lint/style/useConsistentTypeDefinitions: only an alias satisfies the loader's index signature.
 type LoaderOutput = {
-  account?: Account;
+  account?: Account | Promise<Account | undefined>;
   board?: { title: string };
   cards?: { title: string }[];
   displayName?: string | Promise<string | undefined>;
@@ -166,4 +166,18 @@ test("a later deferred field does not erase a body returned whole by the loader"
     return defer({ account, later: Promise.resolve("done") });
   });
   expect(seeds).toMatchObject([{ identity, data: { passwordResetToken: SECRET } }]);
+});
+
+test("a deferred read returned whole carries its query in the streamed document and navigation", async () => {
+  const { html, payload } = await transports((api) =>
+    defer({ account: api.account.get.live().then(({ data }) => data ?? undefined) })
+  );
+  // The document pushes each frame as an escaped JSON string; navigation streams it raw.
+  const accountFrame = (text: string) =>
+    text
+      .replaceAll('\\"', '"')
+      .split("\n")
+      .find((line) => line.includes('"key":"account","type":"defer-resolve"'));
+  expect(accountFrame(payload)).toContain('"queries"');
+  expect(accountFrame(html)).toContain('"queries"');
 });

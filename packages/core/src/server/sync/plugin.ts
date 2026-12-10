@@ -1,5 +1,6 @@
 import { type Context, Elysia, ElysiaStatus } from "elysia";
 import {
+  type QueryIdentity,
   type QueryReadIdentity,
   queryTags,
   serializeQueryHeader,
@@ -413,28 +414,16 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       if (requestOwners.get(ctx.request) !== owner) {
         return;
       }
-      // Data GETs only: a raw Response (a Furin page, a file, a stream) is no live query.
-      if (
-        ctx.request.method !== "GET" ||
-        isInternalRead(ctx.request) ||
-        ctx.responseValue instanceof Response ||
-        !isSuccessfulMutationResponse({
-          set: ctx.set,
-          responseValue: ctx.responseValue instanceof ElysiaStatus ? ctx.responseValue : undefined,
-        })
-      ) {
+      const url = liveReadIdentity(ctx);
+      if (url === undefined) {
         return;
       }
-      // A signed-out read is simply not live.
+      // A signed-out read is public: no session, so a shared page may hand it off.
       const principal = await verifiedSyncPrincipal(options, ctx as Context);
-      if (principal === undefined) {
-        return;
-      }
       const { adapter } = runtime();
-      const url = urlIdentity(ctx);
       const identity: QueryReadIdentity = {
         ...url,
-        session: principalHash(adapter, principal),
+        ...(principal === undefined ? {} : { session: principalHash(adapter, principal) }),
         tokens: queryTags(url).map((tag) => queryToken(adapter, tag)),
       };
       ctx.set.headers["x-furin-query"] = serializeQueryHeader(identity);
@@ -459,6 +448,28 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     )
     .macro({ idempotent: idempotentRouteMacro });
   return plugin;
+}
+
+/** A successful data GET's URL identity: a raw Response (a Furin page, a file, a stream) is no live query. */
+export function liveReadIdentity(
+  context: Parameters<typeof urlIdentity>[0] &
+    Pick<Context, "request" | "set"> & {
+      responseValue?: unknown;
+    }
+): QueryIdentity | undefined {
+  if (
+    context.request.method !== "GET" ||
+    isInternalRead(context.request) ||
+    context.responseValue instanceof Response ||
+    !isSuccessfulMutationResponse({
+      set: context.set,
+      responseValue:
+        context.responseValue instanceof ElysiaStatus ? context.responseValue : undefined,
+    })
+  ) {
+    return;
+  }
+  return urlIdentity(context);
 }
 
 /** Whether a `furinSync()` runtime owns the request's route. */

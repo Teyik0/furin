@@ -163,6 +163,8 @@ export function installBrowserEventsRuntime(
     let authPaused = false;
     // Polling authenticates on each journal read; streams check access before connecting.
     let authorized = !sync || transport === "poll";
+    // A first refusal matches the context the page was rendered for: only a lost session changed it.
+    let wasAuthorized = false;
     let authenticating: AbortController | undefined;
 
     // Each tick wakes the journal catch-up, which reads `<url>/changes` itself.
@@ -194,7 +196,9 @@ export function installBrowserEventsRuntime(
 
     const authenticated = (response: Response): void => {
       if (response.status === 401 || response.status === 403) {
-        dispatch({ channel: "sync", data: { context: "changed" }, version: protocolVersion });
+        if (wasAuthorized) {
+          dispatch({ channel: "sync", data: { context: "changed" }, version: protocolVersion });
+        }
         setSyncAuthentication(false);
         return;
       }
@@ -202,6 +206,7 @@ export function installBrowserEventsRuntime(
         throw new Error(`Sync authentication failed: ${response.status}`);
       }
       authorized = true;
+      wasAuthorized = true;
       connect();
     };
 

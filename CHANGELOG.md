@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.12] — 2026-12-10
+
+### Changed
+- **Public live reads** — a `.live()` GET read without a session is now a live query identified by its URL: a GET under `furinInvalidate()`, or a signed-out read under `furinSync()`. Its `x-furin-query` identity has no `session` (`QueryReadIdentity.session` is now optional). A loader that reads it (SSR, ISR) hands it to the browser, so `useQuery` and `useInfiniteQuery` resume the rendered page without requesting it again, and an invalidation of its tags refreshes it.
+
+### Fixed
+- **Session-bound reads in public pages** — a page cached for every visitor (ISR, SSG, a cached public segment) no longer carries a session-bound read: no seed with its session or body, no `useQuery` handoff, no server markup from it. Its tags stay, so an invalidation still purges the page.
+- **`.live()` reads in a `defer()` field** — the streamed SSR document now carries the field's queries, so an invalidation refreshes the deferred data. Only client navigations carried them before.
+- **Sync event stream on Bun** — the SSE stream sends a heartbeat every 5 seconds, under `Bun.serve`'s default 10-second `idleTimeout`, which used to reset it about every 10 seconds (and surface as an `ECONNRESET` through a fetch proxy).
+- **Signed-out visitors and Sync** — a `401` on the first `HEAD` of the Sync event stream no longer clears the query store nor starts a catch-up (`GET /changes` → `401` and a `sync_catch_up_failed` warning). The store is still cleared when a session that was valid ends.
+
 ## [0.9.0-alpha.11] — 2026-12-09
 
 ### Fixed
@@ -791,7 +802,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `writeRouteTypes()` generating `furin-env.d.ts` for per-route type inference
 - Bun-native HMR with React Fast Refresh — single process, no Vite
 
-[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.11...HEAD
+[Unreleased]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.12...HEAD
+[0.9.0-alpha.12]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.11...v0.9.0-alpha.12
 [0.9.0-alpha.11]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.10...v0.9.0-alpha.11
 [0.9.0-alpha.10]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.9...v0.9.0-alpha.10
 [0.9.0-alpha.9]: https://github.com/teyik0/furin/compare/v0.9.0-alpha.8...v0.9.0-alpha.9

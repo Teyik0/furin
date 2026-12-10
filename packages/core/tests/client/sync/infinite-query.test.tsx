@@ -6,8 +6,9 @@ import { type Context, Elysia, t } from "elysia";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryStoreContext } from "../../../src/client/query.tsx";
-import { QueryStore } from "../../../src/client/query-store.ts";
+import { LIVE_QUERY, QueryStore } from "../../../src/client/query-store.ts";
 import { furinSync, useInfiniteQuery } from "../../../src/client.ts";
+import { furinInvalidate } from "../../../src/server/auto-invalidate/plugin.ts";
 import { autoInvalidateRegistry } from "../../../src/server/auto-invalidate/registry.ts";
 import { runLoaders } from "../../../src/server/render/loaders.ts";
 import type { ResolvedRoute } from "../../../src/server/router/types.ts";
@@ -32,8 +33,12 @@ afterEach(async () => {
   database.close();
 });
 
-/** A paginated product list; `gate` holds a read until the test releases it. */
-function setup(names: string[]) {
+/**
+ * A paginated product list; `gate` holds a read until the test releases it.
+ * `access: "public"`: an API with `furinInvalidate()` only, no Sync runtime nor principal.
+ * `access: "signed-out"`: a Sync API whose principal rejects the request.
+ */
+function setup(names: string[], access?: "public" | "signed-out") {
   const state = {
     failures: 0,
     gate: undefined as Promise<void> | undefined,
@@ -42,10 +47,17 @@ function setup(names: string[]) {
   };
   const app = new Elysia()
     .use(
-      furinSyncServer({
-        adapter: sqliteSyncAdapter({ database, namespace: "infinite-query" }),
-        principal: () => "alice",
-      })
+      access === "public"
+        ? furinInvalidate()
+        : furinSyncServer({
+            adapter: sqliteSyncAdapter({ database, namespace: "infinite-query" }),
+            principal: () => {
+              if (access === "signed-out") {
+                throw new Error("Signed out");
+              }
+              return "alice";
+            },
+          })
     )
     .get(
       "/products",
@@ -199,6 +211,39 @@ test("page 1 seeded by an SSR loader does not refetch on mount", async () => {
   await render("a");
   expect(container.textContent).toBe("a1,a2|true");
   expect(state.reads).toEqual([]);
+});
+
+test("page 1 read by an SSR loader from a public API does not refetch on mount", async () => {
+  const { api, container, queries, render, state } = setup(["a1", "a2", "a3"], "public");
+  queries.current = new QueryStore(window.location.origin, undefined);
+  queries.current.hydrate(await loaderSeeds(api), window.location.origin);
+  state.reads = [];
+  await render("a");
+  expect(container.textContent).toBe("a1,a2|true");
+  expect(state.reads).toEqual([]);
+});
+
+test("page 1 read by an SSR loader signed out of a Sync API does not refetch on mount", async () => {
+  const { api, container, queries, render, state } = setup(["a1", "a2", "a3"], "signed-out");
+  queries.current = new QueryStore(window.location.origin, undefined);
+  queries.current.hydrate(await loaderSeeds(api), window.location.origin);
+  state.reads = [];
+  await render("a");
+  expect(container.textContent).toBe("a1,a2|true");
+  expect(state.reads).toEqual([]);
+});
+
+test("a public API mutation refreshes the page an SSR loader handed off", async () => {
+  const { api, container, render, settle, state } = setup(["a1", "a2", "a3"], "public");
+  // Eden's own client store: the one a plain mutation applies its invalidations to.
+  const live = api.products.get.live({ query: { q: "a", skip: 0, take: PAGE_SIZE } });
+  live[LIVE_QUERY].reference.client.hydrate(await loaderSeeds(api), window.location.origin);
+  state.reads = [];
+  await render("a");
+  expect(state.reads).toEqual([]);
+  await settle(() => api.products.post({ name: "a0" }));
+  expect(container.textContent).toBe("a0,a1|true");
+  expect(state.reads).toEqual(["a@0"]);
 });
 
 test("a loader seed for a loaded page renders at once", async () => {

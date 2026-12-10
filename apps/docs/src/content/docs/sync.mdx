@@ -46,7 +46,7 @@ new Elysia()
 `satisfies FurinSyncOptions` types the callbacks while keeping the adapter's inferred transaction type; later snippets omit that import.
 
 - `namespace` separates applications sharing the same database.
-- `principal` must authenticate the request and return a stable, non-empty identity, for example by verifying a signed session as `requireUser` does above. It scopes idempotency keys, so two users can safely use the same client-generated key, and the same callback authorizes journal recovery. Never return an unverified header or a client-supplied user ID: hashing a principal separates journal entries but does not authenticate a request. A throw (as `requireUser` does) or an empty string means signed out: the change endpoints answer `401` and reads are served without being live. Furin does not log that throw, so an outage of your session store shows up in your own routes' authentication, not in Sync.
+- `principal` must authenticate the request and return a stable, non-empty identity, for example by verifying a signed session as `requireUser` does above. It scopes idempotency keys, so two users can safely use the same client-generated key, and the same callback authorizes journal recovery. Never return an unverified header or a client-supplied user ID: hashing a principal separates journal entries but does not authenticate a request. A throw (as `requireUser` does) or an empty string means signed out: the change endpoints answer `401`, and a read is a public live query, identified by its URL without a session. Furin does not log that throw, so an outage of your session store shows up in your own routes' authentication, not in Sync.
 - Passing `sync` to `furin()` mounts the change endpoints and injects the browser event transport.
 - The optional `path` property moves the durable endpoints from `/_furin/sync`; with `path: "/_internal/sync"`, catch-up is served at `/_internal/sync/changes`. Browser notifications always use `/_furin/events` under the Furin instance prefix.
 - When the database and every write belong to a separate API and the Furin app must not hold the adapter, see [Separate API](#separate-api).
@@ -197,7 +197,7 @@ Set `idempotent: false` for routes whose request or response cannot be replayed 
 .post("/uploads", { idempotent: false }, uploadFile)
 ```
 
-Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so every browser, including the caller's other tabs, receives them as another principal's change (below). Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects. A public mutation under the plugin, such as `/login`, also needs `idempotent: false`: an idempotent mutation resolves `sync.principal` before its handler and fails for a signed-out caller. A signed-out GET is served normally but is not a live query.
+Such a route ignores `Idempotency-Key`, stores no response and cannot use `mutation()`: every request runs. Its invalidations still apply once it succeeds: caches are purged, the caller receives them, and they are journaled and broadcast. Their journal entries carry no principal, so every browser, including the caller's other tabs, receives them as another principal's change (below). Typical exclusions include uploads, downloads, streams, payment initiation, and handlers with deliberately non-repeatable external effects. A public mutation under the plugin, such as `/login`, also needs `idempotent: false`: an idempotent mutation resolves `sync.principal` before its handler and fails for a signed-out caller. A signed-out GET is served normally as a public live query: a loader of a cached page (ISR, SSG) hands it to the browser and its tags refresh it. A public page never carries a session-bound read: it keeps only the read's tags, without its session or body.
 
 ## Identify Reads By URL
 
@@ -964,7 +964,7 @@ furin({
 
 ### Authentication
 
-A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/changes` when polling). The runtime then clears Sync's cached queries, stops, and does not retry; after the application refreshes its session, `router.refresh()` or a full navigation resumes. Network failures retry with bounded exponential backoff and catch up from the last journal cursor.
+A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/changes` when polling). The runtime then stops and does not retry. With a stream, it makes no catch-up request and clears Sync's cached queries only if the session was valid earlier in the page; when polling, a `401` from `/changes` always clears them; after the application refreshes its session, `router.refresh()` or a full navigation resumes. Network failures retry with bounded exponential backoff and catch up from the last journal cursor.
 
 ## Adapter Choice
 
@@ -1031,4 +1031,4 @@ The notifier carries cursors only. The adapter remains the source of truth.
 
 ## Lower-Level Alternative
 
-Use `furinInvalidate()` for the same handler `invalidate()` without idempotency or a change journal: a successful mutation purges the server caches built from its targets and its own URL, and only the initiating response reports them (`X-Furin-Revalidate`, `x-furin-queries`). See [API Routes](/docs/api-routes#invalidation-after-a-mutation). Use Furin Sync when retries and cross-client catch-up are part of the mutation contract. See [Caching](/docs/caching) for the cache layers themselves.
+Use `furinInvalidate()` for the same handler `invalidate()` without idempotency or a change journal: a successful mutation purges the server caches built from its targets and its own URL, and only the initiating response reports them (`X-Furin-Revalidate`, `x-furin-queries`). Its GETs are public live queries: a loader hands them to the browser, and those invalidations refresh them. See [API Routes](/docs/api-routes#invalidation-after-a-mutation). Use Furin Sync when retries and cross-client catch-up are part of the mutation contract. See [Caching](/docs/caching) for the cache layers themselves.

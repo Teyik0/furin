@@ -120,6 +120,9 @@ export interface SentRead {
   url: string;
 }
 
+/** Stores shared by every visitor (ISR, SSG): their session-bound reads stay private. */
+const publicPages = new WeakSet<QueryStore>();
+
 export class QueryStore {
   private readonly entries = new Map<string, QueryEntry>();
   private requests: { client: QueryStore; options: string; url: string; key: string }[] = [];
@@ -148,6 +151,13 @@ export class QueryStore {
   constructor(origin: string | undefined, pageCookie: string | undefined) {
     this.origin = origin;
     this.pageCookie = pageCookie;
+  }
+
+  /** The store of loaders that cannot read the request: what they render is cached for everyone. */
+  static forPublicPage(origin: string): QueryStore {
+    const store = new QueryStore(origin, undefined);
+    publicPages.add(store);
+    return store;
   }
 
   private key(url: string): string {
@@ -296,7 +306,7 @@ export class QueryStore {
     if (this.otherSession(handoff)) {
       return;
     }
-    if (handoff.identity) {
+    if (handoff.identity?.session !== undefined) {
       this.setSession(handoff.identity.session, url);
     }
     const entry = this.entry(url);
@@ -325,7 +335,9 @@ export class QueryStore {
   /** A handoff for another session than this store's must not restore its data. */
   private otherSession({ identity }: QueryHandoff): boolean {
     return (
-      identity !== undefined && this.session !== undefined && identity.session !== this.session
+      identity?.session !== undefined &&
+      this.session !== undefined &&
+      identity.session !== this.session
     );
   }
 
@@ -418,9 +430,7 @@ export class QueryStore {
     const header = result.response?.headers.get("x-furin-query");
     const identity =
       result.identity ?? (header ? (JSON.parse(header) as QueryReadIdentity) : undefined);
-    if (identity) {
-      this.setSession(identity.session, url);
-    }
+    this.observeSession(identity, url);
     const entry = this.entry(url);
     entry.base = result.data;
     entry.version += 1;
@@ -452,6 +462,18 @@ export class QueryStore {
     }
   }
 
+  /** A public read (no session) is the same for every visitor: it never sets the store's session. */
+  private observeSession(identity: QueryReadIdentity | undefined, url: string): void {
+    if (identity?.session === undefined) {
+      return;
+    }
+    this.setSession(identity.session, url);
+    // Like a variant with credentials: neither rendered nor handed off from a shared page.
+    if (publicPages.has(this)) {
+      this.paths.delete(this.key(url));
+    }
+  }
+
   private setSession(session: string, url: string): void {
     let keys: Set<string> | undefined;
     if (new URL(url, this.origin).hash.startsWith("#furin-query:")) {
@@ -472,7 +494,7 @@ export class QueryStore {
       keys === undefined
         ? this.session !== undefined && this.session !== session
         : entries.some(
-            (entry) => entry.identity !== undefined && entry.identity.session !== session
+            (entry) => entry.identity?.session !== undefined && entry.identity.session !== session
           );
     if (changed) {
       this.epoch += 1;

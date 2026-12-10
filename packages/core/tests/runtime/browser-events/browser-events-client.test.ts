@@ -83,6 +83,44 @@ test.each(["ws", "sse"] as const)(
   }
 );
 
+test("a visitor never signed in gets no Sync context change; one whose session ended does", async () => {
+  installDom();
+  TestEventSource.instances.length = 0;
+  const originalSource = window.EventSource;
+  const originalFetch = window.fetch;
+  window.EventSource = TestEventSource as unknown as typeof EventSource;
+  let valid = false;
+  window.fetch = (() =>
+    Promise.resolve(new Response(null, { status: valid ? 200 : 401 }))) as unknown as typeof fetch;
+  try {
+    installBrowserEventsRuntime(window, "http://localhost:3000/_furin/events/client.js", [
+      { sync: true, transport: "sse", url: null },
+    ]);
+    const runtime = (window as typeof window & { [RUNTIME_KEY]: BrowserEventRuntime })[RUNTIME_KEY];
+    const events: BrowserEventEnvelope[] = [];
+    runtime.subscribe("sync", (event) => events.push(event));
+    await Bun.sleep(10);
+    // The page was rendered for this anonymous visitor: nothing to clear, nothing to recover.
+    expect(events).toEqual([]);
+
+    valid = true;
+    runtime.setSyncAuthentication(true);
+    await Bun.sleep(10);
+    TestEventSource.instances[0]?.open();
+    valid = false;
+    window.dispatchEvent(new window.Event("pagehide"));
+    window.dispatchEvent(new window.Event("pageshow"));
+    await Bun.sleep(10);
+    expect(events.map((event) => event.data)).toEqual([{ context: "changed" }]);
+  } finally {
+    window.dispatchEvent(new window.Event("pagehide"));
+    Reflect.deleteProperty(window, RUNTIME_KEY);
+    window.fetch = originalFetch;
+    window.EventSource = originalSource;
+    await uninstallDom();
+  }
+});
+
 class TestWebSocket extends EventTarget {
   static readonly CLOSED = 3;
   static readonly CONNECTING = 0;
