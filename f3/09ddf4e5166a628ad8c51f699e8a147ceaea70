@@ -1,0 +1,38 @@
+packages/core/tests/contract/define-route-union-data.type.test.ts
+  s_f32426e2e311a2::t_b9cde555589281 61-63,118-130,137
+  s_f32426e2e311a2::t_07fa2b910cc0fa 27
+  s_f32426e2e311a2::t_7eecea1212215f 25
+  s_f32426e2e311a2::t_ba7513811a6614 98
+  s_f32426e2e311a2::t_6480ab3a45fe21 15,41-50,66,68
+  s_f32426e2e311a2::t_22d03286a93c80 1-14,16-24,26,28-40,51-60,64-65,67,69-97,99-100,104-112,116-117,131-136,138-139
+  s_f32426e2e311a2::t_186f569351fa37 113-115
+  s_f32426e2e311a2::t_e74bc383294d6b 101-103
+packages/core/package.json
+  s_f32426e2e311a2::t_16fbb7baba3b5b 3
+packages/core/src/define-route.ts
+  s_f32426e2e311a2::t_e74bc383294d6b 110-111,124-125
+  s_f32426e2e311a2::t_b0447b9453acaf 149
+  s_f32426e2e311a2::t_86d7485d5d4c68 107-109
+  s_f32426e2e311a2::t_200b5516aeca62 112-123,158-160,337-346
+  s_f32426e2e311a2::t_b7efeddc4255ce 156-157
+CHANGELOG.md
+  s_f32426e2e311a2::t_16fbb7baba3b5b 9-13,810-811
+bun.lock
+  s_f32426e2e311a2::t_c1455101e114ce 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f309ddf4e5166a628ad8c51f699e8a147ceaea70",
+  "prompts": {},
+  "sessions": {
+    "s_f32426e2e311a2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63ab477c-3893-40a0-8803-edefc23db3c1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
