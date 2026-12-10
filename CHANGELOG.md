@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **Discriminated-union loader data** — a loader that returns a discriminated union (`{ kind: "BUNDLE"; pack } | { kind: "SINGLE"; comments }`) keeps it in `.head()`, `.page()` and `.layout()`, and in the routes that inherit it as parent data: `props.kind === "BUNDLE"` narrows `props.pack`. Only the keys shared by every variant were kept before. A child loader key that conflicts with the parent's union is still reported.
+- **Cached public segments and another API base** — when an ISR page under an SSR layout is served from its segment cache, its query seeds keep their `path`. A browser client on another base than the server client (an internal API URL) adopts the seed again, instead of requesting the read after hydration (a `useInfiniteQuery`'s first page). A session-bound read still never travels in a public page: no session, no body, no path.
 
 ## [0.9.0-alpha.12] — 2026-12-10
 
