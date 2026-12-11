@@ -313,37 +313,6 @@ test("site data without a cache tag is rejected: nothing could ever refresh it",
   expect(resolved).toBe(0);
 });
 
-test("two applications on the same prefix keep their own site data for one host", async () => {
-  const mountShop = (name: string) =>
-    mountProductionApp({
-      buildId: "build-1",
-      pages: [
-        {
-          pattern: "/products",
-          route: defineRoute("/")
-            .config({ mode: "ssr" })
-            .loader((context) => ({
-              shop: (context as unknown as { siteData: { name: string } }).siteData.name,
-            }))
-            .page(({ shop }) => <main>shop:{shop}</main>),
-        },
-      ],
-      root,
-      site: {
-        key: (host) => host,
-        resolve: () => Promise.resolve({ name }),
-        tags: ({ site: host }) => [`host:${host}`],
-      },
-    });
-  const first = await mountShop("first");
-  const second = await mountShop("second");
-  const get = (app: AnyElysia) =>
-    app.handle(new Request("http://shop-a.example/products")).then((response) => response.text());
-
-  expect(await get(first.app)).toContain("shop:<!-- -->first");
-  expect(await get(second.app)).toContain("shop:<!-- -->second");
-});
-
 async function gatedSite() {
   const gate = Promise.withResolvers<void>();
   let resolved = 0;

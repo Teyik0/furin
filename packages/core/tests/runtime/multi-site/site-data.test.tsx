@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AnyElysia } from "elysia";
-import { type LiveLocales, revalidateTag } from "../../../src/furin.ts";
+import { type FurinI18nOptions, type LiveLocales, revalidateTag } from "../../../src/furin.ts";
 import { __resetCacheState } from "../../../src/server/cache/index.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
@@ -29,12 +29,19 @@ let app: AnyElysia;
 
 const get = (url: string) => app.handle(new Request(url)).then((response) => response.text());
 
-beforeAll(async () => {
-  __setDevMode(false);
-  mkdirSync(TMP_ROOT, { recursive: true });
-  pagesDir = mkdtempSync(join(TMP_ROOT, "site-data-"));
+const I18N: FurinI18nOptions = {
+  locales: ["fr", "de"],
+  resolve: (context) => {
+    const { siteData } = context as unknown as { siteData: Store | null };
+    const locales = siteData?.locales ?? ["fr"];
+    return Promise.resolve({ defaultLocale: locales[0] ?? "fr", locales });
+  },
+  tags: ["locales"],
+};
+
+function writePages(dir: string): void {
   writeFileSync(
-    join(pagesDir, "__root.tsx"),
+    join(dir, "__root.tsx"),
     `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 export const route = defineRootRoute()
   .config({ mode: "ssr" })
@@ -44,26 +51,25 @@ export const route = defineRootRoute()
   ));`
   );
   writeFileSync(
-    join(pagesDir, "index.tsx"),
+    join(dir, "index.tsx"),
     `import { defineRoute } from "@teyik0/furin";
 export const route = defineRoute("/")
   .config({ mode: "isr", revalidate: 60 })
   .loader((context) => ({ title: \`home of \${(context as unknown as { siteData: { name: string } | null }).siteData?.name ?? "unknown"}\` }))
   .page(({ title }) => <p>{title}</p>);`
   );
+}
+
+beforeAll(async () => {
+  __setDevMode(false);
+  mkdirSync(TMP_ROOT, { recursive: true });
+  pagesDir = mkdtempSync(join(TMP_ROOT, "site-data-"));
+  writePages(pagesDir);
   ({ app } = await mountProductionPages(
     { pagesDir, prefix: "", style: "tanstack" },
     "test",
     undefined,
-    {
-      locales: ["fr", "de"],
-      resolve: (context) => {
-        const { siteData } = context as unknown as { siteData: Store | null };
-        const locales = siteData?.locales ?? ["fr"];
-        return Promise.resolve({ defaultLocale: locales[0] ?? "fr", locales });
-      },
-      tags: ["locales"],
-    },
+    I18N,
     {
       key: (host) => host.toLowerCase(),
       resolve: ({ site }) => {
@@ -146,5 +152,32 @@ test("locales derived from site data follow it when its tag is revalidated", asy
   } finally {
     STORES["shop-a.example"] = original;
     await revalidateTag("host:shop-a.example");
+  }
+});
+
+test("two applications on the same prefix keep their own site data for one host", async () => {
+  const otherDir = mkdtempSync(join(TMP_ROOT, "site-data-other-"));
+  writePages(otherDir);
+  try {
+    const other = await mountProductionPages(
+      { pagesDir: otherDir, prefix: "", style: "tanstack" },
+      "test",
+      undefined,
+      I18N,
+      {
+        key: (host) => host.toLowerCase(),
+        resolve: () => Promise.resolve({ locales: ["fr"], name: "Other shop" }),
+        tags: ({ site }) => [`host:${site}`],
+      }
+    );
+
+    expect(await get("http://shop-a.example/fr")).toContain("home of Shop A");
+    expect(
+      await other.app
+        .handle(new Request("http://shop-a.example/fr"))
+        .then((response) => response.text())
+    ).toContain("home of Other shop");
+  } finally {
+    rmSync(otherDir, { force: true, recursive: true });
   }
 });
