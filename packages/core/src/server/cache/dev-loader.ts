@@ -98,6 +98,7 @@ function createDevLoaderCache(name: string, index: Map<string, Set<string>>) {
 }
 
 const DEV_LOADER_STATE = Symbol.for("@teyik0/furin/dev-loader-state");
+const ROOT_MODULE_URL_SEPARATOR = /\.[cm]?[jt]sx?:(?=\/)/;
 
 // Per-instance dev loader caches + source-dependency index are owned by the
 // instance's DevGraph so module revisions and loader data share one lifetime.
@@ -163,22 +164,20 @@ export function setDevSSGLoaderCache(key: string, entry: DevLoaderCacheEntry): v
   instanceDevLoaderState(undefined).ssg.cache.set(key, entry);
 }
 
-export function urlPathFromCacheKey(key: string): string | null {
-  const keyWithoutSearch = pathWithoutSearch(key);
-  const sep = keyWithoutSearch.lastIndexOf(":/");
-  if (sep === -1) {
-    return null;
-  }
-  return keyWithoutSearch.slice(sep + 1);
+/**
+ * The URL of a `${rootModulePath}:${url}` key, with its query and `#site`. The
+ * module path ends with its extension and may itself hold `?`, `#` or `:/`.
+ */
+function urlPathWithSearchFromCacheKey(key: string): string | null {
+  const [separator] = key.match(ROOT_MODULE_URL_SEPARATOR) ?? [];
+  return separator === undefined
+    ? null
+    : key.slice(key.search(ROOT_MODULE_URL_SEPARATOR) + separator.length);
 }
 
-function urlPathWithSearchFromCacheKey(key: string): string | null {
-  const urlPath = urlPathFromCacheKey(key);
-  if (urlPath === null) {
-    return null;
-  }
-  // The query and the `#site` the key ends with.
-  return `${urlPath}${key.slice(pathWithoutSearch(key).length)}`;
+export function urlPathFromCacheKey(key: string): string | null {
+  const url = urlPathWithSearchFromCacheKey(key);
+  return url === null ? null : pathWithoutSearch(url);
 }
 
 export function invalidateDevLoaderCacheByPath(

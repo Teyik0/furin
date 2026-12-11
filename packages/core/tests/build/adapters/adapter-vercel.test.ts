@@ -604,6 +604,17 @@ export const route = defineRoute("/$")
   .config({ mode: "isr", params: t.Object({ _splat: t.String() }), revalidate: 90 })
   .page(() => <main>shared</main>);`
     );
+    // It also enumerates a path the site app serves.
+    writeAppFile(
+      app.path,
+      "src/pages/$section/$slug.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/$section/$slug")
+  .config({ mode: "isr", params: t.Object({ section: t.String(), slug: t.String() }), revalidate: 90 })
+  .staticParams(() => [{ section: "shop", slug: "news" }])
+  .page(() => <main>shared</main>);`
+    );
     writeAppFile(
       app.path,
       "src/shop/__root.tsx",
@@ -633,6 +644,7 @@ export const route = defineRoute("/shop/news")
     expect(existsSync(join(outputDir, "functions/shop/news-isr.prerender-config.json"))).toBe(
       false
     );
+    expect(config.routes.some((rule) => rule.dest?.startsWith("/shop/news"))).toBe(false);
 
     const handlerUrl = pathToFileURL(join(outputDir, "functions/__server.func/index.js")).href;
     const child = Bun.spawn(

@@ -228,7 +228,9 @@ function cachedStaticParams(
     params = resolveStaticParams(route, origin);
     bySite.set(site, params);
     const sites = bySite;
-    params.catch(() => sites.delete(site));
+    const pending = params;
+    // An evicted call must not delete the list that replaced it.
+    pending.catch(() => sites.get(site) === pending && sites.delete(site));
   }
   return params;
 }

@@ -142,8 +142,9 @@ describe("revalidateTag", () => {
       mode: "isr" as const,
       revalidate: 60,
     };
-    const shopA = "/repo/src/pages/root.tsx:/board/123#shop-a";
-    const shopB = "/repo/src/pages/root.tsx:/board/123#shop-b";
+    // The project directory itself holds a `#`.
+    const shopA = "/work/shop#1/src/pages/root.tsx:/board/123#shop-a";
+    const shopB = "/work/shop#1/src/pages/root.tsx:/board/123#shop-b";
     setDevISRLoaderCache(shopA, entry);
     setDevISRLoaderCache(shopB, entry);
     // furin({ site }) registers a site's paths with their `#site`.
