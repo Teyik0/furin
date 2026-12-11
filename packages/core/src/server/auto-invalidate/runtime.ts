@@ -16,6 +16,7 @@ import {
 } from "../devtools/instrumentation.ts";
 import { expireLiveLocales } from "../i18n.ts";
 import { allInstances, withInstance } from "../instance.ts";
+import { siteSuffix } from "../site.ts";
 import { effectiveResponseStatus } from "../sync/response.ts";
 import { getAutoInvalidateRegistry } from "./registry.ts";
 import type { InvalidationInput, InvalidationRule } from "./types.ts";
@@ -80,7 +81,15 @@ async function invalidateTagsForInstance(
   for (const path of taggedPaths) {
     const logicalPath = pathWithoutSearch(path);
     // Shared entries carry every tag their render read: the tag invalidation above reached them.
-    const result = revalidatePathForInstance(instance, logicalPath, "page", false);
+    // A site's path (`/products#shop-a`) drops that site's entries only.
+    const site = siteSuffix(path);
+    const result = revalidatePathForInstance(
+      instance,
+      logicalPath,
+      "page",
+      false,
+      site === "" ? undefined : site
+    );
     deleted = result.deleted || deleted;
     purgedPaths.add(physicalPath(instance.prefix, logicalPath));
     logicalPurgedPaths.add(logicalPath);

@@ -177,11 +177,8 @@ function urlPathWithSearchFromCacheKey(key: string): string | null {
   if (urlPath === null) {
     return null;
   }
-  const searchStart = key.indexOf("?");
-  if (searchStart === -1) {
-    return urlPath;
-  }
-  return `${urlPath}${key.slice(searchStart)}`;
+  // The query and the `#site` the key ends with.
+  return `${urlPath}${key.slice(pathWithoutSearch(key).length)}`;
 }
 
 export function invalidateDevLoaderCacheByPath(

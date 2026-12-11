@@ -581,22 +581,39 @@ export const route = defineRoute("/blog/$slug")
   test("serves a furin({ site }) app from its function, whose cache keeps each host apart", async () => {
     const app = createTmpApp("cli-app");
     tmpApps.push(app);
+    // The shared app's ISR catch-all overlaps the site app's paths.
     writeAppFile(
       app.path,
       "src/server.ts",
       `import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
-const app = new Elysia().use(
-  await furin({ pagesDir: "./src/pages", site: (host) => host, style: "tanstack" })
-);
+const app = new Elysia()
+  .use(await furin({ pagesDir: "./src/pages", style: "tanstack" }))
+  .use(
+    await furin({ pagesDir: "./src/shop", prefix: "/shop", site: (host) => host, style: "tanstack" })
+  );
 export default app;
 `
     );
     writeAppFile(
       app.path,
-      "src/pages/news.tsx",
+      "src/pages/$.tsx",
       `import { defineRoute } from "@teyik0/furin";
-export const route = defineRoute("/news")
+import { t } from "elysia";
+export const route = defineRoute("/$")
+  .config({ mode: "isr", params: t.Object({ _splat: t.String() }), revalidate: 90 })
+  .page(() => <main>shared</main>);`
+    );
+    writeAppFile(
+      app.path,
+      "src/shop/__root.tsx",
+      readFileSync(join(app.path, "src/pages/__root.tsx"), "utf8")
+    );
+    writeAppFile(
+      app.path,
+      "src/shop/news.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/shop/news")
   .config({ mode: "isr", revalidate: 90 })
   .loader((context) => ({ shop: (context as unknown as { site: string }).site }))
   .page(({ shop }) => <main>{"shop=" + shop}</main>);`
@@ -612,8 +629,10 @@ export const route = defineRoute("/news")
         (rule) => rule.has === undefined && rule.src && new RegExp(`^${rule.src}$`).test(path)
       )?.dest;
     // Vercel keys a prerender on its path: every host would share it.
-    expect(destination("/news")).toBe("/__server");
-    expect(existsSync(join(outputDir, "functions/news-isr.prerender-config.json"))).toBe(false);
+    expect(destination("/shop/news")).toBe("/__server");
+    expect(existsSync(join(outputDir, "functions/shop/news-isr.prerender-config.json"))).toBe(
+      false
+    );
 
     const handlerUrl = pathToFileURL(join(outputDir, "functions/__server.func/index.js")).href;
     const child = Bun.spawn(
@@ -621,7 +640,7 @@ export const route = defineRoute("/news")
         process.execPath,
         "-e",
         `const handler = (await import(${JSON.stringify(handlerUrl)})).default;
-        const page = (host) => handler.fetch(new Request("http://" + host + "/news")).then((response) => response.text());
+        const page = (host) => handler.fetch(new Request("http://" + host + "/shop/news")).then((response) => response.text());
         console.log("__FURIN_RESULT__" + JSON.stringify([await page("shop-a.example"), await page("shop-b.example")]));
         process.exit(0);`,
       ],

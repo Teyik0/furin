@@ -69,6 +69,13 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
       return; // Its locales are only known by evaluating the entry.
     }
     if (key === "site") {
+      const value = unwrapped(property.value);
+      if (value?.type === "Identifier" && value.name === "undefined") {
+        continue;
+      }
+      if (value?.type !== "ArrowFunctionExpression" && value?.type !== "FunctionExpression") {
+        return; // Only evaluating the entry tells whether it is set.
+      }
       site = true;
     }
     if (key === "pagesDir" || key === "prefix" || key === "style") {

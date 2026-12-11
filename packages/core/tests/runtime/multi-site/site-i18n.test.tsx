@@ -15,9 +15,11 @@ const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
 const originalDevMode = IS_DEV;
 const SHOPS: { [site: string]: LiveLocales } = {
   "shop-a.example": { defaultLocale: "fr", locales: ["fr", "en"] },
-  "shop-b.example": { defaultLocale: "de", locales: ["de"] },
+  "shop-b.example": { defaultLocale: "de", locales: ["de", "en"] },
 };
 const resolved: string[] = [];
+const renders: string[] = [];
+(globalThis as { siteRenders?: string[] }).siteRenders = renders;
 let pagesDir: string;
 let app: AnyElysia;
 
@@ -38,6 +40,19 @@ export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ childre
     join(pagesDir, "index.tsx"),
     `import { defineRoute } from "@teyik0/furin";
 export const route = defineRoute("/").config({ mode: "isr", revalidate: 60 }).page(() => <p>home</p>);`
+  );
+  // It records the site of each render.
+  writeFileSync(
+    join(pagesDir, "news.tsx"),
+    `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/news")
+  .config({ mode: "isr", revalidate: 60 })
+  .loader((context) => {
+    const { site } = context as unknown as { site: string };
+    (globalThis as unknown as { siteRenders: string[] }).siteRenders.push(\`news:\${site}\`);
+    return {};
+  })
+  .page(() => <p>news</p>);`
   );
   ({ app } = await mountProductionPages(
     { pagesDir, prefix: "", style: "tanstack" },
@@ -102,4 +117,18 @@ test("revalidateTag() of one site's locale tag resolves that site only", async (
   await get("http://shop-b.example/de");
 
   expect(resolved).toEqual(["shop-a.example"]);
+});
+
+test("revalidateTag() of one site's tag re-renders that site's cached pages only", async () => {
+  const visit = async () => {
+    await get("http://shop-a.example/en/news");
+    await get("http://shop-b.example/en/news");
+  };
+  await visit();
+  renders.length = 0;
+
+  await revalidateTag("locales:shop-a.example");
+  await visit();
+
+  expect(renders).toEqual(["news:shop-a.example"]);
 });

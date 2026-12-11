@@ -7,7 +7,7 @@ import {
 } from "../../shared/search-params.ts";
 import { mergeRouteSchemas } from "../router/schema-merge.ts";
 import type { ResolvedRoute } from "../router/types.ts";
-import { siteCacheKey } from "../site.ts";
+import { siteCacheKey, siteSuffix } from "../site.ts";
 
 const SEARCH_OR_SITE = /[?#]/;
 
@@ -29,7 +29,8 @@ export interface Cache<Entry> {
   entries: () => IterableIterator<[string, Entry]>;
   get: (key: string) => Entry | undefined;
   has: (key: string) => boolean;
-  invalidatePath: (path: string, type: RevalidateType) => CacheInvalidationResult;
+  /** `site`: only the keys ending with this `#site` suffix (`siteSuffix()`). */
+  invalidatePath: (path: string, type: RevalidateType, site?: string) => CacheInvalidationResult;
   keys: () => IterableIterator<string>;
   readonly name: string;
   releaseGeneration: (key: string, generation: CacheGeneration) => void;
@@ -169,11 +170,14 @@ export function createRouteCache<Entry>(options: RouteCacheOptions<Entry>): Cach
     has(key) {
       return store.has(key);
     },
-    invalidatePath(path, type) {
+    invalidatePath(path, type, site) {
       let deleted = false;
       const purgedPaths: string[] = [];
 
       for (const key of new Set([...store.keys(), ...generations.keys()])) {
+        if (site !== undefined && siteSuffix(key) !== site) {
+          continue;
+        }
         const urlPath = pathFromKey(key);
         if (urlPath === null || !isInvalidatedPath(urlPath, path, type)) {
           continue;

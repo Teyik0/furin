@@ -486,7 +486,10 @@ function buildOutputConfig(apps: AdapterApp[], specs: PrerenderSpec[]): VercelBu
     })),
     ...apps.flatMap((app) =>
       app.routes
-        .filter((route) => route.mode === "ssr" || rendersOnlyKnownPaths(route))
+        // A site app's routes stay ahead of an overlapping shared prerender.
+        .filter(
+          (route) => app.site !== undefined || route.mode === "ssr" || rendersOnlyKnownPaths(route)
+        )
         .map((route) => ({
           dest: "/__server",
           pattern: physicalPath(app.prefix, route.pattern),

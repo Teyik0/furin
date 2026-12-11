@@ -17,6 +17,7 @@ import {
 import { isDevelopment } from "../instance.ts";
 import { buildRouteMatcher, canonicalPathParam } from "../router/patterns.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { siteCacheKey } from "../site.ts";
 import { resolvePath } from "./assemble.ts";
 import { runPublicLoaders } from "./loaders.ts";
 
@@ -184,7 +185,13 @@ export async function resolveStaticParams(
   return branches;
 }
 
-const staticParamsByPage = new WeakMap<RuntimePage, Promise<RuntimeParams[] | undefined>>();
+/** Under `furin({ site })`, each site resolves its own list: its parents' data is its own. */
+const staticParamsByPage = new WeakMap<
+  RuntimePage,
+  Map<string, Promise<RuntimeParams[] | undefined>>
+>();
+/** Sites whose list one page keeps; each `Host` can make a site. */
+const MAX_SITES_PER_PAGE = 1000;
 const knownPathSets = new WeakMap<RuntimeParams[], Set<string>>();
 
 /** `staticParams()` values by route pattern, as one build resolved them. */
@@ -207,11 +214,21 @@ function cachedStaticParams(
     return resolveStaticParams(route, origin);
   }
   const { page } = route;
-  let params = staticParamsByPage.get(page);
+  let bySite = staticParamsByPage.get(page);
+  if (bySite === undefined) {
+    bySite = new Map();
+    staticParamsByPage.set(page, bySite);
+  }
+  const site = siteCacheKey("");
+  let params = bySite.get(site);
   if (params === undefined) {
+    if (bySite.size >= MAX_SITES_PER_PAGE) {
+      bySite.delete(bySite.keys().next().value as string);
+    }
     params = resolveStaticParams(route, origin);
-    staticParamsByPage.set(page, params);
-    params.catch(() => staticParamsByPage.delete(page));
+    bySite.set(site, params);
+    const sites = bySite;
+    params.catch(() => sites.delete(site));
   }
   return params;
 }
@@ -221,7 +238,7 @@ export function adoptBuildStaticParams(routes: ResolvedRoute[], build: BuildStat
   for (const route of routes) {
     const params = build[route.pattern];
     if (params !== undefined) {
-      staticParamsByPage.set(route.page, Promise.resolve(params));
+      staticParamsByPage.set(route.page, new Map([["", Promise.resolve(params)]]));
     }
   }
 }

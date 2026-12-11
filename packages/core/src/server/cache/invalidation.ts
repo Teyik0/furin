@@ -143,7 +143,8 @@ export function revalidatePathForInstance(
   instance: FurinInstance,
   path: string,
   type: RevalidateType,
-  emitPathEvent?: boolean
+  emitPathEvent?: boolean,
+  site?: string
 ): { deleted: boolean; purgedPaths: string[] } {
   requestPendingInvalidations()?.add(encodeInvalidationEntry(path, type));
 
@@ -151,7 +152,7 @@ export function revalidatePathForInstance(
   const purgedPaths: string[] = [];
   withInstance(instance, () => {
     for (const invalidator of getCacheInvalidators(instance)) {
-      const result = invalidator.invalidatePath(path, type);
+      const result = invalidator.invalidatePath(path, type, site);
       deleted = result.deleted || deleted;
       purgedPaths.push(...result.purgedPaths);
     }
