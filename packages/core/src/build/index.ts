@@ -83,6 +83,7 @@ async function resolveAppSpecs(
       ...(app.i18n ? { i18n: app.i18n } : {}),
       pagesDir: resolve(rootDir, app.pagesDir),
       prefix: normalizePrefix(app.prefix),
+      ...(app.site ? { site: app.site } : {}),
       style: app.style,
     }));
   }
@@ -93,6 +94,7 @@ async function resolveAppSpecs(
         ...(app.i18n ? { i18n: app.i18n } : {}),
         pagesDir: resolve(rootDir, app.pagesDir),
         prefix: app.prefix,
+        ...(app.site ? { site: app.site } : {}),
         style: app.style,
       }));
     }

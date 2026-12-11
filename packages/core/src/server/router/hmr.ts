@@ -28,6 +28,7 @@ import {
   runMixedLoaders,
   runPublicLoaders,
 } from "../render/loaders.ts";
+import { siteCacheKey } from "../site.ts";
 import {
   adaptRootLayout,
   buildRouteChain,
@@ -381,7 +382,7 @@ async function loadCachedDevLoaderData(
   const { cacheKey: cachePath, ctx: loaderCtx } =
     mode === "isr"
       ? canonicalCacheRequest(route, resolvedPath, ctx)
-      : { cacheKey: resolvedPath, ctx };
+      : { cacheKey: siteCacheKey(resolvedPath), ctx };
   const cacheKey = `${root.path}:${cachePath}`;
   const cached = cache.get(cacheKey);
 

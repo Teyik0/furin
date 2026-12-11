@@ -242,7 +242,7 @@ function applyNavigationDataCache(
   }
 
   const { pathname } = new URL(requestUrl);
-  response.headers.set("cache-tag", cacheTagHeader(pathname, []));
+  response.headers.set("cache-tag", cacheTagHeader(pathname, route.tags ?? []));
   response.headers.set("cache-control", navigationDataCacheControl(route));
   return response;
 }

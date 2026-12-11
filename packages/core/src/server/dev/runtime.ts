@@ -8,7 +8,7 @@ import { prefixSlug } from "../../shared/prefix.ts";
 import { toPosixPath } from "../../shared/utils/index.ts";
 import { invalidateDevLoaderCacheBySource } from "../cache/dev-loader.ts";
 import { createInstrumentationPlugin } from "../devtools/plugin.ts";
-import { i18nOptions, localizeRoutes } from "../i18n.ts";
+import { i18nOptions, localizeRoutes, staticI18nTags } from "../i18n.ts";
 import { type FurinInstance, withInstance } from "../instance.ts";
 import type { ModeOptions, ModeRuntime } from "../mode.ts";
 import { bindRuntimeRoutes, createRouteRenderer } from "../router/dispatch.ts";
@@ -192,7 +192,7 @@ export async function createDevRuntime(
     pagesDir: resolvedPagesDir,
     prefix,
     style,
-    ...(i18n ? { i18n: { locales: i18n.locales, tags: i18n.tags } } : {}),
+    ...(i18n ? { i18n: { locales: i18n.locales, tags: staticI18nTags(i18n) } } : {}),
   };
   registerDevRoutesPlugin([routeInstance]);
 

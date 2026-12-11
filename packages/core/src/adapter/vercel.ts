@@ -248,7 +248,20 @@ function createPrerenderSpecs(
   const names = new Map<string, string>();
   const jobs: FallbackJob[] = [];
 
-  for (const app of apps) {
+  // Vercel keys a prerender on its path: a site app's function caches per host.
+  const sharedPathApps = apps.filter((app) => app.site === undefined);
+  const siteRoutes = apps
+    .filter((app) => app.site !== undefined)
+    .flatMap((app) =>
+      app.routes.map((route) => new RegExp(`^${routePatternSource(app, route.pattern)}$`))
+    );
+  // A shared prerender of a path a site route serves would outrank that route.
+  const sharedPrerenders = (app: AdapterApp) =>
+    app.prerenders.filter(
+      (prerender) =>
+        !siteRoutes.some((siteRoute) => siteRoute.test(physicalPath(app.prefix, prerender.path)))
+    );
+  for (const app of sharedPathApps) {
     for (const route of app.routes) {
       if (route.mode === "ssr" || rendersOnlyKnownPaths(route)) {
         continue;
@@ -274,8 +287,8 @@ function createPrerenderSpecs(
     }
   }
 
-  for (const app of apps) {
-    for (const prerender of app.prerenders) {
+  for (const app of sharedPathApps) {
+    for (const prerender of sharedPrerenders(app)) {
       const route = app.routes.find((candidate) => candidate.pattern === prerender.pattern);
       if (route === undefined || route.mode === "ssr") {
         continue;
@@ -480,18 +493,26 @@ function buildOutputConfig(apps: AdapterApp[], specs: PrerenderSpec[]): VercelBu
     ...specs.map((spec) => ({
       dest: destinationForFunction(spec.functionName),
       pattern: spec.pattern,
+      site: false,
       src: spec.source,
     })),
     ...apps.flatMap((app) =>
       app.routes
-        .filter((route) => route.mode === "ssr" || rendersOnlyKnownPaths(route))
+        // A site app's routes stay ahead of an overlapping shared prerender.
+        .filter(
+          (route) => app.site !== undefined || route.mode === "ssr" || rendersOnlyKnownPaths(route)
+        )
         .map((route) => ({
           dest: "/__server",
           pattern: physicalPath(app.prefix, route.pattern),
+          site: app.site !== undefined,
           src: routePatternSource(app, route.pattern),
         }))
     ),
-  ].sort((left, right) => compareRouteSpecificity(right.pattern, left.pattern));
+  ].sort(
+    (left, right) =>
+      compareRouteSpecificity(right.pattern, left.pattern) || Number(right.site) - Number(left.site)
+  );
   return {
     framework: { name: "furin", version: frameworkVersion() },
     routes: [

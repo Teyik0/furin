@@ -106,6 +106,53 @@ new Elysia()
 
 Use separate namespaces only for deployments that must never invalidate each other, such as staging and production. Do not use a different namespace per replica or per build.
 
+## Several Sites, One Deployment
+
+One mount can also serve several sites, one per domain, such as the shops of a multi-tenant storefront. `site` maps the request's `Host` to its site:
+
+```ts
+// src/server.ts
+new Elysia().use(
+  await furin({
+    site: (host) => host.replace(/^www\./, ""),
+    style: "nextjs",
+  })
+);
+```
+
+Register its type once, so loaders read `site` typed:
+
+```ts
+// src/furin.d.ts
+declare module "@teyik0/furin/routes" {
+  interface Register {
+    site: string;
+  }
+}
+```
+
+```tsx
+export const route = defineRoute("/products")
+  .config({ mode: "isr", revalidate: 60 })
+  .loader(({ site }) => api.shops({ domain: site }).products.get())
+  .page(({ products }) => <ProductList products={products} />);
+```
+
+- `site` is in the context of every loader and `requestLoader()`. Cached (ISR, SSG, PPR) loaders, which cannot read the request, get it too.
+- Every cache of the mount keeps one entry per site: ISR and SSG pages, their navigation data, PPR shells, the shared `pageCache` and the [i18n](/docs/i18n#several-sites) locale lists.
+- `site` receives the host only, not the request. A CDN keys its cache on the host, so it can never serve one site's page to another.
+- SSG pages render on demand, once per site: no site is known at build time, so the build and the server startup prerender nothing for this mount.
+- `revalidatePath("/products")` drops the path for every site. Tag a site's data with its own tags (`product:${site}:${id}`) to invalidate that site only.
+- Each host a client sends becomes a site: return the same site for every alias of a domain, and answer unknown sites with `notFound()` in a loader.
+
+| Target | Behavior |
+| --- | --- |
+| Bun | Nothing to configure |
+| Vercel | No Prerender Function for this mount: Vercel keys prerenders on the path alone. Pages are cached by the server function and Vercel's CDN, which keys on the host |
+| Static export | Rejected: a site needs a request |
+
+A build that declares its `apps` in `furin.config.ts` repeats `site: true` for such an app.
+
 ## Build Discovery
 
 `furin build` finds the mounts by evaluating the server entry in a child process and recording every `furin({ pagesDir, prefix, style })` call. Declare the apps explicitly when the server entry cannot be evaluated at build time:

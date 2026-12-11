@@ -7,6 +7,9 @@ import {
 } from "../../shared/search-params.ts";
 import { mergeRouteSchemas } from "../router/schema-merge.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { siteCacheKey, siteSuffix } from "../site.ts";
+
+const SEARCH_OR_SITE = /[?#]/;
 
 export type RevalidateType = "page" | "layout";
 
@@ -26,7 +29,8 @@ export interface Cache<Entry> {
   entries: () => IterableIterator<[string, Entry]>;
   get: (key: string) => Entry | undefined;
   has: (key: string) => boolean;
-  invalidatePath: (path: string, type: RevalidateType) => CacheInvalidationResult;
+  /** `site`: only the keys ending with this `#site` suffix (`siteSuffix()`). */
+  invalidatePath: (path: string, type: RevalidateType, site?: string) => CacheInvalidationResult;
   keys: () => IterableIterator<string>;
   readonly name: string;
   releaseGeneration: (key: string, generation: CacheGeneration) => void;
@@ -47,8 +51,9 @@ function defaultPathFromKey(key: string): string {
   return key;
 }
 
+/** The path of a cache key: without its query, nor its `#site`. */
 export function pathWithoutSearch(path: string): string {
-  const searchStart = path.indexOf("?");
+  const searchStart = path.search(SEARCH_OR_SITE);
   if (searchStart === -1) {
     return path;
   }
@@ -62,8 +67,9 @@ export function pathWithoutSearch(path: string): string {
  * URLs: undeclared params dropped, schema defaults omitted, params sorted. So
  * `?page=01`, `?page=1` and `?junk=x&page=1` share one entry. The context's
  * request URL carries exactly that search, so every URL sharing the key would
- * have rendered the same output. Invalid queries never get here: route
- * validation rejects them first.
+ * have rendered the same output. Under `furin({ site })` the key ends with
+ * the site: each site caches its own render. Invalid queries never get here:
+ * route validation rejects them first.
  */
 export function canonicalCacheRequest(
   route: ResolvedRoute,
@@ -80,7 +86,9 @@ export function canonicalCacheRequest(
         );
   params.sort();
   const search = params.toString();
-  const cacheKey = search === "" ? pathWithoutSearch(path) : `${pathWithoutSearch(path)}?${search}`;
+  const cacheKey = siteCacheKey(
+    search === "" ? pathWithoutSearch(path) : `${pathWithoutSearch(path)}?${search}`
+  );
   const url = new URL(ctx.request.url);
   url.search = search;
   return {
@@ -162,11 +170,14 @@ export function createRouteCache<Entry>(options: RouteCacheOptions<Entry>): Cach
     has(key) {
       return store.has(key);
     },
-    invalidatePath(path, type) {
+    invalidatePath(path, type, site) {
       let deleted = false;
       const purgedPaths: string[] = [];
 
       for (const key of new Set([...store.keys(), ...generations.keys()])) {
+        if (site !== undefined && siteSuffix(key) !== site) {
+          continue;
+        }
         const urlPath = pathFromKey(key);
         if (urlPath === null || !isInvalidatedPath(urlPath, path, type)) {
           continue;

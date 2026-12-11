@@ -133,6 +133,37 @@ describe("revalidateTag", () => {
     await flushMicrotasks();
   });
 
+  test("a site's tag drops that site's entry only, and its tag mapping", async () => {
+    const entry = {
+      dependencies: [],
+      generatedAt: Date.now(),
+      headers: {},
+      loaderData: {},
+      mode: "isr" as const,
+      revalidate: 60,
+    };
+    // The project directory itself holds a `#`.
+    const shopA = "/work/shop#1/src/pages/root.tsx:/board/123#shop-a";
+    const shopB = "/work/shop#1/src/pages/root.tsx:/board/123#shop-b";
+    setDevISRLoaderCache(shopA, entry);
+    setDevISRLoaderCache(shopB, entry);
+    // furin({ site }) registers a site's paths with their `#site`.
+    for (const site of ["shop-a", "shop-b"]) {
+      autoInvalidateRegistry.registerLoaderTags(
+        `/board/123#${site}`,
+        [`board:${site}`],
+        "render:dev-isr-loader"
+      );
+    }
+
+    await revalidateTag("board:shop-a");
+
+    expect(getDevISRLoaderCache(shopA)).toBeUndefined();
+    expect(getDevISRLoaderCache(shopB)).toBeDefined();
+    expect(autoInvalidateRegistry.pathsForTags(["board:shop-a"])).toEqual([]);
+    await flushMicrotasks();
+  });
+
   test("unregisters tag mappings when cached paths are evicted", async () => {
     setISRCache("/board/123", {
       generatedAt: Date.now(),

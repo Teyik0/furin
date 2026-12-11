@@ -4,6 +4,7 @@ import type { RequestLoaderContext } from "../../define-route.ts";
 import { getLogger } from "../context-logger.ts";
 import { localeField } from "../i18n.ts";
 import type { ResolvedRoute } from "../router/types.ts";
+import { siteField } from "../site.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { assertPublicLoaderKey } from "./loader-segments.ts";
 import type { LoaderResult } from "./loaders.ts";
@@ -58,6 +59,7 @@ function createRequestLoaderContext(ctx: Context): RequestLoaderContext {
     path: ctx.path,
     query: ctx.query,
     request: ctx.request,
+    ...siteField(),
   }) as RequestLoaderContext;
 }
 

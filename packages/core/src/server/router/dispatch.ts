@@ -19,6 +19,7 @@ import {
   i18nOptions,
   type LocaleScope,
   runInLocaleScope,
+  withSiteI18nTags,
 } from "../i18n.ts";
 import {
   adoptScopedRequest,
@@ -35,6 +36,7 @@ import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
 import { renderSSR } from "../render/ssr.ts";
 import { isUnknownStaticPath, listKnownPaths } from "../render/static-params.ts";
+import { runInRequestSite } from "../site.ts";
 import { buildRouteMatcher } from "./patterns.ts";
 import {
   renderFailedRouteData,
@@ -272,7 +274,9 @@ export function createRequestScope(instance: FurinInstance): RequestWrap {
                 serializeDataRedirect(response, page)
               )
             : fetch(request, ...rest);
-        return refresh ? refresh().then(dispatch) : dispatch();
+        return runInRequestSite(instance, request, () =>
+          refresh ? refresh().then(dispatch) : dispatch()
+        );
       });
 }
 
@@ -400,6 +404,11 @@ export function createRouteRenderer(
     // re-imports the page per request.
     const isUnknown = (current: CurrentRoute) =>
       isUnknownStaticPath(current.route, ctx.params, requestUrl.origin);
+    // Per-site locale tags are known once the request's site is.
+    const sited = (current: CurrentRoute): CurrentRoute => ({
+      ...current,
+      route: withSiteI18nTags(instance, current.route),
+    });
     if (isNavigationDataRequest()) {
       getLogger().set({ path: logicalHref, routePattern: route.pattern });
       return ports.modules.data(route, root, async (current) =>
@@ -410,7 +419,7 @@ export function createRouteRenderer(
               invalidInputResult(current.route, "params"),
               logicalHref
             )
-          : renderRouteData(current, ctx, searchRoutes, logicalHref, ports)
+          : renderRouteData(sited(current), ctx, searchRoutes, logicalHref, ports)
       );
     }
     return ports.modules.document(
@@ -425,7 +434,7 @@ export function createRouteRenderer(
               invalidInputResult(current.route, "params"),
               searchRoutes
             )
-          : renderResolvedRoute(current, ctx, buildId, searchRoutes, ports),
+          : renderResolvedRoute(sited(current), ctx, buildId, searchRoutes, ports),
       ctx
     );
   };

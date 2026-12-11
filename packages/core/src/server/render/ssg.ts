@@ -19,6 +19,7 @@ import { createLogger, getLogger } from "../context-logger.ts";
 import { currentInstance } from "../instance.ts";
 import { buildRouteMatcher, resolveDocumentMode } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
+import { siteCacheKey } from "../site.ts";
 import { withSpan } from "../tracing.ts";
 import { resolvePath } from "./assemble.ts";
 import { renderForPath } from "./buffered-render.ts";
@@ -71,9 +72,9 @@ async function prerenderLocalSSG(
   basePath?: string,
   searchRoutes?: SearchRouteMetadata[]
 ): Promise<RuntimeSsgResult> {
-  const resolvedPath = resolvePath(route.pattern, params);
+  const key = siteCacheKey(resolvePath(route.pattern, params));
 
-  const cached = getSSGCache(resolvedPath);
+  const cached = getSSGCache(key);
   if (cached) {
     if (cached.tags === route.tags) {
       return { cacheStored: true, entry: cached };
@@ -85,21 +86,21 @@ async function prerenderLocalSSG(
         ...(cached.tags ?? []).filter((tag) => queryFromTag(tag) !== undefined),
       ],
     };
-    setSSGCache(resolvedPath, taggedEntry);
+    setSSGCache(key, taggedEntry);
     return { cacheStored: true, entry: taggedEntry };
   }
 
   const cache = ssgRouteCache();
-  const generation = cache.captureGeneration(resolvedPath);
+  const generation = cache.captureGeneration(key);
   try {
     const entry = await prerenderRoute(route, params, root, origin, "ssg", basePath, searchRoutes);
     if (entry instanceof Response || entry.status !== 200 || !generation.valid) {
       return { cacheStored: false, entry };
     }
-    setSSGCache(resolvedPath, entry);
+    setSSGCache(key, entry);
     return { cacheStored: true, entry };
   } finally {
-    cache.releaseGeneration(resolvedPath, generation);
+    cache.releaseGeneration(key, generation);
   }
 }
 
@@ -234,12 +235,15 @@ export async function prerenderRuntimeSSG(
   const resolvedPath = resolvePath(route.pattern, params);
   const identity: PageCacheIdentity = {
     buildId,
-    key: resolvedPath,
+    key: siteCacheKey(resolvedPath),
     mode: "ssg",
     path: resolvedPath,
     scope: currentInstance().prefix,
     tags: [
-      ...new Set([...(route.tags ?? []), ...getAutoInvalidateRegistry().tagsForPath(resolvedPath)]),
+      ...new Set([
+        ...(route.tags ?? []),
+        ...getAutoInvalidateRegistry().tagsForPath(siteCacheKey(resolvedPath)),
+      ]),
     ],
   };
   const renderFresh = () =>

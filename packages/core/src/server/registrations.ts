@@ -8,6 +8,8 @@ export interface FurinRegistration {
   readonly pagesDir: string;
   /** Normalized mount prefix (`""` for root). */
   readonly prefix: string;
+  /** `furin({ site })` is set: pages render per site, on demand. */
+  readonly site?: true;
   readonly style: RouteStyle;
 }
 

@@ -25,6 +25,7 @@ import { allStateBuckets, currentInstance, type FurinInstance } from "../instanc
 import { resolveDocumentMode, resolveDocumentRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
+import { siteCacheKey, siteSuffix } from "../site.ts";
 import { resolvePath } from "./assemble.ts";
 import {
   hasMixedLoaderModes,
@@ -65,9 +66,15 @@ function pathFromPprCacheKey(key: string): string | null {
   return new URL(key.slice(separator + 1), "http://furin.local").pathname;
 }
 
+/** The registry path of a shell: its path and its `#site`, which keep one owner per site. */
+function registryPathFromPprCacheKey(key: string): string | null {
+  const path = pathFromPprCacheKey(key);
+  return path === null ? null : `${path}${siteSuffix(key)}`;
+}
+
 function hasPprEntryForPath(cache: Cache<CachedPprRoute>, path: string): boolean {
   for (const key of cache.keys()) {
-    if (pathFromPprCacheKey(key) === path) {
+    if (registryPathFromPprCacheKey(key) === path) {
       return true;
     }
   }
@@ -81,7 +88,7 @@ function createPprRouteState(instance: FurinInstance): PprRouteState {
     maxSize: MAX_PPR_ROUTE_CACHE_SIZE,
     name: "render:ppr-public-shell",
     onDelete: (key) => {
-      const path = pathFromPprCacheKey(key);
+      const path = registryPathFromPprCacheKey(key);
       if (path === null || hasPprEntryForPath(cache, path)) {
         return;
       }
@@ -427,7 +434,7 @@ async function getPprArtifact(
         revalidate: resolveDocumentRevalidate(route) ?? 60,
       });
       autoInvalidateRegistry.registerLoaderTags(
-        resolvedPath,
+        siteCacheKey(resolvedPath),
         result.tags,
         "render:ppr-public-shell"
       );

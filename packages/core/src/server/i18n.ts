@@ -12,9 +12,11 @@ import {
   withLocaleSegment,
 } from "../shared/i18n.ts";
 import { physicalPath } from "../shared/prefix.ts";
+import type { SiteContext } from "../shared/site.ts";
 import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
 import { IS_DEV } from "./runtime-env.ts";
+import { siteCacheKey, siteField } from "./site.ts";
 
 export type { Locale } from "../shared/i18n.ts";
 
@@ -36,22 +38,28 @@ export interface FurinI18nOptions {
   readonly locales: readonly Locale[];
   /**
    * Public origin of the hreflang links, which search engines want absolute:
-   * `"https://example.com"`. Defaults to Vercel's production domain, like
-   * Next.js's `metadataBase`; elsewhere the links stay path-absolute.
+   * `"https://example.com"`, or one per site under `furin({ site })`:
+   * `({ site }) => \`https://${site}\``. Defaults to Vercel's production
+   * domain, like Next.js's `metadataBase`; elsewhere the links stay
+   * path-absolute.
    */
-  readonly origin?: string;
+  readonly origin?: string | ((context: SiteContext) => string);
   /**
-   * The locales served right now. Cached in the runtime cache (the platform's
-   * on Vercel) under `tags`, so `revalidateTag()` of one of them resolves
-   * again, everywhere the platform purges it.
+   * The locales served right now, of the request's site under
+   * `furin({ site })`. Cached in the runtime cache (the platform's on Vercel)
+   * under `tags`, so `revalidateTag()` of one of them resolves again,
+   * everywhere the platform purges it.
    */
-  readonly resolve: () => Promise<LiveLocales>;
+  readonly resolve: (context: SiteContext) => Promise<LiveLocales>;
   /**
-   * Cache tags of the locale list. Every page of the mount carries them, so
-   * one `revalidateTag()` drops the cached list and every cached page, whose
-   * alternates and existence depend on it.
+   * Cache tags of the locale list, or one list per site under
+   * `furin({ site })`: `({ site }) => [\`locales:${site}\`]`, tags built at
+   * request time, which `FurinCacheTags` does not list. Every page of the
+   * mount (of the site) carries them, so one `revalidateTag()` drops the
+   * cached list and every cached page, whose alternates and existence depend
+   * on it.
    */
-  readonly tags: readonly CacheTag[];
+  readonly tags: readonly CacheTag[] | ((context: SiteContext) => readonly string[]);
 }
 
 /** The locale a render serves, and the live locales it was resolved against. */
@@ -90,19 +98,59 @@ function assertI18nOptions({ locales, origin, tags }: FurinI18nOptions): void {
   if (invalid !== undefined) {
     throw new Error(`[furin] i18n.locales: ${JSON.stringify(invalid)} is not a URL segment.`);
   }
+  if (typeof tags !== "function") {
+    assertI18nTags(tags);
+  }
+  if (typeof origin === "string") {
+    assertOrigin(origin);
+  }
+  if (origin === undefined && publicOrigin(undefined) === "" && !IS_DEV) {
+    console.warn(
+      "[furin] i18n.origin is not set: hreflang links are path-absolute, which search engines may ignore."
+    );
+  }
+}
+
+function assertI18nTags(tags: readonly string[]): readonly string[] {
   if (tags.length === 0) {
     throw new Error(
       "[furin] i18n.tags needs at least one cache tag: revalidateTag() of it is how a locale goes live or offline."
     );
   }
-  if (origin !== undefined && !URL.canParse(origin)) {
+  return tags;
+}
+
+function assertOrigin(origin: string): string {
+  if (!URL.canParse(origin)) {
     throw new Error(`[furin] i18n.origin: ${JSON.stringify(origin)} is not an absolute URL.`);
   }
-  if (publicOrigin(origin) === "" && !IS_DEV) {
-    console.warn(
-      "[furin] i18n.origin is not set: hreflang links are path-absolute, which search engines may ignore."
-    );
-  }
+  return origin;
+}
+
+/** `site` of the request in scope, as `i18n`'s callbacks receive it. */
+function siteContext(): SiteContext {
+  return siteField() as SiteContext;
+}
+
+/** The cache tags of the locale list, of the site in scope under `furin({ site })`. */
+export function i18nTags({ tags }: FurinI18nOptions): readonly string[] {
+  return typeof tags === "function" ? assertI18nTags(tags(siteContext())) : tags;
+}
+
+/** The tags every page of the mount carries whatever its site: the build's, the mount's. */
+export function staticI18nTags({ tags }: FurinI18nOptions): readonly string[] {
+  return typeof tags === "function" ? [] : tags;
+}
+
+/** A page route with the locale tags of the site in scope, when they depend on it. */
+export function withSiteI18nTags<Route extends { tags?: string[] | undefined }>(
+  instance: FurinInstance,
+  route: Route
+): Route {
+  const options = i18nOptions(instance);
+  return options === undefined || typeof options.tags !== "function"
+    ? route
+    : (withI18nTags([route], i18nTags(options))[0] as Route);
 }
 
 function publicOrigin(origin: string | undefined): string {
@@ -127,7 +175,7 @@ function assertLiveLocales(live: LiveLocales, { locales }: FurinI18nOptions): Li
 }
 
 function cacheKey(instance: FurinInstance): string {
-  return `${runtimeCacheScope() ?? ""}:${instance.prefix || "/"}`;
+  return siteCacheKey(`${runtimeCacheScope() ?? ""}:${instance.prefix || "/"}`);
 }
 
 /** The live locales of an i18n mount, from the runtime cache or `i18n.resolve()`. */
@@ -147,11 +195,11 @@ export async function liveLocales(
   }
   const started = generation;
   const resolving = options
-    .resolve()
+    .resolve(siteContext())
     .then(async (live) => {
       const checked = assertLiveLocales(live, options);
       if (started === generation) {
-        await cache.set(key, checked, { tags: [...options.tags] });
+        await cache.set(key, checked, { tags: [...i18nTags(options)] });
       }
       return checked;
     })
@@ -169,8 +217,11 @@ export async function expireLiveLocales(
   instances: readonly FurinInstance[],
   tags: readonly string[]
 ): Promise<void> {
-  const i18nTags = new Set(instances.flatMap((instance) => i18nOptions(instance)?.tags ?? []));
-  const expired = tags.filter((tag) => i18nTags.has(tag));
+  const options = instances.flatMap((instance) => i18nOptions(instance) ?? []);
+  // Per-site tags are only known per request: any tag may be one of them.
+  const expired = options.some((option) => typeof option.tags === "function")
+    ? [...tags]
+    : tags.filter((tag) => options.some((option) => staticI18nTags(option).includes(tag)));
   if (expired.length > 0) {
     generation += 1;
     pending.clear();
@@ -242,7 +293,10 @@ export function localeAlternates(): { href: string; hrefLang: string; rel: strin
     return [];
   }
   const instance = currentInstance();
-  const origin = publicOrigin(i18nOptions(instance)?.origin);
+  const option = i18nOptions(instance)?.origin;
+  const origin = publicOrigin(
+    typeof option === "function" ? assertOrigin(option(siteContext())) : option
+  );
   return [
     ...scope.live.locales.map((locale) => ({
       href: `${origin}${physicalPath(instance.prefix, withLocaleSegment(scope.path, encodeURIComponent(locale)))}`,

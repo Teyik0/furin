@@ -12,7 +12,7 @@ import {
 } from "../devtools/instrumentation.ts";
 import { allStateBuckets, currentInstance, type FurinInstance, withInstance } from "../instance.ts";
 import { registerCacheInvalidator } from "./registry";
-import { createRouteCache, type RevalidateType } from "./route-cache";
+import { createRouteCache, pathWithoutSearch, type RevalidateType } from "./route-cache";
 
 export interface DevLoaderCacheEntry {
   dependencies: string[];
@@ -98,6 +98,7 @@ function createDevLoaderCache(name: string, index: Map<string, Set<string>>) {
 }
 
 const DEV_LOADER_STATE = Symbol.for("@teyik0/furin/dev-loader-state");
+const ROOT_MODULE_URL_SEPARATOR = /\.[cm]?[jt]sx?:(?=\/)/;
 
 // Per-instance dev loader caches + source-dependency index are owned by the
 // instance's DevGraph so module revisions and loader data share one lifetime.
@@ -163,26 +164,20 @@ export function setDevSSGLoaderCache(key: string, entry: DevLoaderCacheEntry): v
   instanceDevLoaderState(undefined).ssg.cache.set(key, entry);
 }
 
-export function urlPathFromCacheKey(key: string): string | null {
-  const searchStart = key.indexOf("?");
-  const keyWithoutSearch = searchStart === -1 ? key : key.slice(0, searchStart);
-  const sep = keyWithoutSearch.lastIndexOf(":/");
-  if (sep === -1) {
-    return null;
-  }
-  return keyWithoutSearch.slice(sep + 1);
+/**
+ * The URL of a `${rootModulePath}:${url}` key, with its query and `#site`. The
+ * module path ends with its extension and may itself hold `?`, `#` or `:/`.
+ */
+function urlPathWithSearchFromCacheKey(key: string): string | null {
+  const [separator] = key.match(ROOT_MODULE_URL_SEPARATOR) ?? [];
+  return separator === undefined
+    ? null
+    : key.slice(key.search(ROOT_MODULE_URL_SEPARATOR) + separator.length);
 }
 
-function urlPathWithSearchFromCacheKey(key: string): string | null {
-  const urlPath = urlPathFromCacheKey(key);
-  if (urlPath === null) {
-    return null;
-  }
-  const searchStart = key.indexOf("?");
-  if (searchStart === -1) {
-    return urlPath;
-  }
-  return `${urlPath}${key.slice(searchStart)}`;
+export function urlPathFromCacheKey(key: string): string | null {
+  const url = urlPathWithSearchFromCacheKey(key);
+  return url === null ? null : pathWithoutSearch(url);
 }
 
 export function invalidateDevLoaderCacheByPath(

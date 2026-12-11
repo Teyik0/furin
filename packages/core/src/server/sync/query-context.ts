@@ -12,6 +12,7 @@ import {
   isNavigationDataRequest,
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
+import { siteCacheKey } from "../site.ts";
 
 interface QueryContext {
   onRead: () => void;
@@ -177,7 +178,10 @@ export function captureQueryReads<Result extends LoaderResult>(
   const registry = getAutoInvalidateRegistry();
   const trackedPaths = trackedQueryPaths(currentInstance());
   const requestUrl = new URL(ctx.request.url);
-  const path = toLogical(requestUrl.pathname, currentInstance().prefix) + requestUrl.search;
+  // Under `furin({ site })`, as the render caches key it: each site its own tags.
+  const path = siteCacheKey(
+    toLogical(requestUrl.pathname, currentInstance().prefix) + requestUrl.search
+  );
   const onRead = () => {
     const seeds = store.dehydrate();
     registry.registerLoaderTags(

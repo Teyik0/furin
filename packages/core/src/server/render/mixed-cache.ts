@@ -89,9 +89,9 @@ function localCache() {
   const state: MixedCacheState = { cache, generation: 0 };
   state.unregister = registerCacheInvalidator(
     {
-      invalidatePath(path, type) {
+      invalidatePath(path, type, site) {
         state.generation += 1;
-        return cache.invalidatePath(path, type);
+        return cache.invalidatePath(path, type, site);
       },
       name: cache.name,
     },

@@ -54,6 +54,7 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
     return;
   }
   const values = new Map<string, string | undefined>();
+  let site = false;
   for (const property of options.properties) {
     if (property.type !== "Property" || property.computed) {
       return; // A spread can carry any option.
@@ -66,6 +67,16 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
           : undefined;
     if (key === "i18n") {
       return; // Its locales are only known by evaluating the entry.
+    }
+    if (key === "site") {
+      const value = unwrapped(property.value);
+      if (value?.type === "Identifier" && value.name === "undefined") {
+        continue;
+      }
+      if (value?.type !== "ArrowFunctionExpression" && value?.type !== "FunctionExpression") {
+        return; // Only evaluating the entry tells whether it is set.
+      }
+      site = true;
     }
     if (key === "pagesDir" || key === "prefix" || key === "style") {
       values.set(key, literalString(property.value, entryDir));
@@ -81,6 +92,7 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
   return {
     pagesDir: values.get("pagesDir") ?? DEFAULT_PAGES_DIRS[style],
     prefix: normalizePrefix(values.get("prefix")),
+    ...(site ? { site: true as const } : {}),
     style,
   };
 }

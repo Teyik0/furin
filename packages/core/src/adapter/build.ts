@@ -258,6 +258,7 @@ export async function buildAdapterTarget(
     prefix: app.prefix,
     prerenders: prerenders.find((prerender) => prerender.prefix === app.prefix)?.paths ?? [],
     routes: app.routes.map((route) => adapterRoute(app, route)),
+    ...(app.site ? { site: app.site } : {}),
   }));
   return await adapter.onBuildComplete({
     apps: adapterApps,

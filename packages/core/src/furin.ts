@@ -15,7 +15,7 @@ import {
   setInstanceCachePurger,
   setInstanceCacheTagPurger,
 } from "./server/cache/purger.ts";
-import { bindI18n, type FurinI18nOptions } from "./server/i18n.ts";
+import { bindI18n, type FurinI18nOptions, staticI18nTags } from "./server/i18n.ts";
 import {
   createInstance,
   type FurinInstance,
@@ -36,6 +36,7 @@ import {
   dispatchNativeRoute,
   renderNotFound,
 } from "./server/router/dispatch.ts";
+import { bindSite, type FurinSiteOption } from "./server/site.ts";
 import {
   type FurinSyncOption,
   isRemoteSync,
@@ -175,6 +176,15 @@ export interface FurinOptions {
    */
   prefix?: string;
   /**
+   * Serves several sites from one deployment, one per `Host`: maps the
+   * request's host to its site, such as `(host) => host.replace(/^www\./, "")`.
+   * Every cache of the mount (pages, loader data, i18n locales) keeps one
+   * entry per site, and loaders read it as `site`. Only the host is passed,
+   * so a CDN keyed on the host never serves one site's page to another.
+   * Pages render on demand: no site is known at build time.
+   */
+  site?: FurinSiteOption;
+  /**
    * File-routing convention of `pagesDir`: `"nextjs"` (App Router: `layout.tsx`,
    * `page.tsx`, `[id]`, `(group)`) or `"tanstack"` (TanStack Start:
    * `__root.tsx`, `route.tsx`, `$id`, flat `a.$b.tsx`). Both key
@@ -267,6 +277,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
     logger,
     pageCache,
     pagesDir,
+    site,
     style,
     sync,
   } = options;
@@ -295,6 +306,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   setInstanceCacheTagPurger(instance, cacheTagPurger);
   registerInstance(instance);
   bindI18n(instance, i18n);
+  bindSite(instance, site);
   if (beforeHandle) {
     bindPageGuard(instance, beforeHandle);
   }
@@ -395,8 +407,9 @@ export async function furin(options: FurinOptions) {
     pagesDir: options.pagesDir ?? DEFAULT_PAGES_DIRS[options.style],
     prefix: normalizePrefix(options.prefix),
     style: options.style,
+    ...(options.site ? { site: true as const } : {}),
     ...(options.i18n
-      ? { i18n: { locales: [...options.i18n.locales], tags: [...options.i18n.tags] } }
+      ? { i18n: { locales: [...options.i18n.locales], tags: [...staticI18nTags(options.i18n)] } }
       : {}),
   };
   if (recordFurinRegistration(registration)) {
@@ -446,6 +459,7 @@ export {
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export type { FurinI18nOptions, LiveLocales, Locale } from "./server/i18n.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
+export type { FurinSiteOption } from "./server/site.ts";
 export {
   createLocalSyncClient,
   type FurinRemoteSyncOptions,
