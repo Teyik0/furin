@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.15] — 2026-12-11
+
+### Changed
+- **`furin({ site })` takes an object** — `site: { key: (host) => string }` replaces `site: (host) => string`. Register the option itself, `Register { site: typeof shopSite }`, instead of `site: string`: `site` keeps the return type of `key`. `i18n.origin` and `i18n.tags` still receive `{ site }`.
+
+### Added
+- **Site data** — `site.resolve({ site })` reads a site's data, such as its shop, once per site; `i18n.resolve()`, every loader and `requestLoader()` read it as `siteData`, typed from `resolve`'s return type. One request resolves it at most once, concurrent requests share one call, and the runtime cache keeps it under `site.tags({ site })`. Every page of the site carries those tags: `revalidateTag()` of one resolves the data again and re-renders the site's cached pages.
+
 ## [0.9.0-alpha.14] — 2026-12-11
 
 ### Added

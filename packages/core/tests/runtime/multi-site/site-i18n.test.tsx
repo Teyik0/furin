@@ -68,7 +68,7 @@ export const route = defineRoute("/news")
       },
       tags: (context) => [`locales:${(context as { site: string }).site}`],
     },
-    (host) => host
+    { key: (host) => host }
   ));
 });
 

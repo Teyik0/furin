@@ -36,7 +36,7 @@ import {
   dispatchNativeRoute,
   renderNotFound,
 } from "./server/router/dispatch.ts";
-import { bindSite, type FurinSiteOption } from "./server/site.ts";
+import { bindSite, type FurinSiteOptions } from "./server/site.ts";
 import {
   type FurinSyncOption,
   isRemoteSync,
@@ -176,14 +176,16 @@ export interface FurinOptions {
    */
   prefix?: string;
   /**
-   * Serves several sites from one deployment, one per `Host`: maps the
+   * Serves several sites from one deployment, one per `Host`: `key` maps the
    * request's host to its site, such as `(host) => host.replace(/^www\./, "")`.
    * Every cache of the mount (pages, loader data, i18n locales) keeps one
    * entry per site, and loaders read it as `site`. Only the host is passed,
    * so a CDN keyed on the host never serves one site's page to another.
-   * Pages render on demand: no site is known at build time.
+   * Pages render on demand: no site is known at build time. `resolve` and
+   * `tags` add the site's data, resolved once per site, which
+   * `i18n.resolve()` and loaders read as `siteData`.
    */
-  site?: FurinSiteOption;
+  site?: FurinSiteOptions;
   /**
    * File-routing convention of `pagesDir`: `"nextjs"` (App Router: `layout.tsx`,
    * `page.tsx`, `[id]`, `(group)`) or `"tanstack"` (TanStack Start:
@@ -459,7 +461,7 @@ export {
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export type { FurinI18nOptions, LiveLocales, Locale } from "./server/i18n.ts";
 export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
-export type { FurinSiteOption } from "./server/site.ts";
+export type { FurinSiteOptions } from "./server/site.ts";
 export {
   createLocalSyncClient,
   type FurinRemoteSyncOptions,

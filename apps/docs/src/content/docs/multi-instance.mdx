@@ -108,16 +108,20 @@ Use separate namespaces only for deployments that must never invalidate each oth
 
 ## Several Sites, One Deployment
 
-One mount can also serve several sites, one per domain, such as the shops of a multi-tenant storefront. `site` maps the request's `Host` to its site:
+One mount can also serve several sites, one per domain, such as the shops of a multi-tenant storefront. `site.key` maps the request's `Host` to its site:
+
+```ts
+// src/site.ts
+import type { FurinSiteOptions } from "@teyik0/furin";
+
+export const shopSite = {
+  key: (host) => host.replace(/^www\./, ""),
+} satisfies FurinSiteOptions;
+```
 
 ```ts
 // src/server.ts
-new Elysia().use(
-  await furin({
-    site: (host) => host.replace(/^www\./, ""),
-    style: "nextjs",
-  })
-);
+new Elysia().use(await furin({ site: shopSite, style: "nextjs" }));
 ```
 
 Register its type once, so loaders read `site` typed:
@@ -126,7 +130,7 @@ Register its type once, so loaders read `site` typed:
 // src/furin.d.ts
 declare module "@teyik0/furin/routes" {
   interface Register {
-    site: string;
+    site: typeof import("./site").shopSite;
   }
 }
 ```
@@ -152,6 +156,35 @@ export const route = defineRoute("/products")
 | Static export | Rejected: a site needs a request |
 
 A build that declares its `apps` in `furin.config.ts` repeats `site: true` for such an app.
+
+### Site Data
+
+A site usually maps to a record, such as its shop: its name, its locales. `resolve` reads it once per site, and `i18n.resolve()`, every loader and `requestLoader()` read it as `siteData`:
+
+```ts
+// src/site.ts
+export const shopSite = {
+  key: (host) => host.replace(/^www\./, ""),
+  resolve: async ({ site }) => {
+    const { data } = await api.stores.host({ host: site }).get();
+    return data; // null for an unknown host
+  },
+  tags: ({ site }) => [`host:${site}`],
+} satisfies FurinSiteOptions;
+```
+
+```tsx
+export const route = defineRootRoute().loader(({ siteData }) => {
+  if (siteData === null) {
+    notFound();
+  }
+  return { storeName: siteData.name };
+});
+```
+
+- `siteData` is typed by the `Register` above: `typeof shopSite` carries `resolve`'s return type, so loaders need no cast.
+- One request resolves it at most once, and concurrent requests of a site share one call. It is cached in the runtime cache (the platform's on Vercel): return JSON.
+- `revalidateTag("host:shop-a.com")` resolves it again on the next request. Every page of the site carries its `tags`, since any loader may read it: the same call re-renders the site's cached pages.
 
 ## Build Discovery
 

@@ -149,14 +149,14 @@ Switch languages with `<Link locale>`, not with Paraglide's `setLocale()`: the U
 
 ## Several sites
 
-Under [`furin({ site })`](/docs/multi-instance#several-sites-one-deployment), each site has its own locales. `resolve`, `tags` and `origin` receive the site of the request:
+Under [`furin({ site })`](/docs/multi-instance#several-sites-one-deployment), each site has its own locales. `resolve`, `tags` and `origin` receive the site of the request, and `resolve` its [data](/docs/multi-instance#site-data) as `siteData`:
 
 ```ts
 await furin({
-  site: (host) => host.replace(/^www\./, ""),
+  site: shopSite,
   i18n: {
     locales: ["fr", "en", "de"],
-    resolve: async ({ site }) => shopLocales(await db.shops.findByDomain(site)),
+    resolve: async ({ siteData }) => shopLocales(siteData),
     tags: ({ site }) => [`locales:${site}`],
     origin: ({ site }) => `https://${site}`,
   },

@@ -26,7 +26,7 @@ const root = defineRootRoute()
     </html>
   ));
 const WWW = /^www\./;
-const site = (host: string) => host.replace(WWW, "");
+const site = { key: (host: string) => host.replace(WWW, "") };
 
 beforeAll(() => {
   __setDevMode(false);
@@ -186,7 +186,7 @@ test("a request takes its site from the mount that owns it, whatever the mount o
       buildId: "build-1",
       pages: [{ pattern: "/", route: home }],
       root,
-      site: () => "shared-root",
+      site: { key: () => "shared-root" },
     });
 
   const visitAdmin = async (first: AnyElysia, second: AnyElysia) => {

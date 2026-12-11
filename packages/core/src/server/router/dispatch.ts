@@ -36,7 +36,7 @@ import type { LoaderResult } from "../render/loaders.ts";
 import { renderRootNotFound } from "../render/not-found.ts";
 import { renderSSR } from "../render/ssr.ts";
 import { isUnknownStaticPath, listKnownPaths } from "../render/static-params.ts";
-import { runInRequestSite } from "../site.ts";
+import { runInRequestSite, withSiteTags } from "../site.ts";
 import { buildRouteMatcher } from "./patterns.ts";
 import {
   renderFailedRouteData,
@@ -404,10 +404,10 @@ export function createRouteRenderer(
     // re-imports the page per request.
     const isUnknown = (current: CurrentRoute) =>
       isUnknownStaticPath(current.route, ctx.params, requestUrl.origin);
-    // Per-site locale tags are known once the request's site is.
+    // Per-site locale and data tags are known once the request's site is.
     const sited = (current: CurrentRoute): CurrentRoute => ({
       ...current,
-      route: withSiteI18nTags(instance, current.route),
+      route: withSiteTags(instance, withSiteI18nTags(instance, current.route)),
     });
     if (isNavigationDataRequest()) {
       getLogger().set({ path: logicalHref, routePattern: route.pattern });

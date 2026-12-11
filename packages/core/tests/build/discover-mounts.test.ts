@@ -24,8 +24,8 @@ export default new Elysia().use(await furin(${options}));`
   return discoverFurinMounts(join(app.path, "src/server.ts"), app.path);
 }
 
-test("a literal site callback marks a site mount", async () => {
-  const [mount] = await mountsOf(`{ site: (host) => host, style: "tanstack" }`);
+test("a literal site object marks a site mount", async () => {
+  const [mount] = await mountsOf(`{ site: { key: (host) => host }, style: "tanstack" }`);
 
   expect(mount?.site).toBe(true);
 });

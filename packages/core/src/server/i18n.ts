@@ -12,11 +12,11 @@ import {
   withLocaleSegment,
 } from "../shared/i18n.ts";
 import { physicalPath } from "../shared/prefix.ts";
-import type { SiteContext } from "../shared/site.ts";
+import type { SiteContext, SiteKeyContext } from "../shared/site.ts";
 import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
 import { IS_DEV } from "./runtime-env.ts";
-import { siteCacheKey, siteField } from "./site.ts";
+import { siteCacheKey, siteField, siteFields } from "./site.ts";
 
 export type { Locale } from "../shared/i18n.ts";
 
@@ -43,12 +43,12 @@ export interface FurinI18nOptions {
    * domain, like Next.js's `metadataBase`; elsewhere the links stay
    * path-absolute.
    */
-  readonly origin?: string | ((context: SiteContext) => string);
+  readonly origin?: string | ((context: SiteKeyContext) => string);
   /**
    * The locales served right now, of the request's site under
-   * `furin({ site })`. Cached in the runtime cache (the platform's on Vercel)
-   * under `tags`, so `revalidateTag()` of one of them resolves again,
-   * everywhere the platform purges it.
+   * `furin({ site })`, whose `siteData` it reads. Cached in the runtime
+   * cache (the platform's on Vercel) under `tags`, so `revalidateTag()` of
+   * one of them resolves again, everywhere the platform purges it.
    */
   readonly resolve: (context: SiteContext) => Promise<LiveLocales>;
   /**
@@ -59,7 +59,7 @@ export interface FurinI18nOptions {
    * cached list and every cached page, whose alternates and existence depend
    * on it.
    */
-  readonly tags: readonly CacheTag[] | ((context: SiteContext) => readonly string[]);
+  readonly tags: readonly CacheTag[] | ((context: SiteKeyContext) => readonly string[]);
 }
 
 /** The locale a render serves, and the live locales it was resolved against. */
@@ -127,9 +127,9 @@ function assertOrigin(origin: string): string {
   return origin;
 }
 
-/** `site` of the request in scope, as `i18n`'s callbacks receive it. */
-function siteContext(): SiteContext {
-  return siteField() as SiteContext;
+/** `site` of the request in scope, as `i18n.origin` and `i18n.tags` receive it. */
+function siteContext(): SiteKeyContext {
+  return siteField() as SiteKeyContext;
 }
 
 /** The cache tags of the locale list, of the site in scope under `furin({ site })`. */
@@ -194,8 +194,8 @@ export async function liveLocales(
     return running;
   }
   const started = generation;
-  const resolving = options
-    .resolve(siteContext())
+  const resolving = Promise.resolve(siteFields())
+    .then((site) => options.resolve(site as SiteContext))
     .then(async (live) => {
       const checked = assertLiveLocales(live, options);
       if (started === generation) {
