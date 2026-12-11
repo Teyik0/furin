@@ -23,7 +23,7 @@ interface FurinSiteDataOptions {
    */
   readonly resolve: (context: SiteKeyContext) => Promise<unknown>;
   /**
-   * Cache tags of a site's data. Every page of the site carries them too:
+   * Cache tags of a site's data, at least one. Every page of the site carries them too:
    * `revalidateTag()` of one resolves the data again and re-renders the
    * site's cached pages, which read it.
    */
@@ -128,11 +128,17 @@ async function cachedSiteData(
   if (running) {
     return running;
   }
+  const siteTags = tags({ site });
+  if (siteTags.length === 0) {
+    throw new Error(
+      `[furin] site.tags returned no cache tag for ${JSON.stringify(site)}: revalidateTag() of one is how its data refreshes.`
+    );
+  }
   const started = generation;
   const resolving = resolve({ site })
     .then(async (data) => {
       if (started === generation) {
-        await cache.set(key, { data }, { tags: [...tags({ site })] });
+        await cache.set(key, { data }, { tags: [...siteTags] });
       }
       return data;
     })

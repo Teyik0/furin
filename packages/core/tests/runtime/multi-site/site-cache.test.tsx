@@ -280,3 +280,29 @@ test("live navigation data carries the route's tags", async () => {
   expect(response.headers.get("cache-control")).toContain("s-maxage");
   expect(response.headers.get("cache-tag")).toBe("/catalog,catalog");
 });
+
+test("site data without a cache tag is rejected: nothing could ever refresh it", async () => {
+  let resolved = 0;
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(() => ({}))
+    .page(() => <main>products</main>);
+  const { app } = await mountProductionApp({
+    buildId: "build-1",
+    pages: [{ pattern: "/products", route: page }],
+    root,
+    site: {
+      key: (host) => host,
+      resolve: () => {
+        resolved += 1;
+        return Promise.resolve({ name: "Shop A" });
+      },
+      tags: () => [],
+    },
+  });
+
+  const response = await app.handle(new Request("http://shop-a.example/products"));
+
+  expect(response.status).toBe(500);
+  expect(resolved).toBe(0);
+});
