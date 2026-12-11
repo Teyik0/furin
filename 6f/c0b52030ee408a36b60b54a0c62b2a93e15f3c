@@ -1,0 +1,82 @@
+CHANGELOG.md
+  s_c0ded0cc3d5fa0::t_dc588b5ed5c1b2 9-11,13-16
+  s_c0ded0cc3d5fa0::t_51dc28e67b3625 12
+packages/core/tests/build/discover-mounts.test.ts
+  s_c0ded0cc3d5fa0::t_4fa5c8c5554675 27-28
+packages/core/tests/contract/site-context.type.test.ts
+  s_c0ded0cc3d5fa0::t_bb871072b7b032 1-12,14-18,20-46
+  s_c0ded0cc3d5fa0::t_51dc28e67b3625 13,19
+packages/core/src/server/render/request-loaders.ts
+  s_c0ded0cc3d5fa0::t_ab0e7034766ea8 7,26,62,83-84,106,199
+packages/core/src/shared/site.ts
+  s_c0ded0cc3d5fa0::t_c4f7bd0ea5d439 5,7
+  s_c0ded0cc3d5fa0::t_63e5752f027d49 3-4,6,8-13,15-17,19-22
+packages/core/src/server/router/dispatch.ts
+  s_c0ded0cc3d5fa0::t_c4f7bd0ea5d439 39,407,410
+apps/docs/src/content/docs/i18n.mdx
+  s_c0ded0cc3d5fa0::t_dc588b5ed5c1b2 152,159
+  s_c0ded0cc3d5fa0::t_51dc28e67b3625 156
+packages/core/src/server/i18n.ts
+  s_c0ded0cc3d5fa0::t_1f2ab69ec7ce2c 49-51
+  s_c0ded0cc3d5fa0::t_3b4e154fde280e 197
+  s_c0ded0cc3d5fa0::t_63e5752f027d49 15,19,46,62,130-132,198
+packages/core/src/furin.ts
+  s_c0ded0cc3d5fa0::t_076bafae4aea98 39,179,184-186,188,464
+packages/core/src/build/discover-mounts.ts
+  s_c0ded0cc3d5fa0::t_0434cb06d4f6cf 76
+packages/core/package.json
+  s_c0ded0cc3d5fa0::t_dc588b5ed5c1b2 3
+packages/core/tests/runtime/multi-site/site-data.test.tsx
+  s_c0ded0cc3d5fa0::t_ba98225ebab92a 98-116
+  s_c0ded0cc3d5fa0::t_f234e9cc277050 119
+  s_c0ded0cc3d5fa0::t_468d18b16566a7 1-40,42-50,52-60,64,66-70,72-97
+  s_c0ded0cc3d5fa0::t_96da3851c45a82 117-118,120-126,134
+  s_c0ded0cc3d5fa0::t_94fbeb7cf0dcae 65
+  s_c0ded0cc3d5fa0::t_305e3d4a6d9ec2 41,51,61-63,71,127-133
+packages/core/src/server/render/loaders.ts
+  s_c0ded0cc3d5fa0::t_ab0e7034766ea8 19,390,585-587
+  s_c0ded0cc3d5fa0::t_606f1c2d9f3584 566
+  s_c0ded0cc3d5fa0::t_e79a11c8231729 353-375,391-397
+  s_c0ded0cc3d5fa0::t_3b4e154fde280e 388-389
+packages/core/src/server/auto-invalidate/runtime.ts
+  s_c0ded0cc3d5fa0::t_606f1c2d9f3584 19
+  s_c0ded0cc3d5fa0::t_ba98225ebab92a 127-128
+  s_c0ded0cc3d5fa0::t_c4f7bd0ea5d439 129
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_c0ded0cc3d5fa0::t_4fa5c8c5554675 593
+packages/core/src/server/site.ts
+  s_c0ded0cc3d5fa0::t_ab0e7034766ea8 94-98
+  s_c0ded0cc3d5fa0::t_3b4e154fde280e 101-102,104,111
+  s_c0ded0cc3d5fa0::t_b98f6c17d1225c 122-123,125,135
+  s_c0ded0cc3d5fa0::t_5e46e734ca51d9 2,5-14,16-40,42-49,67-80,85,88,99-100,103,105-110,112-121,124,126-134,136-171
+  s_c0ded0cc3d5fa0::t_0825dcf3a5aed7 172
+packages/core/tests/runtime/multi-site/site-cache.test.tsx
+  s_c0ded0cc3d5fa0::t_4fa5c8c5554675 29,189
+packages/core/tests/runtime/multi-site/site-i18n.test.tsx
+  s_c0ded0cc3d5fa0::t_4fa5c8c5554675 71
+apps/docs/src/content/docs/configuration.mdx
+  s_c0ded0cc3d5fa0::t_dc588b5ed5c1b2 166
+apps/docs/src/content/docs/multi-instance.mdx
+  s_c0ded0cc3d5fa0::t_dc588b5ed5c1b2 111-116,118-120,160-165,167-177,181-184,186-187
+  s_c0ded0cc3d5fa0::t_f9a30631528d88 178-180
+  s_c0ded0cc3d5fa0::t_51dc28e67b3625 117,124,133,166,185
+  s_c0ded0cc3d5fa0::t_11379a6c04bca1 188
+bun.lock
+  s_c0ded0cc3d5fa0::t_e611fd07800f85 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6fc0b52030ee408a36b60b54a0c62b2a93e15f3c",
+  "prompts": {},
+  "sessions": {
+    "s_c0ded0cc3d5fa0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "690747a3-7dcb-4ae9-99ce-0d55acaef3bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
