@@ -1,0 +1,21 @@
+packages/core/tests/runtime/multi-site/site-data.test.tsx
+  s_c0ded0cc3d5fa0::t_eeefb6b5373a59 42,44,54,61-67
+  s_c0ded0cc3d5fa0::t_043de89c70e71d 5,32-41,72,157-181
+  s_c0ded0cc3d5fa0::t_c6a27ad10e2659 182-183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fc308777ca18f59d9acb8941f244f8126d03b68e",
+  "prompts": {},
+  "sessions": {
+    "s_c0ded0cc3d5fa0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "690747a3-7dcb-4ae9-99ce-0d55acaef3bc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
