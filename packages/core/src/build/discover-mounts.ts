@@ -73,7 +73,7 @@ function literalMount(call: Node, entryDir: string): FurinRegistration | undefin
       if (value?.type === "Identifier" && value.name === "undefined") {
         continue;
       }
-      if (value?.type !== "ArrowFunctionExpression" && value?.type !== "FunctionExpression") {
+      if (value?.type !== "ObjectExpression") {
         return; // Only evaluating the entry tells whether it is set.
       }
       site = true;

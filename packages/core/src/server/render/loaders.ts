@@ -16,7 +16,7 @@ import { isDevelopment } from "../instance.ts";
 import { resolveRouteRevalidate } from "../router/patterns.ts";
 import { declaredQueryParams } from "../router/schemas.ts";
 import type { ResolvedRoute } from "../router/types.ts";
-import { currentSite, siteField } from "../site.ts";
+import { type SiteFields, siteFields } from "../site.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { LayoutKeeps } from "./layout-keep.ts";
 import { isHttpRedirect, normalizeLoaderError } from "./loader-errors.ts";
@@ -350,6 +350,29 @@ function warnUnhandledNotFound(route: ResolvedRoute, failedIndex: number): void 
   );
 }
 
+function loaderContexts(
+  route: ResolvedRoute,
+  ctx: Context,
+  includeRequestData: boolean,
+  mixed: boolean,
+  site: SiteFields
+): { ctxRecord: { [key: string]: unknown }; publicCtxRecord: { [key: string]: unknown } } {
+  // Inject `log` so loaders can destructure it directly as `({ log })`.
+  // getLogger() resolves the correct logger for every rendering context:
+  // live request → evlog request-scoped logger, synthetic render → detached
+  // createLogger() from runInSyntheticRenderScope, outside any context → no-op.
+  const ctxRecord = includeRequestData
+    ? Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, localeField(ctx.params), site, {
+        log: getLogger(),
+      })
+    : createPublicLoaderContext(ctx, site);
+  // Cached public segments see only the query their cache key carries.
+  const publicCtxRecord = mixed
+    ? createPublicLoaderContext(canonicalCacheRequest(route, ctx.path, ctx).ctx, site)
+    : ctxRecord;
+  return { ctxRecord, publicCtxRecord };
+}
+
 async function runLoadersInternal(
   route: ResolvedRoute,
   ctx: Context,
@@ -362,24 +385,16 @@ async function runLoadersInternal(
   const searchReads = new SearchReads(declaredQueryParams(route.routeChain));
   let requestFields: ReturnType<typeof runRequestLoaderFields>;
   try {
-    requestFields = includeRequestData ? runRequestLoaderFields(route, ctx) : undefined;
-    // Inject `log` so loaders can destructure it directly as `({ log })`.
-    // getLogger() resolves the correct logger for every rendering context:
-    // live request → evlog request-scoped logger, synthetic render → detached
-    // createLogger() from runInSyntheticRenderScope, outside any context → no-op.
-    const ctxRecord = includeRequestData
-      ? Object.assign(
-          Object.create(Object.getPrototypeOf(ctx)),
-          ctx,
-          localeField(ctx.params),
-          siteField(),
-          { log: getLogger() }
-        )
-      : createPublicLoaderContext(ctx);
-    // Cached public segments see only the query their cache key carries.
-    const publicCtxRecord = mixed
-      ? createPublicLoaderContext(canonicalCacheRequest(route, ctx.path, ctx).ctx)
-      : ctxRecord;
+    const pendingSite = siteFields();
+    const site = pendingSite instanceof Promise ? await pendingSite : pendingSite;
+    requestFields = includeRequestData ? runRequestLoaderFields(route, ctx, site) : undefined;
+    const { ctxRecord, publicCtxRecord } = loaderContexts(
+      route,
+      ctx,
+      includeRequestData,
+      mixed,
+      site
+    );
 
     // All loaders in the chain start immediately. Each receives a Proxy where
     // parent-data fields are individually-awaitable Promises. The loader opts
@@ -548,7 +563,7 @@ function publishPageSearchReads(
   }
 }
 
-function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
+function createPublicLoaderContext(ctx: Context, site: SiteFields): { [key: string]: unknown } {
   const publicContext = {} as { [key: string]: unknown };
   const fail = (): never => {
     throw new Error(
@@ -556,7 +571,6 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
     );
   };
   const locale = localeOfParams(ctx.params);
-  const site = currentSite();
   Object.defineProperties(publicContext, {
     cookie: { enumerable: true, get: fail },
     headers: { enumerable: true, get: fail },
@@ -568,7 +582,9 @@ function createPublicLoaderContext(ctx: Context): { [key: string]: unknown } {
     redirect: { enumerable: true, value: ctx.redirect },
     request: { enumerable: true, get: fail },
     set: { enumerable: true, get: fail },
-    ...(site === undefined ? {} : { site: { enumerable: true, value: site } }),
+    ...Object.fromEntries(
+      Object.entries(site).map(([key, value]) => [key, { enumerable: true, value }])
+    ),
   });
   return publicContext;
 }

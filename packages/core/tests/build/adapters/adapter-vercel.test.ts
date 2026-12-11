@@ -590,7 +590,7 @@ import { Elysia } from "elysia";
 const app = new Elysia()
   .use(await furin({ pagesDir: "./src/pages", style: "tanstack" }))
   .use(
-    await furin({ pagesDir: "./src/shop", prefix: "/shop", site: (host) => host, style: "tanstack" })
+    await furin({ pagesDir: "./src/shop", prefix: "/shop", site: { key: (host) => host }, style: "tanstack" })
   );
 export default app;
 `

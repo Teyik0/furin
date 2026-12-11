@@ -4,16 +4,17 @@ import type { RequestLoaderContext } from "../../define-route.ts";
 import { getLogger } from "../context-logger.ts";
 import { localeField } from "../i18n.ts";
 import type { ResolvedRoute } from "../router/types.ts";
-import { siteField } from "../site.ts";
+import { type SiteFields, siteFields } from "../site.ts";
 import { captureQueryReads } from "../sync/query-context.ts";
 import { assertPublicLoaderKey } from "./loader-segments.ts";
 import type { LoaderResult } from "./loaders.ts";
 import { observeLoader } from "./observe-loader.ts";
 
-function assertRequestLoaderKey(key: string, ctx: Context): void {
+function assertRequestLoaderKey(key: string, ctx: Context, site: SiteFields): void {
   assertPublicLoaderKey(key);
   if (
     key === "log" ||
+    Object.hasOwn(site, key) ||
     Object.hasOwn(ctx, key) ||
     (key in ctx && !Object.hasOwn(Object.prototype, key))
   ) {
@@ -23,7 +24,7 @@ function assertRequestLoaderKey(key: string, ctx: Context): void {
   }
 }
 
-function createRequestLoaderContext(ctx: Context): RequestLoaderContext {
+function createRequestLoaderContext(ctx: Context, site: SiteFields): RequestLoaderContext {
   const headers = new Headers(ctx.request.headers);
   return Object.freeze({
     cookies: Object.freeze({
@@ -59,7 +60,7 @@ function createRequestLoaderContext(ctx: Context): RequestLoaderContext {
     path: ctx.path,
     query: ctx.query,
     request: ctx.request,
-    ...siteField(),
+    ...site,
   }) as RequestLoaderContext;
 }
 
@@ -80,7 +81,8 @@ export function requestKeysBySegment(route: ResolvedRoute): string[][] | undefin
 
 export function runRequestLoaderFields(
   route: ResolvedRoute,
-  ctx: Context
+  ctx: Context,
+  site: SiteFields
 ):
   | {
       fields: Record<string, Promise<unknown>>;
@@ -102,7 +104,7 @@ export function runRequestLoaderFields(
   }
   const declaredKeys = declarations.map((keys) => new Set(keys));
   const requestKeys = new Set(route.requestKeys);
-  const requestContext = createRequestLoaderContext(ctx);
+  const requestContext = createRequestLoaderContext(ctx, site);
   const results = loaderIndexes.map((index) => {
     const loader = route.routeChain[index]?.requestLoader;
     if (!loader) {
@@ -114,7 +116,7 @@ export function runRequestLoaderFields(
       (value) => {
         const data = value as RuntimeData;
         for (const key of Object.keys(data)) {
-          assertRequestLoaderKey(key, ctx);
+          assertRequestLoaderKey(key, ctx, site);
           if (!declaredKeys[index]?.has(key)) {
             throw new Error(
               `[furin] requestLoader in ${route.pattern} returned undeclared field "${key}".`
@@ -195,7 +197,7 @@ export function withRequestLoaderData(
     ctx,
     ctx.request.headers,
     async () => {
-      const requestFields = runRequestLoaderFields(route, ctx);
+      const requestFields = runRequestLoaderFields(route, ctx, await siteFields());
       if (requestFields === undefined) {
         throw new Error(
           "[furin] internal invariant: requestLoader data requested for a route without requestLoader"

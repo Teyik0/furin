@@ -1,6 +1,12 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { type AnyElysia, Elysia, t } from "elysia";
-import { defineRootRoute, defineRoute, HeadContent, Scripts } from "../../../src/furin.ts";
+import {
+  defineRootRoute,
+  defineRoute,
+  HeadContent,
+  revalidateTag,
+  Scripts,
+} from "../../../src/furin.ts";
 import { getAutoInvalidateRegistry } from "../../../src/server/auto-invalidate/registry.ts";
 import { __resetCacheState, revalidatePath } from "../../../src/server/cache/index.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
@@ -26,7 +32,7 @@ const root = defineRootRoute()
     </html>
   ));
 const WWW = /^www\./;
-const site = (host: string) => host.replace(WWW, "");
+const site = { key: (host: string) => host.replace(WWW, "") };
 
 beforeAll(() => {
   __setDevMode(false);
@@ -186,7 +192,7 @@ test("a request takes its site from the mount that owns it, whatever the mount o
       buildId: "build-1",
       pages: [{ pattern: "/", route: home }],
       root,
-      site: () => "shared-root",
+      site: { key: () => "shared-root" },
     });
 
   const visitAdmin = async (first: AnyElysia, second: AnyElysia) => {
@@ -279,4 +285,110 @@ test("live navigation data carries the route's tags", async () => {
 
   expect(response.headers.get("cache-control")).toContain("s-maxage");
   expect(response.headers.get("cache-tag")).toBe("/catalog,catalog");
+});
+
+test("site data without a cache tag is rejected: nothing could ever refresh it", async () => {
+  let resolved = 0;
+  const page = defineRoute("/")
+    .config({ mode: "ssr" })
+    .loader(() => ({}))
+    .page(() => <main>products</main>);
+  const { app } = await mountProductionApp({
+    buildId: "build-1",
+    pages: [{ pattern: "/products", route: page }],
+    root,
+    site: {
+      key: (host) => host,
+      resolve: () => {
+        resolved += 1;
+        return Promise.resolve({ name: "Shop A" });
+      },
+      tags: () => [],
+    },
+  });
+
+  const response = await app.handle(new Request("http://shop-a.example/products"));
+
+  expect(response.status).toBe(500);
+  expect(resolved).toBe(0);
+});
+
+async function gatedSite() {
+  const gate = Promise.withResolvers<void>();
+  let resolved = 0;
+  const { app } = await mountProductionApp({
+    buildId: "build-1",
+    pages: [
+      {
+        pattern: "/products",
+        route: defineRoute("/")
+          .config({ mode: "ssr" })
+          .loader(() => ({}))
+          .page(() => <main>products</main>),
+      },
+    ],
+    root,
+    site: {
+      key: (host) => host,
+      resolve: async () => {
+        resolved += 1;
+        await gate.promise;
+        return { name: "Shop A" };
+      },
+      tags: ({ site: host }) => [`host:${host}`],
+    },
+  });
+  const get = () => app.handle(new Request("http://shop-a.example/products"));
+  const first = get();
+  while (resolved === 0) {
+    // biome-ignore lint/performance/noAwaitInLoops: waits for the first resolution to start.
+    await Bun.sleep(1);
+  }
+  return { first, gate, get, resolutions: () => resolved };
+}
+
+test("revalidating another site's tag keeps a site's running resolution shared", async () => {
+  const { first, gate, get, resolutions } = await gatedSite();
+
+  await revalidateTag("host:shop-b.example");
+  const second = get();
+  gate.resolve();
+  await Promise.all([first, second]);
+
+  expect(resolutions()).toBe(1);
+});
+
+test("revalidating a site's tag while it resolves leaves that stale data uncached", async () => {
+  const { first, gate, get, resolutions } = await gatedSite();
+
+  await revalidateTag("host:shop-a.example");
+  gate.resolve();
+  await first;
+  await get();
+
+  expect(resolutions()).toBe(2);
+});
+
+test("a requestLoader field named siteData is rejected: loaders read the site's data under it", async () => {
+  const page = defineRoute("/")
+    .config({ mode: "isr", revalidate: 60 })
+    .requestLoader(() => ({ siteData: "mine" }))
+    .page(() => <main>catalog</main>);
+  const { app } = await mountProductionApp({
+    buildId: "build-1",
+    pages: [{ pattern: "/catalog", requestKeys: ["siteData"], route: page }],
+    root,
+    site: {
+      key: (host) => host,
+      resolve: () => Promise.resolve({ name: "Shop A" }),
+      tags: ({ site: host }) => [`host:${host}`],
+    },
+  });
+
+  const response = await app.handle(new Request("http://shop-a.example/catalog"));
+
+  // Like any reserved request field, its deferred value rejects.
+  expect(await response.text()).toContain(
+    String.raw`\"key\":\"siteData\",\"type\":\"defer-reject\"`
+  );
 });

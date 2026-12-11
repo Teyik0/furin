@@ -163,7 +163,7 @@ await furin({
 | `pagesDir` | Runtime pages identity; defaults to `src/app` in the `nextjs` style and `src/routes` in the `tanstack` style |
 | `prefix` | Full physical path of pages, framework endpoints, public assets, and client assets; the client bundle is built for it |
 | `i18n` | Locale prefix on every page URL: the `locales` universe, an async `resolve()` of the live locales, the `tags` that `revalidateTag()` uses to re-resolve them, and the hreflang `origin`; see [Internationalization](/docs/i18n) |
-| `site` | `(host) => site`: serves one site per domain from this mount, with every cache kept per site and `site` in the loader contexts; see [Several Sites](/docs/multi-instance#several-sites-one-deployment) |
+| `site` | `{ key: (host) => site }` or `{ key, resolve, tags }`: serves one site per domain from this mount, with every cache kept per site and `site` in the loader contexts; `resolve` adds the site's data as `siteData`, cached under `tags({ site })`, which must return at least one tag; see [Several Sites](/docs/multi-instance#several-sites-one-deployment) |
 | `clientDir` | Override production client assets; build artifacts normally resolve this automatically |
 | `clientLogging` | Enable the browser log drain in development and the `/_furin/ingest` endpoint; production browser bundles also need `clientLogging` in `furin.config.ts` |
 | `logger` | Per-instance evlog middleware options; configure process-wide settings such as sampling with `initLogger()` in the server entry |
