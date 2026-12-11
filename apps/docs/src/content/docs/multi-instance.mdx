@@ -184,7 +184,8 @@ export const route = defineRootRoute().loader(({ siteData }) => {
 
 - `siteData` is typed by the `Register` above: `typeof shopSite` carries `resolve`'s return type, so loaders need no cast.
 - One request resolves it at most once, and concurrent requests of a site share one call. It is cached in the runtime cache (the platform's on Vercel): return JSON.
-- `revalidateTag("host:shop-a.com")` resolves it again on the next request. Every page of the site carries its `tags`, since any loader may read it: the same call re-renders the site's cached pages.
+- `tags` must return at least one tag. `revalidateTag("host:shop-a.com")` resolves the data again on the next request. Every page and the [i18n](/docs/i18n#several-sites) locale list of the site carry its `tags`, since they may read it: the same call re-renders the site's cached pages and resolves its locales again.
+- `siteData` is a reserved `requestLoader()` field name under `resolve`.
 
 ## Build Discovery
 

@@ -16,7 +16,7 @@ import type { SiteContext, SiteKeyContext } from "../shared/site.ts";
 import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
 import { IS_DEV } from "./runtime-env.ts";
-import { siteCacheKey, siteField, siteFields } from "./site.ts";
+import { hasSiteData, siteCacheKey, siteDataTags, siteField, siteFields } from "./site.ts";
 
 export type { Locale } from "../shared/i18n.ts";
 
@@ -174,8 +174,11 @@ function assertLiveLocales(live: LiveLocales, { locales }: FurinI18nOptions): Li
   return { defaultLocale: live.defaultLocale, locales: [...live.locales] };
 }
 
+// The pagesDir keeps apart applications mounted on the same prefix.
 function cacheKey(instance: FurinInstance): string {
-  return siteCacheKey(`${runtimeCacheScope() ?? ""}:${instance.prefix || "/"}`);
+  return siteCacheKey(
+    `${runtimeCacheScope() ?? ""}:${instance.pagesDir}:${instance.prefix || "/"}`
+  );
 }
 
 /** The live locales of an i18n mount, from the runtime cache or `i18n.resolve()`. */
@@ -199,7 +202,10 @@ export async function liveLocales(
     .then(async (live) => {
       const checked = assertLiveLocales(live, options);
       if (started === generation) {
-        await cache.set(key, checked, { tags: [...i18nTags(options)] });
+        // It may derive from the site's data: it expires with it.
+        await cache.set(key, checked, {
+          tags: [...i18nTags(options), ...siteDataTags(instance)],
+        });
       }
       return checked;
     })
@@ -219,9 +225,10 @@ export async function expireLiveLocales(
 ): Promise<void> {
   const options = instances.flatMap((instance) => i18nOptions(instance) ?? []);
   // Per-site tags are only known per request: any tag may be one of them.
-  const expired = options.some((option) => typeof option.tags === "function")
-    ? [...tags]
-    : tags.filter((tag) => options.some((option) => staticI18nTags(option).includes(tag)));
+  const expired =
+    options.some((option) => typeof option.tags === "function") || instances.some(hasSiteData)
+      ? [...tags]
+      : tags.filter((tag) => options.some((option) => staticI18nTags(option).includes(tag)));
   if (expired.length > 0) {
     generation += 1;
     pending.clear();

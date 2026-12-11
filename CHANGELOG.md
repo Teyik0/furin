@@ -8,11 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.9.0-alpha.15] — 2026-12-11
 
+### Fixed
+- **i18n locale lists of applications on one prefix** — two applications mounted on the same prefix (two Elysia apps in one process) no longer share their cached locale list: its runtime cache key now holds the mount's `pagesDir`.
+
 ### Changed
 - **`furin({ site })` takes an object** — `site: { key: (host) => string }` replaces `site: (host) => string`. Register the option itself, `Register { site: typeof shopSite }`, instead of `site: string`: `site` keeps the return type of `key`. `i18n.origin` and `i18n.tags` still receive `{ site }`.
 
 ### Added
-- **Site data** — `site.resolve({ site })` reads a site's data, such as its shop, once per site; `i18n.resolve()`, every loader and `requestLoader()` read it as `siteData`, typed from `resolve`'s return type. One request resolves it at most once, concurrent requests share one call, and the runtime cache keeps it under `site.tags({ site })`, which must list at least one tag. Every page of the site carries those tags: `revalidateTag()` of one resolves the data again and re-renders the site's cached pages.
+- **Site data** — `site.resolve({ site })` reads a site's data, such as its shop, once per site; `i18n.resolve()`, every loader and `requestLoader()` read it as `siteData`, typed from `resolve`'s return type. One request resolves it at most once, concurrent requests share one call, and the runtime cache keeps it under `site.tags({ site })`, which must list at least one tag. Every page and the i18n locale list of the site carry those tags: `revalidateTag()` of one resolves the data again, re-renders the site's cached pages and resolves its locales again. A running resolution is dropped only by an expiry of its own tags.
 
 ## [0.9.0-alpha.14] — 2026-12-11
 

@@ -10,10 +10,11 @@ import { assertPublicLoaderKey } from "./loader-segments.ts";
 import type { LoaderResult } from "./loaders.ts";
 import { observeLoader } from "./observe-loader.ts";
 
-function assertRequestLoaderKey(key: string, ctx: Context): void {
+function assertRequestLoaderKey(key: string, ctx: Context, site: SiteFields): void {
   assertPublicLoaderKey(key);
   if (
     key === "log" ||
+    Object.hasOwn(site, key) ||
     Object.hasOwn(ctx, key) ||
     (key in ctx && !Object.hasOwn(Object.prototype, key))
   ) {
@@ -115,7 +116,7 @@ export function runRequestLoaderFields(
       (value) => {
         const data = value as RuntimeData;
         for (const key of Object.keys(data)) {
-          assertRequestLoaderKey(key, ctx);
+          assertRequestLoaderKey(key, ctx, site);
           if (!declaredKeys[index]?.has(key)) {
             throw new Error(
               `[furin] requestLoader in ${route.pattern} returned undeclared field "${key}".`

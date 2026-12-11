@@ -41,9 +41,15 @@ interface SiteScope {
 
 const siteSlot = instanceSlot<{ site: FurinSiteOptions | undefined }>(() => ({ site: undefined }));
 const siteStorage = new AsyncLocalStorage<SiteScope | undefined>();
-const pending = new Map<string, Promise<unknown>>();
-// Bumped by each expiry: a resolve() it overtook must not cache its data.
-let generation = 0;
+/** A running `resolve()`, shared by the requests of its site until it settles. */
+interface Resolution {
+  /** Set by an expiry of one of its tags: its data is already stale, never cached. */
+  expired: boolean;
+  readonly promise: Promise<unknown>;
+  readonly tags: readonly string[];
+}
+
+const pending = new Map<string, Resolution>();
 const RUNTIME_CACHE_NAMESPACE = "furin-site";
 
 export function bindSite(instance: FurinInstance, site: FurinSiteOptions | undefined): void {
@@ -118,7 +124,8 @@ async function cachedSiteData(
   tags: FurinSiteDataOptions["tags"]
 ): Promise<unknown> {
   const cache = getCache({ namespace: RUNTIME_CACHE_NAMESPACE });
-  const key = `${runtimeCacheScope() ?? ""}:${instance.prefix || "/"}#${encodeURIComponent(site)}`;
+  // The pagesDir keeps apart applications mounted on the same prefix.
+  const key = `${runtimeCacheScope() ?? ""}:${instance.pagesDir}:${instance.prefix || "/"}#${encodeURIComponent(site)}`;
   // Wrapped: a site whose data is `null` is cached too, not a miss.
   const cached = (await cache.get(key)) as { data: unknown } | null;
   if (cached !== null) {
@@ -126,7 +133,7 @@ async function cachedSiteData(
   }
   const running = pending.get(key);
   if (running) {
-    return running;
+    return running.promise;
   }
   const siteTags = tags({ site });
   if (siteTags.length === 0) {
@@ -134,21 +141,24 @@ async function cachedSiteData(
       `[furin] site.tags returned no cache tag for ${JSON.stringify(site)}: revalidateTag() of one is how its data refreshes.`
     );
   }
-  const started = generation;
-  const resolving = resolve({ site })
-    .then(async (data) => {
-      if (started === generation) {
-        await cache.set(key, { data }, { tags: [...siteTags] });
-      }
-      return data;
-    })
-    .finally(() => {
-      if (pending.get(key) === resolving) {
-        pending.delete(key);
-      }
-    });
-  pending.set(key, resolving);
-  return resolving;
+  const resolution: Resolution = {
+    expired: false,
+    promise: resolve({ site })
+      .then(async (data) => {
+        if (!resolution.expired) {
+          await cache.set(key, { data }, { tags: [...siteTags] });
+        }
+        return data;
+      })
+      .finally(() => {
+        if (pending.get(key) === resolution) {
+          pending.delete(key);
+        }
+      }),
+    tags: siteTags,
+  };
+  pending.set(key, resolution);
+  return resolution.promise;
 }
 
 /** `revalidateTag()`: drops the site data of the `instances` cached under one of `tags`. */
@@ -157,11 +167,27 @@ export async function expireSiteData(
   tags: readonly string[]
 ): Promise<void> {
   // A site's tags are only known per request: any tag may be one of them.
-  if (tags.length > 0 && instances.some((instance) => siteSlot(instance).site?.tags)) {
-    generation += 1;
-    pending.clear();
+  if (tags.length > 0 && instances.some(hasSiteData)) {
+    for (const [key, resolution] of pending) {
+      if (resolution.tags.some((tag) => tags.includes(tag))) {
+        resolution.expired = true;
+        pending.delete(key);
+      }
+    }
     await getCache({ namespace: RUNTIME_CACHE_NAMESPACE }).expireTag([...tags]);
   }
+}
+
+/** Whether `revalidateTag()` may drop site data of `instance`: its tags are known per request only. */
+export function hasSiteData(instance: FurinInstance): boolean {
+  return siteSlot(instance).site?.tags !== undefined;
+}
+
+/** The data tags of the site in scope, which whatever reads its data carries. */
+export function siteDataTags(instance: FurinInstance): readonly string[] {
+  const tags = siteSlot(instance).site?.tags;
+  const site = currentSite();
+  return tags === undefined || site === undefined ? [] : tags({ site });
 }
 
 /** A page route with the data tags of the site in scope: every page may read its data. */
@@ -169,11 +195,10 @@ export function withSiteTags<Route extends { tags?: string[] | undefined }>(
   instance: FurinInstance,
   route: Route
 ): Route {
-  const tags = siteSlot(instance).site?.tags;
-  const site = currentSite();
-  return tags === undefined || site === undefined
+  const tags = siteDataTags(instance);
+  return tags.length === 0
     ? route
-    : { ...route, tags: [...new Set([...(route.tags ?? []), ...tags({ site })])] };
+    : { ...route, tags: [...new Set([...(route.tags ?? []), ...tags])] };
 }
 
 /**

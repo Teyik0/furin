@@ -132,3 +132,19 @@ test("an unknown site's null data is cached like any other", async () => {
 
   expect(lookups).toEqual(["unknown.example"]);
 });
+
+test("locales derived from site data follow it when its tag is revalidated", async () => {
+  await revalidateTag(["host:shop-a.example"]);
+  expect((await app.handle(new Request("http://shop-a.example/de"))).status).toBe(404);
+  const original = STORES["shop-a.example"] as Store;
+  STORES["shop-a.example"] = { ...original, locales: ["fr", "de"] };
+
+  try {
+    await revalidateTag("host:shop-a.example");
+
+    expect((await app.handle(new Request("http://shop-a.example/de"))).status).toBe(200);
+  } finally {
+    STORES["shop-a.example"] = original;
+    await revalidateTag("host:shop-a.example");
+  }
+});
