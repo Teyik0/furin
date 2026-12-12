@@ -494,7 +494,7 @@ jobs:
           exit "$comparison_status"
 
       - name: Install benchmark tools
-        uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2.87.29
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: hyperfine,oha
 
