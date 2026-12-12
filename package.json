@@ -30,7 +30,7 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@happy-dom/global-registrator": "^21.0.4",
     "@types/bun": "^1.4.5",
-    "knip": "^6.53.0",
+    "knip": "^6.54.0",
     "lefthook": "^2.3.2",
     "pkg-pr-new": "0.0.95",
     "react-doctor": "^0.9.23",
