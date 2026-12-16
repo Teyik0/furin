@@ -26,14 +26,13 @@ const signalShutdown = (immediate: boolean): void => {
 const onSigterm = () => signalShutdown(false);
 const onSigint = () => signalShutdown(true);
 
-export interface ProductionServerOptions {
+export type ProductionServerOptions = {
   app: AnyElysia;
   idleTimeout?: number;
   onShutdown?: () => Promise<void> | void;
-  port: number;
   preStopDelayMs?: number;
   shutdownTimeoutMs?: number;
-}
+} & ({ port: number; unix?: never } | { port?: never; unix: string });
 
 export function startProductionServer(options: ProductionServerOptions): {
   server: Bun.Server<unknown>;
@@ -71,11 +70,15 @@ export function startProductionServer(options: ProductionServerOptions): {
       )
     );
 
-  app.listen(
-    options.idleTimeout === undefined
-      ? options.port
-      : { idleTimeout: options.idleTimeout, port: options.port }
-  );
+  const { idleTimeout, port, unix } = options;
+  // A Unix socket clears the TCP address the app declares in `serve`: Bun
+  // refuses `unix` and `hostname` together.
+  const address = unix === undefined ? { port } : { hostname: undefined, port: undefined, unix };
+  if (idleTimeout !== undefined) {
+    // Bun applies it to Unix sockets too; only its types reject the pair.
+    Object.assign(address, { idleTimeout });
+  }
+  app.listen(address);
   const { server } = app;
   if (!server) {
     throw new Error("[furin] Bun server did not start");

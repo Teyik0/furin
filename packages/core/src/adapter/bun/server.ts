@@ -8,8 +8,15 @@ import { startProductionServer } from "../../server/production-server.ts";
 if (typeof startServer === "function") {
   await startServer();
 } else if (app && typeof app.listen === "function" && !app.server) {
-  const declaredPort = elysiaConfig(app)?.serve?.port ?? (typeof port === "number" ? port : 3000);
-  const serverPort = Number(process.env.PORT ?? declaredPort);
-  const { server } = startProductionServer({ app, idleTimeout, onShutdown, port: serverPort });
-  console.log(`[furin] Server running at http://localhost:${server.port}`);
+  const lifecycle = { app, idleTimeout, onShutdown };
+  const unix = process.env.SOCKET_PATH;
+  if (unix) {
+    startProductionServer({ ...lifecycle, unix });
+    console.log(`[furin] Server running at unix:${unix}`);
+  } else {
+    const declaredPort = elysiaConfig(app)?.serve?.port ?? (typeof port === "number" ? port : 3000);
+    const serverPort = Number(process.env.PORT ?? declaredPort);
+    const { server } = startProductionServer({ ...lifecycle, port: serverPort });
+    console.log(`[furin] Server running at http://localhost:${server.port}`);
+  }
 }
