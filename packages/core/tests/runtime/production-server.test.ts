@@ -1,5 +1,9 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { connect, type NetConnectOpts } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Elysia } from "elysia";
 import { createBrowserEventsPlugin } from "../../src/server/browser-events/plugin.ts";
@@ -13,6 +17,8 @@ import { startProductionServer } from "../../src/server/production-server.ts";
 import type { SyncAdapter } from "../../src/server/sync/adapter.ts";
 import { migrateSqliteSync, sqliteSyncAdapter } from "../../src/server/sync/sqlite/index.ts";
 import { subscribeSyncCursor } from "../../src/server/sync/stream.ts";
+
+const CONNECTION_CLOSE_RE = /^connection: close\r$/im;
 
 test.each([
   { name: "SIGINT", signals: 'process.emit("SIGINT");' },
@@ -227,6 +233,142 @@ describe("Bun production lifecycle", () => {
       await lifecycle.shutdown();
     }
   });
+});
+
+/** A proxy's worker: it sends requests one after another, on one connection while it lasts. */
+async function keepAliveWorker(
+  target: () => NetConnectOpts,
+  finished: () => boolean
+): Promise<{ failures: string[]; requests: number }> {
+  const failures: string[] = [];
+  let requests = 0;
+  while (!finished()) {
+    const socket = connect(target());
+    // biome-ignore lint/performance/noAwaitInLoops: a new connection opens only once the previous one closed.
+    await new Promise<void>((resolve) => {
+      let received = "";
+      let closing = false;
+      const send = () => {
+        received = "";
+        requests += 1;
+        socket.write("GET / HTTP/1.1\r\nhost: localhost\r\n\r\n");
+      };
+      socket.on("connect", send);
+      socket.on("error", () => undefined);
+      socket.on("data", (chunk) => {
+        received += chunk;
+        if (!received.endsWith("\r\n\r\nok")) {
+          if (received.startsWith("HTTP/1.1 503")) {
+            failures.push("503");
+            socket.destroy();
+          }
+          return;
+        }
+        closing = CONNECTION_CLOSE_RE.test(received) || finished();
+        if (closing) {
+          socket.end();
+        } else {
+          setTimeout(send, 1);
+        }
+      });
+      socket.on("close", () => {
+        if (!closing && failures.at(-1) !== "503") {
+          failures.push("connection cut");
+        }
+        resolve();
+      });
+    });
+  }
+  return { failures, requests };
+}
+
+test.each(process.platform === "win32" ? ["TCP"] : ["TCP", "Unix socket"])(
+  "a proxy reusing its connections loses no request while the server drains: %s",
+  async (transport) => {
+    const directory = mkdtempSync(join(tmpdir(), "furin-"));
+    const start = (name: string) => {
+      const path = join(directory, name);
+      const lifecycle = startProductionServer({
+        app: new Elysia().get("/", () => "ok"),
+        preStopDelayMs: 1000,
+        shutdownTimeoutMs: 2000,
+        ...(transport === "TCP" ? { port: 0 } : { unix: path }),
+      });
+      const address: NetConnectOpts =
+        transport === "TCP"
+          ? { host: "localhost", port: lifecycle.server.port as number }
+          : { path };
+      return { address, lifecycle };
+    };
+    const current = start("current.sock");
+    const next = start("next.sock");
+    let target = current.address;
+    let finished = false;
+    try {
+      const workers = Array.from({ length: 20 }, () =>
+        keepAliveWorker(
+          () => target,
+          () => finished
+        )
+      );
+      await Bun.sleep(100);
+      target = next.address;
+      await current.lifecycle.shutdown();
+      await Bun.sleep(50);
+      finished = true;
+      const results = await Promise.all(workers);
+      expect(results.flatMap(({ failures }) => failures)).toEqual([]);
+      expect(results.every(({ requests }) => requests > 10)).toBe(true);
+    } finally {
+      finished = true;
+      await Promise.all([current.lifecycle.shutdown(), next.lifecycle.shutdown()]);
+      rmSync(directory, { force: true, recursive: true });
+    }
+  }
+);
+
+test("a stream and a WebSocket opened while the server drains keep working until it stops", async () => {
+  const lifecycle = startProductionServer({
+    app: new Elysia().use(createBrowserEventsPlugin({ development: true })).get(
+      "/stream",
+      () =>
+        new Response(
+          new ReadableStream({
+            async start(controller) {
+              for (const event of ["one", "two", "three"]) {
+                controller.enqueue(new TextEncoder().encode(`data: ${event}\n\n`));
+                // biome-ignore lint/performance/noAwaitInLoops: the events are spread over the drain.
+                await Bun.sleep(800);
+              }
+              controller.close();
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } }
+        )
+    ),
+    port: 0,
+    // Long enough for a loaded machine to open both before the server rejects.
+    preStopDelayMs: 2000,
+    shutdownTimeoutMs: 2000,
+  });
+  const shutdown = lifecycle.shutdown();
+  const origin = `localhost:${lifecycle.server.port}`;
+  const stream = fetch(`http://${origin}/stream`);
+  const socket = new WebSocket(`ws://${origin}/_furin/events`);
+  const opened = Promise.withResolvers<void>();
+  const closed = Promise.withResolvers<void>();
+  socket.addEventListener("open", () => opened.resolve());
+  socket.addEventListener("error", () => opened.reject(new Error("The WebSocket did not open")));
+  socket.addEventListener("close", () => closed.resolve());
+  try {
+    await opened.promise;
+    const response = await stream;
+    expect(response.headers.get("connection")).toBe("close");
+    expect(await response.text()).toBe("data: one\n\ndata: two\n\ndata: three\n\n");
+    await closed.promise;
+  } finally {
+    await shutdown;
+  }
 });
 
 test("bounds application cleanup by the shutdown timeout", async () => {

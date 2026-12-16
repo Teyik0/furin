@@ -52,13 +52,22 @@ export function startProductionServer(options: ProductionServerOptions): {
   const unregisterWaitUntil = setRuntimeEvlogWaitUntil(trackEmission);
 
   app
-    .wrap((fetch) => (request, ...rest) => {
+    .wrap((fetch) => async (request, ...rest) => {
       const path = new URL(request.url).pathname;
       if (rejecting && path !== "/_furin/health/live" && path !== "/_furin/health/ready") {
-        return Promise.resolve(new Response("Service Unavailable", { status: 503 }));
+        return new Response("Service Unavailable", {
+          headers: { connection: "close" },
+          status: 503,
+        });
       }
       setRequestEvlogWaitUntil(request, trackEmission);
-      return fetch(request, ...rest);
+      // A WebSocket upgrade has no response.
+      const response: Response | undefined = await fetch(request, ...rest);
+      if (draining) {
+        // Bun closes the connection after this response, so a proxy opens its next one elsewhere.
+        response?.headers.set("connection", "close");
+      }
+      return response as Response;
     })
     .get("/_furin/health/live", () =>
       Response.json({ status: "alive" }, { headers: { "cache-control": "no-store" } })

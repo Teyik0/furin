@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **Client navigations and reads of another API base** — when the server client and the browser client use different bases (an internal API URL and `/api`), a client navigation now refreshes the `useQuery` and `useInfiniteQuery` data the browser already had. The newer loader data was dropped and nothing fetched it again. A read the browser last loaded with its own GET fetches again instead, since another API may use the same path.
+- **Reused proxy connections during a drain on Bun** — after `SIGTERM`, every response carries `Connection: close`, so a proxy that keeps its connections (cloudflared, nginx) opens the next ones on the new release. They used to stay open until the server cut them at the end of the pre-stop delay, with the requests they carried.
 
 ## [0.9.0-alpha.16] — 2026-12-16
 
