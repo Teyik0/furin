@@ -457,6 +457,161 @@ test("a loader seed reaches a browser client on another base by its path, once",
   expect(browser.snapshot(secondKey).data).toBeUndefined();
 });
 
+function navigatingBrowser() {
+  const origin = "https://app.example";
+  const browser = new QueryStore(origin, undefined);
+  const otherApi = new QueryStore(origin, undefined);
+  let gets = 0;
+  const read = (client: QueryStore, readUrl: string) => {
+    const reference = {
+      client,
+      path: "/cards",
+      url: readUrl,
+      load: () => {
+        gets += 1;
+        return Promise.resolve(result("GET", "alice"));
+      },
+    };
+    const key = browser.readKey(reference, undefined);
+    browser.bind(key, reference.load);
+    return key;
+  };
+  return {
+    browser,
+    gets: () => gets,
+    /** The data request of a navigation starts; the returned function delivers its seed. */
+    navigate: () => {
+      const hydrate = browser.captureHydration();
+      return (data: string, seedUrl: string) =>
+        hydrate([{ url: seedUrl, path: "/cards", data, identity, local: false }], origin);
+    },
+    read: () => read(browser, `${origin}/api/cards`),
+    readOther: () => read(otherApi, "https://other.example/cards"),
+  };
+}
+
+const SERVER_URL = "http://api.internal/cards";
+
+test("a navigation refreshes a read the browser already has from another server base", () => {
+  const { browser, gets, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  let published = 0;
+  browser.subscribe(key, () => {
+    published += 1;
+  });
+  navigate()("new", SERVER_URL);
+  expect(browser.snapshot(key).data).toBe("new");
+  expect(published).toBe(1);
+  expect(browser.snapshot(read()).data).toBe("new");
+  expect(gets()).toBe(0);
+});
+
+test("a navigation seed older than an invalidation never replaces the read", async () => {
+  const { browser, gets, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  browser.subscribe(key, () => undefined);
+  const deliver = navigate();
+  browser.invalidate([identity]);
+  await browser.fetch(key);
+  deliver("before the write", SERVER_URL);
+  expect(browser.snapshot(read()).data).toBe("GET");
+  expect(gets()).toBe(1);
+});
+
+test("a navigation seed older than a local cache.update never replaces the read", () => {
+  const { browser, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  const deliver = navigate();
+  const projection = browser.begin();
+  browser.update(projection, key, () => "optimistic");
+  deliver("before the write", SERVER_URL);
+  expect(browser.snapshot(read()).data).toBe("optimistic");
+  browser.finish(projection, "error");
+  expect(browser.snapshot(read()).data).toBe("old");
+});
+
+test("a navigation seed requested before a committed write never replaces its result", async () => {
+  const { browser, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  const deliver = navigate();
+  const projection = browser.begin();
+  browser.update(projection, key, () => "optimistic");
+  browser.finish(projection, "success");
+  await browser.fetch(key);
+  deliver("before the write", SERVER_URL);
+  expect(browser.snapshot(read()).data).toBe("GET");
+});
+
+test("a navigation seed fetched during a pending write yields to its optimistic data", () => {
+  const { browser, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  const projection = browser.begin();
+  browser.update(projection, key, () => "optimistic");
+  navigate()("before the commit", SERVER_URL);
+  expect(browser.snapshot(read()).data).toBe("optimistic");
+});
+
+test("a navigation seed makes a read of unknown origin fetch again, not take its data", async () => {
+  const { browser, gets, navigate, read } = navigatingBrowser();
+  const key = read();
+  await browser.fetch(key);
+  browser.subscribe(key, () => undefined);
+  navigate()("maybe another API", SERVER_URL);
+  expect(browser.snapshot(key).data).toBe("GET");
+  await browser.fetch(key);
+  expect(gets()).toBe(2);
+});
+
+test("a navigation never gives one API's data to another with the same path", async () => {
+  const { browser, gets, navigate, read, readOther } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  const other = readOther();
+  await browser.fetch(other);
+  navigate()("new", SERVER_URL);
+  expect(browser.snapshot(read()).data).toBe("new");
+  expect(browser.snapshot(readOther()).data).toBe("GET");
+  navigate()("from the other API", "http://other.internal/cards");
+  expect(browser.snapshot(key).data).toBe("new");
+  expect(gets()).toBe(1);
+});
+
+test("a navigation seed on the browser's own base leaves other APIs alone", async () => {
+  const { browser, gets, navigate, read, readOther } = navigatingBrowser();
+  const key = read();
+  await browser.fetch(key);
+  const other = readOther();
+  await browser.fetch(other);
+  navigate()("new", key);
+  expect(browser.snapshot(read()).data).toBe("new");
+  await browser.fetch(other);
+  expect(browser.snapshot(readOther()).data).toBe("GET");
+  expect(gets()).toBe(2);
+});
+
+test("a document handoff streamed late never replaces a newer browser read", () => {
+  const blocks: { data: unknown; session: string }[] = [];
+  const { browser, read } = browserReading(blocks);
+  const key = read();
+  browser.observe(key, result("GET", "alice"), browser.generation());
+  blocks.push({ data: "late", session: "alice" });
+  browser.readKey(
+    {
+      client: browser,
+      path: "/other",
+      url: "https://app.example/api/other",
+      load: async () => result(0, "alice"),
+    },
+    undefined
+  );
+  expect(browser.snapshot(read()).data).toBe("GET");
+});
+
 function browserReading(blocks: { data: unknown; session: string }[]) {
   const browser = new QueryStore("https://app.example", undefined);
   browser.receiveFrom(() =>
