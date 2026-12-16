@@ -35,15 +35,17 @@ async function routeResponse(path: string, buildId: string): Promise<Response> {
 test("ISR responses are publicly cacheable with the route revalidate window", async () => {
   const response = await routeResponse("/isr-page", "");
   expect(response.status).toBe(200);
-  const cacheControl = response.headers.get("cache-control") ?? "";
-  for (const directive of ["max-age=0", "public", "s-maxage=", "stale-while-revalidate"]) {
-    expect(cacheControl).toContain(directive);
-  }
-  expect(cacheControl).toContain("stale-while-revalidate=60");
+  // `stale-while-revalidate` is for shared caches: a browser would show invalidated data.
+  expect(response.headers.get("cache-control")).toBe(
+    "public, max-age=0, must-revalidate, s-maxage=60"
+  );
+  expect(response.headers.get("cdn-cache-control")).toBe(
+    "public, max-age=60, stale-while-revalidate=60"
+  );
   expect(response.headers.get("cache-tag")).toBe("/isr-page");
 });
 
-test("ISR Cache-Control preserves a non-default route revalidate value", async () => {
+test("ISR cache headers preserve a non-default route revalidate value", async () => {
   const { app } = await mountProductionApp({
     buildId: "",
     pages: [
@@ -60,9 +62,10 @@ test("ISR Cache-Control preserves a non-default route revalidate value", async (
     root: fixtureRoot,
   });
   const configured = await app.handle(new Request("http://localhost/isr-page"));
-  const cacheControl = configured.headers.get("cache-control") ?? "";
-  expect(cacheControl).toContain("stale-while-revalidate=17");
-  expect(cacheControl).toContain("s-maxage=17");
+  expect(configured.headers.get("cache-control")).toContain("s-maxage=17");
+  expect(configured.headers.get("cdn-cache-control")).toBe(
+    "public, max-age=17, stale-while-revalidate=17"
+  );
 });
 
 test("ISR ETags follow the build ID", async () => {

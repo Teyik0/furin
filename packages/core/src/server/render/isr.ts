@@ -19,6 +19,7 @@ import {
 } from "../cache/page-cache.ts";
 import { getPageCacheAdapter } from "../cache/page-cache-state.ts";
 import { cacheTagHeader } from "../cache/purger.ts";
+import { isrCacheHeaders, type PageCacheHeaders } from "../cache/response-headers.ts";
 import { canonicalCacheRequest } from "../cache/route-cache.ts";
 import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
@@ -52,14 +53,6 @@ import { type PreparedRender, prepareRender } from "./prepare-render.ts";
 import { serializeLoaderDataNdjson } from "./route-frame-transport.ts";
 
 /**
- * Builds the Cache-Control header value for an ISR response.
- */
-function isrCacheControl(isFresh: boolean, revalidate: number): string {
-  const sMaxAge = isFresh ? revalidate : 0;
-  return `public, max-age=0, s-maxage=${sMaxAge}, stale-while-revalidate=${revalidate}`;
-}
-
-/**
  * ETag for an ISR entry: `"buildId:generatedAt"`. Null when no build ID is
  * available (dev), which disables conditional requests for that response.
  */
@@ -91,12 +84,12 @@ function serveISRDocumentHit(
   if (etag && ctx.request.headers.get("if-none-match") === etag) {
     ctx.set.status = 304;
     ctx.set.headers.etag = etag;
-    ctx.set.headers["cache-control"] = isrCacheControl(isFresh, revalidate);
+    Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate));
     return;
   }
 
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
-  ctx.set.headers["cache-control"] = isrCacheControl(isFresh, revalidate);
+  Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate));
   if (etag) {
     ctx.set.headers.etag = etag;
   }
@@ -372,8 +365,12 @@ function serveISRDocumentMiss(
     ctx.set.headers[key] = value;
   }
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
-  ctx.set.headers["cache-control"] =
-    externalPrerender || outcome.cacheStored ? isrCacheControl(true, revalidate) : "no-store";
+  Object.assign(
+    ctx.set.headers,
+    externalPrerender || outcome.cacheStored
+      ? isrCacheHeaders(true, revalidate)
+      : { "cache-control": "no-store" }
+  );
   ctx.set.headers["cache-tag"] = isrCacheTag(request, outcome.entry);
   const etag = isrEtag(buildId, outcome.entry.generatedAt);
   if (etag) {
@@ -398,12 +395,12 @@ export function handleISR(
 
 /**
  * Navigation data for an ISR or SSG route, read from (or rendered into) the
- * same cache entry as the document. `cacheControl` is undefined when the
+ * same cache entry as the document. `cacheHeaders` is undefined when the
  * payload must not be shared; non-200 renders fall back to the loader result.
  */
 export type CachedRouteData =
   | {
-      cacheControl: string | undefined;
+      cacheHeaders: PageCacheHeaders | undefined;
       headers: { [key: string]: string };
       ndjson: string;
       type: "payload";
@@ -424,7 +421,7 @@ export function handleISRData(
         furin: { cache: isFresh ? "hit" : "stale", render: "isr", route: route.pattern },
       });
       return {
-        cacheControl: isrCacheControl(isFresh, request.revalidate),
+        cacheHeaders: isrCacheHeaders(isFresh, request.revalidate),
         headers: { "cache-tag": isrCacheTag(request, cached) },
         ndjson: cached.ndjson,
         type: "payload",
@@ -433,9 +430,9 @@ export function handleISRData(
     miss: (outcome) =>
       outcome.type === "rendered"
         ? {
-            cacheControl:
+            cacheHeaders:
               request.externalPrerender || outcome.cacheStored
-                ? isrCacheControl(true, request.revalidate)
+                ? isrCacheHeaders(true, request.revalidate)
                 : undefined,
             headers: { ...outcome.headers, "cache-tag": isrCacheTag(request, outcome.entry) },
             ndjson: outcome.entry.ndjson,

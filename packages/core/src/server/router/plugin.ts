@@ -9,6 +9,11 @@ import { failRouteMatches, loaderFailureIndex } from "../../shared/route-matches
 import type { SearchParamsInput, SearchRouteMetadata } from "../../shared/search-params.ts";
 import { cacheTagHeader } from "../cache/purger.ts";
 import {
+  isrCacheHeaders,
+  type PageCacheHeaders,
+  SSG_CACHE_HEADERS,
+} from "../cache/response-headers.ts";
+import {
   currentInstrumentationRequest,
   emitPayloadSerialized,
 } from "../devtools/instrumentation.ts";
@@ -214,12 +219,10 @@ export async function serializeNavigationRedirect(
   return new Response(`${JSON.stringify(serialized)}\n`, { headers });
 }
 
-function navigationDataCacheControl(route: ResolvedRoute): string {
-  if (resolveDocumentMode(route) === "ssg") {
-    return "public, max-age=0, must-revalidate, s-maxage=31536000";
-  }
-  const revalidate = resolveDocumentRevalidate(route) ?? 60;
-  return `public, max-age=0, s-maxage=${revalidate}, stale-while-revalidate=${revalidate}`;
+function navigationDataCacheHeaders(route: ResolvedRoute): PageCacheHeaders {
+  return resolveDocumentMode(route) === "ssg"
+    ? SSG_CACHE_HEADERS
+    : isrCacheHeaders(true, resolveDocumentRevalidate(route) ?? 60);
 }
 
 function applyNavigationDataCache(
@@ -243,7 +246,9 @@ function applyNavigationDataCache(
 
   const { pathname } = new URL(requestUrl);
   response.headers.set("cache-tag", cacheTagHeader(pathname, route.tags ?? []));
-  response.headers.set("cache-control", navigationDataCacheControl(route));
+  for (const [name, value] of Object.entries(navigationDataCacheHeaders(route))) {
+    response.headers.set(name, value);
+  }
   return response;
 }
 
@@ -292,7 +297,7 @@ async function readSSGRouteData(
     return;
   }
   return {
-    cacheControl: cacheStored ? navigationDataCacheControl(route) : undefined,
+    cacheHeaders: cacheStored ? navigationDataCacheHeaders(route) : undefined,
     headers: {
       "cache-tag": cacheTagHeader(
         physicalPath(currentInstance().prefix, resolvePath(route.pattern, ctx.params ?? {})),
@@ -339,11 +344,13 @@ function cachedRouteDataResponse(
     "content-type",
     isRouteFrameLine(firstLine) ? "application/x-furin-route" : "application/x-ndjson"
   );
-  if (payload.cacheControl === undefined) {
+  if (payload.cacheHeaders === undefined) {
     headers.set("cache-control", "private, no-store");
     headers.delete("cache-tag");
   } else {
-    headers.set("cache-control", payload.cacheControl);
+    for (const [name, value] of Object.entries(payload.cacheHeaders)) {
+      headers.set(name, value);
+    }
     if (!headers.has("cache-tag")) {
       headers.set("cache-tag", cacheTagHeader(new URL(requestUrl).pathname, []));
     }
@@ -464,9 +471,7 @@ async function handleSSGRequest(
   // Browser: max-age=0 + must-revalidate → always validates via ETag (304 = free)
   // CDN:     s-maxage=31536000 → cache for 1 year, purge via revalidatePath + purger
   ctx.set.headers["cache-control"] =
-    cacheStored && entry.status === 200
-      ? "public, max-age=0, must-revalidate, s-maxage=31536000"
-      : "no-store";
+    cacheStored && entry.status === 200 ? SSG_CACHE_HEADERS["cache-control"] : "no-store";
   if (etag) {
     ctx.set.headers.etag = etag;
   }

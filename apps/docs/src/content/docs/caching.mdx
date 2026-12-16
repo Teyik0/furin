@@ -23,10 +23,14 @@ Vercel deployments reject an explicit `pageCache` during application initializat
 |---|---|---|
 | SSR | `no-store, no-cache, must-revalidate` | None |
 | SSG | `public, max-age=0, must-revalidate, s-maxage=31536000` | Build ID plus cache timestamp |
-| Fresh ISR | `public, max-age=0, s-maxage=N, stale-while-revalidate=N` | Build ID plus generation timestamp |
+| Fresh ISR | `public, max-age=0, must-revalidate, s-maxage=N` | Build ID plus generation timestamp |
 | Stale ISR | Same, with `s-maxage=0` | Existing ISR ETag |
 | SSG/ISR route with `requestLoader()` (PPR) | `private, no-store` | None |
 | `/_client/*` assets | `public, max-age=31536000, immutable` | Not required; filenames are content-hashed |
+
+ISR responses also carry `CDN-Cache-Control: public, max-age=N, stale-while-revalidate=N` ([RFC 9213](https://www.rfc-editor.org/rfc/rfc9213), read by Cloudflare among others; `max-age=0` when stale). `stale-while-revalidate` stays out of `Cache-Control` because Chromium applies it to `fetch()`: a client navigation would show data that `revalidateTag()` already dropped. A CDN that reads `CDN-Cache-Control` ignores `Cache-Control`: code that makes one of these responses private must change both. On Vercel, ISR responses keep both directives in `Cache-Control` and send no `CDN-Cache-Control`: its cache strips them before the browser.
+
+The router keeps a visited or preloaded page in memory for 30 seconds, and reuses it without a request. An invalidation made by the same browser, or received through [Sync](/docs/sync), drops it at once; another visitor's shows after those 30 seconds.
 
 Browsers revalidate cached HTML, while a shared cache may use `s-maxage`. When `If-None-Match` matches a current SSG or ISR entry, Furin returns `304` without the body.
 

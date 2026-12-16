@@ -15,6 +15,7 @@ import {
   setInstanceCachePurger,
   setInstanceCacheTagPurger,
 } from "./server/cache/purger.ts";
+import { bindPublicCache } from "./server/cache/response-headers.ts";
 import { bindI18n, type FurinI18nOptions, staticI18nTags } from "./server/i18n.ts";
 import {
   createInstance,
@@ -212,6 +213,7 @@ function configurePageCache(
       `[furin] pageCache cannot be configured with the ${JSON.stringify(ctx.adapter.name)} adapter: its platform caches public SSG, ISR, and PPR pages.`
     );
   }
+  bindPublicCache(instance, ctx?.adapter?.capabilities.publicCache);
   if (pageCache !== undefined) {
     setPageCacheAdapter(instance, pageCache);
   }
