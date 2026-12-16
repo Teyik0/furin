@@ -6,8 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.16] — 2026-12-16
+
 ### Added
 - **`SOCKET_PATH` on Bun** — `server.js` and compiled executables listen on a Unix socket when `SOCKET_PATH` is set, in place of `PORT` and of the `port` and `hostname` the app declares, with the same health endpoints and graceful shutdown. `startProductionServer()` accepts `unix` instead of `port`. An existing socket file is never deleted: the start fails with `EADDRINUSE`.
+
+### Fixed
+- **`/_client/*` cache lifetime on Bun** — hashed client assets served from disk now send `Cache-Control: public, max-age=31536000, immutable` only. The static plugin used to append its own `public, max-age=86400`, so browsers and CDNs received two contradictory lifetimes.
 
 ## [0.9.0-alpha.15] — 2026-12-11
 
