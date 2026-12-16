@@ -581,6 +581,16 @@ test("a navigation never gives one API's data to another with the same path", as
   expect(gets()).toBe(1);
 });
 
+test("a read whose GET is in flight keeps its response over another API's seed", async () => {
+  const { browser, navigate, read } = navigatingBrowser();
+  const key = read();
+  const get = browser.fetch(key);
+  navigate()("from the other API", "http://other.internal/cards");
+  read();
+  await get;
+  expect(browser.snapshot(read()).data).toBe("GET");
+});
+
 test("a navigation seed on the browser's own base leaves other APIs alone", async () => {
   const { browser, gets, navigate, read, readOther } = navigatingBrowser();
   const key = read();

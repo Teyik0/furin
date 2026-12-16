@@ -306,7 +306,8 @@ export class QueryStore {
       this.receive(this.handoffSource().filter((block) => !this.predates(block)));
     }
     const handoff = this.handoffs.get(path);
-    if (!handoff) {
+    // A GET in flight answers for this read's own API; the handoff stays in case it fails.
+    if (!handoff || this.entries.get(this.key(url))?.promise) {
       return;
     }
     this.handoffs.delete(path);
