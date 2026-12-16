@@ -1,0 +1,21 @@
+packages/core/tests/runtime/production-server.test.ts
+  s_613dc569b9979e::t_cb036d669d121a 364-370
+  s_613dc569b9979e::t_3b3a158c68216c 293,341,350-351,361
+  s_613dc569b9979e::t_96a7b9b6ffe33d 363,371
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7379bcdd62c6422afc6481c47e5f930eca6a91c",
+  "prompts": {},
+  "sessions": {
+    "s_613dc569b9979e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ddbdb41-3df1-4613-af24-bf03566651ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
