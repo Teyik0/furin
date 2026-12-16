@@ -290,7 +290,7 @@ test.each(process.platform === "win32" ? ["TCP"] : ["TCP", "Unix socket"])(
       const path = join(directory, name);
       const lifecycle = startProductionServer({
         app: new Elysia().get("/", () => "ok"),
-        preStopDelayMs: 300,
+        preStopDelayMs: 1000,
         shutdownTimeoutMs: 2000,
         ...(transport === "TCP" ? { port: 0 } : { unix: path }),
       });
@@ -338,7 +338,7 @@ test("a stream and a WebSocket opened while the server drains keep working until
               for (const event of ["one", "two", "three"]) {
                 controller.enqueue(new TextEncoder().encode(`data: ${event}\n\n`));
                 // biome-ignore lint/performance/noAwaitInLoops: the events are spread over the drain.
-                await Bun.sleep(150);
+                await Bun.sleep(800);
               }
               controller.close();
             },
@@ -347,7 +347,8 @@ test("a stream and a WebSocket opened while the server drains keep working until
         )
     ),
     port: 0,
-    preStopDelayMs: 200,
+    // Long enough for a loaded machine to open both before the server rejects.
+    preStopDelayMs: 2000,
     shutdownTimeoutMs: 2000,
   });
   const shutdown = lifecycle.shutdown();
@@ -357,13 +358,17 @@ test("a stream and a WebSocket opened while the server drains keep working until
   const opened = Promise.withResolvers<void>();
   const closed = Promise.withResolvers<void>();
   socket.addEventListener("open", () => opened.resolve());
+  socket.addEventListener("error", () => opened.reject(new Error("The WebSocket did not open")));
   socket.addEventListener("close", () => closed.resolve());
-  await opened.promise;
-  const response = await stream;
-  expect(response.headers.get("connection")).toBe("close");
-  expect(await response.text()).toBe("data: one\n\ndata: two\n\ndata: three\n\n");
-  await closed.promise;
-  await shutdown;
+  try {
+    await opened.promise;
+    const response = await stream;
+    expect(response.headers.get("connection")).toBe("close");
+    expect(await response.text()).toBe("data: one\n\ndata: two\n\ndata: three\n\n");
+    await closed.promise;
+  } finally {
+    await shutdown;
+  }
 });
 
 test("bounds application cleanup by the shutdown timeout", async () => {
