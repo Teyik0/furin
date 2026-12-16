@@ -100,6 +100,20 @@ The target directory contains the `server.js` entry, the listener-free `_furin-a
 
 Deploy the whole `.furin/build/bun` directory. `server.js` resolves client assets beside itself; `FURIN_CLIENT_DIR` can override the root instance's directory when a platform mounts assets elsewhere.
 
+### Unix socket
+
+Set `SOCKET_PATH` to serve on a Unix socket instead of a TCP port, for a reverse proxy or a tunnel on the same machine. [Compiled executables](#compiled-executables) read it too:
+
+```sh
+SOCKET_PATH=/run/my-app/app.sock bun .furin/build/bun/server.js
+# [furin] Server running at unix:/run/my-app/app.sock
+curl --unix-socket /run/my-app/app.sock http://localhost/_furin/health/ready
+```
+
+`SOCKET_PATH` takes precedence over `PORT` and over the `port` and `hostname` the app declares. [Health checks and graceful shutdown](#health-and-graceful-shutdown) work as they do on a port, and a clean stop removes the socket file.
+
+A process killed with `SIGKILL` leaves the file behind, and the next start on that path fails with `EADDRINUSE`. Furin never deletes an existing socket, since a running server may own it. Let the service manager clean up (systemd's `RuntimeDirectory=my-app` removes `/run/my-app` when the service stops), or use one path per release. The parent directory must exist, and its permissions decide who can connect.
+
 ## Compiled Executables
 
 ```sh
@@ -407,7 +421,7 @@ export async function onShutdown() {
 }
 ```
 
-Furin closes its own Sync subscriptions but does not close application-owned Redis or PostgreSQL clients; close those in `onShutdown` after the framework drain. An application exporting a custom `startServer()` owns its listener and signal handling instead of the generated boot path. It can use `startProductionServer()` from `@teyik0/furin/production-server` to adopt the same lifecycle, or implement equivalent probes and draining itself. A direct `bun src/server.ts` development start also uses the application's own `.listen()` path.
+Furin closes its own Sync subscriptions but does not close application-owned Redis or PostgreSQL clients; close those in `onShutdown` after the framework drain. An application exporting a custom `startServer()` owns its listener and signal handling instead of the generated boot path. It can use `startProductionServer()` from `@teyik0/furin/production-server`, with a `port` or a `unix` socket path, to adopt the same lifecycle, or implement equivalent probes and draining itself. A direct `bun src/server.ts` development start also uses the application's own `.listen()` path.
 
 ### Private server source maps and error tools
 
