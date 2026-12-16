@@ -1198,6 +1198,8 @@ export const route = defineRoute("/account")
         isrFirstBody: await isrFirst.text(),
         isrSecondBody: await isrSecond.text(),
         isrTag: isrFirst.headers.get("vercel-cache-tag"),
+        isrCacheControl: isrFirst.headers.get("cache-control"),
+        isrCdnCacheControl: isrFirst.headers.get("cdn-cache-control"),
         pendingCount,
         purged,
         registeredTags,
@@ -1256,6 +1258,11 @@ export const route = defineRoute("/account")
     expect(result.dataCacheControl).toBe(
       "public, max-age=0, must-revalidate, s-maxage=31536000"
     );
+    // Vercel's cache reads these directives, and strips them before the browser.
+    expect(result.isrCacheControl).toBe(
+      "public, max-age=0, s-maxage=90, stale-while-revalidate=90"
+    );
+    expect(result.isrCdnCacheControl).toBeNull();
     expect(result.dataTag).toBe("/");
     expect(result.serverTiming).toContain("furin_module_init;dur=");
     expect(result.serverTiming).toContain("furin_server_init;dur=");

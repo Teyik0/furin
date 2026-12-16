@@ -1,0 +1,42 @@
+import { currentInstance, type FurinInstance, instanceSlot } from "../instance.ts";
+import type { AdapterCapabilities } from "../internal.ts";
+
+/** Caching headers of a public page response: its document or its navigation data. */
+export interface PageCacheHeaders {
+  "cache-control": string;
+  "cdn-cache-control"?: string;
+}
+
+const platformCacheSlot = instanceSlot<{ platform: boolean }>(() => ({ platform: false }));
+
+/** Records who caches the public pages of `instance`: Furin, or the platform it deploys to. */
+export function bindPublicCache(
+  instance: FurinInstance,
+  publicCache: AdapterCapabilities["publicCache"] | undefined
+): void {
+  platformCacheSlot(instance).platform = publicCache === "platform";
+}
+
+export const SSG_CACHE_HEADERS: PageCacheHeaders = {
+  "cache-control": "public, max-age=0, must-revalidate, s-maxage=31536000",
+};
+
+/**
+ * Headers of an ISR response. Chromium applies `stale-while-revalidate` to
+ * `fetch()`: the browser would show navigation data an invalidation already
+ * dropped, out of reach of any purge. It is for shared caches only, so it goes
+ * in `CDN-Cache-Control` (RFC 9213). A platform cache, such as Vercel's,
+ * strips it from `Cache-Control` before the browser.
+ */
+export function isrCacheHeaders(isFresh: boolean, revalidate: number): PageCacheHeaders {
+  const sharedMaxAge = isFresh ? revalidate : 0;
+  if (platformCacheSlot(currentInstance()).platform) {
+    return {
+      "cache-control": `public, max-age=0, s-maxage=${sharedMaxAge}, stale-while-revalidate=${revalidate}`,
+    };
+  }
+  return {
+    "cache-control": `public, max-age=0, must-revalidate, s-maxage=${sharedMaxAge}`,
+    "cdn-cache-control": `public, max-age=${sharedMaxAge}, stale-while-revalidate=${revalidate}`,
+  };
+}

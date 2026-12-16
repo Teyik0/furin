@@ -6,9 +6,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Fixed
-- **`notFound()` in `i18n.resolve()`** — a `Host` that names no site now answers `404` with the root not-found page, uncached, in the URL's locale or the visitor's. It answered `500`, as did `notFound()` in `site.resolve()` under `furin({ i18n })`.
-
 ## [0.9.0-alpha.16] — 2026-12-16
 
 ### Added
@@ -16,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 - **`/_client/*` cache lifetime on Bun** — hashed client assets served from disk now send `Cache-Control: public, max-age=31536000, immutable` only. The static plugin used to append its own `public, max-age=86400`, so browsers and CDNs received two contradictory lifetimes.
+- **Stale client navigations after `revalidateTag()`** — ISR responses no longer send `stale-while-revalidate` to the browser: Chromium applied it to `fetch()`, so a client navigation could show invalidated data for up to `revalidate` seconds. `Cache-Control` is now `public, max-age=0, must-revalidate, s-maxage=N`, and `CDN-Cache-Control` carries `stale-while-revalidate` for shared caches. A hook that makes an ISR response private must override both headers. Responses on Vercel are unchanged.
+- **`notFound()` in `i18n.resolve()`** — a `Host` that names no site now answers `404` with the root not-found page, uncached, in the URL's locale or the visitor's. It answered `500`, as did `notFound()` in `site.resolve()` under `furin({ i18n })`.
 
 ## [0.9.0-alpha.15] — 2026-12-11
 

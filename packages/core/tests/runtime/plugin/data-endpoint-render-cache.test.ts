@@ -96,7 +96,7 @@ test.serial("ISR navigation data is served from the render cache within the wind
   expect(first.status).toBe(200);
   expect(first.headers.get("content-type")).toContain("application/x-ndjson");
   expect(first.headers.get("cache-control")).toBe(
-    "public, max-age=0, s-maxage=60, stale-while-revalidate=60"
+    "public, max-age=0, must-revalidate, s-maxage=60"
   );
   expect(firstBody).toContain("cached headline");
   expect(firstBody).toContain("Cached title");
