@@ -1,0 +1,31 @@
+packages/core/src/server/production-server.ts
+  s_613dc569b9979e::t_531a38ac7757e7 77-81
+  s_613dc569b9979e::t_a27bffead10e3a 73-76
+  s_613dc569b9979e::t_216e3d1485a71f 29,35
+packages/core/src/adapter/bun/server.ts
+  s_613dc569b9979e::t_216e3d1485a71f 11-21
+packages/core/tests/build/bun-unix-socket.integration.test.ts
+  s_613dc569b9979e::t_5b6a97c13114ef 5-6,8,92-139
+  s_613dc569b9979e::t_0018a21b0a263e 1-4,7,9,11-15,19-69,71-78,84-91,140
+  s_613dc569b9979e::t_a27bffead10e3a 10,16-18,70,79-83
+CHANGELOG.md
+  s_613dc569b9979e::t_5139195d61a95b 9-11
+apps/docs/src/content/docs/deployment.mdx
+  s_613dc569b9979e::t_e5da883e6d609a 103-116,424
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "284d44f33ee28b44559ac1bd6a5331d03c0e31dc",
+  "prompts": {},
+  "sessions": {
+    "s_613dc569b9979e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ddbdb41-3df1-4613-af24-bf03566651ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
