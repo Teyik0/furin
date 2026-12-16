@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`/_client/*` cache lifetime on Bun** — hashed client assets served from disk now send `Cache-Control: public, max-age=31536000, immutable` only. The static plugin used to append its own `public, max-age=86400`, so browsers and CDNs received two contradictory lifetimes.
+
 ## [0.9.0-alpha.15] — 2026-12-11
 
 ### Fixed

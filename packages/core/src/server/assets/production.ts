@@ -4,6 +4,8 @@ import { staticPlugin } from "@elysia/static";
 import { type AnyElysia, Elysia, file } from "elysia";
 import type { CompileContext, EmbeddedAppData } from "../internal.ts";
 
+const CLIENT_CACHE_CONTROL: string = "public, max-age=31536000, immutable";
+
 function resolveEmbeddedAssetPath(directory: string, requestPath: string): string | null {
   const assetPath = resolve(directory, requestPath);
   const pathFromDirectory = relative(directory, assetPath);
@@ -94,9 +96,11 @@ export async function createProductionAssetsPlugin(
   return publicAssets.use(
     await staticPlugin({
       assets: clientDir,
-      headers: {
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
+      // The plugin writes `directive` verbatim on a 200, over the lowercase header;
+      // a 304 only gets `headers`. Both must carry the same single value.
+      directive: CLIENT_CACHE_CONTROL as "public",
+      headers: { "cache-control": CLIENT_CACHE_CONTROL },
+      maxAge: null,
       prefix: "/_client",
     })
   );
