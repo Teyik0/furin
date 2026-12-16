@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`notFound()` in `i18n.resolve()`** — a `Host` that names no site now answers `404` with the root not-found page, uncached, in the URL's locale or the visitor's. It answered `500`, as did `notFound()` in `site.resolve()` under `furin({ i18n })`.
+
 ## [0.9.0-alpha.16] — 2026-12-16
 
 ### Added

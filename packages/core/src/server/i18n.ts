@@ -11,6 +11,7 @@ import {
   stripLocaleSegment,
   withLocaleSegment,
 } from "../shared/i18n.ts";
+import { isNotFoundError } from "../shared/not-found.ts";
 import { physicalPath } from "../shared/prefix.ts";
 import type { SiteContext, SiteKeyContext } from "../shared/site.ts";
 import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
@@ -386,9 +387,27 @@ function decodeSegment(segment: string): string {
 }
 
 /**
+ * The live locales, or `undefined` when `i18n.resolve()`, or the
+ * `site.resolve()` it reads, calls `notFound()`: a `Host` that names no site.
+ */
+async function foundLocales(
+  instance: FurinInstance,
+  options: FurinI18nOptions
+): Promise<LiveLocales | undefined> {
+  try {
+    return await liveLocales(instance, options);
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
  * Serves a page path of an i18n mount: under a live locale, as a 404 under an
- * offline one, or redirected under the visitor's locale when its first
- * segment is no locale at all.
+ * offline one or when no site is found, or redirected under the visitor's
+ * locale when its first segment is no locale at all.
  */
 export async function gateLocale(
   instance: FurinInstance,
@@ -396,9 +415,10 @@ export async function gateLocale(
   request: Request,
   logicalPath: string
 ): Promise<LocaleGate> {
-  const live = await liveLocales(instance, options);
+  const found = await foundLocales(instance, options);
+  const live = found ?? { defaultLocale: options.locales[0] as Locale, locales: options.locales };
   const segment = decodeSegment(firstSegment(logicalPath));
-  if (live.locales.includes(segment as Locale)) {
+  if (found?.locales.includes(segment as Locale)) {
     return {
       kind: "locale",
       scope: { live, locale: segment, path: stripLocaleSegment(logicalPath) },
@@ -408,6 +428,13 @@ export async function gateLocale(
     return {
       kind: "not-found",
       scope: { live, locale: segment, path: stripLocaleSegment(logicalPath) },
+    };
+  }
+  if (found === undefined) {
+    // The 404 page speaks the visitor's language.
+    return {
+      kind: "not-found",
+      scope: { live, locale: detectLocale(request, live), path: logicalPath },
     };
   }
   const { search } = new URL(request.url);

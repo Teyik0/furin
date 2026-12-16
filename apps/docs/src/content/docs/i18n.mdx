@@ -169,6 +169,8 @@ await revalidateTag("host:shop-a.com"); // shop-a.com's data, and the locale lis
 
 Each site's list is cached separately, and carries the [site data](/docs/multi-instance#site-data) tags as well: `resolve` may read `siteData`, so the list expires with it. its pages carry its own tags, and its hreflang links use its own origin. The origin comes from the site, which `furin({ site })` derives from the host: a spoofed `Host` makes another site, never another site's links.
 
+For a host that names no site, call `notFound()` in `i18n.resolve()`: every page path of the mount answers an uncached `404` with the root not-found page, in the URL's locale or the visitor's. The outcome is not cached, so `resolve` runs again on the next request. Let `site.resolve()` return `null` for such a host rather than call `notFound()` itself: `null` is cached, and the lookup runs once.
+
 ## Deployment
 
 - **Bun**: nothing to configure.
