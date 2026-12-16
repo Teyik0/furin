@@ -54,6 +54,8 @@ interface QueryEntry {
   local?: boolean;
   promise?: Promise<void>;
   snapshot: QuerySnapshot;
+  /** The server URL of the loader seed its data comes from; none once its own GET answered. */
+  source?: string;
   stale: boolean;
   version: number;
 }
@@ -62,6 +64,11 @@ export interface QueryProjection {
   onRemove?: () => void;
   pending: boolean;
   transforms: Map<QueryEntry, (data: unknown) => unknown>;
+}
+
+/** `source`: the server URL of a loader seed; a document block has none. */
+interface PendingHandoff extends QueryHandoff {
+  source?: string;
 }
 
 interface QueryEnvironment {
@@ -135,7 +142,7 @@ export class QueryStore {
   /** Default-variant keys and their path under the client's base. */
   private readonly paths = new Map<string, string>();
   /** Reads handed off by the server, waiting for the first matching read of this browser. */
-  private readonly handoffs = new Map<string, QueryHandoff>();
+  private readonly handoffs = new Map<string, PendingHandoff>();
   private handoffSource: (() => QueryHandoff[]) | undefined;
   /** Invalidations the document's unread handoff blocks may predate (browser stores only). */
   private readonly invalidatedTags = new Set<string>();
@@ -299,7 +306,8 @@ export class QueryStore {
       this.receive(this.handoffSource().filter((block) => !this.predates(block)));
     }
     const handoff = this.handoffs.get(path);
-    if (!handoff) {
+    // A GET in flight answers for this read's own API; the handoff stays in case it fails.
+    if (!handoff || this.entries.get(this.key(url))?.promise) {
       return;
     }
     this.handoffs.delete(path);
@@ -316,13 +324,14 @@ export class QueryStore {
     entry.base = handoff.data;
     entry.identity = handoff.identity;
     entry.handoff = "sent";
+    entry.source = handoff.source;
     entry.stale = false;
     entry.version += 1;
     entry.snapshot = { data: handoff.data, error: null, isFetching: false };
   }
 
   /** Queues server handoffs; each is adopted by the first read of its path. */
-  receive(handoffs: readonly QueryHandoff[]): void {
+  receive(handoffs: readonly PendingHandoff[]): void {
     for (const handoff of handoffs) {
       this.handoffs.delete(handoff.path);
       this.handoffs.set(handoff.path, handoff);
@@ -436,6 +445,7 @@ export class QueryStore {
     entry.version += 1;
     entry.identity = identity;
     entry.local = result.local ?? result.response?.url === "";
+    entry.source = undefined;
     entry.stale = false;
     entry.snapshot = { data: result.data, error: null, isFetching: false };
     for (const projection of this.projections) {
@@ -823,24 +833,67 @@ export class QueryStore {
     const { epoch, invalidations } = this;
     const versions = new Map([...this.entries].map(([key, entry]) => [key, entry.version]));
     return (seeds, localOrigin) => {
+      const unchanged = (key: string): boolean => {
+        const version = versions.get(key);
+        // A read without an entry at capture has no version an invalidation could bump.
+        return version === undefined
+          ? invalidations === this.invalidations && this.version(key) === 0
+          : this.version(key) === version;
+      };
       if (epoch === this.epoch) {
         this.hydrate(
-          seeds.filter((seed) => {
-            const key = this.key(this.seedUrl(seed, localOrigin));
-            const version = versions.get(key);
-            // A read without an entry at capture has no version an invalidation could bump.
-            return version === undefined
-              ? invalidations === this.invalidations && this.version(key) === 0
-              : this.version(key) === version;
-          }),
-          localOrigin
+          seeds.filter((seed) => unchanged(this.key(this.seedUrl(seed, localOrigin)))),
+          localOrigin,
+          unchanged
         );
       }
     };
   }
 
-  /** `localOrigin`: the browser's origin, given only by browser stores. */
-  hydrate(seeds: readonly QuerySeed[], localOrigin?: string): void {
+  /**
+   * Brings a newer seed to the reads this browser already has of its path, on another base. Only
+   * a read whose data came from the same server URL takes it. One its own GET answered may belong
+   * to another API with the same path, and one in flight may predate the seed: both fetch again.
+   * Returns whether the seed found its read.
+   */
+  private refreshByPath(
+    path: string,
+    source: string,
+    result: ReadResult,
+    unchanged: (key: string) => boolean
+  ): boolean {
+    // A browser on the server's base already read the seed by its URL.
+    const direct = this.paths.has(source);
+    let found = false;
+    for (const [key, readPath] of [...this.paths]) {
+      const entry = this.entries.get(key);
+      if (readPath !== path || entry === undefined || entry.base === undefined) {
+        continue;
+      }
+      const same = entry.source === source;
+      found ||= same;
+      if (!unchanged(key)) {
+        continue;
+      }
+      if (same && !entry.promise) {
+        this.observe(key, result, this.epoch);
+        entry.source = source;
+      } else if (same || (entry.source === undefined && !direct)) {
+        this.invalidateEntry(key, entry);
+      }
+    }
+    return found;
+  }
+
+  /**
+   * `localOrigin`: the browser's origin, given only by browser stores. `unchanged`: whether a read
+   * kept its version since the seeds were requested, given only by navigations.
+   */
+  hydrate(
+    seeds: readonly QuerySeed[],
+    localOrigin?: string,
+    unchanged?: (key: string) => boolean
+  ): void {
     for (const seed of seeds) {
       // Dependency-only seeds carry no body: the loader output did not expose the whole response.
       if (seed.data === undefined) {
@@ -852,24 +905,26 @@ export class QueryStore {
       if (localOrigin === undefined && seed.path !== undefined) {
         this.paths.set(this.key(url), seed.path);
       }
-      this.observe(
-        url,
-        {
-          data: seed.data,
-          error: null,
-          identity: seed.identity,
-          local: seed.local ?? false,
-        },
-        this.epoch
-      );
+      const result: ReadResult = {
+        data: seed.data,
+        error: null,
+        identity: seed.identity,
+        local: seed.local ?? false,
+      };
+      this.observe(url, result, this.epoch);
       // The seed already travelled with the loader data: never hand it off twice.
       const entry = this.entries.get(this.key(url));
       if (entry) {
         entry.handoff = "sent";
       }
       // Only a browser adopts by path; on the server, another base is another API.
-      if (localOrigin !== undefined && seed.path !== undefined) {
-        this.receive([{ data: seed.data, identity: seed.identity, path: seed.path }]);
+      if (localOrigin === undefined || seed.path === undefined) {
+        continue;
+      }
+      const { data, identity, path } = seed;
+      const source = this.key(url);
+      if (!(unchanged && this.refreshByPath(path, source, result, unchanged))) {
+        this.receive([{ data, identity, path, source }]);
       }
     }
   }
