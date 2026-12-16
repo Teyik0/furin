@@ -54,7 +54,7 @@ interface QueryEntry {
   local?: boolean;
   promise?: Promise<void>;
   snapshot: QuerySnapshot;
-  /** The loader seed adopted by path: later seeds of the same server URL are the same read. */
+  /** The server URL of the loader seed its data comes from; none once its own GET answered. */
   source?: string;
   stale: boolean;
   version: number;
@@ -445,6 +445,7 @@ export class QueryStore {
     entry.version += 1;
     entry.identity = identity;
     entry.local = result.local ?? result.response?.url === "";
+    entry.source = undefined;
     entry.stale = false;
     entry.snapshot = { data: result.data, error: null, isFetching: false };
     for (const projection of this.projections) {
@@ -851,8 +852,9 @@ export class QueryStore {
 
   /**
    * Brings a newer seed to the reads this browser already has of its path, on another base. Only
-   * the read that adopted the same server URL takes its data: another one may belong to another
-   * API with the same path, so it fetches again. Returns whether the seed found its read.
+   * a read whose data came from the same server URL takes it. One its own GET answered may belong
+   * to another API with the same path, and one in flight may predate the seed: both fetch again.
+   * Returns whether the seed found its read.
    */
   private refreshByPath(
     path: string,
@@ -860,18 +862,23 @@ export class QueryStore {
     result: ReadResult,
     unchanged: (key: string) => boolean
   ): boolean {
+    // A browser on the server's base already read the seed by its URL.
+    const direct = this.paths.has(source);
     let found = false;
     for (const [key, readPath] of [...this.paths]) {
       const entry = this.entries.get(key);
       if (readPath !== path || entry === undefined || entry.base === undefined) {
         continue;
       }
-      if (entry.source === source) {
-        found = true;
-        if (unchanged(key)) {
-          this.observe(key, result, this.epoch);
-        }
-      } else if (entry.source === undefined && unchanged(key)) {
+      const same = entry.source === source;
+      found ||= same;
+      if (!unchanged(key)) {
+        continue;
+      }
+      if (same && !entry.promise) {
+        this.observe(key, result, this.epoch);
+        entry.source = source;
+      } else if (same || (entry.source === undefined && !direct)) {
         this.invalidateEntry(key, entry);
       }
     }
@@ -916,11 +923,7 @@ export class QueryStore {
       }
       const { data, identity, path } = seed;
       const source = this.key(url);
-      // A browser on the server's base already read the seed by its URL.
-      if (
-        this.paths.has(source) ||
-        !(unchanged && this.refreshByPath(path, source, result, unchanged))
-      ) {
+      if (!(unchanged && this.refreshByPath(path, source, result, unchanged))) {
         this.receive([{ data, identity, path, source }]);
       }
     }

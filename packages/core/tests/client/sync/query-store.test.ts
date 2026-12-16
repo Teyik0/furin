@@ -487,6 +487,7 @@ function navigatingBrowser() {
     },
     read: () => read(browser, `${origin}/api/cards`),
     readOther: () => read(otherApi, "https://other.example/cards"),
+    readServer: () => read(otherApi, SERVER_URL),
   };
 }
 
@@ -579,6 +580,42 @@ test("a navigation never gives one API's data to another with the same path", as
   navigate()("from the other API", "http://other.internal/cards");
   expect(browser.snapshot(key).data).toBe("new");
   expect(gets()).toBe(1);
+});
+
+test("a read its own GET answered no longer trusts the seed it first adopted", async () => {
+  const { browser, gets, navigate, read } = navigatingBrowser();
+  navigate()("from the other API", "http://other.internal/cards");
+  const key = read();
+  browser.invalidate([identity]);
+  await browser.fetch(key);
+  navigate()("from the other API", "http://other.internal/cards");
+  expect(browser.snapshot(key).data).toBe("GET");
+  await browser.fetch(key);
+  expect(gets()).toBe(2);
+});
+
+test("a navigation seed never cancels a revalidation without another read", async () => {
+  const { browser, gets, navigate, read } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  browser.invalidate([identity]);
+  const deliver = navigate();
+  const get = browser.fetch(key);
+  deliver("cached page", SERVER_URL);
+  await get;
+  await browser.fetch(key);
+  expect(browser.snapshot(key).data).toBe("GET");
+  expect(gets()).toBe(2);
+});
+
+test("a navigation refreshes both the server URL's own read and the one on another base", () => {
+  const { browser, navigate, read, readServer } = navigatingBrowser();
+  navigate()("old", SERVER_URL);
+  const key = read();
+  const direct = readServer();
+  navigate()("new", SERVER_URL);
+  expect(browser.snapshot(direct).data).toBe("new");
+  expect(browser.snapshot(key).data).toBe("new");
 });
 
 test("a read whose GET is in flight keeps its response over another API's seed", async () => {

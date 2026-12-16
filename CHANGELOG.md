@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
-- **Client navigations and reads of another API base** — when the server client and the browser client use different bases (an internal API URL and `/api`), a client navigation now refreshes the `useQuery` and `useInfiniteQuery` data the browser already had. The newer loader data was dropped and nothing fetched it again. A read the browser first loaded with its own GET fetches again instead, since another API may use the same path.
+- **Client navigations and reads of another API base** — when the server client and the browser client use different bases (an internal API URL and `/api`), a client navigation now refreshes the `useQuery` and `useInfiniteQuery` data the browser already had. The newer loader data was dropped and nothing fetched it again. A read the browser last loaded with its own GET fetches again instead, since another API may use the same path.
 
 ## [0.9.0-alpha.16] — 2026-12-16
 
