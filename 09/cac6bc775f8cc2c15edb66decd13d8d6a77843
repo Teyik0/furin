@@ -1,0 +1,23 @@
+packages/core/src/server/assets/production.ts
+  s_613dc569b9979e::t_3ad244d8818519 7-8,99-103
+CHANGELOG.md
+  s_613dc569b9979e::t_799f3da9048e8e 9-11
+packages/core/tests/build/bun-app-output.integration.test.ts
+  s_613dc569b9979e::t_f9fded0869217e 62-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09cac6bc775f8cc2c15edb66decd13d8d6a77843",
+  "prompts": {},
+  "sessions": {
+    "s_613dc569b9979e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5ddbdb41-3df1-4613-af24-bf03566651ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
