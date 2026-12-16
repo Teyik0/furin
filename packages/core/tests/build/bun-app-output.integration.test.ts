@@ -59,8 +59,17 @@ test("CLI app output is inert, relocatable and serves the composed application i
     expect(html).toContain("Home");
     const clientAsset = html.match(/src="([^"]+\.js[^"]*)"/)?.[1];
     expect(clientAsset).toBeDefined();
-    expect((await fetch(new URL(clientAsset!, url))).status).toBe(200);
-    expect(await (await fetch(new URL("/public/portable.txt", url))).text()).toBe("portable asset");
+    const asset = await fetch(new URL(clientAsset!, url));
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const revalidated = await fetch(new URL(clientAsset!, url), {
+      headers: { "if-none-match": asset.headers.get("etag")! },
+    });
+    expect(revalidated.status).toBe(304);
+    expect(revalidated.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const publicAsset = await fetch(new URL("/public/portable.txt", url));
+    expect(await publicAsset.text()).toBe("portable asset");
+    expect(publicAsset.headers.get("cache-control")).toBe("public, max-age=86400");
   } finally {
     await app?.stop(true);
     fixture.cleanup();
