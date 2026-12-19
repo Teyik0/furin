@@ -179,8 +179,11 @@ export async function loadRouteModule(sourcePath: string): Promise<RouteModule> 
     return cached.module;
   }
   const dependencies = collectRouteModuleDependencies(sourcePath);
-  // The path page discovery imports: a query makes a second, separately evaluated copy.
-  const module: RouteModule = await import(sourcePath);
+  // The first load shares the module page discovery imports by path. After an edit,
+  // only a new query makes Bun evaluate the file again.
+  const fingerprint = Bun.hash(JSON.stringify(dependencies)).toString(16);
+  const specifier = cached ? `${sourcePath}?furin-routes=${fingerprint}` : sourcePath;
+  const module: RouteModule = await import(specifier);
   cache.set(sourcePath, { dependencies, module });
   return module;
 }
