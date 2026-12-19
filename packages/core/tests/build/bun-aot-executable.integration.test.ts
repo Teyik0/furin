@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, onTestFinished, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,6 +103,9 @@ test.each([
   async ({ mode, serverSourceMaps, signal }) => {
     const app = createTmpApp("cli-app");
     const deployed = mkdtempSync(join(tmpdir(), "furin-aot-"));
+    onTestFinished(() =>
+      rmSync(deployed, { force: true, maxRetries: 50, recursive: true, retryDelay: 100 })
+    );
     const maps = new Map<string, string>();
     try {
       for (const [path, source] of Object.entries(PAGES)) {
@@ -198,7 +201,6 @@ test.each([
       if (process.platform !== "win32") {
         expect(exitCode, server.getStderr()).toBe(0);
       }
-      rmSync(deployed, { force: true, maxRetries: 50, recursive: true, retryDelay: 100 });
     }
   },
   90_000
