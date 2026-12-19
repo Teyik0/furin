@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildApp, generateRouteTypes } from "../build/index.ts";
+import type { BuildAppOptions } from "../build/types.ts";
 import { BUILD_TARGETS, type FurinTarget } from "../config.ts";
 import type { RouteStyle } from "../plugin/route-manifest.ts";
 import { normalizePrefix } from "../server/instance.ts";
@@ -40,20 +41,19 @@ function singleApp(
   return [{ pagesDir, prefix: normalizePrefix(prefix), style }];
 }
 
-function resolveCompileMode(
+/** `--compile` selects the mode; `aot` and `trim` still come from the config. */
+function resolveCompile(
   flag: string | boolean | undefined,
-  configCompile: "server" | "embed" | undefined
-): "server" | "embed" | undefined {
-  if (flag === "embed") {
-    return "embed";
+  configCompile: BuildAppOptions["compile"]
+): BuildAppOptions["compile"] {
+  if (flag === undefined || flag === false) {
+    return configCompile;
   }
-  if (flag === true || flag === "server") {
-    return "server";
+  const mode = flag === true ? "server" : flag;
+  if (mode !== "server" && mode !== "embed") {
+    bail(`Invalid compile mode "${mode}". Valid: --compile server or --compile embed`);
   }
-  if (flag !== undefined && flag !== false) {
-    bail(`Invalid compile mode "${flag}". Valid: --compile server or --compile embed`);
-  }
-  return configCompile;
+  return typeof configCompile === "object" ? { ...configCompile, mode } : mode;
 }
 
 function extractCompileFlag(args: string[]): {
@@ -218,7 +218,7 @@ if (command === "dev") {
       singleApp(values.pagesDir ?? config.pagesDir, values.style ?? config.style, values.prefix) ??
       config.apps,
     clientLogging: config.clientLogging ?? false,
-    compile: resolveCompileMode(compileFlag, config.bun?.compile),
+    compile: resolveCompile(compileFlag, config.bun?.compile),
     optimizeImports: config.optimizeImports,
     plugins: config.plugins,
     serverExternalPackages: values.external,

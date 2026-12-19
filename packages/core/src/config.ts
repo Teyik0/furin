@@ -44,7 +44,18 @@ export interface StaticExportConfig {
   outDir?: string;
 }
 
-const compileTargetSchema = t.Union([t.Literal("server"), t.Literal("embed")]);
+const compileModeSchema = t.Union([t.Literal("server"), t.Literal("embed")]);
+const compileOptionsSchema = t.Object(
+  {
+    /** Compile to machine code ahead of time, for the platform running the build. Needs Bun 1.5. */
+    aot: t.Optional(t.Boolean()),
+    /** `server` keeps assets on disk beside the executable, `embed` puts them in it. */
+    mode: compileModeSchema,
+    /** Remove the Bun and Node.js APIs the application never uses. Needs Bun 1.5. */
+    trim: t.Optional(t.Boolean()),
+  },
+  { additionalProperties: false }
+);
 const routeStyleSchema = t.Union([t.Literal("nextjs"), t.Literal("tanstack")]);
 
 export const configSchema = t.Object({
@@ -68,7 +79,7 @@ export const configSchema = t.Object({
   ),
   bun: t.Optional(
     t.Object({
-      compile: t.Optional(compileTargetSchema),
+      compile: t.Optional(t.Union([compileModeSchema, compileOptionsSchema])),
       output: t.Optional(t.Union([t.Literal("app"), t.Literal("server")])),
     })
   ),

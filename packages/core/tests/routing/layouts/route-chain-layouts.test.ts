@@ -106,7 +106,7 @@ describe("resolveMode", () => {
 describe("scanPageFiles throw", () => {
   let tempDir: string;
 
-  test("throw error when page has no valid export", () => {
+  test("throw error when page has no valid export", async () => {
     tempDir = join(tmpdir(), `furin-invalid-page-${Date.now()}`);
     mkdirSync(tempDir, { recursive: true });
 
@@ -118,7 +118,9 @@ export { route };`
 
     writeFileSync(join(tempDir, "invalid.tsx"), "export default { notAPage: true };");
 
-    expect(scanPages({ pagesDir: tempDir, prefix: "", style: "tanstack" })).rejects.toThrowError();
+    await expect(
+      scanPages({ pagesDir: tempDir, prefix: "", style: "tanstack" })
+    ).rejects.toThrowError();
 
     if (existsSync(tempDir)) {
       rmSync(tempDir, { force: true, recursive: true });

@@ -1,3 +1,4 @@
+import type { BunCompileMode, BunCompileOptions } from "../adapter/bun.ts";
 import type { AdapterTargetManifest } from "../adapter/types.ts";
 import type { FurinPlugin, FurinTarget, StaticExportConfig } from "../config";
 import type { RouteI18n, RouteStyle } from "../plugin/route-manifest.ts";
@@ -124,7 +125,8 @@ export interface BuildAppOptions {
   apps?: BuildAppSpec[];
   /** Inject the evlog client logger into the hydrate entry. Defaults to false. */
   clientLogging?: boolean;
-  compile?: "server" | "embed";
+  /** Compile the Bun server to an executable; a mode alone keeps the JIT and bytecode. */
+  compile?: BunCompileMode | BunCompileOptions;
   /** Package barrels Bun should parse on demand in production client bundles. */
   optimizeImports?: string[];
   plugins?: FurinPlugin[];

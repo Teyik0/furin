@@ -55,7 +55,7 @@ furin build [options]
 | `--external` | Package name (repeatable) | None | Bun only: package to keep external in the server bundle |
 | `--analyze` | Boolean flag | `false` | Write Bun metafiles under `.furin/build/analysis`: client and server for server targets, client only for `static` and `package` |
 
-`--compile` without a value means `server`; `--compile=embed` is also accepted.
+`--compile` without a value means `server`; `--compile=embed` is also accepted. The flag selects the mode only: set `aot` and `trim` in [`bun.compile`](/docs/configuration).
 
 ```sh
 # Bundled Bun server

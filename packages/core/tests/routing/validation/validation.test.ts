@@ -117,32 +117,32 @@ describe("scanRootLayout", () => {
     }
   });
 
-  test("throw error when __root.tsx doesn't exist", () => {
+  test("throw error when __root.tsx doesn't exist", async () => {
     const emptyDir = join(tempDir, "no-root");
     mkdirSync(emptyDir, { recursive: true });
 
-    expect(tanstackRoot(emptyDir)).rejects.toThrow();
+    await expect(tanstackRoot(emptyDir)).rejects.toThrow();
   });
 
-  test("throw error when export is not a valid Elyra route", () => {
+  test("throw error when export is not a valid Elyra route", async () => {
     const invalidDir = join(tempDir, "invalid-root");
     mkdirSync(invalidDir, { recursive: true });
 
     writeFileSync(join(invalidDir, "__root.tsx"), "export const route = { notARoute: true };");
 
-    expect(tanstackRoot(invalidDir)).rejects.toThrow();
+    await expect(tanstackRoot(invalidDir)).rejects.toThrow();
   });
 
-  test("throw error when default export is not a valid route", () => {
+  test("throw error when default export is not a valid route", async () => {
     const invalidDefaultDir = join(tempDir, "invalid-default");
     mkdirSync(invalidDefaultDir, { recursive: true });
 
     writeFileSync(join(invalidDefaultDir, "__root.tsx"), "export default { invalid: true };");
 
-    expect(tanstackRoot(invalidDefaultDir)).rejects.toThrow();
+    await expect(tanstackRoot(invalidDefaultDir)).rejects.toThrow();
   });
 
-  test("rejects a valid route terminal exported as default", () => {
+  test("rejects a valid route terminal exported as default", async () => {
     const defaultRouteDir = join(tempDir, "default-route");
     mkdirSync(defaultRouteDir, { recursive: true });
     const furinEntry = join(import.meta.dir, "../../../src/furin.ts");
@@ -153,10 +153,10 @@ describe("scanRootLayout", () => {
 export default defineRootRoute().config({ mode: "ssr" }).layout(({ children }) => children);`
     );
 
-    expect(tanstackRoot(defaultRouteDir)).rejects.toThrow();
+    await expect(tanstackRoot(defaultRouteDir)).rejects.toThrow();
   });
 
-  test("throw error when root has no layout", () => {
+  test("throw error when root has no layout", async () => {
     const noLayoutDir = join(tempDir, "no-layout");
     mkdirSync(noLayoutDir, { recursive: true });
 
@@ -166,7 +166,7 @@ export default defineRootRoute().config({ mode: "ssr" }).layout(({ children }) =
 export { route };`
     );
 
-    expect(tanstackRoot(noLayoutDir)).rejects.toThrow();
+    await expect(tanstackRoot(noLayoutDir)).rejects.toThrow();
   });
 
   test("returns root layout when valid", async () => {

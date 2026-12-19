@@ -11,6 +11,7 @@ import { mixedRuntimePlugin, pprRuntimePlugin, type RuntimeTargetApp } from "./r
 
 const APP_SPECIFIER_RE = /^furin:app$/;
 const PRERENDER_SNAPSHOT_RE = /^\.\/furin-prerender\.json$/;
+const FLIGHT_CODEC_RE = /^\.\/server-codec\.js$/;
 const ELYSIA_STATIC_IMPORT_RE = /^@elysia\/static$/;
 const MATCH_ALL_RE = /.*/;
 const STATIC_STUB_NAMESPACE = "furin-platform-assets-stub";
@@ -47,6 +48,18 @@ function prerenderSnapshotPlugin(): Bun.BunPlugin {
     name: "furin-prerender-snapshot",
     setup(build) {
       build.onResolve({ filter: PRERENDER_SNAPSHOT_RE }, ({ path }) => ({ external: true, path }));
+    },
+  };
+}
+
+/** Keeps the Flight codec a sidecar module: it bundles React's react-server build. */
+function flightCodecPlugin(): Bun.BunPlugin {
+  return {
+    name: "furin-flight-codec",
+    setup(build) {
+      build.onResolve({ filter: FLIGHT_CODEC_RE }, ({ importer, path }) =>
+        isFurinRuntimeImporter(importer) ? { external: true, path } : undefined
+      );
     },
   };
 }
@@ -95,6 +108,7 @@ export function serverBundlePlugins(options: ServerBundlePluginsOptions): Bun.Bu
   return [
     ...(appEntry === undefined ? [] : [appSpecifierPlugin(appEntry)]),
     prerenderSnapshotPlugin(),
+    flightCodecPlugin(),
     ...(platformAssets === undefined ? [] : [platformAssetsPlugin(platformAssets)]),
     productionInstrumentationPlugin(),
     pprRuntimePlugin(apps),

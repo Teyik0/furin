@@ -7,8 +7,9 @@ const DEV_RUNTIME_IMPORT =
 const DEV_BUILD_IMPORT =
   /(?:^|[/\\])(?:build[/\\]hydrate|plugin[/\\](?:route-config|transform-client))(?:\.ts|\.js)?$/;
 const DEV_RSC_BUILD_IMPORT = /(?:^|[/\\])rsc[/\\]build[/\\]discover(?:\.ts|\.js)?$/;
+const RSC_CODEC_IMPORT = /(?:^|[/\\])rsc[/\\]load-codec(?:\.ts|\.js)?$/;
 const PRODUCTION_BOUNDARY_IMPORT =
-  /(?:browser-events|instrumentation|dev-page-plugin|diagnostics|graph|plugin|runtime|hydrate|route-config|transform-client|discover)(?:\.ts|\.js)?$/;
+  /(?:load-codec|browser-events|instrumentation|dev-page-plugin|diagnostics|graph|plugin|runtime|hydrate|route-config|transform-client|discover)(?:\.ts|\.js)?$/;
 const PRODUCTION_STUB_NAMESPACE = "furin-production-runtime-stub";
 const FURIN_RUNTIME_ROOT = resolve(import.meta.dir, "..");
 
@@ -49,6 +50,9 @@ export function productionInstrumentationPlugin(): Bun.BunPlugin {
         }
         if (DEV_PAGE_PLUGIN_IMPORT.test(importPath)) {
           return { path: resolve(import.meta.dir, "../server/dev-page-plugin.production.ts") };
+        }
+        if (RSC_CODEC_IMPORT.test(importPath)) {
+          return { path: resolve(import.meta.dir, "../rsc/load-codec.production.ts") };
         }
         if (DEV_RUNTIME_IMPORT.test(importPath)) {
           return { path: resolve(import.meta.dir, "../server/dev/runtime.production.ts") };

@@ -65,6 +65,7 @@ const config: KnipConfig = {
         "tests/fixtures/sync-prisma/schema.prisma",
       ],
       ignore: [
+        "src/rsc/load-codec.production.ts",
         "src/server/dev-page-plugin.production.ts",
         "src/server/dev/runtime.production.ts",
         "src/server/devtools/instrumentation.production.ts",
