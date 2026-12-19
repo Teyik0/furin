@@ -1,0 +1,25 @@
+packages/core/tests/build/bun-aot-executable.integration.test.ts
+  s_12791f3a1f83a6::t_3313b26ae7a677 1,106-108
+packages/core/src/plugin/route-modules.ts
+  s_12791f3a1f83a6::t_3313b26ae7a677 182-186
+packages/core/tests/plugin/route-modules.test.ts
+  s_12791f3a1f83a6::t_3313b26ae7a677 1-20
+packages/core/tests/dev/refresh/manifest-scans.integration.test.ts
+  s_12791f3a1f83a6::t_3313b26ae7a677 35-40,60,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45c1fe6e3f2e2174c04e36245af455a23c898ba3",
+  "prompts": {},
+  "sessions": {
+    "s_12791f3a1f83a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b47dff10-a48c-476a-9fa0-e35c9e8cb4d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
