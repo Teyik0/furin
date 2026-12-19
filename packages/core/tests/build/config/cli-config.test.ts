@@ -187,6 +187,16 @@ describe("CLI config resolution", () => {
     );
   });
 
+  test.each([
+    ['{ mode: "server", trimm: true }', 'unknown key "trimm" (path: /bun/compile/trimm). Did you mean "trim"?'],
+    ["{ aot: true }", "must have required properties mode (path: /bun/compile)"],
+  ])("loadCliConfig explains an invalid bun.compile object: %s", async (compile, message) => {
+    const app = rememberTmpApp(createTmpApp("cli-app"));
+    writeAppFile(app.path, "furin.config.ts", `export default { bun: { compile: ${compile} } };`);
+
+    await expect(loadCliConfig(app.path)).rejects.toThrow(message);
+  });
+
   test("loadCliConfig leaves keys of integration-owned open objects to their integration", async () => {
     const app = rememberTmpApp(createTmpApp("cli-app"));
     writeAppFile(

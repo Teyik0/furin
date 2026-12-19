@@ -4,6 +4,14 @@ All notable changes to Furin will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Ahead-of-time executables** — `bun.compile` accepts `{ mode: "server" | "embed", aot?: boolean, trim?: boolean }` next to the `"server"` and `"embed"` short forms. `aot` compiles the server to machine code, without a JIT, and `trim` removes the Bun and Node.js APIs the application never uses. Both are off by default and need Bun 1.5 at build time; an older Bun fails the build. `--compile` still selects the mode alone.
+
+### Fixed
+- **Builds on Bun 1.5** — route modules are evaluated once during a build. Bun 1.5 keeps the query of a `file:` URL passed to `import()`, so a page's imports ran twice and resource tracking missed it.
+
 ## [0.9.0-alpha.17] — 2026-12-17
 
 ### Fixed

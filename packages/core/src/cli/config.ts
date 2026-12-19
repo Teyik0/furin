@@ -51,6 +51,13 @@ function closestKey(key: string, validKeys: string[]): string | undefined {
   return best?.key;
 }
 
+/** The object form of a field that also accepts a shorthand, such as `bun.compile`. */
+function objectForm(schema: TSchema): TSchema {
+  return t.IsUnion(schema)
+    ? (schema.anyOf.find((variant) => t.IsObject(variant)) ?? schema)
+    : schema;
+}
+
 /** Returns a message for the first key that the config schema does not declare. */
 function findUnknownKey(value: unknown, schema: TSchema, path: string): string | undefined {
   if (Array.isArray(value)) {
@@ -85,7 +92,7 @@ function findUnknownKey(value: unknown, schema: TSchema, path: string): string |
           : `Did you mean "${suggestion}"?`;
       return `unknown key "${key}" (path: ${childPath}). ${hint}`;
     }
-    const message = findUnknownKey(child, childSchema, childPath);
+    const message = findUnknownKey(child, objectForm(childSchema), childPath);
     if (message !== undefined) {
       return message;
     }
@@ -209,9 +216,11 @@ export async function loadCliConfig(
   }
 
   if (!compiledConfigSchema.Check(configToValidate)) {
-    const [firstError] = compiledConfigSchema.Errors(configToValidate);
+    const errors = [...compiledConfigSchema.Errors(configToValidate)];
+    // A union reports every form it rejects: its missing key says more than "must be string".
+    const error = errors.find(({ keyword }) => keyword === "required") ?? errors[0];
     throw new Error(
-      `[furin] Invalid config at ${configPath}: ${firstError?.message ?? "unknown error"} (path: ${firstError?.instancePath ?? "/"})`
+      `[furin] Invalid config at ${configPath}: ${error?.message ?? "unknown error"} (path: ${error?.instancePath ?? "/"})`
     );
   }
 

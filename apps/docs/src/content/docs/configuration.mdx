@@ -35,7 +35,7 @@ CLI flags override the corresponding file settings. Paths are resolved from the 
 | `optimizeImports` | `string[]` | Bun defaults | Extra package barrels for Bun import optimization |
 | `plugins` | `FurinPlugin[]` | None | Bun build and route-import plugins |
 | `preload.routeChunks` | `boolean` | `true` | Emit `<link rel="modulepreload">` for the current route's chunks |
-| `bun.compile` | `"server" \| "embed"` | No executable | Compile the Bun server |
+| `bun.compile` | `"server" \| "embed"` or `{ mode, aot?, trim? }` | No executable | Compile the Bun server |
 | `bun.output` | `"app" \| "server"` | `server` | Emit a bootable `server.js` or an inert, importable `app.js` (same as `--output`) |
 | `serverSourceMaps` | `boolean` | `false` | Emit private server source maps (see [Deployment](/docs/deployment#private-server-source-maps-and-error-tools)) |
 | `desktop` | Object | None | Native desktop integration, validated by `@teyik0/furin-electrobun` (see [Desktop](/docs/desktop)) |
@@ -104,7 +104,24 @@ export default defineConfig({ bun: { compile: "server" } });
 | `server` | Native executable with client/public assets on disk |
 | `embed` | Native executable with framework client/public assets embedded |
 
-The CLI `--compile` flag wins over this field.
+The object form adds two options, both off by default. They need Bun 1.5 or later at build time, and Bun still marks them experimental:
+
+```ts
+import { defineConfig } from "@teyik0/furin/config";
+
+export default defineConfig({
+  bun: { compile: { mode: "server", aot: true, trim: true } },
+});
+```
+
+| Option | Effect |
+|---|---|
+| `aot` | Compile the server to machine code instead of bytecode, without a JIT |
+| `trim` | Remove the Bun and Node.js APIs the application never uses |
+
+[Ahead-of-time executables](/docs/deployment#ahead-of-time-executables) lists their limits.
+
+The CLI `--compile` flag wins over `mode`; `aot` and `trim` still come from this field.
 
 ## Targets And Adapters
 

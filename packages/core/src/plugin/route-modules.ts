@@ -1,6 +1,5 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { AnyElysia } from "elysia";
 import type { CompiledModule } from "../server/internal.ts";
 import { SCRIPT_FILE_FILTER } from "../server/lang-detect.ts";
@@ -180,9 +179,8 @@ export async function loadRouteModule(sourcePath: string): Promise<RouteModule> 
     return cached.module;
   }
   const dependencies = collectRouteModuleDependencies(sourcePath);
-  const fingerprint = Bun.hash(JSON.stringify(dependencies)).toString(16);
-  const moduleUrl = `${pathToFileURL(sourcePath).href}?furin-routes=${fingerprint}`;
-  const module: RouteModule = await import(moduleUrl);
+  // The path page discovery imports: a query makes a second, separately evaluated copy.
+  const module: RouteModule = await import(sourcePath);
   cache.set(sourcePath, { dependencies, module });
   return module;
 }

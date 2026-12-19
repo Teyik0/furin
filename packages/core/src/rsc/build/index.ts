@@ -5,7 +5,10 @@ import { assertInstalledRscVersions } from "../version.ts";
 import { environmentGuardPlugin } from "./environment.ts";
 import { flightLoaderPlugin } from "./flight-loader.ts";
 
-/** Builds the isolated Flight codec the bundled runtime loads as `server-codec.js` next to itself. */
+/** Sidecar module holding the Flight codec, next to the production bundle that imports it. */
+export const FLIGHT_CODEC_FILE = "server-codec.js";
+
+/** Builds the isolated Flight codec the bundled runtime imports next to itself. */
 export async function buildFlightCodec(
   outDir: string,
   userPlugins: Bun.BunPlugin[] | undefined
@@ -16,7 +19,7 @@ export async function buildFlightCodec(
     define: PRODUCTION_DEFINE,
     entrypoints: [fileURLToPath(import.meta.resolve("../server-codec.ts"))],
     format: "esm",
-    naming: "server-codec.js",
+    naming: FLIGHT_CODEC_FILE,
     outdir: outDir,
     plugins: [
       ...(userPlugins ?? []),

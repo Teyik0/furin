@@ -69,7 +69,8 @@ test("native restart waits for both process exits before running the launcher an
     stop(parent);
     await parent.exited;
     await restart;
-    const deadline = Date.now() + 5000;
+    // macOS scans a new executable on its first launch: seconds for Bun 1.5's 140 MB.
+    const deadline = Date.now() + 20_000;
     // biome-ignore lint/performance/noAwaitInLoops: Observe the actual launcher output.
     while (!(await Bun.file(result).exists()) && Date.now() < deadline) {
       await Bun.sleep(20);
@@ -107,4 +108,4 @@ test("native restart waits for both process exits before running the launcher an
     await Promise.all(children.map((child) => child.exited));
     await rm(root, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 });
   }
-}, 15_000);
+}, 40_000);

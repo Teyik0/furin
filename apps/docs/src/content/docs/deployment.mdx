@@ -128,6 +128,24 @@ Both commands write `.furin/build/bun/server` on macOS/Linux and `.furin/build/b
 
 Use `embed` for the simplest single-artifact rollout. Use disk mode when a CDN, container layer, or packaged child application should serve or replace assets independently.
 
+### Ahead-of-time executables
+
+With Bun 1.5 or later, `aot` compiles the server to machine code and `trim` removes the Bun and Node.js APIs the application never uses. The executable is smaller and uses less memory. Both work with either mode:
+
+```ts
+import { defineConfig } from "@teyik0/furin/config";
+
+export default defineConfig({
+  bun: { compile: { mode: "server", aot: true, trim: true } },
+});
+```
+
+- Bun compiles ahead of time for the platform the build runs on. Furin has no cross-compilation option: build on the operating system, CPU architecture and libc you deploy to, for example in a Docker stage based on the same image.
+- The executable cannot import a JavaScript file from disk. A dependency that loads code from a computed path fails when that path is reached.
+- There is no JIT, so code that computes for a long time can be slower than in a regular executable. Measure your own routes.
+- With `serverSourceMaps`, stack traces point into the server bundle (`server.js:12:340`), and the private maps translate them.
+- Calling an API that `trim` removed throws `ERR_FEATURE_REMOVED`. Exercise the executable before you deploy it.
+
 ## Vercel
 
 The Vercel adapter emits the [Build Output API v3](https://vercel.com/docs/build-output-api) directly. It uses the [Vercel Bun runtime](https://vercel.com/docs/functions/runtimes/bun) (in Beta on Vercel), serves browser and `public/` assets from the CDN, and keeps SSR, SSG, ISR, API routes, streaming, and SPA navigation in one Furin application.

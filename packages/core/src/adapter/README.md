@@ -29,7 +29,16 @@ chunks):
   [embedded](https://bun.com/docs/bundler/executables.md).
 
 Compiling re-bundles the finished JavaScript, so the executable carries the
-snapshot the bundle rendered. Elysia AOT evaluates the listener-free
+snapshot the bundle rendered. `bun.compile: { mode, aot: true }` replaces
+bytecode with Bun's ahead-of-time machine code, where two rules hold:
+
+- no `import()` of a file on disk: the bundle names its Flight codec with a
+  literal path, and the second pass inlines it;
+- no external source map from the second pass: it drops function sources, which
+  Elysia reads to match a route with its AOT build. The first pass's private maps
+  already translate AOT stack frames.
+
+Elysia AOT evaluates the listener-free
 application entry; `adapter/bun/server.ts` owns the listener.
 
 Mount discovery and AOT compilation expose Elysia's `inAotBuild()` guard to
