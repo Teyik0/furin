@@ -32,9 +32,17 @@ afterAll(async () => {
 // (scaffolding, discovery, route types, route-config report) share one walk.
 test("a dev save scans the pages directory once for the watcher and the runtime", async () => {
   __setDevMode(true);
+  // The request below starts the refresh. A late file event would start another one.
+  const { watch } = fsModule;
+  const watcher = spyOn(fsModule, "watch").mockImplementation(((
+    path: fsModule.PathLike,
+    options: fsModule.WatchOptions
+  ) => watch(path, options, () => undefined)) as typeof watch);
   app = await listen();
   const origin = `http://localhost:${app.server?.port}`;
   await fetch(origin);
+  // The watcher reconciles once, 25 ms after startup. This later timer fires after that scan.
+  await Bun.sleep(50);
   const { readdirSync } = fsModule;
   let scans = 0;
   const readdir = spyOn(fsModule, "readdirSync").mockImplementation(((
@@ -51,9 +59,9 @@ test("a dev save scans the pages directory once for the watcher and the runtime"
     writeAppFile(tmpApp.path, "src/pages/index.tsx", page);
     // The HMR data request waits for the save's refresh before it answers.
     await fetch(`${origin}/?_furin=data`, { headers: { "x-furin-hmr-refresh": "1" } });
-    // A late file event makes the watcher check the same save once more, with one scan of its own.
-    expect(scans).toBeWithin(1, 3);
+    expect(scans).toBe(1);
   } finally {
     readdir.mockRestore();
+    watcher.mockRestore();
   }
 }, 30_000);
