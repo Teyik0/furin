@@ -41,6 +41,8 @@ test("a dev save scans the pages directory once for the watcher and the runtime"
   app = await listen();
   const origin = `http://localhost:${app.server?.port}`;
   await fetch(origin);
+  // The watcher reconciles once, 25 ms after startup. This later timer fires after that scan.
+  await Bun.sleep(50);
   const { readdirSync } = fsModule;
   let scans = 0;
   const readdir = spyOn(fsModule, "readdirSync").mockImplementation(((
