@@ -1,0 +1,19 @@
+packages/core/tests/dev/refresh/manifest-scans.integration.test.ts
+  s_12791f3a1f83a6::t_07b500d34cfd6e 44-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cbdf31ce0968e9f67464fc49c589a4269e0dad13",
+  "prompts": {},
+  "sessions": {
+    "s_12791f3a1f83a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b47dff10-a48c-476a-9fa0-e35c9e8cb4d2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
