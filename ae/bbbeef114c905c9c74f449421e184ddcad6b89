@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_3277c2725e29e0::t_c786d3b838c683 7-11
+packages/core/src/furin.ts
+  s_2506fc84b12bae::t_8f24b822659a68 33,376-377
+packages/core/src/server/router/compose.ts
+  s_2506fc84b12bae::t_924a5049120134 16-27
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_3277c2725e29e0::t_c064ff5f10f04d 4,73-74,177-195,246-252
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aebbbeef114c905c9c74f449421e184ddcad6b89",
+  "prompts": {},
+  "sessions": {
+    "s_2506fc84b12bae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "018587e5-e3ab-4af6-b3ec-d385fdae2c62",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_3277c2725e29e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70ac5e42-6166-45e4-b4e7-80b34cc90883",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
