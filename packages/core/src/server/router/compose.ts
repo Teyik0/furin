@@ -13,9 +13,18 @@ export interface ComposedRouteNode<Route extends ComposedRoute> {
   prefix: string;
 }
 
-/** A composed route tree served under one more leading segment, `furin({ i18n })`'s locale. */
-export function composeUnderSegment(segment: string, tree: AnyElysia): AnyElysia {
-  return new Elysia({ prefix: segment }).use(tree);
+/**
+ * A composed route tree served under each locale of `furin({ i18n })`, and
+ * without one, where the renderer redirects to the visitor's locale. One
+ * static segment per locale, never a param: `GET /:locale/cart` would answer
+ * `/api/cart` before an `.all("/api/*")` route, which Elysia tries last.
+ */
+export function composeUnderLocales(locales: readonly string[], tree: AnyElysia): AnyElysia {
+  return locales.reduce<AnyElysia>(
+    (parent, locale) =>
+      parent.use(new Elysia({ prefix: `/${encodeURIComponent(locale)}` }).use(tree)),
+    new Elysia().use(tree)
+  );
 }
 
 /**
