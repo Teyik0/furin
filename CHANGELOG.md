@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.19] — 2026-12-26
+
 ### Fixed
 - **Elysia routes under `furin({ i18n })`** — an `.all()` route is no longer answered by a page of the same shape: with a page `/products`, `GET /api/products` was redirected to `/en/api/products` instead of reaching `.all("/api/*")`. Pages are now registered under each locale of `i18n.locales` rather than `/:locale`. A URL without a locale also redirects when the application handles `NotFound` itself.
 
