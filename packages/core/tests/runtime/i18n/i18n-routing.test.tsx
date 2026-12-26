@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type AnyElysia, Elysia } from "elysia";
+import { type AnyElysia, Elysia, NotFound } from "elysia";
 import { type FurinI18nOptions, furin, knownPagePaths, revalidateTag } from "../../../src/furin.ts";
 import { __resetCacheState } from "../../../src/server/cache/index.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
@@ -70,6 +70,8 @@ const i18n: FurinI18nOptions = {
 const withApi = (app: AnyElysia) =>
   new Elysia()
     .get("/api/ping", () => "pong")
+    .all("/relay/*", ({ path }) => `relayed:${path}`)
+    .all("/mcp", ({ path }) => `relayed:${path}`)
     .get("/api/known", async () => (await knownPagePaths()).map(({ path }) => path).toSorted())
     .use(app);
 
@@ -172,6 +174,25 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     }
   });
 
+  test("redirects a path without locale before a parent's own NotFound handler", async () => {
+    const parent = new Elysia()
+      .onError("global", NotFound, () => new Response("parent 404", { status: 404 }))
+      .use(app);
+
+    const responses = await Promise.all(
+      ["/", "/about", "/blog/hello"].map((path) =>
+        parent.handle(new Request(`http://localhost${path}`))
+      )
+    );
+
+    expect(responses.map(({ status }) => status)).toEqual([307, 307, 307]);
+    expect(responses.map(({ headers }) => headers.get("location"))).toEqual([
+      "/fr",
+      "/fr/about",
+      "/fr/blog/hello",
+    ]);
+  });
+
   test("detects the locale from the cookie, then Accept-Language", async () => {
     const byLanguage = await get("/about", { "accept-language": "de-DE, en-GB;q=0.9, fr;q=0.8" });
     expect(byLanguage.headers.get("location")).toBe("/en/about");
@@ -220,6 +241,13 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     const response = await get("/api/ping");
 
     expect(await response.text()).toBe("pong");
+  });
+
+  test("leaves an .all() route alone when its path has the shape of a page", async () => {
+    const paths = ["/relay/about", "/relay/blog/hello", "/mcp"];
+    const bodies = await Promise.all(paths.map(async (path) => (await get(path)).text()));
+
+    expect(bodies).toEqual(paths.map((path) => `relayed:${path}`));
   });
 
   test("resolves the live locales once, until revalidateTag() of an i18n tag", async () => {

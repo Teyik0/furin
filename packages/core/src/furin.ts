@@ -30,7 +30,7 @@ import type { ModeOptions, ModeRuntime } from "./server/mode.ts";
 import { createProdRuntime } from "./server/prod/runtime.ts";
 import { recordFurinRegistration } from "./server/registrations.ts";
 import { createNotFoundHandling } from "./server/render/not-found-plugin.ts";
-import { composeUnderSegment } from "./server/router/compose.ts";
+import { composeUnderLocales } from "./server/router/compose.ts";
 import {
   bindPageGuard,
   createRequestScope,
@@ -45,7 +45,6 @@ import {
   resolveSyncPath,
 } from "./server/sync/config.ts";
 import { bindSyncValidation } from "./server/sync/validation.ts";
-import { LOCALE_PARAM } from "./shared/i18n.ts";
 import { serializeInvalidationPaths } from "./shared/invalidation-header.ts";
 import { assertOnePagesDirPerMount } from "./shared/prefix.ts";
 import { toPosixPath } from "./shared/utils/index.ts";
@@ -374,9 +373,8 @@ async function createFurinApp(options: FurinOptions): Promise<{
         : new Elysia()
     )
     .decorate(FURIN_RENDER_DECORATOR, dispatchNativeRoute)
-    // The locale segment prefixes every page route; Elysia drops it from
-    // params a schema validates, so the renderer reads it from the URL.
-    .use(i18n ? composeUnderSegment(`/:${LOCALE_PARAM}`, mode.nativeRoutes) : mode.nativeRoutes)
+    // The renderer reads the locale from the URL, or redirects a URL without one.
+    .use(i18n ? composeUnderLocales(i18n.locales, mode.nativeRoutes) : mode.nativeRoutes)
     .use(createNotFoundHandling(instance));
   return { app, hasSync: Boolean(localSync), instance };
 }

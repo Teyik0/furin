@@ -4,6 +4,11 @@ All notable changes to Furin will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Elysia routes under `furin({ i18n })`** — an `.all()` route is no longer answered by a page of the same shape: with a page `/products`, `GET /api/products` was redirected to `/en/api/products` instead of reaching `.all("/api/*")`. Pages are now registered under each locale of `i18n.locales` rather than `/:locale`. A URL without a locale also redirects when the application handles `NotFound` itself.
+
 ## [0.9.0-alpha.18] — 2026-12-20
 
 ### Added
