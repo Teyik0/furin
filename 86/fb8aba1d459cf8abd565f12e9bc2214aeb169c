@@ -1,0 +1,39 @@
+packages/core/src/server/site.ts
+  s_72cba32d31ff43::t_6da91cac647fb1 123
+  s_72cba32d31ff43::t_9853f94efb79c9 2,21-23,124-125,127
+packages/core/src/server/auto-invalidate/runtime.ts
+  s_72cba32d31ff43::t_9853f94efb79c9 17,19,129
+apps/docs/src/content/docs/i18n.mdx
+  s_72cba32d31ff43::t_6da91cac647fb1 109,170
+packages/core/src/server/i18n.ts
+  s_72cba32d31ff43::t_9853f94efb79c9 17,50-52,174,180-189,197,200
+  s_72cba32d31ff43::t_6da91cac647fb1 179
+apps/docs/src/content/docs/multi-instance.mdx
+  s_72cba32d31ff43::t_6da91cac647fb1 186
+CHANGELOG.md
+  s_72cba32d31ff43::t_6da91cac647fb1 22
+packages/core/tests/runtime/multi-site/site-data.test.tsx
+  s_72cba32d31ff43::t_9853f94efb79c9 7-10
+  s_72cba32d31ff43::t_a1f6f29d8b2bb8 67-69,80-89,192-215
+  s_72cba32d31ff43::t_097659c31e6334 216-217
+packages/core/tests/support/production-app.ts
+  s_72cba32d31ff43::t_a1f6f29d8b2bb8 187-188,245
+packages/core/src/server/cache/tagged-value.ts
+  s_72cba32d31ff43::t_9853f94efb79c9 1-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86fb8aba1d459cf8abd565f12e9bc2214aeb169c",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
