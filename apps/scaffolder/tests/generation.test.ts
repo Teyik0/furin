@@ -185,7 +185,7 @@ describe("stage5Generation", () => {
     const generated = await Bun.file(resolve(targetDir, "package.json")).json();
 
     expect(generated.name).toBe("my-app");
-    expect(generated.engines.bun).toBe(">=1.4.0");
+    expect(generated.engines.bun).toBe(">=1.4.3");
     expect(generated.scripts.dev).toBe("bun --hot src/server.ts");
     expect(generated.scripts.fix).toBe("ultracite fix");
     expect(generated.scripts.test).toBe("bun test");

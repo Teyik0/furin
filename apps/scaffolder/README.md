@@ -4,7 +4,7 @@ Official scaffolder for [Furin](https://github.com/Teyik0/furin) — the React m
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) ≥ 1.4.0
+- [Bun](https://bun.sh) ≥ 1.4.3
 
 ---
 
