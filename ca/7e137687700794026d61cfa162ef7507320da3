@@ -1,0 +1,35 @@
+packages/core/tests/README.md
+  s_72cba32d31ff43::t_326a2ad2384081 128
+packages/electrobun/tests/admission.test.ts
+  s_72cba32d31ff43::t_326a2ad2384081 149,200
+packages/electrobun/tests/standard-launch-shutdown.test.ts
+  s_72cba32d31ff43::t_326a2ad2384081 31
+packages/electrobun/tests/standard-bootstrap.test.ts
+  s_72cba32d31ff43::t_326a2ad2384081 96,124,152,174,199,223
+README.md
+  s_72cba32d31ff43::t_326a2ad2384081 51
+apps/scaffolder/templates/shared/src/server.ts.ejs
+  s_72cba32d31ff43::t_326a2ad2384081 19
+packages/electrobun/tests/fixtures/standard-launch.ts
+  s_72cba32d31ff43::t_326a2ad2384081 258-259
+apps/scaffolder/tests/ejs-renderer.test.ts
+  s_72cba32d31ff43::t_e459e5eb01ba88 3,42,57-60
+packages/electrobun/tests/update-restart.test.ts
+  s_72cba32d31ff43::t_281401fc2aba0c 104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca7e137687700794026d61cfa162ef7507320da3",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
