@@ -295,6 +295,11 @@ jobs:
           test -n "$furin_tarball"
           echo "FURIN_HEAD_TARBALL=$furin_tarball" >> "$GITHUB_ENV"
 
+      # Vite looks for a tsconfig.json up to the filesystem root: the benchmark
+      # checkouts sit inside this one and would load Furin's workspace references.
+      - name: Isolate benchmark from Furin's tsconfig
+        run: rm tsconfig.json
+
       - name: Install Furin benchmark package
         working-directory: .benchmark
         run: |
