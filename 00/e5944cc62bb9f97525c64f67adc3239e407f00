@@ -1,0 +1,137 @@
+packages/core/tests/client/boundaries/loader-fallback-hydration.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 11-12
+  s_72cba32d31ff43::t_ecf46cbe8b3757 26
+packages/core/src/client/internal.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 1-12
+packages/core/tests/client/navigation/router-context.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6-8
+examples/electrobun-todo/tests/server.test.ts
+  s_72cba32d31ff43::t_ecf46cbe8b3757 2
+packages/core/tests/client/link/link-boundaries.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 31
+packages/core/tests/client/navigation/search-reads-provider.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6-7
+packages/core/tests/client/link/route-matching-trailing-slash.test.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 2
+packages/core/src/client/hydrate-runtime.ts
+  s_72cba32d31ff43::t_ecf46cbe8b3757 151
+packages/core/src/server/sync/adapter.ts
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 61-65,122
+apps/docs/tests/docs-search-dialog.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 3-4
+apps/docs/src/content/docs/introduction.mdx
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 64-75
+packages/core/tests/client/navigation/mount-prefix.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 4
+packages/core/tests/client/sync/router-provider-sync.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 10
+packages/core/tests/client/link/router-provider-not-found.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5
+  s_72cba32d31ff43::t_ecf46cbe8b3757 6
+packages/core/tests/client/navigation/router-cache.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 8-10
+packages/core/tests/client/boundaries/route-matches-hydration.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 12-13
+  s_72cba32d31ff43::t_ecf46cbe8b3757 31
+packages/core/tests/client/link/link.test.tsx
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 20,22
+  s_72cba32d31ff43::t_ecf46cbe8b3757 14
+  s_72cba32d31ff43::t_979620e9cc44e8 13,15,21
+packages/core/tests/client/navigation/layout-keep.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5-6
+packages/core/tests/client/link/scroll-restoration.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6
+packages/core/tests/client/link/link-intent-preload.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6-8
+packages/core/tests/client/link/route-announcer.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 4
+packages/core/tests/client/navigation/route-api.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 7
+  s_72cba32d31ff43::t_ecf46cbe8b3757 9
+packages/core/tests/client/navigation/router-renders.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6
+apps/docs/src/content/docs/dev-hmr.mdx
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 27
+packages/core/tests/client/navigation/multi-instance.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6-8
+apps/docs/src/content/docs/sync.mdx
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 909,977
+packages/core/tests/build/hydrate/hydrate-entry.test.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 50
+apps/docs/tests/landing-font.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 2-3
+CHANGELOG.md
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 11
+  s_72cba32d31ff43::t_5170038bee2c30 12
+packages/core/tests/client/link/build-data-endpoint.test.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 2
+packages/core/src/client/router/types.ts
+  s_72cba32d31ff43::t_fce34e56e1550f 515
+packages/core/tests/contract/public-surface.test.ts
+  s_72cba32d31ff43::t_4ec79386c39a3a 1-68
+packages/core/tests/client/sync/remote-sync-browser.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 11
+examples/task-manager/tests/kanban-sync.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 5-6
+packages/core/tests/client/navigation/pending.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5-6
+packages/core/src/server/sync/redis/index.ts
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 362-366
+packages/core/tests/support/router.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 5
+  s_72cba32d31ff43::t_ecf46cbe8b3757 4,6
+packages/core/tests/client/navigation/route-head-navigation.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 7
+packages/core/tests/client/link/router-provider-redirect-follow.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6
+packages/core/package.json
+  s_72cba32d31ff43::t_979620e9cc44e8 44-51
+packages/core/build.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 36
+packages/core/tests/client/navigation/i18n-locale.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5
+packages/core/tests/client/boundaries/error-boundary-navigation.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 4,7
+  s_72cba32d31ff43::t_979620e9cc44e8 5-6
+packages/core/tests/client/link/interactive.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5-6
+packages/core/tests/client/link/normalize-href.test.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 2
+packages/core/tests/client/sync/navigation-query-refresh.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6
+packages/core/tests/client/link/router-provider-intercept.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 12
+packages/core/tests/client/link/should-intercept-click.test.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 4
+packages/core/src/server/sync/config.ts
+  s_72cba32d31ff43::t_8c7a09eadbbbe0 25-26
+packages/core/tests/rendering/ssr/query-handoff.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 5
+packages/core/src/client/link.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 4-22
+  s_72cba32d31ff43::t_4266e5ab47e300 3
+examples/task-manager/tests/card-detail-page.test.tsx
+  s_72cba32d31ff43::t_ecf46cbe8b3757 5-6
+packages/core/src/build/hydrate.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 191
+packages/core/src/client.ts
+  s_72cba32d31ff43::t_979620e9cc44e8 12
+packages/core/tests/client/navigation/remount-deps.test.tsx
+  s_72cba32d31ff43::t_979620e9cc44e8 6-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00e5944cc62bb9f97525c64f67adc3239e407f00",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
