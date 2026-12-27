@@ -567,9 +567,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # GitHub reports a job that never got a runner as "cancelled" or "abandoned".
       - name: Check job results
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -e 'to_entries | all(.value.result as $result |
-            $result == "success" or $result == "skipped" or (.key == "macos" and $result == "cancelled"))'
+            $result == "success" or $result == "skipped" or
+            (.key == "macos" and ($result == "cancelled" or $result == "abandoned")))'
