@@ -184,7 +184,8 @@ export async function mountProductionPages(
   buildId: string,
   beforeHandle?: FurinOptions["beforeHandle"],
   i18n?: FurinI18nOptions,
-  site?: FurinOptions["site"]
+  site?: FurinOptions["site"],
+  pageCache?: PageCacheAdapter
 ): Promise<MountedApp> {
   const scanned = await scanPages(instance);
   const { root } = scanned;
@@ -241,7 +242,7 @@ export async function mountProductionPages(
       templateHtml: TEMPLATE,
     },
     root.path.slice(0, root.path.lastIndexOf("/")),
-    undefined,
+    pageCache,
     undefined,
     beforeHandle,
     i18n,

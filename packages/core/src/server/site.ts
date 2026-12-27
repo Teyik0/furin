@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
+import { cachedTaggedValue } from "./cache/tagged-value.ts";
 import { type FurinInstance, instanceSlot, scopedInstance } from "./instance.ts";
 
 interface SiteKeyContext {
@@ -18,8 +18,9 @@ interface FurinSiteDataOptions {
   readonly key: (host: string) => string;
   /**
    * The data of a site, such as its shop, read by `i18n.resolve()` and every
-   * loader as `siteData`. Resolved once per site and cached in the runtime
-   * cache (the platform's on Vercel) under `tags`: it must be JSON.
+   * loader as `siteData`. Resolved once per site and cached under `tags`, in
+   * the shared `pageCache` if any, else in the runtime cache (the platform's
+   * on Vercel): it must be JSON.
    */
   readonly resolve: (context: SiteKeyContext) => Promise<unknown>;
   /**
@@ -41,16 +42,6 @@ interface SiteScope {
 
 const siteSlot = instanceSlot<{ site: FurinSiteOptions | undefined }>(() => ({ site: undefined }));
 const siteStorage = new AsyncLocalStorage<SiteScope | undefined>();
-/** A running `resolve()`, shared by the requests of its site until it settles. */
-interface Resolution {
-  /** Set by an expiry of one of its tags: its data is already stale, never cached. */
-  expired: boolean;
-  readonly promise: Promise<unknown>;
-  readonly tags: readonly string[];
-}
-
-const pending = new Map<string, Resolution>();
-const RUNTIME_CACHE_NAMESPACE = "furin-site";
 
 export function bindSite(instance: FurinInstance, site: FurinSiteOptions | undefined): void {
   siteSlot(instance).site = site;
@@ -123,59 +114,17 @@ async function cachedSiteData(
   resolve: FurinSiteDataOptions["resolve"],
   tags: FurinSiteDataOptions["tags"]
 ): Promise<unknown> {
-  const cache = getCache({ namespace: RUNTIME_CACHE_NAMESPACE });
-  // The pagesDir keeps apart applications mounted on the same prefix.
-  const key = `${runtimeCacheScope() ?? ""}:${instance.pagesDir}:${instance.prefix || "/"}#${encodeURIComponent(site)}`;
-  // Wrapped: a site whose data is `null` is cached too, not a miss.
-  const cached = (await cache.get(key)) as { data: unknown } | null;
-  if (cached !== null) {
-    return cached.data;
-  }
-  const running = pending.get(key);
-  if (running) {
-    return running.promise;
-  }
   const siteTags = tags({ site });
   if (siteTags.length === 0) {
     throw new Error(
       `[furin] site.tags returned no cache tag for ${JSON.stringify(site)}: revalidateTag() of one is how its data refreshes.`
     );
   }
-  const resolution: Resolution = {
-    expired: false,
-    promise: resolve({ site })
-      .then(async (data) => {
-        if (!resolution.expired) {
-          await cache.set(key, { data }, { tags: [...siteTags] });
-        }
-        return data;
-      })
-      .finally(() => {
-        if (pending.get(key) === resolution) {
-          pending.delete(key);
-        }
-      }),
+  return await cachedTaggedValue(instance, {
+    key: `site#${encodeURIComponent(site)}`,
+    resolve: () => resolve({ site }),
     tags: siteTags,
-  };
-  pending.set(key, resolution);
-  return resolution.promise;
-}
-
-/** `revalidateTag()`: drops the site data of the `instances` cached under one of `tags`. */
-export async function expireSiteData(
-  instances: readonly FurinInstance[],
-  tags: readonly string[]
-): Promise<void> {
-  // A site's tags are only known per request: any tag may be one of them.
-  if (tags.length > 0 && instances.some(hasSiteData)) {
-    for (const [key, resolution] of pending) {
-      if (resolution.tags.some((tag) => tags.includes(tag))) {
-        resolution.expired = true;
-        pending.delete(key);
-      }
-    }
-    await getCache({ namespace: RUNTIME_CACHE_NAMESPACE }).expireTag([...tags]);
-  }
+  });
 }
 
 /** Whether `revalidateTag()` may drop site data of `instance`: its tags are known per request only. */

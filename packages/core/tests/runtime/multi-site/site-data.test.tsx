@@ -4,6 +4,10 @@ import { join } from "node:path";
 import type { AnyElysia } from "elysia";
 import { type FurinI18nOptions, type LiveLocales, revalidateTag } from "../../../src/furin.ts";
 import { __resetCacheState } from "../../../src/server/cache/index.ts";
+import {
+  createMemoryPageCache,
+  type PageCacheAdapter,
+} from "../../../src/server/cache/page-cache.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
@@ -60,13 +64,9 @@ export const route = defineRoute("/")
   );
 }
 
-beforeAll(async () => {
-  __setDevMode(false);
-  mkdirSync(TMP_ROOT, { recursive: true });
-  pagesDir = mkdtempSync(join(TMP_ROOT, "site-data-"));
-  writePages(pagesDir);
-  ({ app } = await mountProductionPages(
-    { pagesDir, prefix: "", style: "tanstack" },
+const mountShops = (dir: string, pageCache: PageCacheAdapter | undefined) =>
+  mountProductionPages(
+    { pagesDir: dir, prefix: "", style: "tanstack" },
     "test",
     undefined,
     I18N,
@@ -77,8 +77,16 @@ beforeAll(async () => {
         return Promise.resolve(STORES[site] ?? null);
       },
       tags: ({ site }) => [`host:${site}`],
-    }
-  ));
+    },
+    pageCache
+  );
+
+beforeAll(async () => {
+  __setDevMode(false);
+  mkdirSync(TMP_ROOT, { recursive: true });
+  pagesDir = mkdtempSync(join(TMP_ROOT, "site-data-"));
+  writePages(pagesDir);
+  ({ app } = await mountShops(pagesDir, undefined));
 });
 
 beforeEach(() => {
@@ -179,5 +187,31 @@ test("two applications on the same prefix keep their own site data for one host"
     ).toContain("home of Other shop");
   } finally {
     rmSync(otherDir, { force: true, recursive: true });
+  }
+});
+
+test("with a shared page cache, another replica's revalidateTag() reaches the site's data and locales", async () => {
+  const replicaDir = mkdtempSync(join(TMP_ROOT, "site-data-replica-"));
+  writePages(replicaDir);
+  const pageCache = createMemoryPageCache();
+  const { app: replica } = await mountShops(replicaDir, pageCache);
+  const request = (path: string) => replica.handle(new Request(`http://shop-a.example${path}`));
+  const original = STORES["shop-a.example"] as Store;
+
+  try {
+    expect((await request("/de")).status).toBe(404);
+    await request("/fr");
+    expect(lookups).toEqual(["shop-a.example"]);
+    STORES["shop-a.example"] = { locales: ["fr", "de"], name: "Shop A2" };
+
+    // What the other replica's revalidateTag() leaves in the store they share.
+    await pageCache.invalidate({ kind: "tags", scope: "", tags: ["host:shop-a.example"] });
+
+    expect(await (await request("/fr")).text()).toContain("home of Shop A2");
+    expect((await request("/de")).status).toBe(200);
+    expect(lookups).toEqual(["shop-a.example", "shop-a.example"]);
+  } finally {
+    STORES["shop-a.example"] = original;
+    rmSync(replicaDir, { force: true, recursive: true });
   }
 });

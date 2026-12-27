@@ -14,9 +14,9 @@ import {
   currentInstrumentationRequest,
   emitCacheInvalidated,
 } from "../devtools/instrumentation.ts";
-import { expireLiveLocales } from "../i18n.ts";
+import { expireMountData } from "../i18n.ts";
 import { allInstances, withInstance } from "../instance.ts";
-import { expireSiteData, siteSuffix } from "../site.ts";
+import { siteSuffix } from "../site.ts";
 import { effectiveResponseStatus } from "../sync/response.ts";
 import { getAutoInvalidateRegistry } from "./registry.ts";
 import type { InvalidationInput, InvalidationRule } from "./types.ts";
@@ -126,7 +126,7 @@ export async function revalidateTag(tags: string | readonly string[]): Promise<b
   const instances = allInstances();
   // An i18n or site tag also drops the cached locale list or site data the
   // pages were rendered against.
-  await Promise.all([expireLiveLocales(instances, tagList), expireSiteData(instances, tagList)]);
+  await expireMountData(instances, tagList);
   callCacheTagPurger(instances, tagList);
   const results = await Promise.all(
     instances.map((instance) => invalidateTagsForInstance(instance, tagList))

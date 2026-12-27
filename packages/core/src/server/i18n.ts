@@ -14,7 +14,7 @@ import {
 import { isNotFoundError } from "../shared/not-found.ts";
 import { physicalPath } from "../shared/prefix.ts";
 import type { SiteContext, SiteKeyContext } from "../shared/site.ts";
-import { getCache, runtimeCacheScope } from "./cache/runtime-cache.ts";
+import { cachedTaggedValue, expireTaggedValues } from "./cache/tagged-value.ts";
 import { currentInstance, type FurinInstance, instanceSlot } from "./instance.ts";
 import { IS_DEV } from "./runtime-env.ts";
 import { hasSiteData, siteCacheKey, siteDataTags, siteField, siteFields } from "./site.ts";
@@ -47,9 +47,9 @@ export interface FurinI18nOptions {
   readonly origin?: string | ((context: SiteKeyContext) => string);
   /**
    * The locales served right now, of the request's site under
-   * `furin({ site })`, whose `siteData` it reads. Cached in the runtime
-   * cache (the platform's on Vercel) under `tags`, so `revalidateTag()` of
-   * one of them resolves again, everywhere the platform purges it.
+   * `furin({ site })`, whose `siteData` it reads. Cached under `tags`, in the
+   * shared `pageCache` if any, else in the runtime cache (the platform's on
+   * Vercel): `revalidateTag()` of one of them resolves again.
    */
   readonly resolve: (context: SiteContext) => Promise<LiveLocales>;
   /**
@@ -74,11 +74,7 @@ export interface LocaleScope {
 const i18nSlot = instanceSlot<{ options: FurinI18nOptions | undefined }>(() => ({
   options: undefined,
 }));
-const pending = new Map<string, Promise<LiveLocales>>();
-// Bumped by each expiry: a resolve() it overtook must not cache its list.
-let generation = 0;
 const localeStorage = new AsyncLocalStorage<LocaleScope>();
-const RUNTIME_CACHE_NAMESPACE = "furin-i18n";
 
 export function bindI18n(instance: FurinInstance, options: FurinI18nOptions | undefined): void {
   if (options !== undefined) {
@@ -175,52 +171,22 @@ function assertLiveLocales(live: LiveLocales, { locales }: FurinI18nOptions): Li
   return { defaultLocale: live.defaultLocale, locales: [...live.locales] };
 }
 
-// The pagesDir keeps apart applications mounted on the same prefix.
-function cacheKey(instance: FurinInstance): string {
-  return siteCacheKey(
-    `${runtimeCacheScope() ?? ""}:${instance.pagesDir}:${instance.prefix || "/"}`
-  );
-}
-
-/** The live locales of an i18n mount, from the runtime cache or `i18n.resolve()`. */
+/** The live locales of an i18n mount, cached or from `i18n.resolve()`. */
 export async function liveLocales(
   instance: FurinInstance,
   options: FurinI18nOptions
 ): Promise<LiveLocales> {
-  const cache = getCache({ namespace: RUNTIME_CACHE_NAMESPACE });
-  const key = cacheKey(instance);
-  const cached = (await cache.get(key)) as LiveLocales | null;
-  if (cached !== null) {
-    return cached;
-  }
-  const running = pending.get(key);
-  if (running) {
-    return running;
-  }
-  const started = generation;
-  const resolving = Promise.resolve(siteFields())
-    .then((site) => options.resolve(site as SiteContext))
-    .then(async (live) => {
-      const checked = assertLiveLocales(live, options);
-      if (started === generation) {
-        // It may derive from the site's data: it expires with it.
-        await cache.set(key, checked, {
-          tags: [...i18nTags(options), ...siteDataTags(instance)],
-        });
-      }
-      return checked;
-    })
-    .finally(() => {
-      if (pending.get(key) === resolving) {
-        pending.delete(key);
-      }
-    });
-  pending.set(key, resolving);
-  return resolving;
+  return await cachedTaggedValue(instance, {
+    key: siteCacheKey("locales"),
+    resolve: async () =>
+      assertLiveLocales(await options.resolve((await siteFields()) as SiteContext), options),
+    // It may derive from the site's data: it expires with it.
+    tags: [...i18nTags(options), ...siteDataTags(instance)],
+  });
 }
 
-/** `revalidateTag()`: drops the locale lists of the `instances` cached under one of `tags`. */
-export async function expireLiveLocales(
+/** `revalidateTag()`: drops the site data and locale lists of `instances` cached under one of `tags`. */
+export async function expireMountData(
   instances: readonly FurinInstance[],
   tags: readonly string[]
 ): Promise<void> {
@@ -228,12 +194,10 @@ export async function expireLiveLocales(
   // Per-site tags are only known per request: any tag may be one of them.
   const expired =
     options.some((option) => typeof option.tags === "function") || instances.some(hasSiteData)
-      ? [...tags]
+      ? tags
       : tags.filter((tag) => options.some((option) => staticI18nTags(option).includes(tag)));
   if (expired.length > 0) {
-    generation += 1;
-    pending.clear();
-    await getCache({ namespace: RUNTIME_CACHE_NAMESPACE }).expireTag(expired);
+    await expireTaggedValues(expired);
   }
 }
 
