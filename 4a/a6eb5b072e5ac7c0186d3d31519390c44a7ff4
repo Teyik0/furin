@@ -1,0 +1,43 @@
+CHANGELOG.md
+  s_72cba32d31ff43::t_03058ec21a9412 25-27
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_72cba32d31ff43::t_7edf8fb3404ad3 340-363
+packages/core/tests/client/link/scroll-restoration.test.tsx
+  s_72cba32d31ff43::t_03058ec21a9412 302,325-326
+packages/core/src/client/router/history.ts
+  s_72cba32d31ff43::t_ee7e4ae75c48cb 3,36-46
+  s_72cba32d31ff43::t_c79dc79502e967 47-48
+packages/core/src/client/router/page-fetch.ts
+  s_72cba32d31ff43::t_ee7e4ae75c48cb 23
+packages/core/src/client/router/use-history-sync.ts
+  s_72cba32d31ff43::t_ee7e4ae75c48cb 2,15,18-23,34
+packages/core/src/client/router/navigation-controller.ts
+  s_72cba32d31ff43::t_7edf8fb3404ad3 219-223,684-688,874-876
+  s_72cba32d31ff43::t_ee7e4ae75c48cb 9,20,66-67,81,110-117,232,241,347,352,358-361,364-374,391-397,438,509-511,594-602,665-683,689-690,893
+  s_72cba32d31ff43::t_eee86a402e78f8 691-692
+packages/core/tests/browser/document-state.webview.test.ts
+  s_72cba32d31ff43::t_83ae748a7dec55 1-105,107-112,116-139,141-166
+  s_72cba32d31ff43::t_ee7e4ae75c48cb 113-115
+  s_72cba32d31ff43::t_7edf8fb3404ad3 106
+  s_72cba32d31ff43::t_5a8afb6d68c82b 140
+apps/docs/src/content/docs/link-navigation.mdx
+  s_72cba32d31ff43::t_9a955c60567916 232
+packages/core/src/client/router/types.ts
+  s_72cba32d31ff43::t_0b1df9737b48af 395-396
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4aa6eb5b072e5ac7c0186d3d31519390c44a7ff4",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
