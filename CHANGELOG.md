@@ -12,8 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 - **Server code reached only by a loader leaves the browser bundle** — a route file that exported its loader function, or whose loader called helpers that call each other, shipped that code and its server imports to the browser. A binding only server stages use is now removed even when it is exported. A browser module that imports such an export fails the build: move the shared code to its own file.
+- **A Sync replay returns what the response schema lets through** — replaying an `Idempotency-Key` returned the handler's raw value, with the fields the schema had removed from the first response.
 
 ### Fixed
+- **A Sync mutation settles as soon as its handler ends** — an application `onError` that answered first kept the key locked and its lease renewed forever; an `onAfterHandle` that returned a value did the same after a success. Both now release or complete the key.
 - **Imports the browser build trims** — a comment between the names, or a default import next to a namespace, could leave invalid syntax.
 - **`bun run fix` on a new app** — `create-furin` pins the Biome and Ultracite versions its templates are linted with. A caret range installed a Biome release that dropped a rule Ultracite names, so the command failed on every new app; the templates also pass their own linter now.
 - **Desktop start on a slow Windows machine** — securing the native instance directory waits up to 30 seconds for PowerShell, instead of failing the launch after 5.

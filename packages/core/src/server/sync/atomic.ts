@@ -58,14 +58,19 @@ function withStatus(original: unknown, value: unknown): unknown {
     : value;
 }
 
-function validateResult<Tx>(execution: Execution<Tx>, value: unknown): unknown {
+/** The value Elysia sends for a handler result: validated, and reduced to its response schema. */
+export function encodeResponse(
+  app: Elysia,
+  context: Context,
+  value: unknown,
+  transactionMode: "async" | "sync"
+): unknown {
   if (value instanceof Error) {
     throw value;
   }
   if (value instanceof Response) {
     return value;
   }
-  const { app, context, adapter } = execution;
   const registeredPath = context.route ?? context.path;
   const config = elysiaConfig(app);
   const strictPath = config?.strictPath === true;
@@ -113,15 +118,20 @@ function validateResult<Tx>(execution: Execution<Tx>, value: unknown): unknown {
     EncodeFrom?: (body: unknown, type: string) => unknown;
   };
   const encoded = validator.mayReturnPromise
-    ? validator.From?.(body, "response", adapter.transactionMode !== "sync")
+    ? validator.From?.(body, "response", transactionMode !== "sync")
     : encoder.EncodeFrom?.(body, "response");
   if (!(encoded instanceof Promise)) {
     return withStatus(value, encoded);
   }
-  if (adapter.transactionMode === "sync") {
+  if (transactionMode === "sync") {
     throw new Error("[furin] Bun SQLite mutations require synchronous response validation.");
   }
   return encoded.then((result) => withStatus(value, result));
+}
+
+function validateResult<Tx>(execution: Execution<Tx>, value: unknown): unknown {
+  const { adapter, app, context } = execution;
+  return encodeResponse(app, context, value, adapter.transactionMode);
 }
 
 function prepare<Tx>(execution: Execution<Tx>, value: unknown, original: unknown) {

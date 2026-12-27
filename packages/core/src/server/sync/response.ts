@@ -24,6 +24,8 @@ const UNREPLAYABLE_SYNC_RESPONSE_BODY = new TextEncoder().encode(
 
 export type StoreResponseResult =
   | { kind: "stored"; response: StoredResponse }
+  /** The value does not match the route's response schema. */
+  | { kind: "invalid"; response: StoredResponse }
   | { kind: "unreplayable"; response: StoredResponse };
 
 function statusCode(status: Context["set"]["status"]): number {
@@ -114,15 +116,16 @@ async function readBoundedResponseBody(response: Response): Promise<Uint8Array |
   return await readBoundedBytes(response.body, MAX_SYNC_REPLAY_RESPONSE_BYTES);
 }
 
-function unreplayable(): StoreResponseResult {
+export function unreplayableResponse(): StoredResponse {
   return {
-    kind: "unreplayable",
-    response: {
-      body: UNREPLAYABLE_SYNC_RESPONSE_BODY.slice(),
-      headers: [["content-type", "application/json;charset=utf-8"]],
-      status: 500,
-    },
+    body: UNREPLAYABLE_SYNC_RESPONSE_BODY.slice(),
+    headers: [["content-type", "application/json;charset=utf-8"]],
+    status: 500,
   };
+}
+
+function unreplayable(): StoreResponseResult {
+  return { kind: "unreplayable", response: unreplayableResponse() };
 }
 
 export function mergeStoredResponseHeaders(
