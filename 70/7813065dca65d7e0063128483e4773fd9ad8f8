@@ -1,0 +1,138 @@
+AGENTS.md
+  s_72cba32d31ff43::t_3483e4253a9db1 29
+.github/workflows/ci.yaml
+  s_72cba32d31ff43::t_3483e4253a9db1 47,149
+CONTRIBUTING.md
+  s_72cba32d31ff43::t_9d97dbadbb07ff 23
+  s_72cba32d31ff43::t_3483e4253a9db1 40
+package.json
+  s_72cba32d31ff43::t_196f452ef45de9 14,22
+  s_72cba32d31ff43::t_9d97dbadbb07ff 45
+apps/docs/src/content/docs/deployment.mdx
+  s_72cba32d31ff43::t_e0d9d858c51114 24
+apps/docs/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 17
+scripts/tsconfig.json
+  s_72cba32d31ff43::t_8ad7c5302bdec1 1-4
+apps/scaffolder/README.md
+  s_72cba32d31ff43::t_3483e4253a9db1 157,171
+  s_72cba32d31ff43::t_e0d9d858c51114 194
+examples/electrobun-todo/README.md
+  s_72cba32d31ff43::t_9d97dbadbb07ff 39,69
+examples/electrobun-todo/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 13,15
+examples/task-manager/tsconfig.json
+  s_72cba32d31ff43::t_8ad7c5302bdec1 2,6,8
+examples/weather/tsconfig.json
+  s_72cba32d31ff43::t_8ad7c5302bdec1 2-3
+packages/core/package.json
+  s_72cba32d31ff43::t_e0d9d858c51114 262
+  s_72cba32d31ff43::t_196f452ef45de9 223-226,228
+.github/pull_request_template.md
+  s_72cba32d31ff43::t_3483e4253a9db1 17
+packages/core/src/server/elysia-internals.ts
+  s_72cba32d31ff43::t_e0d9d858c51114 5
+packages/core/tests/README.md
+  s_72cba32d31ff43::t_3483e4253a9db1 128
+.github/workflows/distributed-sync-validation.yaml
+  s_72cba32d31ff43::t_3483e4253a9db1 55
+apps/scaffolder/templates/shared/README.md.ejs
+  s_72cba32d31ff43::t_9d97dbadbb07ff 13,45
+examples/task-manager/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 16
+apps/docs/src/content/docs/migrating.mdx
+  s_72cba32d31ff43::t_e0d9d858c51114 186
+packages/core/src/server/router/schemas.ts
+  s_72cba32d31ff43::t_e0d9d858c51114 26,30,33,60
+examples/weather/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 13
+README.md
+  s_72cba32d31ff43::t_e0d9d858c51114 23
+  s_72cba32d31ff43::t_3483e4253a9db1 51
+packages/core/tests/contract/define-route-conflicts.test.ts
+  s_72cba32d31ff43::t_3483e4253a9db1 12
+tsconfig.json
+  s_72cba32d31ff43::t_7a04a1d3ea23f6 1-10,12-13
+  s_72cba32d31ff43::t_8ad7c5302bdec1 11
+apps/scaffolder/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 19
+packages/core/src/cli/dev-worker.ts
+  s_72cba32d31ff43::t_e0d9d858c51114 79-81,88,124
+lefthook.yml
+  s_72cba32d31ff43::t_3483e4253a9db1 15
+apps/scaffolder/tsconfig.json
+  s_72cba32d31ff43::t_8ad7c5302bdec1 2-3
+.github/workflows/cd.yaml
+  s_72cba32d31ff43::t_3483e4253a9db1 48
+bun.lock
+  s_72cba32d31ff43::t_e34fa7c573e03d 176,209,225,1147,1503
+packages/electrobun/package.json
+  s_72cba32d31ff43::t_196f452ef45de9 67-68
+  s_72cba32d31ff43::t_e0d9d858c51114 82
+packages/core/tests/architecture/runtime-peers.test.ts
+  s_72cba32d31ff43::t_e0d9d858c51114 36,38
+packages/core/tests/contract/define-route-inference.type.test.ts
+  s_72cba32d31ff43::t_3483e4253a9db1 11
+apps/docs/src/content/docs/getting-started.mdx
+  s_72cba32d31ff43::t_9d97dbadbb07ff 142
+apps/scaffolder/tests/package.test.ts
+  s_72cba32d31ff43::t_9d97dbadbb07ff 70
+CHANGELOG.md
+  s_72cba32d31ff43::t_df23cce1319038 9-16
+apps/docs/src/content/desktop/overview.mdx
+  s_72cba32d31ff43::t_990ab53484a97f 24
+apps/scaffolder/src/generated/package-catalog.json
+  s_72cba32d31ff43::t_e01b4f3f211d90 2-3,5,12
+apps/scaffolder/src/pipeline/stages/5-generation.ts
+  s_72cba32d31ff43::t_32e299bd387617 41-42,44,46,54-58
+apps/scaffolder/templates/manifest.json
+  s_72cba32d31ff43::t_8ca43a787d4794 129
+apps/scaffolder/templates/shared/biome.jsonc.ejs
+  s_72cba32d31ff43::t_5ea720de1ec217 4-10
+apps/scaffolder/templates/shared/src/server.ts.ejs
+  s_72cba32d31ff43::t_02bd5980b73c56 19
+apps/scaffolder/tests/ejs-renderer.test.ts
+  s_72cba32d31ff43::t_903d7a35c60219 56
+apps/scaffolder/tests/package-catalog.test.ts
+  s_72cba32d31ff43::t_952a725f81dffa 7,24-33
+apps/scaffolder/tests/scaffolded-project-typecheck.test.ts
+  s_72cba32d31ff43::t_6919351b391a0c 89-98,113-116,118-120,124
+apps/scaffolder/tests/templates.test.ts
+  s_72cba32d31ff43::t_730d5996efa167 242-244
+packages/core/tests/contract/define-route-keyed.test.ts
+  s_72cba32d31ff43::t_2d211939935d98 173-178
+packages/core/tests/contract/route-types.test.ts
+  s_72cba32d31ff43::t_9b85fc6611b016 42-48,50
+packages/core/tests/runtime/plugin/route-topology-watcher.integration.test.ts
+  s_72cba32d31ff43::t_0cdf4ef080a043 24-25,60,110,185,321,351,387,428,499
+packages/electrobun/README.md
+  s_72cba32d31ff43::t_8873674d3a863e 5
+packages/electrobun/src/native-instance.ts
+  s_72cba32d31ff43::t_13437e5eebc354 62-63
+packages/electrobun/tests/build-output.integration.test.ts
+  s_72cba32d31ff43::t_0a22eb23ce08fa 139-143
+packages/electrobun/tests/fixtures/standard-launch.ts
+  s_72cba32d31ff43::t_3e08b286b58742 258
+packages/electrobun/tests/native-types.test.ts
+  s_72cba32d31ff43::t_05f85eab6c8ea9 71
+packages/electrobun/tests/sdk-resolution.test.ts
+  s_72cba32d31ff43::t_d389cb085e3865 58
+tsconfig.base.json
+  s_72cba32d31ff43::t_e72c7d54fea30b 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "707813065dca65d7e0063128483e4773fd9ad8f8",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
