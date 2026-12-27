@@ -1,0 +1,20 @@
+packages/core/tests/browser/deferred-navigation.webview.test.ts
+  s_72cba32d31ff43::t_1dd723daad3751 111,124,170
+  s_72cba32d31ff43::t_06d287c8a543b6 58-60,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "624c1e0c7f99a1fe485de8b6879754929229d285",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
