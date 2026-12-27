@@ -42,9 +42,10 @@ import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { revalidateInBackground } from "./isr-revalidation.ts";
 import {
   acquireISRLease,
-  coordinateConcurrentISR,
   lookupISRCache,
+  releaseISRLease,
   serializeISRPayload,
+  waitForConcurrentISR,
 } from "./isr-shared-cache.ts";
 import {
   hasMixedLoaderModes,
@@ -184,7 +185,6 @@ interface ISRCacheMissInput {
   root: RootLayout;
   route: ResolvedRoute;
   searchRoutes: SearchRouteMetadata[] | undefined;
-  sharedAvailable: boolean;
 }
 
 async function storeRenderedISR(
@@ -192,7 +192,7 @@ async function storeRenderedISR(
   entry: ISRCacheEntry,
   discoveredTags: readonly string[]
 ): Promise<boolean> {
-  if (input.pageCache !== undefined && input.pageCacheLease !== null && input.sharedAvailable) {
+  if (input.pageCache !== undefined && input.pageCacheLease !== null) {
     try {
       return (
         (await input.pageCache.commit({
@@ -218,14 +218,7 @@ async function storeRenderedISR(
 
 async function releaseISRRenderLocks(input: ISRCacheMissInput): Promise<void> {
   if (input.pageCache !== undefined && input.pageCacheLease !== null) {
-    try {
-      await input.pageCache.release({
-        identity: input.pageCacheIdentity,
-        lease: input.pageCacheLease,
-      });
-    } catch {
-      getLogger().warn("ISR shared page cache lease release failed");
-    }
+    await releaseISRLease(input.pageCache, input.pageCacheIdentity, input.pageCacheLease);
   }
   if (input.cacheGeneration !== undefined) {
     releaseISRCacheGeneration(input.cacheKey, input.cacheGeneration);
@@ -479,24 +472,18 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     return responder.hit(entry, fresh);
   };
 
-  const renderMiss = async (initialSharedAvailable: boolean): Promise<T> => {
+  /** Without `leased`, a page of the shared cache renders fresh and is not stored. */
+  const renderMiss = async (leased: boolean): Promise<T> => {
     let pageCacheLease: PageCacheLease | null = null;
-    let sharedAvailable = initialSharedAvailable;
-    if (pageCache !== undefined && sharedAvailable) {
-      const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
-      ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
-    }
-    if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
-      const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
-      const {
-        cached: concurrentCached,
-        lease: concurrentLease,
-        sharedAvailable: concurrentAvailable,
-      } = concurrent;
-      sharedAvailable = concurrentAvailable;
-      pageCacheLease = concurrentLease;
-      if (concurrentCached !== undefined) {
-        return serveHit(concurrentCached);
+    if (pageCache !== undefined && leased) {
+      const { lease, sharedAvailable } = await acquireISRLease(pageCache, pageCacheIdentity);
+      pageCacheLease = lease;
+      const concurrent =
+        lease === null && sharedAvailable
+          ? await waitForConcurrentISR(pageCache, pageCacheIdentity, revalidate)
+          : undefined;
+      if (concurrent !== undefined) {
+        return serveHit(concurrent);
       }
     }
     const cacheGeneration =
@@ -517,7 +504,6 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
         root,
         route,
         searchRoutes,
-        sharedAvailable,
       })
     );
     return responder.miss(outcome);
@@ -554,7 +540,6 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
   // Another request of this process is rendering this page: serve what it stored.
   await leader.catch(() => undefined);
   const settled = await lookupCache();
-  return settled.cached === undefined
-    ? renderMiss(settled.sharedAvailable)
-    : serveHit(settled.cached);
+  // It stored nothing: rendering under a lease would queue every waiting request.
+  return settled.cached === undefined ? renderMiss(false) : serveHit(settled.cached);
 }
