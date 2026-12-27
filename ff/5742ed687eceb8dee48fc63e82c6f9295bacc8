@@ -1,0 +1,51 @@
+packages/core/tests/client/sync/imperative-invalidation.test.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 334
+CHANGELOG.md
+  s_72cba32d31ff43::t_b34018f7fc7949 20-21,27
+packages/core/src/server/sync/queries.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 91,107
+packages/core/tests/client/navigation/page-fetch.test.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 88-99
+packages/core/src/server/sync/atomic.ts
+  s_72cba32d31ff43::t_11d1e51ecfef48 51,206
+  s_72cba32d31ff43::t_143b681d2c2a72 25,169-172
+apps/docs/src/content/docs/sync.mdx
+  s_72cba32d31ff43::t_b34018f7fc7949 241
+packages/core/src/client/router/page-fetch.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 67-72,85,184,269
+packages/core/tests/client/sync/atomic-sync.test.ts
+  s_72cba32d31ff43::t_11d1e51ecfef48 376,380
+packages/core/tests/client/sync/sync-catch-up.test.ts
+  s_72cba32d31ff43::t_c77adfd717eb99 334-355
+packages/core/src/client/router/navigation-controller.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 218-226
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 392-403
+  s_72cba32d31ff43::t_c77adfd717eb99 89-102,404
+packages/core/src/server/sync/plugin.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 321
+  s_72cba32d31ff43::t_11d1e51ecfef48 187,196-198,204,410
+packages/core/src/client/sync-catch-up.ts
+  s_72cba32d31ff43::t_143b681d2c2a72 90,100-102
+packages/core/tests/runtime/sync/mutation-settlement.test.ts
+  s_72cba32d31ff43::t_c77adfd717eb99 110,114-126,128-145
+  s_72cba32d31ff43::t_b34018f7fc7949 111-113,127
+apps/docs/src/content/docs/link-navigation.mdx
+  s_72cba32d31ff43::t_194156bb401653 232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff5742ed687eceb8dee48fc63e82c6f9295bacc8",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
