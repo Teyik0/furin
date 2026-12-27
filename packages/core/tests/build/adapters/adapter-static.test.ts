@@ -113,7 +113,7 @@ describe("static export validation", () => {
   function exportRoutes(routes: ResolvedRoute[], rootLayout: RootLayout): Promise<Error> {
     return rejectionError(
       buildStaticTarget(
-        { pagesDir: "/", prefix: "", root: rootLayout, routes, style: "tanstack" },
+        { pagesDir: "/tmp/furin-static-test/src/pages", prefix: "", root: rootLayout, routes, style: "tanstack" },
         "/tmp/furin-static-test",
         "/tmp/furin-static-test/.build",
         { target: "static" }
@@ -180,6 +180,19 @@ describe("static export validation", () => {
       expect(error.message).toMatch(UNSAFE_DIR_RE);
     }
   });
+
+  test("never deletes files it did not export", async () => {
+    const app = makeApp("cli-app");
+    writeAppFile(app.path, "public/logo.svg", "<svg/>");
+    writeAppFile(app.path, "docs/CNAME", "example.com");
+    for (const outDir of ["src", "src/pages/blog", "public", "public/site", "docs"]) {
+      const error = await rejectionError(exportApp(app, { outDir }));
+      expect(error.message).toMatch(UNSAFE_DIR_RE);
+    }
+    expect(existsSync(join(app.path, "src/pages/__root.tsx"))).toBe(true);
+    expect(existsSync(join(app.path, "public/logo.svg"))).toBe(true);
+    expect(existsSync(join(app.path, "docs/CNAME"))).toBe(true);
+  }, 60_000);
 });
 
 describe("static export output", () => {
@@ -198,6 +211,32 @@ describe("static export output", () => {
       expect(existsSync(join(distDir, "__furin_data.ndjson"))).toBe(true);
       const parsed = await readNavigationData(join(distDir, "blog/hello-world/__furin_data.ndjson"));
       expect(parsed.syncData).toBeInstanceOf(Object);
+    },
+    BUILD_TIMEOUT_MS
+  );
+
+  test(
+    "names files the way a static host looks them up, percent-decoded",
+    async () => {
+      const app = makeApp("cli-app");
+      const blogPage = (slug: string) =>
+        writeAppFile(
+          app.path,
+          "src/pages/blog/$slug.tsx",
+          ssgPage(
+            "/blog/$slug",
+            `.staticParams(() => [{ slug: ${JSON.stringify(slug)} }]).page(() => <main>post</main>)`
+          )
+        );
+      blogPage("café au lait");
+      await exportApp(app, {});
+      expect(existsSync(join(app.path, "dist/blog/café au lait/index.html"))).toBe(true);
+      expect(existsSync(join(app.path, "dist/blog/café au lait/__furin_data.ndjson"))).toBe(true);
+
+      // A static host decodes `%2F` to a separator: no file name can answer that URL.
+      blogPage("a/b");
+      const error = await rejectionError(exportApp(app, {}));
+      expect(error.message).toContain("/blog/a%2Fb");
     },
     BUILD_TIMEOUT_MS
   );
