@@ -1,0 +1,32 @@
+CHANGELOG.md
+  s_72cba32d31ff43::t_61318217245ba2 21
+packages/core/tests/runtime/cache/uncacheable-isr.test.tsx
+  s_72cba32d31ff43::t_96a43b50bb1840 2-8,18
+  s_72cba32d31ff43::t_61318217245ba2 105-106
+  s_72cba32d31ff43::t_a8604ee93fa2ea 1,9-17,19-32,40-87,89-91,93,95,123-125
+  s_72cba32d31ff43::t_5470fb5bd55c8b 88,110
+  s_72cba32d31ff43::t_a00254a53d512d 114
+  s_72cba32d31ff43::t_9fb4f4eb026a33 33-39,92,94,96-104,107-109,111-113,115-122,126
+  s_72cba32d31ff43::t_8ada35e747b8d9 127-128
+packages/core/src/server/render/isr-shared-cache.ts
+  s_72cba32d31ff43::t_a00254a53d512d 90-91,108-109,113-139,142,145-146,148,150
+packages/core/src/server/render/isr.ts
+  s_72cba32d31ff43::t_96a43b50bb1840 46,48,195,475-476,478-484
+  s_72cba32d31ff43::t_a00254a53d512d 221,485-486,543-544
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96465a81805bb00015aa67ac4076fb957764441e",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
