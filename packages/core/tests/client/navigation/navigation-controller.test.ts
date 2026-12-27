@@ -337,3 +337,27 @@ test("Sync and context invalidations and HMR refreshes never keep a layout", asy
 
   expect(kept).toEqual([["layout"], undefined, ["layout"], undefined, undefined]);
 });
+
+test("a refresh stays at the fragment, and rejects without leaving the page when it fails", async () => {
+  const { controller } = createController(50);
+  await controller.navigate("/a");
+  history.replaceState(history.state, "", "/a#details");
+  await controller.refresh();
+  expect(window.location.hash).toBe("#details");
+  expect(controller.getSnapshot().href).toBe("/a");
+
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    fetchPage: () => Promise.resolve({ kind: "hardNavigate", reason: "network-error" }),
+    maxCacheSize: 50,
+    resolvePending: () => Promise.resolve(undefined),
+  });
+  await expect(controller.refresh()).rejects.toThrow("/a could not be refreshed: network-error");
+  expect(controller.getSnapshot()).toMatchObject({
+    href: "/a",
+    isNavigating: false,
+    state: { data: { href: "/a" } },
+  });
+  expect(window.location.hash).toBe("#details");
+});

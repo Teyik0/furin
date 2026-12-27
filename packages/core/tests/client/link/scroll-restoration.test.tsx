@@ -299,7 +299,7 @@ describe("scroll restoration on browser back", () => {
     }
   });
 
-  test("a same-page hash link scrolls to its anchor without a fetch, and back restores the scroll", async () => {
+  test("a same-page hash link is followed without a fetch, and back restores the scroll", async () => {
     const win = globalThis as unknown as Window & typeof globalThis;
     const Page = () =>
       createElement(
@@ -314,12 +314,6 @@ describe("scroll restoration on browser back", () => {
       pattern: "/page-a",
       regex: PAGE_A_RE,
     };
-    const scrolledInto: string[] = [];
-    const originalScrollIntoView = win.HTMLElement.prototype.scrollIntoView;
-    win.HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolledInto.push(this.id);
-      currentScrollY = 900;
-    };
     const { cleanup, container } = await renderRouter([route], "/page-a");
     try {
       const fetchesBefore = fetchCount;
@@ -328,7 +322,8 @@ describe("scroll restoration on browser back", () => {
       await dispatchReactEvent(link, new MouseEvent("click", { bubbles: true, cancelable: true }));
       await flushReactUpdates();
       expect(win.location.hash).toBe("#install");
-      expect(scrolledInto).toEqual(["install"]);
+      // The browser scrolls to the anchor, which happy-dom does not.
+      currentScrollY = 900;
       expect((win.history.state as { _furinKey?: string })._furinKey).toBeString();
 
       await runHistoryUpdate(() => win.history.back());
@@ -342,7 +337,6 @@ describe("scroll restoration on browser back", () => {
       expect(currentScrollY).toBe(900);
       expect(fetchCount).toBe(fetchesBefore);
     } finally {
-      win.HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
       cleanup();
     }
   });
