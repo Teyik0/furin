@@ -85,3 +85,15 @@ test("reports an aborted fetch as aborted, not as a failure", async () => {
     kind: "aborted",
   });
 });
+
+test("tells an overloaded server from an answer that is not the page, such as a guard's", async () => {
+  const reasonOf = async (response: Response) => {
+    globalThis.fetch = Object.assign(() => Promise.resolve(response), originalFetch);
+    const result = await fetchPageState(context, "/target", undefined, false, NO_LAYOUTS);
+    return result.kind === "hardNavigate" ? result.reason : result.kind;
+  };
+  expect(await reasonOf(new Response("Bad gateway", { status: 502 }))).toBe("server-error");
+  expect(await reasonOf(new Response("Slow down", { status: 429 }))).toBe("server-error");
+  expect(await reasonOf(new Response("Unauthorized", { status: 401 }))).toBe("unexpected-response");
+  expect(await reasonOf(Response.json({}, { status: 403 }))).toBe("unexpected-response");
+});

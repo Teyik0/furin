@@ -22,6 +22,7 @@ import { appendQueryInvalidations, resolveSyncInvalidations } from "./queries.ts
 import {
   effectiveResponseHeaders,
   effectiveResponseStatus,
+  markStoredValue,
   mergeStoredResponseHeaders,
   type StoreResponseResult,
   storeResponse,
@@ -47,7 +48,7 @@ interface Execution<Tx> {
   app: Elysia;
   context: Context;
   lease: MutationLease;
-  onCommit: (result: CommittedMutation) => void;
+  onCommit: () => void;
   resolvedInvalidate?: InvalidationInput;
   runtime: ResolvedSyncRuntime;
 }
@@ -165,7 +166,10 @@ function prepare<Tx>(execution: Execution<Tx>, value: unknown, original: unknown
     const headers = effectiveResponseHeaders(value, context.set);
     return {
       invalidations,
-      response: mergeStoredResponseHeaders({ ...stored.response, status }, headers),
+      response: markStoredValue(
+        mergeStoredResponseHeaders({ ...stored.response, status }, headers),
+        original
+      ),
       value: original,
     };
   };
@@ -199,7 +203,7 @@ function invoke<Tx>(execution: Execution<Tx>, callback: (tx: Tx) => unknown, tx:
 }
 
 async function afterCommit<Tx>(execution: Execution<Tx>, result: CommittedMutation): Promise<void> {
-  execution.onCommit(result);
+  execution.onCommit();
   if (execution.resolvedInvalidate) {
     await runInvalidationRules(execution.resolvedInvalidate).catch(() =>
       getLogger().warn(

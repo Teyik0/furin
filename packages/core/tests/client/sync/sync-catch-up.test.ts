@@ -331,6 +331,28 @@ describe("createInvalidationRefresh", () => {
     expect(errors).toEqual([]);
   });
 
+  test("runs the follow-up refresh when the refresh it waited for fails", async () => {
+    let calls = 0;
+    const firstRefresh = Promise.withResolvers<void>();
+    const errors: unknown[] = [];
+    const refresh = createInvalidationRefresh({
+      onError: (error) => errors.push(error),
+      refresh: () => {
+        calls += 1;
+        return calls === 1 ? firstRefresh.promise : Promise.resolve();
+      },
+    });
+
+    const running = refresh.run();
+    refresh.run();
+    const failure = new Error("offline");
+    firstRefresh.reject(failure);
+    await running;
+
+    expect(calls).toBe(2);
+    expect(errors).toEqual([failure]);
+  });
+
   test("runs a follow-up refresh when invalidated during a refresh", async () => {
     let calls = 0;
     let finishFirst: (() => void) | undefined;

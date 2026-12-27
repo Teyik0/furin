@@ -81,7 +81,6 @@ type CompletionContext = MutationContext & Parameters<typeof isSuccessfulMutatio
 const nonIdempotent = new WeakSet<Request>();
 const activeMutations = new WeakMap<Request, ActiveMutation>();
 const atomicCalls = new WeakSet<Request>();
-const atomicResponses = new WeakMap<Request, { response: StoredResponse; value: unknown }>();
 interface SyncOwner {
   id: number;
   mutationFor: (context: MutationContext & Pick<Context, "set">) => unknown;
@@ -185,6 +184,7 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       // The transaction locks the reservation until commit: renewing from another connection
       // would only wait on that lock, holding a pool connection.
       clearTimeout(active.renewal);
+      let committed = false;
       try {
         return await executeAtomicMutation(
           {
@@ -193,13 +193,15 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
             context: ctx as Context,
             lease: active.lease,
             runtime: resolved,
-            onCommit: (result) => atomicResponses.set(ctx.request, result),
+            onCommit: () => {
+              committed = true;
+            },
           },
           callback
         );
       } finally {
         sealInvalidations(ctx.request);
-        if (atomicResponses.has(ctx.request)) {
+        if (committed) {
           releaseMutation(ctx.request);
         } else {
           await abortMutation(ctx.request).catch(() => undefined);
@@ -316,6 +318,7 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const manualPending = peekPendingInvalidations();
     const invalidate = resolveSyncInvalidations(ctx as Context);
     appendQueryInvalidations(invalidate, ctx);
+    sealInvalidations(ctx.request);
     try {
       await runInvalidationRules(invalidate);
     } catch {
@@ -402,21 +405,9 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
   }
 
   async function finishMutation(ctx: CompletionContext): Promise<Response | undefined> {
-    const atomic = atomicResponses.get(ctx.request);
-    atomicResponses.delete(ctx.request);
-    atomicCalls.delete(ctx.request);
-    if (atomic && ctx.responseValue === atomic.value) {
-      if (atomic.value instanceof Response) {
-        return atomic.value;
-      }
-      if (atomic.value instanceof ElysiaStatus) {
-        ctx.set.status = atomic.value.status;
-        Object.assign(ctx.set.headers, atomic.value.headers);
-      }
-      return replayResponse(atomic.response);
-    }
     const active = activeMutations.get(ctx.request);
     if (!active) {
+      // `mutation()` has stored this value with its transaction.
       return;
     }
     if (!isSuccessfulMutationResponse(ctx)) {

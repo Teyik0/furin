@@ -238,7 +238,7 @@ Calls are additive, share the mutation's headers and journal entry, and are disc
 )
 ```
 
-In a `mutation()` route, call `invalidate()` before the callback returns: a later call throws in development and is ignored in production. Calling `invalidate()` while handling a `GET` throws.
+Call `invalidate()` in the handler, and before the callback returns in a `mutation()` route: a later call, such as one from `onAfterHandle`, throws in development and is ignored in production. Calling `invalidate()` while handling a `GET` throws.
 
 Register the application once to type the patterns. They are the app's GET routes, prefix included; unknown routes, routes without a GET and wrong param names are type errors. Without a registered app, `invalidate()` accepts any path and params:
 

@@ -86,6 +86,20 @@ test("push and pop publish the same snapshot shape and track navigation status",
   expect(statuses).toEqual([true, false, true, false]);
 });
 
+test("Back renders its URL when a library gave both entries the same Furin key", async () => {
+  const { controller } = createController(50);
+  await controller.navigate("/a");
+  const { state } = history;
+  history.pushState(state, "", "/a?x=1");
+  await controller.refresh();
+  expect(controller.getSnapshot().href).toBe("/a?x=1");
+  // The entry Back returns to.
+  history.replaceState(state, "", "/a");
+  controller.popState();
+  await Bun.sleep(0);
+  expect(controller.getSnapshot().href).toBe("/a");
+});
+
 test("context invalidation fences ignored cancellation and aborts pending and committed transports", async () => {
   const { controller } = createController(50);
   const started = Promise.withResolvers<void>();
@@ -374,4 +388,17 @@ test("a refresh stays at the fragment, and rejects without leaving the page when
     state: { data: { href: "/a" } },
   });
   expect(window.location.hash).toBe("#details");
+});
+
+test("a refresh a guard refuses leaves the page for the document that explains it", async () => {
+  const { controller } = createController(50);
+  await controller.navigate("/private");
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    fetchPage: () => Promise.resolve({ kind: "hardNavigate", reason: "unexpected-response" }),
+    maxCacheSize: 50,
+    resolvePending: () => Promise.resolve(undefined),
+  });
+  await expect(controller.refresh()).resolves.toBeUndefined();
 });

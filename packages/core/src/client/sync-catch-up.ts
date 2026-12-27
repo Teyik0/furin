@@ -87,7 +87,7 @@ export function createInvalidationRefresh(
         await options.refresh();
       } catch (error) {
         if (!isAbortError(error)) {
-          throw error;
+          options.onError(error);
         }
       }
     } while (requested);
@@ -97,15 +97,9 @@ export function createInvalidationRefresh(
     run() {
       requested = true;
       if (!running) {
-        running = refreshUntilCurrent()
-          .catch((error: unknown) => {
-            if (!isAbortError(error)) {
-              options.onError(error);
-            }
-          })
-          .finally(() => {
-            running = undefined;
-          });
+        running = refreshUntilCurrent().finally(() => {
+          running = undefined;
+        });
       }
       return running;
     },

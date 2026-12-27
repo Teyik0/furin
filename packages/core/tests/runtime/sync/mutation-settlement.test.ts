@@ -107,3 +107,39 @@ test("a value only an application hook makes valid is sent once and never replay
   expect(await replay.text()).not.toContain("PRIVATE");
   expect(writes).toBe(1);
 });
+
+test.each([true, false])(
+  "an application hook receives what a mutation() handler returned (registered first: %p)",
+  async (hookFirst) => {
+    const { plugin } = createSync();
+    const wrap = new Elysia().onAfterHandle("global", ({ responseValue }) => ({
+      data: responseValue,
+    }));
+    const app = new Elysia()
+      .use(hookFirst ? wrap : new Elysia())
+      .use(plugin)
+      .use(hookFirst ? new Elysia() : wrap)
+      .post("/orders", ({ mutation }) => mutation(() => ({ id: "o1" })));
+
+    expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
+    expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
+  }
+);
+
+test("invalidate() in a response hook throws in development: the mutation is recorded", async () => {
+  const { plugin } = createSync();
+  const messages: string[] = [];
+  const app = new Elysia()
+    .use(plugin)
+    .onAfterHandle("global", ({ invalidate }) => {
+      try {
+        invalidate("/boards");
+      } catch (error) {
+        messages.push(String(error));
+      }
+    })
+    .post("/orders", () => ({ id: "o1" }));
+
+  expect((await app.handle(post("/orders"))).status).toBe(200);
+  expect(messages).toEqual([expect.stringContaining("called after the mutation was recorded")]);
+});

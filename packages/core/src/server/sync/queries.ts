@@ -88,7 +88,7 @@ export function isInternalRead(request: Request): boolean {
   return internalReads.has(request);
 }
 
-/** `mutation()` resolved: its transaction already journaled the request's invalidations. */
+/** The mutation is recorded with the request's invalidations: a later one would be lost. */
 export function sealInvalidations(request: Request): void {
   sealed.add(request);
 }
@@ -104,7 +104,7 @@ export function requestInvalidate(request: Request): SyncInvalidate {
     if (sealed.has(request)) {
       if (IS_DEV) {
         throw new Error(
-          "[furin] invalidate() was called after mutation() resolved: call it inside the mutation() callback to commit it with the transaction."
+          "[furin] invalidate() was called after the mutation was recorded: call it in the handler, inside the mutation() callback if there is one."
         );
       }
       return;

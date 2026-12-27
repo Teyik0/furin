@@ -112,7 +112,6 @@ const TRANSIENT_FAILURES: ReadonlySet<HardNavigateReason> = new Set([
   "malformed-stream",
   "network-error",
   "server-error",
-  "unexpected-response",
 ]);
 
 function isRenderable(result: PageResult): result is Renderable {
@@ -216,14 +215,19 @@ export class NavigationController {
   /** Browser back/forward: the URL already changed, render its page. */
   readonly popState = (): void => {
     const key = getHistoryKey(history.state);
-    if (key !== undefined && key === this.#renderedHistoryKey && !this.#snapshot.isNavigating) {
+    const href =
+      normalizeHref(toLogical(window.location.pathname, this.#config.basePath)) +
+      window.location.search;
+    if (
+      key !== undefined &&
+      key === this.#renderedHistoryKey &&
+      href === this.#snapshot.href &&
+      !this.#snapshot.isNavigating
+    ) {
       // The entry `#followFragment()` has just committed.
       return;
     }
     this.#saveScroll();
-    const href =
-      normalizeHref(toLogical(window.location.pathname, this.#config.basePath)) +
-      window.location.search;
     this.#run(href, { type: "pop", key }).catch((error: unknown) => {
       log.error({ action: "popstate_failed", error: String(error) });
     });
