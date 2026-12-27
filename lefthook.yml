@@ -12,7 +12,7 @@ pre-commit:
         parallel: true
         jobs:
           - name: typescript check
-            run: bun run tscheck
+            run: bun run generate && bun check
 
           - name: knip
             run: bun run knip

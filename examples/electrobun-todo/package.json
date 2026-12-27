@@ -10,9 +10,9 @@
     "db:studio": "drizzle-kit studio",
     "dev": "bun --hot src/server.ts",
     "fix": "ultracite fix",
+    "generate": "furin-electrobun prepare",
     "start": "PORT=3004 bun .furin/build/bun/server.js",
-    "test": "bun test --isolate --bail tests",
-    "tscheck": "furin-electrobun prepare && bun check -p tsconfig.json"
+    "test": "bun test --isolate --bail tests"
   },
   "dependencies": {
     "@elysia/eden": "2.0.0-rc.2",

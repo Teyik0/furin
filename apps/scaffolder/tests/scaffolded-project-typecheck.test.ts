@@ -9,7 +9,6 @@ import { stage5Generation } from "../src/pipeline/stages/5-generation.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../..");
 const CORE_DIR = resolve(REPO_ROOT, "packages/core");
-const TSC = resolve(REPO_ROOT, "node_modules/.bin/tsc");
 const BUN_STORE = resolve(REPO_ROOT, "node_modules/.bun");
 // Workspaces whose installed packages the generated project borrows, in priority
 // order. Core comes first so the app and Furin's declarations share one copy of
@@ -80,14 +79,21 @@ async function generateProject(templateId: TemplateId, routeStyle: RouteStyle): 
     ...Object.keys(ctx.manifest.devDependencies),
   ];
   for (const name of packageNames) {
-    if (name === "typescript" || name === "@biomejs/biome" || name === "ultracite") {
-      continue;
-    }
     const linkPath = resolve(targetDir, "node_modules", name);
     mkdirSync(dirname(linkPath), { recursive: true });
     symlinkSync(findInstalledPackage(name), linkPath, "dir");
   }
   return targetDir;
+}
+
+async function runInProject(cwd: string, args: string[]): Promise<void> {
+  const child = Bun.spawn([process.execPath, ...args], { cwd, stderr: "pipe", stdout: "pipe" });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  expect(exitCode, `${stdout}${stderr}`).toBe(0);
 }
 
 describe("generated projects", () => {
@@ -104,34 +110,18 @@ describe("generated projects", () => {
     ["full", "nextjs"],
   ] as const) {
     it(`type-checks the untouched ${templateId} template in the ${routeStyle} style`, async () => {
+      await runInProject(await generateProject(templateId, routeStyle), ["check"]);
+    }, 60_000);
+
+    it(`passes its own linter in the untouched ${templateId} template in the ${routeStyle} style`, async () => {
       const targetDir = await generateProject(templateId, routeStyle);
-      const child = Bun.spawn([TSC, "--noEmit", "-p", targetDir], {
-        cwd: targetDir,
-        stderr: "pipe",
-        stdout: "pipe",
-      });
-      const [exitCode, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(`${stdout}${stderr}`).toBe("");
-      expect(exitCode).toBe(0);
+      // `ultracite check` only spawns this binary, which it looks up in node_modules/.bin.
+      const biome = resolve(targetDir, "node_modules/@biomejs/biome/bin/biome");
+      await runInProject(targetDir, [biome, "check"]);
     }, 60_000);
 
     it(`passes its own tests in the untouched ${templateId} template in the ${routeStyle} style`, async () => {
-      const targetDir = await generateProject(templateId, routeStyle);
-      const child = Bun.spawn([process.execPath, "test"], {
-        cwd: targetDir,
-        stderr: "pipe",
-        stdout: "pipe",
-      });
-      const [exitCode, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      expect(exitCode, `${stdout}${stderr}`).toBe(0);
+      await runInProject(await generateProject(templateId, routeStyle), ["test"]);
     }, 60_000);
   }
 });

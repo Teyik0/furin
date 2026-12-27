@@ -16,8 +16,7 @@
     "fix": "ultracite fix",
     "prepublishOnly": "bun run build",
     "test": "bun test --parallel --isolate --bail",
-    "test:dev": "bun test --changed --parallel --isolate --bail",
-    "tscheck": "bun check"
+    "test:dev": "bun test --changed --parallel --isolate --bail"
   },
   "dependencies": {
     "ejs": "^7.0.2"

@@ -68,11 +68,7 @@ test("prepare types desktop.native from the native entrypoint without a user dec
       })
     );
     await desktopCommand("prepare", root);
-    const compiler = join(
-      dirname(Bun.resolveSync("typescript/package.json", import.meta.dir)),
-      "bin/tsc"
-    );
-    const child = Bun.spawn([process.execPath, compiler, "-p", join(root, "tsconfig.json")], {
+    const child = Bun.spawn([process.execPath, "check", "-p", join(root, "tsconfig.json")], {
       stdout: "pipe",
       stderr: "pipe",
       timeout: 30_000,

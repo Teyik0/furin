@@ -64,8 +64,8 @@
   "scripts": {
     "build": "bun build.ts",
     "fix": "ultracite fix",
-    "test": "bun test --isolate --parallel=2 tests",
-    "tscheck": "bun prepare-sdk.ts && bun check -p tsconfig.json"
+    "generate": "bun prepare-sdk.ts",
+    "test": "bun test --isolate --parallel=2 tests"
   },
   "devDependencies": {
     "@elysia/eden": "2.0.0-rc.2",
@@ -79,7 +79,7 @@
   "peerDependencies": {
     "@teyik0/furin": ">=0.9.0-alpha.1 <0.10.0",
     "electrobun": "~2.0.8",
-    "elysia": "^2.0.0-rc.7",
+    "elysia": "^2.0.0-rc.13",
     "react": "^19.3.1"
   },
   "peerDependenciesMeta": {

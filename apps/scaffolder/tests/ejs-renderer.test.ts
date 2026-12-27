@@ -53,7 +53,7 @@ describe("renderEjsFile — shared templates", () => {
       "app",
       "console",
       statement
-    )({ server: { port: 3000 } }, { log: (message: string) => messages.push(message) });
+    )({ server: { port: 3000 } }, { log: (...parts: string[]) => messages.push(parts.join(" ")) });
 
     expect(messages).toEqual([`${projectName} running at http://localhost:3000`]);
     expect(globalThis).not.toHaveProperty("compromised");

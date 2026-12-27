@@ -59,7 +59,8 @@ async function secureDirectory(path: string) {
       env: { ...process.env, FURIN_NATIVE_DIRECTORY: path },
       stdout: "ignore",
       stderr: "pipe",
-      timeout: 5000,
+      // A cold PowerShell start on a loaded machine takes several seconds.
+      timeout: 30_000,
       killSignal: "SIGKILL",
     }
   );

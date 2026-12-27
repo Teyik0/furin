@@ -8,7 +8,7 @@ import type { RouteLoaderData, RouteParams } from "../../src/furin.ts";
  * Pins the public inference of the route builder: params, query, loader data,
  * inherited parent data, head context, page props, stage availability, mode
  * restrictions and requestLoader rules. Type-only file (see
- * define-route-conflicts.test.ts); assertions run via `bun run tscheck`.
+ * define-route-conflicts.test.ts); assertions run via `bun check`.
  */
 
 declare const defineRoute: typeof import("../../src/furin.ts").defineRoute;

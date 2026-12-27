@@ -44,7 +44,7 @@ jobs:
         run: bun run build
 
       - name: Type Check
-        run: bun run tscheck
+        run: bun run generate && bun check
 
       - name: Knip
         run: bun run knip
@@ -146,7 +146,7 @@ jobs:
 
       - name: Type Check
         if: matrix.os == 'windows-latest' && matrix.suite == 'apps'
-        run: bun run tscheck
+        run: bun run generate && bun check
 
       - name: Test
         shell: bash

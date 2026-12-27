@@ -36,7 +36,7 @@ In a packaged app the generated host loads it alongside the app module; in devel
 and editing it relaunches only the shell. `.use(desktopApp({ window: ... }))` opens the native window after readiness;
 no host launch call is needed.
 This optional module imports the SDK through `electrobun/main`; server and browser modules
-remain independent of native imports. `bun run tscheck` prepares the SDK and its
+remain independent of native imports. `bun run generate` prepares the SDK and its
 generated TypeScript paths before checking the app.
 
 ## Production
@@ -66,7 +66,7 @@ generated migration there.
 ## Verify
 
 ```sh
-bun run tscheck
+bun run generate && bun check
 bun run test
 ```
 

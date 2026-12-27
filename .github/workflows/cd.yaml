@@ -45,7 +45,7 @@ jobs:
         run: bun run build
 
       - name: Type Check
-        run: bun run tscheck
+        run: bun run generate && bun check
 
       - name: Test
         run: bun run test

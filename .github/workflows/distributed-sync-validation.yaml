@@ -52,7 +52,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Generate Prisma test client
-        run: bun run --cwd packages/core generate:sync-prisma
+        run: bun run --cwd packages/core generate
 
       # Run from packages/core so its bunfig (test root and preload) applies.
       - name: Test PostgreSQL adapters and atomic mutations

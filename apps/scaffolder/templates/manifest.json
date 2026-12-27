@@ -126,6 +126,7 @@
       "description": "shadcn/ui + Tailwind + API routes",
       "features": ["tailwind", "shadcn"],
       "dependencies": {
+        "@radix-ui/react-slot": "{{RADIX_UI_SLOT_VERSION}}",
         "@teyik0/furin": "{{FURIN_VERSION}}",
         "bun-plugin-tailwind": "{{BUN_PLUGIN_TAILWIND_VERSION}}",
         "class-variance-authority": "{{CVA_VERSION}}",
@@ -134,7 +135,6 @@
         "evlog": "{{EVLOG_VERSION}}",
         "exact-mirror": "{{EXACT_MIRROR_VERSION}}",
         "lucide-react": "{{LUCIDE_REACT_VERSION}}",
-        "@radix-ui/react-slot": "{{RADIX_UI_SLOT_VERSION}}",
         "react": "{{REACT_VERSION}}",
         "react-dom": "{{REACT_DOM_VERSION}}",
         "tailwind-merge": "{{TAILWIND_MERGE_VERSION}}",

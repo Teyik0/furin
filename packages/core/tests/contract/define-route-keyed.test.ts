@@ -170,16 +170,12 @@ export const route = defineRootRoute()
 }
 
 async function typecheck(directory: string): Promise<string> {
-  const { stderr, stdout } = await runProcess(
-    [
-      process.execPath,
-      join(import.meta.dir, "../../node_modules/typescript/lib/tsc.js"),
-      "--project",
-      join(directory, "tsconfig.json"),
-    ],
-    { cwd: directory, timeoutMs: 20_000 }
-  );
-  return stdout + stderr;
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "check"], {
+    cwd: directory,
+    timeoutMs: 20_000,
+  });
+  // Errors go to stdout, the summary to stderr.
+  return exitCode === 0 ? "" : stdout + stderr;
 }
 
 describe("keyed defineRoute(id)", () => {

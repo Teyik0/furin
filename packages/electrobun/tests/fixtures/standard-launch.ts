@@ -255,7 +255,7 @@ export async function waitForFixture<T>(
   read: () => Promise<T>,
   ready: (value: T) => boolean
 ): Promise<T> {
-  const deadline = Date.now() + 8000;
+  const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     // biome-ignore lint/performance/noAwaitInLoops: Poll observable fixture readiness.
     const value = await read();
