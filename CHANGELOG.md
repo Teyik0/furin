@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.20] — 2026-12-27
+
 ### Changed
 - **BREAKING: Elysia `2.0.0-rc.13`** — Furin now requires Elysia `~2.0.0-rc.13`, whose array query params split commas in a repeated key too: `?tags=a&tags=b,c` gives `["a", "b", "c"]` (it was `["a", "b,c"]`). `bun dev`, `furin build` and client navigations read it the same way.
 - **BREAKING: `@teyik0/furin/link` and `@teyik0/furin/client` export their public API only** — `Link`, `useRouter`, `useNavigate`, `RouterContext`, `applyRevalidateHeader` and the route types stay in `/link`. Internal helpers such as `fromCrossJSON`, `buildRouterTree`, `buildHref` or `DocumentProvider` are gone, as are `buildErrorElement` and `renderRootNotFound` from `@teyik0/furin`. Tests that render a component in a router import `RouterProvider`, `SSR_FALLBACK_ROUTER` and `parseDeferredNdjson` from `@teyik0/furin/client/internal`, which any release may change.
@@ -15,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Security
 - **Server code reached only by a loader leaves the browser bundle** — a route file that exported its loader function, or whose loader called helpers that call each other, shipped that code and its server imports to the browser. A binding only server stages use is now removed even when it is exported. A browser module that imports such an export fails the build: move the shared code to its own file.
 - **Encoded page URLs go through the application's guards** — under `furin({ i18n })`, `/%66r/admin` rendered `/fr/admin` without running the `onBeforeHandle` guards of the parent Elysia application, and so did `/admin/` under `strictPath`. Both now redirect (308) to the canonical URL. `furin({ beforeHandle })` always ran.
-- **A Sync replay returns what the response schema lets through** — replaying an `Idempotency-Key` returned the handler's raw value, with the fields the schema had removed from the first response.
+- **A Sync replay returns what the response schema lets through** — replaying an `Idempotency-Key` returned the handler's raw value, with the fields the schema had removed from the first response. Answers stored before the upgrade keep them until they expire, after 24 hours.
 
 ### Fixed
 - **A Sync mutation settles as soon as its handler ends** — an application `onError` that answered first kept the key locked and its lease renewed forever; an `onAfterHandle` that returned a value did the same after a success. Both now release or complete the key.
