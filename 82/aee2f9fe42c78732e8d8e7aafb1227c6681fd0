@@ -1,0 +1,25 @@
+apps/docs/src/content/docs/dev-hmr.mdx
+  s_72cba32d31ff43::t_d94f5895b4829f 387-388,393
+CHANGELOG.md
+  s_72cba32d31ff43::t_d94f5895b4829f 11
+packages/core/src/client/link.tsx
+  s_72cba32d31ff43::t_d94f5895b4829f 6
+packages/core/tests/contract/public-surface.test.ts
+  s_72cba32d31ff43::t_d94f5895b4829f 61-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82aee2f9fe42c78732e8d8e7aafb1227c6681fd0",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
