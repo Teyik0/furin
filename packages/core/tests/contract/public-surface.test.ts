@@ -58,7 +58,13 @@ const ENTRIES = {
     "useMutation",
     "useQuery",
   ],
-  "@teyik0/furin/link": ["Link", "RouterContext", "useNavigate", "useRouter"],
+  "@teyik0/furin/link": [
+    "Link",
+    "RouterContext",
+    "applyRevalidateHeader",
+    "useNavigate",
+    "useRouter",
+  ],
 };
 
 for (const [entry, exported] of Object.entries(ENTRIES)) {
