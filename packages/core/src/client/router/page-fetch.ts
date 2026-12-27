@@ -58,18 +58,18 @@ export interface PageFetchContext {
 
 const ALWAYS_REUSABLE = () => true;
 
-/**
- * Resolves the page when no client-side route matched the URL. The server's
- * `renderRootNotFound` produced the 404 HTML; fetching the physical URL detects
- * the `__furinStatus: 404` signal so the 404 UI renders inline instead of
- * through a full-page reload.
- */
 /** A failing or overloaded server may answer later; a guard's 401 or login redirect is an answer. */
 function refusal(res: Response): Extract<PageResult, { kind: "hardNavigate" }> {
   const overloaded = res.status >= 500 || res.status === 429;
   return { kind: "hardNavigate", reason: overloaded ? "server-error" : "unexpected-response" };
 }
 
+/**
+ * Resolves the page when no client-side route matched the URL. The server's
+ * `renderRootNotFound` produced the 404 HTML; fetching the physical URL detects
+ * the `__furinStatus: 404` signal so the 404 UI renders inline instead of
+ * through a full-page reload.
+ */
 async function fetchNoMatchPage(
   context: PageFetchContext,
   physicalHref: string,

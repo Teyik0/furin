@@ -143,3 +143,35 @@ test("invalidate() in a response hook throws in development: the mutation is rec
   expect((await app.handle(post("/orders"))).status).toBe(200);
   expect(messages).toEqual([expect.stringContaining("called after the mutation was recorded")]);
 });
+
+test("a replay keeps a value its schema encodes to a text", async () => {
+  const { plugin } = createSync();
+  const app = new Elysia()
+    .use(plugin)
+    .post("/plain", { response: t.Date() }, () => new Date(0))
+    .post("/atomic", { response: t.Date() }, ({ mutation }) => mutation(() => new Date(0)));
+
+  const read = async (path: string) => {
+    const response = await app.handle(post(path));
+    return [response.status, response.headers.get("content-type"), await response.text()];
+  };
+  const [plain, atomic] = [await read("/plain"), await read("/atomic")];
+  expect(plain[0]).toBe(200);
+  expect(atomic[0]).toBe(200);
+  expect(await read("/plain")).toEqual(plain);
+  expect(await read("/atomic")).toEqual(atomic);
+});
+
+test("a hook that wraps a mutation() value needs a schema for both shapes", async () => {
+  const { plugin } = createSync();
+  const Order = t.Object({ id: t.String() });
+  const app = new Elysia()
+    .use(plugin)
+    .onAfterHandle("global", wrapValue)
+    .post("/orders", { response: t.Union([Order, t.Object({ data: Order })]) }, ({ mutation }) =>
+      mutation(() => ({ id: "o1" }))
+    );
+
+  expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
+  expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
+});

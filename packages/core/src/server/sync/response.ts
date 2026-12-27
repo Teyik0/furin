@@ -227,7 +227,15 @@ export function replayedValue(stored: StoredResponse): { value: unknown } | unde
     return;
   }
   const text = new TextDecoder().decode(stored.body);
-  const body: unknown = mark.endsWith("text") ? text : JSON.parse(text);
+  let body: unknown = text;
+  if (!mark.endsWith("text")) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Its schema encoded the value to a text, such as a `t.Date()`.
+      return;
+    }
+  }
   return { value: mark.startsWith("status-") ? new ElysiaStatus(stored.status, body) : body };
 }
 
