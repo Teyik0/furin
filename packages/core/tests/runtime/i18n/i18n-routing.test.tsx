@@ -193,6 +193,23 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     ]);
   });
 
+  test.each([
+    ["/%66r/about?tab=1", "/fr/about?tab=1"],
+    ["/f%72", "/fr"],
+  ])("redirects %s to the URL a parent's guard recognizes", async (path, location) => {
+    const guarded = new Elysia()
+      .onBeforeHandle("global", ({ path: requested }) =>
+        requested.startsWith("/fr") ? new Response("denied", { status: 401 }) : undefined
+      )
+      .use(app);
+
+    const response = await guarded.handle(new Request(`http://localhost${path}`));
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(location);
+    expect((await guarded.handle(new Request(`http://localhost${location}`))).status).toBe(401);
+  });
+
   test("detects the locale from the cookie, then Accept-Language", async () => {
     const byLanguage = await get("/about", { "accept-language": "de-DE, en-GB;q=0.9, fr;q=0.8" });
     expect(byLanguage.headers.get("location")).toBe("/en/about");

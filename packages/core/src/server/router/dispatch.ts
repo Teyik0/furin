@@ -14,6 +14,7 @@ import { isWithinPrefix, physicalPath } from "../../shared/prefix.ts";
 import { ROUTE_MATCHES_KEY } from "../../shared/route-matches.ts";
 import { getLogger } from "../context-logger.ts";
 import {
+  canonicalPagePath,
   type FurinI18nOptions,
   gateLocale,
   i18nOptions,
@@ -501,10 +502,22 @@ export function createRouteRenderer(
     const isPagePath =
       (request.method === "GET" || request.method === "HEAD") && !isFurinAssetPath(path);
     const matched = isPagePath ? matchRoute(path) : null;
+    const options = i18nOptions(instance);
     if (matched && ports.routes.has(matched.route)) {
+      // Elysia routes no such spelling: rendering here would skip every guard of the
+      // application. Its canonical URL goes through them.
+      const canonical = canonicalPagePath(options, path);
+      if (canonical !== path) {
+        const { search } = new URL(request.url);
+        return Promise.resolve(
+          new Response(null, {
+            headers: { location: physicalPath(prefix, canonical) + search },
+            status: 308,
+          })
+        );
+      }
       return render(context, matched.route, matched.params, false);
     }
-    const options = i18nOptions(instance);
     if (isPagePath && options !== undefined) {
       return withLocale(context, options, () => renderMissingPage(context));
     }

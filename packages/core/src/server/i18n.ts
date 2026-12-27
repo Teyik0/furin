@@ -378,12 +378,31 @@ function localeRedirect(location: string): Response {
   });
 }
 
+/** Leading slashes but the last one, and trailing slashes. */
+const OUTER_SLASHES = /^\/+(?=\/)|\/+$/g;
+
 function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
   } catch {
     return segment;
   }
+}
+
+/**
+ * The one spelling of a page path Elysia routes, so its guards see it: no
+ * percent-encoded locale, empty leading segment or trailing slash.
+ */
+export function canonicalPagePath(
+  options: FurinI18nOptions | undefined,
+  logicalPath: string
+): string {
+  const path = logicalPath.replace(OUTER_SLASHES, "") || "/";
+  const segment = firstSegment(path);
+  const locale = decodeSegment(segment);
+  return options?.locales.includes(locale as Locale)
+    ? `/${locale}${path.slice(segment.length + 1)}`
+    : path;
 }
 
 /**

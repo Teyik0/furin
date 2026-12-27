@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 - **Server code reached only by a loader leaves the browser bundle** — a route file that exported its loader function, or whose loader called helpers that call each other, shipped that code and its server imports to the browser. A binding only server stages use is now removed even when it is exported. A browser module that imports such an export fails the build: move the shared code to its own file.
+- **Encoded page URLs go through the application's guards** — under `furin({ i18n })`, `/%66r/admin` rendered `/fr/admin` without running the `onBeforeHandle` guards of the parent Elysia application, and so did `/admin/` under `strictPath`. Both now redirect (308) to the canonical URL. `furin({ beforeHandle })` always ran.
 - **A Sync replay returns what the response schema lets through** — replaying an `Idempotency-Key` returned the handler's raw value, with the fields the schema had removed from the first response.
 
 ### Fixed
