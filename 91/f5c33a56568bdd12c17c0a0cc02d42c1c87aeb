@@ -1,0 +1,54 @@
+packages/core/src/server/sync/response.ts
+  s_72cba32d31ff43::t_9a0e4f28df88b1 7-8,237-239
+  s_72cba32d31ff43::t_535afc9622912a 5-6,19,206-236,240-241
+  s_72cba32d31ff43::t_55deb8dc57b2d2 242
+packages/core/tests/runtime/multi-site/site-data.test.tsx
+  s_72cba32d31ff43::t_2c76e936cf6dd2 218-246
+packages/core/src/client/router/navigation-controller.ts
+  s_72cba32d31ff43::t_535afc9622912a 592-593,598-599,607,610-622,807,812,817-819,821,826
+packages/core/src/server/cache/tagged-value.ts
+  s_72cba32d31ff43::t_535afc9622912a 76,78-84
+apps/docs/src/content/docs/configuration.mdx
+  s_72cba32d31ff43::t_535afc9622912a 155
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_72cba32d31ff43::t_2c76e936cf6dd2 1233-1245
+packages/core/tests/client/navigation/navigation-controller.test.ts
+  s_72cba32d31ff43::t_d489a889b34a5d 357-370
+CHANGELOG.md
+  s_72cba32d31ff43::t_e6bb950e2b88ea 20
+  s_72cba32d31ff43::t_535afc9622912a 24,26
+packages/core/src/client/router/types.ts
+  s_72cba32d31ff43::t_535afc9622912a 396-397
+packages/core/src/adapter/static.ts
+  s_72cba32d31ff43::t_535afc9622912a 47-55,79-80,235,237-242,454-455,466,471
+packages/core/src/server/render/isr-shared-cache.ts
+  s_72cba32d31ff43::t_535afc9622912a 90,92,116-120
+packages/core/src/plugin/dead-code-elimination.ts
+  s_72cba32d31ff43::t_535afc9622912a 332-335,340-344
+packages/core/tests/build/adapters/adapter-static.test.ts
+  s_72cba32d31ff43::t_d489a889b34a5d 240-272
+apps/docs/src/content/docs/link-navigation.mdx
+  s_72cba32d31ff43::t_535afc9622912a 232
+packages/core/src/server/sync/plugin.ts
+  s_72cba32d31ff43::t_9a0e4f28df88b1 213-222,224-246,253,256,263,275,278,368,435-437
+  s_72cba32d31ff43::t_e6bb950e2b88ea 51,53,55,58,223,374
+packages/core/tests/runtime/sync/mutation-settlement.test.ts
+  s_72cba32d31ff43::t_d489a889b34a5d 70,74-90
+  s_72cba32d31ff43::t_446f7c6e7767e3 91-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91f5c33a56568bdd12c17c0a0cc02d42c1c87aeb",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
