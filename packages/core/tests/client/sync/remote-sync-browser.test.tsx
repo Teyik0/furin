@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { treaty } from "@elysia/eden";
 import { Elysia } from "elysia";
 import { act } from "react";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { furinSync as furinSyncClient, useQuery } from "../../../src/client.ts";
 import { defineRootRoute, defineRoute } from "../../../src/furin.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";

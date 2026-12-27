@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { shouldInterceptClick } from "../../../src/client/link.tsx";
+import { shouldInterceptClick } from "../../../src/client/router/link-utils.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 function makeAnchor(

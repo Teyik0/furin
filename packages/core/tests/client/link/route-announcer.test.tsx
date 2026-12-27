@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createElement } from "react";
 import { Link } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom, waitForDom } from "../../support/dom.ts";
 import { makeNdjsonResponse, navigationDataPath } from "../../support/navigation-data.ts";
 import { dispatchReactEvent, flushReactUpdates, renderRouterAt } from "../../support/router.ts";

@@ -58,6 +58,11 @@ export interface ChangePage {
   reset: boolean;
 }
 
+/**
+ * The store of a Sync runtime. Use an adapter Furin ships.
+ *
+ * @experimental Implementing one: its methods may change in a minor release.
+ */
 export interface SyncAdapter {
   abortMutation: (lease: MutationLease) => Promise<void>;
   /**
@@ -114,6 +119,7 @@ export interface AtomicMutationResult<T> {
   value: T;
 }
 
+/** @experimental Like `SyncAdapter`. */
 export interface TransactionalSyncAdapter<Tx, Mode extends "async" | "sync"> extends SyncAdapter {
   executeMutation: <T>(
     lease: MutationLease,

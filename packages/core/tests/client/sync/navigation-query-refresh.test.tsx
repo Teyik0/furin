@@ -3,7 +3,7 @@ import { treaty } from "@elysia/eden";
 import { Elysia } from "elysia";
 import { act } from "react";
 import { useRouter } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { furinSync, useInfiniteQuery, useQuery } from "../../../src/client.ts";
 import { useDomTests } from "../../support/dom.ts";
 import { makeNdjsonResponse } from "../../support/navigation-data.ts";

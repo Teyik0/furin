@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { act, createElement } from "react";
 import { Link, useRouter } from "../../../src/client/link.tsx";
 import { getLocale, useLocale } from "../../../src/client/locale.ts";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 import { makeNdjsonResponse } from "../../support/navigation-data.ts";
 import { dispatchReactEvent, loadInitialMatch, renderRouter } from "../../support/router.ts";

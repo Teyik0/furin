@@ -5,25 +5,21 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FurinErrorBoundary } from "../../../src/client/boundaries.tsx";
 import type { RuntimeData, RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
 import type {
-  CacheEntry,
   LinkProps,
-  LoadedClientRoute,
   PreloadStrategy,
   RouterContextValue,
-  RouterProviderProps,
   RouteTo,
 } from "../../../src/client/link.tsx";
+import { Link, RouterContext } from "../../../src/client/link.tsx";
+import { resolveRouteElement, selectRouteBoundary } from "../../../src/client/route-element.tsx";
+import { buildRouterTree } from "../../../src/client/router/boundary-tree.tsx";
 import {
   applyRevalidateHeader,
   buildHref,
-  buildRouterTree,
-  classifySpaResponse,
-  Link,
-  RouterContext,
   shouldAutoRefreshPath,
-  shouldRefetch,
-} from "../../../src/client/link.tsx";
-import { resolveRouteElement, selectRouteBoundary } from "../../../src/client/route-element.tsx";
+} from "../../../src/client/router/link-utils.ts";
+import { classifySpaResponse } from "../../../src/client/router/spa-response.ts";
+import type { LoadedClientRoute, RouterProviderProps } from "../../../src/client/router/types.ts";
 import {
   encodeInvalidationEntry,
   serializeInvalidationPaths,
@@ -93,39 +89,6 @@ function pageTree(match: LoadedClientRoute, data: { [key: string]: unknown }): R
     rootBoundary: undefined,
   });
 }
-
-function makeCacheEntry(msSinceCreated: number, staleTime: number): CacheEntry {
-  return { createdAt: Date.now() - msSinceCreated, promise: Promise.resolve(null), staleTime };
-}
-
-// ── shouldRefetch ──────────────────────────────────────────────────────────────
-
-describe("shouldRefetch", () => {
-  test("returns false when entry is fresh", () => {
-    expect(shouldRefetch(makeCacheEntry(100, 1000))).toBe(false);
-  });
-
-  test("returns true when entry has expired", () => {
-    expect(shouldRefetch(makeCacheEntry(2000, 1000))).toBe(true);
-  });
-
-  test("returns true at the exact staleTime boundary (strictly greater-than)", () => {
-    expect(shouldRefetch(makeCacheEntry(1001, 1000))).toBe(true);
-  });
-
-  test("staleTime=0 — fresh entry does not force refetch (elapsed ≈ 0, not > 0)", () => {
-    expect(shouldRefetch(makeCacheEntry(0, 0))).toBe(false);
-  });
-
-  test("very large staleTime — never refetches", () => {
-    expect(shouldRefetch(makeCacheEntry(999, Number.MAX_SAFE_INTEGER))).toBe(false);
-  });
-
-  test("uses the staleTime stored on the cache entry", () => {
-    expect(shouldRefetch(makeCacheEntry(200, 100))).toBe(true);
-    expect(shouldRefetch(makeCacheEntry(200, 1000))).toBe(false);
-  });
-});
 
 // ── buildHref ─────────────────────────────────────────────────────────────────
 

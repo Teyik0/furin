@@ -1,12 +1,9 @@
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { RuntimeData } from "../../src/client/internal/runtime-types.ts";
-import {
-  type ClientRoute,
-  type LoadedClientRoute,
-  type RouterContextValue,
-  RouterProvider,
-} from "../../src/client/link.tsx";
+import type { RouterContextValue } from "../../src/client/link.tsx";
+import { RouterProvider } from "../../src/client/router/provider.tsx";
+import type { ClientRoute, LoadedClientRoute } from "../../src/client/router/types.ts";
 
 export function makeRouterContext(
   overrides: Partial<RouterContextValue> | undefined

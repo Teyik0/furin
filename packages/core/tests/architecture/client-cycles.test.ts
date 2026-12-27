@@ -76,9 +76,9 @@ test("client and shared modules have no runtime import cycle", () => {
 
 // react-dom/client reads the DOM once, when it is first imported: an app test
 // that imports a hook before installing its DOM would get a broken React.
-test("@teyik0/furin/client does not load react-dom/client", () => {
+test("@teyik0/furin/client and its internal entry do not load react-dom/client", () => {
   const seen = new Set<string>();
-  const pending = [resolve(SRC, "client.ts")];
+  const pending = [resolve(SRC, "client.ts"), resolve(SRC, "client/internal.ts")];
   const importers: string[] = [];
   for (let file = pending.pop(); file; file = pending.pop()) {
     if (seen.has(file)) {

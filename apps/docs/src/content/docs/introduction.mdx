@@ -61,6 +61,18 @@ Trade-offs are part of that shape: Furin is alpha, Bun-only, and deliberately do
 
 The production outputs are a Bun server, Bun executable, self-contained executable, Vercel Bun Function, static export, and packaged Furin app.
 
+## API Stability
+
+From the release candidate on, what these pages document and what `@teyik0/furin`, `@teyik0/furin/client` and `@teyik0/furin/link` export change only in a major version, except for the parts below. They are marked `@experimental` in the types, and may change in a minor version:
+
+| Experimental | Stable alternative |
+|---|---|
+| Implementing your own `SyncAdapter` | The adapters Furin ships |
+| `redisSyncAdapter()`, Redis as the Sync journal | PostgreSQL, with `redisSyncNotifier()` |
+| `sync: { remote }`, Sync served by a separate API | `sync` in the same application |
+
+`@teyik0/furin/internal`, `@teyik0/furin/client/internal` and anything else these pages do not mention are internal: any release may change them.
+
 ## Start Here
 
 - [Getting Started](/docs/getting-started) creates and runs an application.

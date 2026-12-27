@@ -22,6 +22,8 @@ export interface SyncConnectionLease {
  * `remote` is the API's sync base URL, absolute or from this app's origin
  * (`"/api/_furin/sync"` through a same-origin proxy). Browsers open
  * `<remote>/events` over SSE, or poll `<remote>/changes` every `interval` ms.
+ *
+ * @experimental The option and its protocol may change in a minor release.
  */
 export type FurinRemoteSyncOptions =
   | { remote: string; transport?: "sse" }

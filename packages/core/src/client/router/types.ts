@@ -512,7 +512,7 @@ export interface RouterProviderProps {
   syncUrl?: string | undefined;
 }
 
-/** @internal Router state held inside RouterProvider. Exported so CacheEntry can reference it. */
+/** @internal Router state held inside RouterProvider. */
 export interface RouterState {
   data: RuntimeData;
   /**
@@ -548,13 +548,6 @@ export interface RouterState {
   notFoundBoundaries?: ClientSegmentBoundary[] | undefined;
   querySeeds?: import("../../shared/sync-query.ts").QuerySeed[];
   title?: string;
-}
-
-/** @internal */
-export interface CacheEntry {
-  createdAt: number;
-  promise: Promise<RouterState | null>;
-  staleTime: number;
 }
 
 /**

@@ -9,7 +9,8 @@ import {
   Scripts,
 } from "../../../src/client/document.tsx";
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
-import { findRouteFailure, Link, RouterProvider } from "../../../src/client/link.tsx";
+import { Link } from "../../../src/client/link.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
 import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { ROUTE_ANNOUNCER_ID } from "../../../src/client/router/use-route-announcer.ts";
 import { defineRootRoute, defineRoute } from "../../../src/define-route.ts";
@@ -27,6 +28,7 @@ import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
 import type { ErrorProps } from "../../../src/shared/error.ts";
 import { type NotFoundProps, notFound } from "../../../src/shared/not-found.ts";
+import { findRouteFailure } from "../../../src/shared/route-matches.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 const TEMPLATE = "<!DOCTYPE html><html><head></head><body></body></html>";

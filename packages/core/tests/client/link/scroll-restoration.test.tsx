@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, createElement } from "react";
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
 import { Link } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom, waitForDom } from "../../support/dom.ts";
 import { makeNdjsonResponse, navigationDataPath } from "../../support/navigation-data.ts";
 import {

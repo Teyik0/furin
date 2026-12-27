@@ -27,8 +27,8 @@ import {
   FurinNotFoundBoundary,
 } from "../../../src/client/boundaries.tsx";
 import type { RuntimeData, RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
-import type { ClientSegmentBoundary, LoadedClientRoute } from "../../../src/client/link.tsx";
 import { resolveRouteElement } from "../../../src/client/route-element.tsx";
+import type { ClientSegmentBoundary, LoadedClientRoute } from "../../../src/client/router/types.ts";
 import type { ErrorComponent } from "../../../src/shared/error.ts";
 import type { NotFoundComponent } from "../../../src/shared/not-found.ts";
 import { ROUTE_MATCHES_KEY } from "../../../src/shared/route-matches.ts";

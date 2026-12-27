@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { toCrossJSON } from "seroval";
-import { RouterProvider, useRouter } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import { useRouter } from "../../../src/client/link.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 type HmrRefresh = (beforeCommit: (() => void) | undefined, dataChanged: boolean) => Promise<void>;

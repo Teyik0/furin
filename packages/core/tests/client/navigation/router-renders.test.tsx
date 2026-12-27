@@ -3,7 +3,7 @@ import { act, createElement, useContext } from "react";
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
 import { QueryStoreContext } from "../../../src/client/query.tsx";
 import type { QueryStore } from "../../../src/client/query-store.ts";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { useDomTests } from "../../support/dom.ts";
 import { loadInitialMatch, renderRouter } from "../../support/router.ts";
 

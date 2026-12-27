@@ -921,7 +921,7 @@ new Elysia()
   .listen(3001);
 ```
 
-On the Furin app, replace the runtime with its location:
+On the Furin app, replace the runtime with its location. `sync.remote` is [experimental](/docs/introduction#api-stability):
 
 ```ts
 // dashboard/src/server.ts — knows only API_URL
@@ -989,7 +989,7 @@ A signed-out browser is refused with `401` by `HEAD <remote>/events` (or by `/ch
 | Local tests or disposable development process | SQLite `:memory:` |
 | One durable host | File-backed SQLite |
 | Multiple replicas with PostgreSQL | PostgreSQL (recommended) |
-| Redis as the durable sync store | Redis |
+| Redis as the durable sync store | Redis ([experimental](/docs/introduction#api-stability)) |
 | PostgreSQL durability with faster wake-ups | PostgreSQL plus Redis notifier |
 
 Production rejects process-local adapters such as SQLite `:memory:`. In development, Furin polls the adapter cursor when no notifier is configured; production with a distributed adapter (PostgreSQL, Redis, Prisma, Drizzle PostgreSQL) requires an explicit notifier.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeHref, toLogical } from "../../../src/client/link.tsx";
+import { normalizeHref, toLogical } from "../../../src/client/router/link-utils.ts";
 
 const DOCS_ROUTE_RE = /^\/docs\/routing$/;
 const ROOT_ROUTE_RE = /^\/$/;

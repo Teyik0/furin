@@ -8,7 +8,8 @@ import {
   HeadContent,
   Scripts,
 } from "../../../src/client/document.tsx";
-import { findRouteFailure, Link, RouterProvider } from "../../../src/client/link.tsx";
+import { Link } from "../../../src/client/link.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
 import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { defineRootRoute, defineRoute } from "../../../src/define-route.ts";
 import { furin } from "../../../src/furin.ts";
@@ -22,6 +23,7 @@ import { adaptDefinedLayout, adaptDefinedPage } from "../../../src/server/router
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { parseDeferredNdjson } from "../../../src/shared/deferred-ndjson.ts";
 import { notFound } from "../../../src/shared/not-found.ts";
+import { findRouteFailure } from "../../../src/shared/route-matches.ts";
 import { collectRouteChainFromRoute } from "../../../src/shared/utils/index.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 

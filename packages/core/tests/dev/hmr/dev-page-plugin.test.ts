@@ -278,7 +278,7 @@ await import(join(directory, "entry.ts"));
 await import("./src/client/link.tsx");
 const graph = moduleVersionGraph();
 expect(graph.dependsOn(join(directory, "entry.ts"), join(directory, "helper.ts"))).toBe(true);
-expect(graph.dependsOn(join(process.cwd(), "src/client/link.tsx"), join(process.cwd(), "src/client/router/index.ts"))).toBe(false);
+expect(graph.dependsOn(join(process.cwd(), "src/client/link.tsx"), join(process.cwd(), "src/client/link-component.tsx"))).toBe(false);
 `,
     ],
     { cwd: resolve(import.meta.dir, "../../.."), timeoutMs: 14_000 }
