@@ -4,8 +4,6 @@ import type { StoredResponse } from "./adapter.ts";
 
 /** Marks a stored body as the value a handler returned, rather than a `Response`. */
 const VALUE_HEADER = "x-furin-sync-value";
-/** Content types Elysia gives a value itself: a hook may turn a text into an object. */
-const VALUE_CONTENT_TYPE = /^(?:application\/json|text\/plain); ?charset=utf-8$/i;
 const NON_REPLAYABLE_HEADERS = new Set([
   "authorization",
   "connection",
@@ -203,21 +201,21 @@ export function storeResponseSync(
   return storedResponseResult(headers, body, responseStatus);
 }
 
-function bodyKind(body: unknown): "json" | "text" {
+function bodyKind(body: unknown): "json" | "null" | "text" | "undefined" {
+  if (body === undefined || body === null) {
+    return body === null ? "null" : "undefined";
+  }
   return typeof body === "string" ? "text" : "json";
 }
 
 /** Records that `value`, not a `Response`, gave `stored`: `replayedValue()` returns it again. */
 export function markStoredValue(stored: StoredResponse, value: unknown): StoredResponse {
-  const isStatus = value instanceof ElysiaStatus;
-  const body: unknown = isStatus ? value.response : value;
-  if (value instanceof Response || body === undefined || body === null) {
+  if (value instanceof Response) {
     return stored;
   }
-  return {
-    ...stored,
-    headers: [...stored.headers, [VALUE_HEADER, `${isStatus ? "status-" : ""}${bodyKind(body)}`]],
-  };
+  const mark =
+    value instanceof ElysiaStatus ? `status-${bodyKind(value.response)}` : bodyKind(value);
+  return { ...stored, headers: [...stored.headers, [VALUE_HEADER, mark]] };
 }
 
 /** The value `markStoredValue()` recorded, for the application's response hooks to run on it again. */
@@ -226,11 +224,14 @@ export function replayedValue(stored: StoredResponse): { value: unknown } | unde
   if (mark === undefined) {
     return;
   }
-  const text = new TextDecoder().decode(stored.body);
-  let body: unknown = text;
-  if (!mark.endsWith("text")) {
+  let body: unknown = new TextDecoder().decode(stored.body);
+  if (mark.endsWith("null")) {
+    body = null;
+  } else if (mark.endsWith("undefined")) {
+    body = undefined;
+  } else if (mark.endsWith("json")) {
     try {
-      body = JSON.parse(text);
+      body = JSON.parse(String(body));
     } catch {
       // Its schema encoded the value to a text, such as a `t.Date()`.
       return;
@@ -239,12 +240,21 @@ export function replayedValue(stored: StoredResponse): { value: unknown } | unde
   return { value: mark.startsWith("status-") ? new ElysiaStatus(stored.status, body) : body };
 }
 
-/** Gives the current response the headers of `stored`, except those it already has. */
-export function restoreHeaders(stored: StoredResponse, set: Context["set"]): void {
-  for (const [name, value] of replayableHeaders(stored.headers)) {
-    if (name !== "content-type" || !VALUE_CONTENT_TYPE.test(value)) {
-      set.headers[name] ??= value;
+/** Gives the current response the headers of `stored`, over those the application set already. */
+export function restoreHeaders(stored: StoredResponse, value: unknown, set: Context["set"]): void {
+  const bare = storeResponseSync(value, { headers: {}, status: stored.status }).response;
+  const inferredType = replayableHeaders(bare.headers).get("content-type");
+  for (const [name, header] of replayableHeaders(stored.headers)) {
+    // Elysia infers it again, from what a hook may make of the value.
+    if (name === "content-type" && header === inferredType) {
+      continue;
     }
+    for (const present of Object.keys(set.headers)) {
+      if (present.toLowerCase() === name) {
+        delete set.headers[present];
+      }
+    }
+    set.headers[name] = header;
   }
 }
 

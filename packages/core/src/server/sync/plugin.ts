@@ -222,7 +222,9 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       return replayResponse(stored);
     }
     const { value } = replayed;
-    ctx.set.status = stored.status;
+    if (!(value instanceof ElysiaStatus)) {
+      ctx.set.status = stored.status;
+    }
     try {
       const encoded = await encodeResponse(
         syncValidationApp(ctx as Context),
@@ -238,7 +240,7 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       // The schema encodes: `t.Date()` does not take the string it made.
       return replayResponse(stored);
     }
-    restoreHeaders(stored, ctx.set);
+    restoreHeaders(stored, value, ctx.set);
     return value;
   }
 

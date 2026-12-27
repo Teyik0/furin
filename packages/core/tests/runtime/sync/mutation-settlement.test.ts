@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import { Elysia, t } from "elysia";
+import { Elysia, ElysiaStatus, t } from "elysia";
 import { drizzleSyncAdapter } from "../../../src/server/sync/drizzle/index.ts";
 import { furinSync } from "../../../src/server/sync/index.ts";
 import { migrateSqliteSync } from "../../../src/server/sync/sqlite/index.ts";
@@ -174,4 +174,76 @@ test("a hook that wraps a mutation() value needs a schema for both shapes", asyn
 
   expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
   expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
+});
+
+test("a replay sends the headers of the first response, each once", async () => {
+  const { plugin } = createSync();
+  const app = new Elysia()
+    .onRequest(({ set }) => {
+      set.headers["Access-Control-Allow-Origin"] = "https://a.test";
+      set.headers["cache-control"] = "public, max-age=60";
+    })
+    .use(plugin)
+    .post("/orders", ({ set }) => {
+      set.headers["cache-control"] = "no-store";
+      return { id: "o1" };
+    })
+    .post("/serialized", ({ set }) => {
+      set.headers["content-type"] = "application/json;charset=utf-8";
+      return '{"id":"o1"}';
+    });
+
+  const headersOf = async (path: string) => {
+    const { headers } = await app.handle(post(path));
+    return ["access-control-allow-origin", "cache-control", "content-type"].map((name) =>
+      headers.get(name)
+    );
+  };
+  const orders = await headersOf("/orders");
+  expect(orders.slice(0, 2)).toEqual(["https://a.test", "no-store"]);
+  expect(await headersOf("/orders")).toEqual(orders);
+  const serialized = await headersOf("/serialized");
+  expect(serialized[2]).toContain("application/json");
+  expect(await headersOf("/serialized")).toEqual(serialized);
+});
+
+test("a replay lets a hook unwrap status() as it did first", async () => {
+  const { plugin } = createSync();
+  const app = new Elysia()
+    .use(plugin)
+    .onAfterHandle("global", ({ responseValue }) =>
+      responseValue instanceof ElysiaStatus ? { data: responseValue.response } : responseValue
+    )
+    .post("/orders", { response: { 201: t.Object({ id: t.String() }) } }, ({ status }) =>
+      status(201, { id: "o1" })
+    );
+
+  const read = async () => {
+    const response = await app.handle(post("/orders"));
+    return [response.status, await response.json()];
+  };
+  const first = await read();
+  expect(first[1]).toEqual({ data: { id: "o1" } });
+  expect(await read()).toEqual(first);
+});
+
+test("a hook receives the missing value of a mutation that returns none, on replay too", async () => {
+  const { plugin } = createSync();
+  const values: unknown[] = [];
+  const app = new Elysia()
+    .use(plugin)
+    .onAfterHandle("global", ({ responseValue }) => {
+      values.push(responseValue instanceof ElysiaStatus ? responseValue.status : responseValue);
+    })
+    .post("/nothing", () => undefined)
+    .post("/null", ({ mutation }) => mutation(() => null))
+    .post("/no-content", ({ status }) => status(204));
+
+  for (const path of ["/nothing", "/null", "/no-content"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: the second request replays the first
+    const first = await app.handle(post(path));
+    const replay = await app.handle(post(path));
+    expect([replay.status, await replay.text()]).toEqual([first.status, await first.text()]);
+  }
+  expect(values).toEqual([undefined, undefined, null, null, 204, 204]);
 });
