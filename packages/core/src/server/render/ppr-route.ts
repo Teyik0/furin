@@ -1,7 +1,11 @@
 import type { Context } from "elysia";
 import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
-import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
+import {
+  autoInvalidateRegistry,
+  getAutoInvalidateRegistry,
+  withPendingTags,
+} from "../auto-invalidate/registry.ts";
 import { pendingISRRevalidations } from "../cache/isr.ts";
 import {
   type PageCacheAdapter,
@@ -417,28 +421,30 @@ async function getPprArtifact(
   if (cached?.artifact.state.buildId !== buildId) {
     const generation = pprRoutes.captureGeneration(cacheKey);
     try {
-      const result = await prerenderPprDocument(
-        route,
-        ctx,
-        root,
-        buildId,
-        searchRoutes,
-        undefined,
-        undefined
-      );
-      if (!(isPprArtifact(result) && generation.valid)) {
+      const taggedPath = siteCacheKey(resolvedPath);
+      return await withPendingTags(taggedPath, route.tags, async () => {
+        const result = await prerenderPprDocument(
+          route,
+          ctx,
+          root,
+          buildId,
+          searchRoutes,
+          undefined,
+          undefined
+        );
+        if (isPprArtifact(result) && generation.valid) {
+          pprRoutes.set(cacheKey, {
+            artifact: result,
+            revalidate: resolveDocumentRevalidate(route) ?? 60,
+          });
+          autoInvalidateRegistry.registerLoaderTags(
+            taggedPath,
+            result.tags,
+            "render:ppr-public-shell"
+          );
+        }
         return result;
-      }
-      pprRoutes.set(cacheKey, {
-        artifact: result,
-        revalidate: resolveDocumentRevalidate(route) ?? 60,
       });
-      autoInvalidateRegistry.registerLoaderTags(
-        siteCacheKey(resolvedPath),
-        result.tags,
-        "render:ppr-public-shell"
-      );
-      return result;
     } finally {
       pprRoutes.releaseGeneration(cacheKey, generation);
     }

@@ -2,7 +2,7 @@
 import type { Context } from "elysia";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryFromTag } from "../../shared/sync-query.ts";
-import { getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
+import { getAutoInvalidateRegistry, withPendingTags } from "../auto-invalidate/registry.ts";
 import type { SsgCacheEntry } from "../cache/isr-ssg.ts";
 import {
   type PageCacheAdapter,
@@ -93,12 +93,22 @@ async function prerenderLocalSSG(
   const cache = ssgRouteCache();
   const generation = cache.captureGeneration(key);
   try {
-    const entry = await prerenderRoute(route, params, root, origin, "ssg", basePath, searchRoutes);
-    if (entry instanceof Response || entry.status !== 200 || !generation.valid) {
-      return { cacheStored: false, entry };
-    }
-    setSSGCache(key, entry);
-    return { cacheStored: true, entry };
+    return await withPendingTags(key, route.tags, async () => {
+      const entry = await prerenderRoute(
+        route,
+        params,
+        root,
+        origin,
+        "ssg",
+        basePath,
+        searchRoutes
+      );
+      if (entry instanceof Response || entry.status !== 200 || !generation.valid) {
+        return { cacheStored: false, entry };
+      }
+      setSSGCache(key, entry);
+      return { cacheStored: true, entry };
+    });
   } finally {
     cache.releaseGeneration(key, generation);
   }

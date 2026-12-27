@@ -2,7 +2,11 @@ import type { Context } from "elysia";
 import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
-import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
+import {
+  autoInvalidateRegistry,
+  getAutoInvalidateRegistry,
+  withPendingTags,
+} from "../auto-invalidate/registry.ts";
 import {
   captureISRCacheGeneration,
   type ISRCacheGeneration,
@@ -245,75 +249,72 @@ type ISRMissOutcome =
  * answer with an error document or the raw loader result.
  */
 async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
-  // In memory, `revalidateTag` reaches a render in flight only through the registry.
-  const pendingTagsOwner =
-    input.cacheGeneration === undefined ? undefined : `render:isr-pending:${crypto.randomUUID()}`;
-  if (pendingTagsOwner !== undefined) {
-    autoInvalidateRegistry.registerLoaderTags(input.cacheKey, input.route.tags, pendingTagsOwner);
-  }
   try {
-    const renderStart = Date.now();
-    const loaderResult = await (hasMixedLoaderModes(input.route)
-      ? runSegmentPublicLoaders(input.route, input.ctx)
-      : runPublicLoaders(input.route, input.ctx));
-    const prepared = await prepareRender(
-      input.route,
-      input.ctx,
-      input.root,
-      undefined,
-      false,
-      loaderResult,
-      input.searchRoutes
-    );
-    if (prepared instanceof Response) {
-      return { loaderResult, response: prepared, type: "redirect" };
-    }
-    const { headData, headers, syncData, status } = prepared;
-    if (status !== 200) {
-      return { loaderResult, prepared, renderStart, type: "uncached" };
-    }
-
-    const { shellError, stream } = await renderPreparedDocument(prepared, input.root, syncData, {});
-    if (shellError) {
-      prepared.status = 500;
-      prepared.errorDigest = shellError.digest;
-      prepared.errorMessage = shellError.message;
-      return { loaderResult, prepared, renderStart, type: "uncached" };
-    }
-    await stream.allReady;
-    const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
-    const generatedAt = Date.now();
-    getLogger().set({
-      furin: {
-        cache: "miss",
-        render: "isr",
-        render_ms: generatedAt - renderStart,
-        route: input.route.pattern,
-      },
-    });
-    const discoveredTags = queryTagsFromData(syncData);
-    const entry: ISRCacheEntry = {
-      generatedAt,
-      html,
-      ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
-      revalidate: input.revalidate,
-      tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
-    };
-    const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
-    if (cacheStored && input.pageCache === undefined) {
-      autoInvalidateRegistry.registerLoaderTags(
-        input.cacheKey,
-        [...(input.route.tags ?? []), ...discoveredTags],
-        "render:isr-html"
-      );
-    }
-    return { cacheStored, entry, headers, loaderResult, type: "rendered" };
+    return await (input.cacheGeneration === undefined
+      ? renderISREntry(input)
+      : withPendingTags(input.cacheKey, input.route.tags, () => renderISREntry(input)));
   } finally {
-    if (pendingTagsOwner !== undefined) {
-      autoInvalidateRegistry.unregisterPath(input.cacheKey, pendingTagsOwner);
-    }
     await releaseISRRenderLocks(input);
   }
+}
+
+async function renderISREntry(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
+  const renderStart = Date.now();
+  const loaderResult = await (hasMixedLoaderModes(input.route)
+    ? runSegmentPublicLoaders(input.route, input.ctx)
+    : runPublicLoaders(input.route, input.ctx));
+  const prepared = await prepareRender(
+    input.route,
+    input.ctx,
+    input.root,
+    undefined,
+    false,
+    loaderResult,
+    input.searchRoutes
+  );
+  if (prepared instanceof Response) {
+    return { loaderResult, response: prepared, type: "redirect" };
+  }
+  const { headData, headers, syncData, status } = prepared;
+  if (status !== 200) {
+    return { loaderResult, prepared, renderStart, type: "uncached" };
+  }
+
+  const { shellError, stream } = await renderPreparedDocument(prepared, input.root, syncData, {});
+  if (shellError) {
+    prepared.status = 500;
+    prepared.errorDigest = shellError.digest;
+    prepared.errorMessage = shellError.message;
+    return { loaderResult, prepared, renderStart, type: "uncached" };
+  }
+  await stream.allReady;
+  const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
+  const generatedAt = Date.now();
+  getLogger().set({
+    furin: {
+      cache: "miss",
+      render: "isr",
+      render_ms: generatedAt - renderStart,
+      route: input.route.pattern,
+    },
+  });
+  const discoveredTags = queryTagsFromData(syncData);
+  const entry: ISRCacheEntry = {
+    generatedAt,
+    html,
+    ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
+    revalidate: input.revalidate,
+    tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
+  };
+  const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
+  if (cacheStored && input.pageCache === undefined) {
+    autoInvalidateRegistry.registerLoaderTags(
+      input.cacheKey,
+      [...(input.route.tags ?? []), ...discoveredTags],
+      "render:isr-html"
+    );
+  }
+  return { cacheStored, entry, headers, loaderResult, type: "rendered" };
 }
 
 interface ISRRequest {
