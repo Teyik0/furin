@@ -145,6 +145,7 @@ function streamEntries(value: unknown): [string, string, string | undefined][] {
   });
 }
 
+/** @experimental Like `redisSyncAdapter()`, which creates it. */
 export class RedisSyncAdapter implements SyncAdapter {
   readonly scope = "distributed" as const;
   private readonly client: RedisClient;

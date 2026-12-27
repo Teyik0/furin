@@ -63,7 +63,7 @@ The production outputs are a Bun server, Bun executable, self-contained executab
 
 ## API Stability
 
-From the release candidate on, what these pages document changes only in a major version, except for the parts below. They are marked `@experimental` in the types, and may change in a minor version:
+From the release candidate on, what these pages document and what `@teyik0/furin`, `@teyik0/furin/client` and `@teyik0/furin/link` export change only in a major version, except for the parts below. They are marked `@experimental` in the types, and may change in a minor version:
 
 | Experimental | Stable alternative |
 |---|---|
@@ -71,7 +71,7 @@ From the release candidate on, what these pages document changes only in a major
 | `redisSyncAdapter()`, Redis as the Sync journal | PostgreSQL, with `redisSyncNotifier()` |
 | `sync: { remote }`, Sync served by a separate API | `sync` in the same application |
 
-`@teyik0/furin/internal`, `@teyik0/furin/client/internal` and anything these pages do not mention are internal: any release may change them.
+`@teyik0/furin/internal`, `@teyik0/furin/client/internal` and anything else these pages do not mention are internal: any release may change them.
 
 ## Start Here
 
