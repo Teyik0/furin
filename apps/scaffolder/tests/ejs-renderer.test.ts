@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
+import { format } from "node:util";
 import { renderEjsFile } from "../src/engine/renderer";
 import type { EjsTemplateVars } from "../src/pipeline/context";
 
@@ -38,7 +39,7 @@ describe("renderEjsFile — shared templates", () => {
   it("preserves special characters in projectName as generated JavaScript data", async () => {
     const src = resolve(TEMPLATES_DIR, "shared/src/server.ts.ejs");
     // biome-ignore lint/suspicious/noTemplateCurlyInString: security regression sentinel must remain literal.
-    const projectName = "A&B <app> `${globalThis.compromised = true}`";
+    const projectName = "A&B %d <app> `${globalThis.compromised = true}`";
     const output = await renderEjsFile(src, { ...mockVars, projectName });
     const statement = output
       .split("\n")
@@ -53,7 +54,10 @@ describe("renderEjsFile — shared templates", () => {
       "app",
       "console",
       statement
-    )({ server: { port: 3000 } }, { log: (...parts: string[]) => messages.push(parts.join(" ")) });
+    )(
+      { server: { port: 3000 } },
+      { log: (...parts: unknown[]) => messages.push(format(...parts)) }
+    );
 
     expect(messages).toEqual([`${projectName} running at http://localhost:3000`]);
     expect(globalThis).not.toHaveProperty("compromised");

@@ -16,7 +16,7 @@ export const port = Number(process.env.PORT ?? 3000);
 
 if (import.meta.main) {
   app.listen(port);
-  console.log(<%- JSON.stringify(projectName) %>, `running at http://localhost:${app.server?.port}`);
+  console.log("%s running at http://localhost:%d", <%- JSON.stringify(projectName) %>, app.server?.port);
 }
 
 export default app;

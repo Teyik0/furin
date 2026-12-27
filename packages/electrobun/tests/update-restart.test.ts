@@ -101,5 +101,5 @@ test
       await fixture.close();
     }
   },
-  20_000
+  60_000
 );

@@ -125,6 +125,7 @@ From the repository root:
 
 ```sh
 bun run test
+bun run generate
 bun check
 bun run build
 bun run fix

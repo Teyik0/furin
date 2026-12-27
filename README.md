@@ -48,6 +48,7 @@ Full API reference, rendering modes, routing, and deployment guides at **[teyik0
 ```bash
 bun run fix       # lint & format
 bun run test      # run all tests
+bun run generate  # once per clone: the types bun check needs
 bun check         # type-check
 bun run build     # build all packages
 ```
