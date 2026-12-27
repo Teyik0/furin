@@ -26,7 +26,7 @@ As an agent, you should help the user develop senior-grade features, as such you
 - `bun run test` — Run tests
 - `bun run build` — Build the library to `dist/`
 - `bun run start` — Run all workspace apps that define a production `start` script
-- `bun check` — Type-check every workspace (`bun run generate` first on a fresh clone)
+- `bun check` — Type-check every workspace (`bun run build && bun run generate` first on a fresh clone)
 
 ## Tooling
 
