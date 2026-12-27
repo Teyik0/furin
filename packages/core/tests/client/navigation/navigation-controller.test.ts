@@ -354,6 +354,20 @@ test("a refresh stays at the fragment, and rejects without leaving the page when
     resolvePending: () => Promise.resolve(undefined),
   });
   await expect(controller.refresh()).rejects.toThrow("/a could not be refreshed: network-error");
+
+  controller.configure({
+    basePath: "",
+    defaultStaleTime: 30_000,
+    fetchPage: ({ href }) =>
+      Promise.resolve(
+        href === "/a"
+          ? { href: "/b", kind: "redirect" }
+          : { kind: "hardNavigate", reason: "server-error" }
+      ),
+    maxCacheSize: 50,
+    resolvePending: () => Promise.resolve(undefined),
+  });
+  await expect(controller.refresh()).rejects.toThrow("/a could not be refreshed: server-error");
   expect(controller.getSnapshot()).toMatchObject({
     href: "/a",
     isNavigating: false,

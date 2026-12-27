@@ -229,7 +229,7 @@ Useful members are:
 - `prefetch(href, options)`: manually warms a logical URL.
 - `invalidatePrefetch(path, type)`: evicts one page or a layout subtree.
 
-Use `router.refresh()` after an application action only when the response did not already carry Furin invalidation metadata. Furin automatically consumes `X-Furin-Revalidate` on browser `fetch()` responses and refreshes the current route when it is affected. A refresh that meets a network or server error keeps the page and its unsaved input: the automatic one logs a warning, and `router.refresh()` rejects.
+Use `router.refresh()` after an application action only when the response did not already carry Furin invalidation metadata. Furin automatically consumes `X-Furin-Revalidate` on browser `fetch()` responses and refreshes the current route when it is affected. A refresh that cannot reach the server, or gets an answer that is not a page (a proxy's `502`), keeps the page and its unsaved input: the automatic one logs a warning, and `router.refresh()` rejects. A loader that throws renders its error boundary, as in a navigation.
 
 ## Pending Screens
 

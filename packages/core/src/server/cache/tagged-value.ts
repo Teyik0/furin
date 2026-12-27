@@ -73,15 +73,16 @@ function sharedStore(pageCache: PageCacheAdapter, identity: PageCacheIdentity): 
       if (lease === null) {
         return resolve();
       }
-      let stored: Stored;
+      let committed = false;
       try {
-        stored = await resolve();
-      } catch (error) {
-        await orNull(pageCache.release({ identity, lease }));
-        throw error;
+        const stored = await resolve();
+        committed = (await orNull(store(lease, stored))) !== null;
+        return stored;
+      } finally {
+        if (!committed) {
+          await orNull(pageCache.release({ identity, lease }));
+        }
       }
-      await orNull(store(lease, stored));
-      return stored;
     },
     async read() {
       const entry = await orNull(pageCache.read(identity));

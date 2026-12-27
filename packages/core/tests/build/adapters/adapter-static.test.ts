@@ -237,6 +237,39 @@ describe("static export output", () => {
       blogPage("a/b");
       const error = await rejectionError(exportApp(app, {}));
       expect(error.message).toContain("/blog/a%2Fb");
+
+      // A file name is a literal path: its percent sign may start no escape.
+      blogPage("post");
+      writeAppFile(
+        app.path,
+        "src/pages/100%-off.tsx",
+        ssgPage("/100%-off", ".page(() => <main>sale</main>)")
+      );
+      await exportApp(app, {});
+      expect(existsSync(join(app.path, "dist/100%-off/index.html"))).toBe(true);
+    },
+    BUILD_TIMEOUT_MS
+  );
+
+  test(
+    "rejects two pages that would share a file",
+    async () => {
+      const app = makeApp("cli-app");
+      writeAppFile(
+        app.path,
+        "src/pages/café.tsx",
+        ssgPage("/café", ".page(() => <main>literal</main>)")
+      );
+      writeAppFile(
+        app.path,
+        "src/pages/$slug.tsx",
+        ssgPage(
+          "/$slug",
+          '.staticParams(() => [{ slug: "café" }]).page(() => <main>param</main>)'
+        )
+      );
+      const error = await rejectionError(exportApp(app, {}));
+      expect(error.message).toContain("same file");
     },
     BUILD_TIMEOUT_MS
   );

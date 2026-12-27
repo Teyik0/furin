@@ -1230,6 +1230,19 @@ export const route = defineRoute("/").config({ mode: "ssr" }).page(Page);`,
     expect(result.code).toContain("className={styles.color}");
   });
 
+  test("keeps every declaration of a name the page reads", () => {
+    const { code } = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+var [serverValue, title] = ["private", "public"];
+var title;
+export const route = defineRoute("/").loader(() => serverValue).page(() => <p>{title}</p>);`,
+      "route.tsx",
+      "dev"
+    );
+
+    expect(code).toContain('"public"');
+  });
+
   test("does not transform a shadowed local factory", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";

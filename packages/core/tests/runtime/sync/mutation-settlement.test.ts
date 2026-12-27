@@ -67,7 +67,27 @@ test("a successful mutation completes when an application hook replaces its valu
   expect(await (await app.handle(post("/orders"))).json()).toEqual({ data: { id: "o1" } });
   const replay = await app.handle(post("/orders"));
   expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual({ data: { id: "o1" } });
   expect(writes).toBe(1);
+});
+
+test("a replay keeps the status, headers and body of the first response", async () => {
+  const { plugin } = createSync();
+  const app = new Elysia()
+    .use(plugin)
+    .post("/created", { response: { 201: t.Object({ at: t.Date() }) } }, ({ set, status }) => {
+      set.headers["x-order"] = "o1";
+      return status(201, { at: new Date(0) });
+    });
+
+  const read = async (path: string) => {
+    const response = await app.handle(post(path));
+    const { status, headers } = response;
+    return [status, headers.get("x-order"), headers.get("content-type"), await response.text()];
+  };
+  const created = await read("/created");
+  expect(created.slice(0, 2)).toEqual([201, "o1"]);
+  expect(await read("/created")).toEqual(created);
 });
 
 test("a value only an application hook makes valid is sent once and never replayed raw", async () => {

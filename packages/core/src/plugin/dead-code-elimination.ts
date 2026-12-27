@@ -329,16 +329,19 @@ function collectModuleReferences(
 
 /** Units `names` lead to, directly or through the units they reference. */
 function reachableUnits(references: ModuleReferences, names: Iterable<string>): Set<Node> {
-  const owners = new Map(
-    references.units.flatMap((unit) => unit.names.map((name) => [name, unit] as const))
+  // `var` may declare a name again: each declaration may hold its value.
+  const owners = Map.groupBy(
+    references.units.flatMap((unit) => unit.names.map((name) => ({ name, unit }))),
+    ({ name }) => name
   );
   const reached = new Set<Node>();
   const pending = [...names];
   for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
-    const unit = owners.get(name);
-    if (unit && !reached.has(unit.node)) {
-      reached.add(unit.node);
-      pending.push(...unit.references);
+    for (const { unit } of owners.get(name) ?? []) {
+      if (!reached.has(unit.node)) {
+        reached.add(unit.node);
+        pending.push(...unit.references);
+      }
     }
   }
   return reached;

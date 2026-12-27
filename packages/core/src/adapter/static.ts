@@ -44,6 +44,15 @@ interface StaticRedirectLocation {
 
 // ── Path helpers ──────────────────────────────────────────────────────────────
 
+/** A literal segment comes from a file name, whose `%` may start no escape: `100%-off`. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
  * Converts a URL path to a filesystem output path for the given file name.
  * "/"              + "index.html"           → "outDir/index.html"
@@ -67,7 +76,8 @@ function pathToOutputFile(urlPath: string, outDir: string, fileName: string): st
       `[furin] static: "${urlPath}" has an encoded "/" or "\\" in a parameter, which static hosts read as a separator.`
     );
   }
-  const resolved = resolve(normalizedOutDir, decodeURIComponent(urlPath.slice(1)), fileName);
+  const segments = urlPath.slice(1).split("/").map(decodeSegment);
+  const resolved = resolve(normalizedOutDir, ...segments, fileName);
   if (!resolved.startsWith(`${normalizedOutDir}${sep}`)) {
     throw new Error(
       `[furin] static: unsafe output path detected for URL "${urlPath}" — path traversal via ".." is not allowed.`
@@ -222,8 +232,14 @@ async function collectStaticOutputs(
     console.error(`[furin] static: staticParams() failed for "${failure.pattern}":`, failure.error);
     skippedRoutes.push(failure.pattern);
   }
+  const pathOfFile = new Map<string, string>();
   for (const { path } of [...exported.pages, ...exported.renderFailures]) {
-    pathToOutputFile(path, outDir, "index.html");
+    const file = pathToOutputFile(path, outDir, "index.html");
+    const other = pathOfFile.get(file);
+    if (other !== undefined && other !== path) {
+      throw new Error(`[furin] static: "${other}" and "${path}" are exported to the same file.`);
+    }
+    pathOfFile.set(file, path);
   }
   assertNoStaticExportSkips(onSSR, skippedRoutes);
   // Snapshot before render failures: routes skipped due to missing staticParams()
@@ -435,8 +451,8 @@ function isWithin(parent: string, child: string): boolean {
 }
 
 /**
- * An export replaces `outDir`: it must hold none of the `outside` directories, share nothing
- * with the `separate` ones, and hold no files but a previous export's.
+ * An export replaces `outDir` whole: it must hold none of the `outside` directories, share
+ * nothing with the `separate` ones, and be empty or a previous export.
  */
 function assertReplaceableOutDir(
   outDir: string,
@@ -447,12 +463,12 @@ function assertReplaceableOutDir(
   const holdsSources =
     [...outside, ...separate].some((source) => isWithin(outDir, source)) ||
     separate.some((source) => isWithin(source, outDir));
-  // Every export writes `_client/`.
+  // Every export writes `_client/`: a directory that has one is a build output.
   const holdsOtherFiles = (): boolean =>
     existsSync(outDir) && readdirSync(outDir).length > 0 && !existsSync(join(outDir, "_client"));
   if (isRoot || holdsSources || holdsOtherFiles()) {
     throw new Error(
-      `[furin] static: outDir resolves to "${outDir}" which is unsafe to delete: it holds files no static export wrote. ` +
+      `[furin] static: outDir resolves to "${outDir}" which is unsafe to delete: it is not a previous static export. ` +
         'Use a dedicated output directory such as "dist", or empty this one.'
     );
   }

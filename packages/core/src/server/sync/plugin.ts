@@ -48,10 +48,14 @@ import {
 } from "./queries.ts";
 import {
   effectiveResponseHeaders,
+  markStoredValue,
   mergeStoredResponseHeaders,
+  replayedValue,
   replayResponse,
+  restoreHeaders,
   type StoreResponseResult,
   storeResponse,
+  storeResponseSync,
   unreplayableResponse,
 } from "./response.ts";
 import { prepareSyncRuntime, publishCursor, resolveSyncRuntime } from "./runtime.ts";
@@ -206,23 +210,57 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     return mutation as SyncMutation<Adapter>;
   }
 
-  async function beginMutation(ctx: MutationContext): Promise<Response | undefined> {
+  /** The answer of a completed mutation, as its handler returned it when that is possible. */
+  async function replayMutation(
+    ctx: MutationContext & Pick<Context, "set">,
+    stored: StoredResponse
+  ): Promise<unknown> {
+    const replayed = replayedValue(stored);
+    if (replayed === undefined) {
+      return replayResponse(stored);
+    }
+    const { value } = replayed;
+    ctx.set.status = stored.status;
+    try {
+      const encoded = await encodeResponse(
+        syncValidationApp(ctx as Context),
+        ctx as Context,
+        value,
+        "async"
+      );
+      const again = storeResponseSync(encoded, ctx.set);
+      if (!Buffer.from(again.response.body).equals(stored.body)) {
+        return replayResponse(stored);
+      }
+    } catch {
+      // The schema encodes: `t.Date()` does not take the string it made.
+      return replayResponse(stored);
+    }
+    restoreHeaders(stored, ctx.set);
+    return value;
+  }
+
+  /** Takes the lease of a mutation, or returns the answer that stands for running it. */
+  async function beginMutation(
+    ctx: MutationContext & Pick<Context, "set">
+  ): Promise<{ answer: unknown } | undefined> {
     // Without a client key the mutation still runs and syncs; it is just not deduplicated.
     const idempotencyKey = getIdempotencyKey(ctx) ?? crypto.randomUUID();
     if (
       idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH ||
       !PRINTABLE_ASCII.test(idempotencyKey)
     ) {
-      return invalidIdempotencyKeyResponse();
+      return { answer: invalidIdempotencyKeyResponse() };
     }
     if (!supportsReplayBody(ctx.request)) {
-      return Response.json(
+      const answer = Response.json(
         {
           code: "FURIN_UNSUPPORTED_SYNC_BODY",
           message: "This request body cannot be replayed. Set idempotent: false on the route.",
         },
         { status: 415 }
       );
+      return { answer };
     }
 
     const url = new URL(ctx.request.url);
@@ -234,10 +272,10 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const fingerprint = createMutationFingerprint({ body: ctx.body, request: ctx.request });
     const result = await runtime().adapter.beginMutation({ fingerprint, key, principal });
     if (result.kind === "replay") {
-      return replayResponse(result.response);
+      return { answer: await replayMutation(ctx, result.response) };
     }
     if (result.kind === "conflict") {
-      return conflictResponse(result.reason);
+      return { answer: conflictResponse(result.reason) };
     }
     const active: ActiveMutation = { lease: result.lease, renewal: undefined };
     const renewAfter = Math.max(1000, Math.floor(result.lease.leaseMs / 3));
@@ -327,12 +365,13 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
   ): Promise<Response | undefined> {
     const result = await storeMutationResponse(ctx, ctx.responseValue);
     const invalidations = await applyInvalidations(ctx);
-    const response = mergeStoredResponseHeaders(
+    const merged = mergeStoredResponseHeaders(
       result.response,
       result.kind === "stored"
         ? effectiveResponseHeaders(ctx.responseValue, ctx.set)
         : ctx.set.headers
     );
+    const response = result.kind === "stored" ? markStoredValue(merged, ctx.responseValue) : merged;
     const completion = await runtime().adapter.completeMutation({
       invalidations,
       lease: active.lease,
@@ -393,9 +432,9 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     ctx: MutationContext & Pick<Context, "set">,
     handle: () => unknown
   ): Promise<unknown> {
-    const refusal = await beginMutation(ctx);
-    if (refusal) {
-      return refusal;
+    const settled = await beginMutation(ctx);
+    if (settled) {
+      return settled.answer;
     }
     try {
       const value = await handle();

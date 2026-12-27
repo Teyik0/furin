@@ -585,35 +585,18 @@ export class NavigationController {
         staleTime: this.#config.defaultStaleTime,
       });
     }
-    if (page.result.kind === "hardNavigate" || page.result.kind === "aborted") {
-      log.warn({
-        action: "navigate_fallback",
-        href,
-        reason: page.result.kind === "aborted" ? "aborted" : page.result.reason,
-      });
-      if (
-        kind.type === "push" &&
-        kind.request.refresh &&
-        !kind.request.hmrRefresh &&
-        page.result.kind === "hardNavigate" &&
-        TRANSIENT_FAILURES.has(page.result.reason)
-      ) {
-        throw new Error(`[furin] ${href} could not be refreshed: ${page.result.reason}`);
-      }
-      this.#hardNavigate(kind, href);
-      return false;
-    }
     const resolved = await this.#followRedirects(page, href, signal);
     if (this.#version !== version) {
       return false;
     }
-    if (!resolved) {
-      this.#hardNavigate(kind, href);
+    if (!isRenderable(resolved.page.result)) {
+      this.#leaveFor(kind, href, resolved.page.result);
       return false;
     }
     // Loaded here, not on prefetch, and applied only as the route commits.
     // An unknown URL keeps the committed match but renders the root not-found.
-    const { state } = resolved.result;
+    const { result } = resolved.page;
+    const { state } = result;
     const applyStyles = await prepareRouteStyles(
       state.notFoundBoundaries === undefined ? state.match?.pattern : undefined
     );
@@ -621,10 +604,22 @@ export class NavigationController {
     if (!this.#accepts(kind, version)) {
       return false;
     }
-    return this.#commit(resolved, kind, href, applyStyles);
+    return this.#commit({ ...resolved, result }, kind, href, applyStyles);
   }
 
-  #hardNavigate(kind: NavigationKind, href: string): void {
+  /** Ends a navigation no page came out of: by a document load, or a refresh's rejection. */
+  #leaveFor(kind: NavigationKind, href: string, result: Exclude<PageResult, Renderable>): void {
+    const reason = result.kind === "hardNavigate" ? result.reason : result.kind;
+    log.warn({ action: "navigate_fallback", href, reason });
+    if (
+      kind.type === "push" &&
+      kind.request.refresh &&
+      !kind.request.hmrRefresh &&
+      result.kind === "hardNavigate" &&
+      TRANSIENT_FAILURES.has(result.reason)
+    ) {
+      throw new Error(`[furin] ${href} could not be refreshed: ${reason}`);
+    }
     if (kind.type === "pop") {
       window.location.reload();
       return;
@@ -809,24 +804,26 @@ export class NavigationController {
     }
   }
 
+  /** The last page of a redirect chain: still a redirect when the chain is too long or loops. */
   async #followRedirects(
     initial: FetchedPage,
     initialHref: string,
     signal: AbortSignal
-  ): Promise<{ href: string; page: FetchedPage; result: Renderable } | null> {
+  ): Promise<{ href: string; page: FetchedPage }> {
     let page = initial;
     let href = initialHref;
     const visited = new Set([href]);
     for (let count = 0; page.result.kind === "redirect"; count += 1) {
-      href = normalizeHref(page.result.href);
-      if (count >= MAX_REDIRECTS || visited.has(href)) {
-        return null;
+      const target = normalizeHref(page.result.href);
+      if (count >= MAX_REDIRECTS || visited.has(target)) {
+        break;
       }
+      href = target;
       visited.add(href);
       // biome-ignore lint/performance/noAwaitInLoops: each redirect target depends on the previous response.
       ({ page } = await this.#read(href, signal, false, undefined));
     }
-    return isRenderable(page.result) ? { href, page, result: page.result } : null;
+    return { href, page };
   }
 
   #commit(

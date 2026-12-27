@@ -87,8 +87,9 @@ interface ISRLeaseResult {
 }
 
 const SHARED_ISR_LEASE_MS = 30_000;
-/** First wait for another replica's entry; each next one doubles. */
+/** First wait for another replica's entry; each next one doubles, up to the longest. */
 const SHARED_ISR_FIRST_WAIT_MS = 250;
+const SHARED_ISR_LONGEST_WAIT_MS = 2000;
 
 export async function acquireISRLease(
   pageCache: PageCacheAdapter,
@@ -112,7 +113,11 @@ export async function waitForConcurrentISR(
   revalidate: number
 ): Promise<ISRCacheEntry | undefined> {
   const deadline = Date.now() + SHARED_ISR_LEASE_MS;
-  for (let waitMs = SHARED_ISR_FIRST_WAIT_MS; Date.now() < deadline; waitMs *= 2) {
+  for (
+    let waitMs = SHARED_ISR_FIRST_WAIT_MS;
+    Date.now() < deadline;
+    waitMs = Math.min(waitMs * 2, SHARED_ISR_LONGEST_WAIT_MS)
+  ) {
     try {
       // biome-ignore lint/performance/noAwaitInLoops: each wait depends on the state the previous one left.
       const entry = await waitForPageCacheEntry(

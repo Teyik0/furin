@@ -215,3 +215,32 @@ test("with a shared page cache, another replica's revalidateTag() reaches the si
     rmSync(replicaDir, { force: true, recursive: true });
   }
 });
+
+test("a shared page cache that fails to store site data stores it on the next request", async () => {
+  const replicaDir = mkdtempSync(join(TMP_ROOT, "site-data-commit-"));
+  writePages(replicaDir);
+  const pageCache = createMemoryPageCache();
+  let failures = 1;
+  const { app: replica } = await mountShops(replicaDir, {
+    ...pageCache,
+    commit: (input) => {
+      if (input.identity.key.includes(":site#") && failures > 0) {
+        failures -= 1;
+        return Promise.reject(new Error("store unavailable"));
+      }
+      return pageCache.commit(input);
+    },
+  });
+  const request = () => replica.handle(new Request("http://shop-b.example/fr?q=1"));
+
+  try {
+    await request();
+    await pageCache.invalidate({ kind: "tags", scope: "", tags: ["locales"] });
+    await request();
+    await pageCache.invalidate({ kind: "tags", scope: "", tags: ["locales"] });
+    await request();
+    expect(lookups).toEqual(["shop-b.example", "shop-b.example"]);
+  } finally {
+    rmSync(replicaDir, { force: true, recursive: true });
+  }
+});

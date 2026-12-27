@@ -152,7 +152,7 @@ export default defineConfig({
 | Field | Type | Default | Purpose |
 |---|---|---|---|
 | `basePath` | `string` | `""` | Hosting subpath, starting with `/` and without a trailing slash |
-| `outDir` | `string` | `dist` | Static output directory, replaced by each export; one that holds other files is refused |
+| `outDir` | `string` | `dist` | Static output directory, replaced whole by each export; one that is neither empty nor a previous export is refused |
 | `onSSR` | `"error" \| "skip"` | `error` | Fail on SSR/ISR routes or omit them with warnings |
 
 Static export also rejects `requestLoader()` and dynamic SSG pages without `staticParams()` when `onSSR` is `error`.
