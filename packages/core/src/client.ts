@@ -9,20 +9,7 @@ export {
   preloadClientModule,
 } from "./client/client-module.ts";
 export { defineRootRoute, defineRoute } from "./client/define-route.ts";
-export {
-  type DocumentAssets,
-  DocumentProvider,
-  type DocumentState,
-  HeadContent,
-  Scripts,
-} from "./client/document.tsx";
-export {
-  type HotComponentRegistry,
-  reconcileHotComponentRegistry,
-  updateHotComponent,
-} from "./client/hmr.ts";
-/** @internal Called by the generated `_hydrate.tsx` entry; not a public API. */
-export { devHydration, hydrateApp } from "./client/hydrate-runtime.ts";
+export { HeadContent, Scripts } from "./client/document.tsx";
 export { getLocale, useLocale } from "./client/locale.ts";
 export { useMutation } from "./client/mutation.ts";
 export { useInfiniteQuery, useQuery } from "./client/query.tsx";

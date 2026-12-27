@@ -2,12 +2,8 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  Link,
-  RouterContext,
-  type RouterContextValue,
-  SSR_FALLBACK_ROUTER,
-} from "../../../src/client/link.tsx";
+import { Link, RouterContext, type RouterContextValue } from "../../../src/client/link.tsx";
+import { SSR_FALLBACK_ROUTER } from "../../../src/client/link-component.tsx";
 import { installDom, resetDomState, uninstallDom, waitForDom } from "../../support/dom.ts";
 import { makeRouterContext } from "../../support/router.ts";
 

@@ -2,7 +2,8 @@ import "../../../packages/core/tests/setup/global.ts";
 import { afterEach, expect, mock, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { furinSync } from "@teyik0/furin/client";
-import { RouterProvider, useRouter } from "@teyik0/furin/link";
+import { RouterProvider } from "@teyik0/furin/client/internal";
+import { useRouter } from "@teyik0/furin/link";
 import { Elysia } from "elysia";
 import { serializeCompactJsonLine } from "../../../packages/core/src/shared/compact-json.ts";
 import {

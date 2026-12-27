@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { RouterContext, SSR_FALLBACK_ROUTER } from "@teyik0/furin/link";
+import { SSR_FALLBACK_ROUTER } from "@teyik0/furin/client/internal";
+import { RouterContext } from "@teyik0/furin/link";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { LandingFont } from "../src/components/landing/landing-font";

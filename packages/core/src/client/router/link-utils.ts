@@ -6,7 +6,6 @@ import {
   type SearchParamsInput,
   type SearchRouteMetadata,
 } from "../../shared/search-params.ts";
-import type { CacheEntry } from "./types.ts";
 
 const HASH_FRAGMENT_RE = /#.*$/;
 const QUERY_OR_HASH_RE = /[?#]/;
@@ -254,11 +253,6 @@ function normalizePath(path: string): string {
     return path;
   }
   return path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
-/** @internal Exported for unit testing only. */
-export function shouldRefetch(entry: CacheEntry): boolean {
-  return Date.now() - entry.createdAt > entry.staleTime;
 }
 
 /**

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { toCrossJSON } from "seroval";
-import { Link, RouterContext, RouterProvider } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import { Link, RouterContext } from "../../../src/client/link.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 const originalFetch = globalThis.fetch;

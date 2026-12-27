@@ -1,6 +1,7 @@
 import "../../../packages/core/tests/setup/global.ts";
 import { expect, test } from "bun:test";
-import { RouterContext, SSR_FALLBACK_ROUTER } from "@teyik0/furin/link";
+import { SSR_FALLBACK_ROUTER } from "@teyik0/furin/client/internal";
+import { RouterContext } from "@teyik0/furin/link";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import {

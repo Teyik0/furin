@@ -41,6 +41,14 @@
       "bun": "./src/client.ts",
       "import": "./dist/client.js"
     },
+    "./client/internal": {
+      "types": {
+        "furin-source": "./src/client/internal.ts",
+        "default": "./dist/client/internal.d.ts"
+      },
+      "bun": "./src/client/internal.ts",
+      "import": "./dist/client/internal.js"
+    },
     "./cache": {
       "types": {
         "furin-source": "./src/cache.ts",

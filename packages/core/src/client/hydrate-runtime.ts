@@ -148,7 +148,7 @@ export interface HydrateAppOptions {
   dev: DevHydration | undefined;
   /**
    * `hydrateRoot` from `react-dom/client`, imported by the generated entry:
-   * this module is reachable from `@teyik0/furin/client`, which must stay
+   * this module is reachable from `@teyik0/furin/client/internal`, which must stay
    * importable before a DOM exists (react-dom/client reads it on import).
    */
   hydrateRoot: typeof hydrateRoot;

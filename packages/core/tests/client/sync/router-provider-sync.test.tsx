@@ -7,7 +7,7 @@ import { act, createElement, Suspense, use } from "react";
 import { createRoot } from "react-dom/client";
 import { fromCrossJSON, toCrossJSON } from "seroval";
 import { useRouter } from "../../../src/client/link.tsx";
-import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/types.ts";
 import { furinSync, useMutation, useQuery } from "../../../src/client.ts";
 import { autoInvalidateRegistry } from "../../../src/server/auto-invalidate/registry.ts";
 import { runLoaders } from "../../../src/server/render/loaders.ts";

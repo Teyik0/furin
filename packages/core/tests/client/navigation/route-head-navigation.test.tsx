@@ -4,7 +4,7 @@ import type { AnyElysia } from "elysia";
 import { createElement } from "react";
 import { DocumentProvider, HeadContent } from "../../../src/client/document.tsx";
 import { Link } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import type { HeadOptions } from "../../../src/client.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";

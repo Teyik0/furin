@@ -359,6 +359,11 @@ export class RedisSyncNotifier implements SyncNotifier {
   }
 }
 
+/**
+ * Redis as the durable Sync store. `redisSyncNotifier()` alone is stable.
+ *
+ * @experimental The journal's keys and layout may change in a minor release.
+ */
 export function redisSyncAdapter(options: RedisSyncOptions): RedisSyncAdapter {
   return new RedisSyncAdapter(options);
 }

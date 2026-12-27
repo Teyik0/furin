@@ -9,7 +9,7 @@ import {
 } from "../../../src/client/document.tsx";
 import type { RuntimeData } from "../../../src/client/internal/runtime-types.ts";
 import { Link } from "../../../src/client/link.tsx";
-import type { ClientRoute } from "../../../src/client/router/index.ts";
+import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 import { makeNdjsonResponse, navigationDataPath } from "../../support/navigation-data.ts";
 import { dispatchReactEvent, flushReactUpdates, renderRouterAt } from "../../support/router.ts";

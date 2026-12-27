@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 - **BREAKING: Elysia `2.0.0-rc.13`** — Furin now requires Elysia `~2.0.0-rc.13`, whose array query params split commas in a repeated key too: `?tags=a&tags=b,c` gives `["a", "b", "c"]` (it was `["a", "b,c"]`). `bun dev`, `furin build` and client navigations read it the same way.
+- **BREAKING: `@teyik0/furin/link` and `@teyik0/furin/client` export their public API only** — `Link`, `useRouter`, `useNavigate`, `RouterContext` and the route types stay in `/link`. Internal helpers such as `fromCrossJSON`, `buildRouterTree`, `buildHref` or `DocumentProvider` are gone, as are `buildErrorElement` and `renderRootNotFound` from `@teyik0/furin`. Tests that render a component in a router import `RouterProvider`, `SSR_FALLBACK_ROUTER` and `parseDeferredNdjson` from `@teyik0/furin/client/internal`, which any release may change.
+- **Experimental APIs are marked** — implementing a `SyncAdapter`, `redisSyncAdapter()` and `sync: { remote }` carry `@experimental` and may change in a minor release. See "API Stability" in the documentation introduction.
 - **Apps created by `create-furin`** — `bun check` replaces the `tscheck` script, which only ran it.
 
 ### Security

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { buildDataEndpoint, detectStaticMode } from "../../../src/client/router/index.ts";
+import { buildDataEndpoint, detectStaticMode } from "../../../src/client/router/spa-response.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 
 describe("buildDataEndpoint — runtime mode (SSR/ISR/dev)", () => {

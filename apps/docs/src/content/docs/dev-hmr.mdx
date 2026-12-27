@@ -24,7 +24,7 @@ They meet at two generated files in `.furin/`:
 
 - `_hydrate.tsx` contains the client route table and the `import.meta.hot`
   wiring, including HMR connection recovery, and calls `hydrateApp()` from
-  `@teyik0/furin/client`. That runtime (`src/client/hydrate-runtime.ts`) owns
+  `@teyik0/furin/client/internal`. That runtime (`src/client/hydrate-runtime.ts`) owns
   hydration, the stable hot component registry, and the loader refresh hook.
 - `index.html` is Bun's HTML entry. Furin mounts its `HTMLBundle` at
   `/_bun_hmr_entry`, under the instance prefix when one exists.

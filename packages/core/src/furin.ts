@@ -460,7 +460,6 @@ export {
 } from "./server/auto-invalidate/index.ts";
 export { revalidatePath, setCachePurger } from "./server/cache/invalidation.ts";
 export type { FurinI18nOptions, LiveLocales, Locale } from "./server/i18n.ts";
-export { buildErrorElement, renderRootNotFound } from "./server/render/index.ts";
 export type { FurinSiteOptions } from "./server/site.ts";
 export {
   createLocalSyncClient,

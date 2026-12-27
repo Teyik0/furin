@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { parseDeferredNdjson } from "@teyik0/furin/link";
+import { parseDeferredNdjson } from "@teyik0/furin/client/internal";
 import app from "../src/server";
 import { sync } from "../src/sync";
 

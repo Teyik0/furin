@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import {
-  buildRouterTree,
-  type ClientRoute,
-  type LoadedClientRoute,
-  type RouterContextValue,
-  RouterProvider,
-} from "../../../src/client/link.tsx";
+import type { RouterContextValue } from "../../../src/client/link.tsx";
+import { buildRouterTree } from "../../../src/client/router/boundary-tree.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
+import type { ClientRoute, LoadedClientRoute } from "../../../src/client/router/types.ts";
 import type { ErrorProps } from "../../../src/shared/error.ts";
 import { ROUTE_MATCHES_KEY } from "../../../src/shared/route-matches.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";

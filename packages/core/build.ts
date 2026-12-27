@@ -33,6 +33,7 @@ await Promise.all([
     ...shared,
     entrypoints: [
       `${import.meta.dir}/src/client.ts`,
+      `${import.meta.dir}/src/client/internal.ts`,
       `${import.meta.dir}/src/client/link.tsx`,
       `${import.meta.dir}/src/client/router/search/index.ts`,
       `${import.meta.dir}/src/rsc-client.ts`,

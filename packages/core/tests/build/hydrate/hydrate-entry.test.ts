@@ -47,7 +47,7 @@ describe("generateHydrateEntry", () => {
 
   test("imports the hydration runtime via package specifier so client links share one RouterContext", () => {
     const code = generateHydrateEntry(ROUTES, ROOT, "", false, false);
-    expect(code).toContain('import { devHydration, hydrateApp } from "@teyik0/furin/client";');
+    expect(code).toContain('import { devHydration, hydrateApp } from "@teyik0/furin/client/internal";');
     expect(code).toContain("dev: import.meta.hot ? devHydration : undefined");
     expect(code).toContain('import { hydrateRoot } from "react-dom/client";');
     expect(code).not.toContain("/packages/core/src/client/");

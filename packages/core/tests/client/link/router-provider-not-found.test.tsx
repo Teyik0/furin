@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
-import { RouterProvider, type RouterProviderProps } from "../../../src/client/link.tsx";
+import { RouterProvider } from "../../../src/client/router/provider.tsx";
+import type { RouterProviderProps } from "../../../src/client/router/types.ts";
 import { ROUTE_MATCHES_KEY } from "../../../src/shared/route-matches.ts";
 
 const PAGE_PATTERN = /^\/page$/;
