@@ -136,10 +136,11 @@ test("package build removes stale outputs and emits config and server exports", 
         include: [],
       })
     );
-    const compiler = Bun.spawn(
-      [process.execPath, "x", "--no-install", "tsc", "-p", "consumer.tsconfig.json"],
-      { cwd: root, stdout: "pipe", stderr: "pipe" }
-    );
+    const compiler = Bun.spawn([process.execPath, "check", "-p", "consumer.tsconfig.json"], {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
     const [consumerCode, consumerOutput, consumerError] = await Promise.all([
       compiler.exited,
       new Response(compiler.stdout).text(),

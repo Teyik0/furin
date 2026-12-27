@@ -220,13 +220,12 @@
     "benchmark:rsc": "bun scripts/benchmark-rsc-transport.ts",
     "build": "bun run build.ts",
     "fix": "ultracite fix",
-    "generate:sync-prisma": "bun --bun node_modules/prisma/build/index.js generate --schema tests/fixtures/sync-prisma/schema.prisma",
-    "test": "bun run generate:sync-prisma && bun test --parallel=2 --isolate --max-concurrency 4 --bail --timeout 15000",
-    "test:coverage": "bun run generate:sync-prisma && bun test --parallel=2 --isolate --max-concurrency 4 --timeout 15000 --coverage --coverage-reporter=lcov",
-    "test:dev": "bun run generate:sync-prisma && bun test --changed --parallel --isolate --max-concurrency 4 --bail --timeout 15000",
+    "generate": "bun --bun node_modules/prisma/build/index.js generate --schema tests/fixtures/sync-prisma/schema.prisma",
+    "test": "bun run generate && bun test --parallel=2 --isolate --max-concurrency 4 --bail --timeout 15000",
+    "test:coverage": "bun run generate && bun test --parallel=2 --isolate --max-concurrency 4 --timeout 15000 --coverage --coverage-reporter=lcov",
+    "test:dev": "bun run generate && bun test --changed --parallel --isolate --max-concurrency 4 --bail --timeout 15000",
     "test:hmr:soak": "FURIN_WEBVIEW_TESTS=1 FURIN_HMR_SOAK_TESTS=1 bun test tests/browser/hmr-conformance.webview.test.ts -t 'tracks memory' --timeout 3600000",
-    "test:webview": "FURIN_WEBVIEW_TESTS=1 bun test tests/browser --timeout 60000",
-    "tscheck": "bun run generate:sync-prisma && bun check"
+    "test:webview": "FURIN_WEBVIEW_TESTS=1 bun test tests/browser --timeout 60000"
   },
   "dependencies": {
     "@elysia/eden": "^2.0.0-rc.2",
@@ -260,7 +259,7 @@
     "@types/bun": ">=1.4.0",
     "@vercel/functions": "^3.10.1",
     "drizzle-orm": "^1.0.0-rc.4",
-    "elysia": "~2.0.0-rc.7",
+    "elysia": "~2.0.0-rc.13",
     "evlog": "catalog:",
     "exact-mirror": ">=1.2.8",
     "react": "^19.3.1",

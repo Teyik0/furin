@@ -23,19 +23,14 @@ function decodeQueryPart(value: string): string {
   return new URLSearchParams(`value=${value}`).get("value") ?? "";
 }
 
-function parseArrayQueryValue(raw: string, decoded: string, repeated: boolean): string[] {
-  const rawBracketed = raw.startsWith("[") && raw.endsWith("]");
-  const decodedBracketed = decoded.startsWith("[") && decoded.endsWith("]");
-  if (repeated && !rawBracketed && !decodedBracketed) {
-    return [decoded];
-  }
+function parseArrayQueryValue(raw: string, decoded: string): string[] {
   if (decoded === "[]") {
     return [];
   }
-  if (rawBracketed) {
+  if (raw.startsWith("[") && raw.endsWith("]")) {
     return raw.slice(1, -1).split(",").map(decodeQueryPart);
   }
-  if (decodedBracketed) {
+  if (decoded.startsWith("[") && decoded.endsWith("]")) {
     return decoded.slice(1, -1).split(",");
   }
   return raw.includes(",") ? raw.split(",").map(decodeQueryPart) : [decoded];
@@ -62,7 +57,7 @@ function parseQueryFromURL(search: string, arrayKeys?: QueryKeyMap): UnknownObje
     const equalIndex = pair.indexOf("=");
     const rawValue = equalIndex === -1 ? "" : pair.slice(equalIndex + 1);
     const previous = query[key];
-    const values = parseArrayQueryValue(rawValue, value, Array.isArray(previous));
+    const values = parseArrayQueryValue(rawValue, value);
     if (Array.isArray(previous)) {
       previous.push(...values);
     } else {

@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/core" },
+    { "path": "./packages/electrobun" },
+    { "path": "./apps/docs" },
+    { "path": "./apps/scaffolder" },
+    { "path": "./examples/electrobun-todo" },
+    { "path": "./examples/task-manager" },
+    { "path": "./examples/weather" },
+    { "path": "./scripts" }
+  ]
+}

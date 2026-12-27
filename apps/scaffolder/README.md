@@ -154,7 +154,7 @@ To get started:
 ```bash
 cd my-app
 bun dev            # http://localhost:3000
-bun run tscheck    # TypeScript check
+bun check          # TypeScript check
 bun run build      # self-contained executable in .furin/build/bun/
 bun run start      # run the built executable
 ```
@@ -168,7 +168,7 @@ bun run start      # run the built executable
 bun run --filter="create-furin" test
 
 # TypeScript check
-bun run --filter="create-furin" tscheck
+bun check -p apps/scaffolder
 ```
 
 `create-furin` is versioned independently from the core library. `--version` reports
@@ -191,7 +191,7 @@ Edit `src/generated/package-catalog.json` — templates automatically pick up ne
 
 ```json
 {
-  "elysia": "2.0.0-rc.7",
+  "elysia": "2.0.0-rc.13",
   "react": "^19.3.1"
 }
 ```

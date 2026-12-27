@@ -189,7 +189,6 @@ describe("stage5Generation", () => {
     expect(generated.scripts.dev).toBe("bun --hot src/server.ts");
     expect(generated.scripts.fix).toBe("ultracite fix");
     expect(generated.scripts.test).toBe("bun test");
-    expect(generated.scripts.tscheck).toBe("bun check");
     expect(generated.dependencies).toEqual(dependencies);
     expect(generated.devDependencies).toEqual(devDependencies);
     expect(Object.values(generated.devDependencies).every((version) => version !== "")).toBe(true);

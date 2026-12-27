@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **BREAKING: Elysia `2.0.0-rc.13`** — Furin now requires Elysia `~2.0.0-rc.13`, whose array query params split commas in a repeated key too: `?tags=a&tags=b,c` gives `["a", "b", "c"]` (it was `["a", "b,c"]`). `bun dev`, `furin build` and client navigations read it the same way.
+- **Apps created by `create-furin`** — `bun check` replaces the `tscheck` script, which only ran it.
+
+### Fixed
+- **`bun run fix` on a new app** — `create-furin` pins the Biome and Ultracite versions its templates are linted with. A caret range installed a Biome release that dropped a rule Ultracite names, so the command failed on every new app; the templates also pass their own linter now.
+- **Desktop start on a slow Windows machine** — securing the native instance directory waits up to 30 seconds for PowerShell, instead of failing the launch after 5.
+
 ## [0.9.0-alpha.19] — 2026-12-26
 
 ### Fixed

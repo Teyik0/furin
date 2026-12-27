@@ -28,4 +28,4 @@ test("fixture shutdown waits for a failing child after IPC closes before process
     await host.child.exited;
     await fixture.close();
   }
-}, 15_000);
+}, 60_000);

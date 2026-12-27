@@ -11,6 +11,7 @@
     "cache:clean": "rm -rf node_modules examples/*/node_modules packages/*/node_modules && bun pm cache rm",
     "dev": "bun run --parallel --filter '*' --if-present dev",
     "fix": "ultracite fix",
+    "generate": "bun run --parallel --filter '*' --if-present generate",
     "iup": "bun update --interactive --recursive",
     "knip": "knip",
     "prepare": "lefthook install",
@@ -18,8 +19,7 @@
     "start": "bun run --parallel --filter '*' --if-present start",
     "test": "bun run test:release && bun run --sequential --filter '*' test",
     "test:dev": "bun run --parallel --filter '*' test:dev",
-    "test:release": "bun test scripts/release-target.test.ts",
-    "tscheck": "bun check -p scripts/tsconfig.release.json && bun run --parallel --filter '*' tscheck"
+    "test:release": "bun test scripts/release-target.test.ts"
   },
   "overrides": {
     "postcss-selector-parser": "7.1.6"
@@ -42,7 +42,7 @@
     "bun": ">=1.4.4"
   },
   "catalog": {
-    "elysia": "2.0.0-rc.7",
+    "elysia": "2.0.0-rc.13",
     "evlog": "^2.33.1",
     "exact-mirror": "1.2.8",
     "@types/react": "^19.3.3",

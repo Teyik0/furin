@@ -2,7 +2,7 @@ import type { AnyElysia, Context, Elysia } from "elysia";
 import { createContext } from "elysia/context";
 
 // Every Elysia private member the core package reads or patches lives here, behind one module
-// (@teyik0/furin-electrobun reads `~ext` itself). Elysia is pinned (2.0.0-rc.7);
+// (@teyik0/furin-electrobun reads `~ext` itself). Elysia is pinned (2.0.0-rc.13);
 // tests/architecture/elysia-internals.test.ts fails when one changes shape.
 
 type ElysiaConfig = AnyElysia["~config"];

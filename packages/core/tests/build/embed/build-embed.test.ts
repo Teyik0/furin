@@ -120,7 +120,8 @@ export default app;
     });
     try {
       const response = await waitForHttp(`http://127.0.0.1:${port}/`, {
-        timeoutMs: 10_000,
+        // macOS scans a freshly compiled executable before its first launch.
+        timeoutMs: 30_000,
       }).catch((error: unknown) => {
         const detail = error instanceof Error ? error.message : String(error);
         throw new Error(
@@ -169,7 +170,7 @@ export default app;
       await server.exitCode;
     }
     },
-    20_000,
+    60_000,
   );
 
   // The mode itself is covered by the full embed build above; only check that the

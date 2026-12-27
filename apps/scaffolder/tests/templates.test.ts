@@ -239,7 +239,9 @@ describe("generated Biome config", () => {
       }
 
       const rendered = await renderEjsFile(resolve(TEMPLATES_DIR, biomeFile.src), MOCK_EJS_VARS);
-      const config = JSON.parse(rendered);
+      const config = Bun.JSONC.parse(rendered) as {
+        assist?: { actions?: { source?: { [name: string]: unknown } } };
+      };
 
       expect(config.assist?.actions?.source?.useSortedKeys).toBeUndefined();
       expect(config.assist?.actions?.source?.useSortedProperties).toBeUndefined();

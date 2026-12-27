@@ -20,7 +20,7 @@ bun install
 bun run dev        # Run the example app with HMR
 bun run build      # Build the library to dist/
 bun run test       # Run tests
-bun run tscheck # Type-check without emitting
+bun check          # Type-check every workspace (`bun run generate` first on a fresh clone)
 bun run fix        # Auto-fix lint issues
 ```
 
@@ -37,7 +37,7 @@ The monorepo is structured as:
 Please make sure all of the following pass before requesting a review:
 
 ```bash
-bun run fix && bun run test && bun run tscheck
+bun run fix && bun run test && bun check
 ```
 
 Unverified pull requests will not be reviewed until the checks are green.

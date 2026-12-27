@@ -39,21 +39,15 @@ async function typecheck(directory: string, files: string[]): Promise<string> {
       files,
     })
   );
-  const { exitCode, stderr, stdout } = await runProcess(
-    [
-      process.execPath,
-      join(import.meta.dir, "../../node_modules/typescript/lib/tsc.js"),
-      "--project",
-      config,
-    ],
-    { cwd: directory, timeoutMs: 12_000 }
-  );
-  const output = stdout + stderr;
-  // A timed-out compiler is killed silently; never mistake it for a clean check.
-  if (exitCode !== 0 && output === "") {
-    throw new Error("TypeScript contract check exited without output (timed out?).");
+  const { exitCode, stderr, stdout } = await runProcess([process.execPath, "check"], {
+    cwd: directory,
+    timeoutMs: 12_000,
+  });
+  // A timed-out check is killed silently; never mistake it for a clean one.
+  if (exitCode !== 0 && stdout === "") {
+    throw new Error(`Type contract check failed without an error (timed out?).\n${stderr}`);
   }
-  return output;
+  return stdout;
 }
 
 const FILE_ROUTES_TANSTACK = `declare module "@teyik0/furin/routes" {

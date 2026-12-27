@@ -20,7 +20,7 @@ cd my-app
 bun run dev
 ```
 
-Furin supports Elysia `~2.0.0-rc.7` (release candidates from rc.7 and every 2.0.x patch) while Elysia 2 is a release candidate; a weekly workflow tests the latest `elysia@rc` release. Furin reads some Elysia internals, so a new Elysia minor needs a Furin release that widens the range.
+Furin supports Elysia `~2.0.0-rc.13` (release candidates from rc.13 and every 2.0.x patch) while Elysia 2 is a release candidate; a weekly workflow tests the latest `elysia@rc` release. Furin reads some Elysia internals, so a new Elysia minor needs a Furin release that widens the range.
 
 For the shadcn/ui starter:
 
@@ -48,7 +48,8 @@ Full API reference, rendering modes, routing, and deployment guides at **[teyik0
 ```bash
 bun run fix       # lint & format
 bun run test      # run all tests
-bun run tscheck   # type-check
+bun run generate  # once per clone: the types bun check needs
+bun check         # type-check
 bun run build     # build all packages
 ```
 

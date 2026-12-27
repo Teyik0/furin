@@ -76,14 +76,16 @@ try {
     }
     web = create();
   }
-  const { listen } = BunAdapter;
+  // Elysia types `listen` read-only; the object itself is writable.
+  const adapter: { listen?: typeof BunAdapter.listen } = BunAdapter;
+  const { listen } = adapter;
   if (!listen) {
     throw new Error("Web development requires Elysia's Bun adapter.");
   }
   const ready = Promise.withResolvers<void>();
   // Source import can fail after a startup failure has already rejected readiness.
   ready.promise.catch(() => undefined);
-  BunAdapter.listen = (root, options, callback) => {
+  adapter.listen = (root, options, callback) => {
     if (app) {
       throw new Error("Web development supports one application listener.");
     }
@@ -119,7 +121,7 @@ try {
     }
     await ready.promise;
   } finally {
-    BunAdapter.listen = listen;
+    adapter.listen = listen;
   }
   const activeApp = app;
   if (!activeApp) {

@@ -255,7 +255,8 @@ export async function waitForFixture<T>(
   read: () => Promise<T>,
   ready: (value: T) => boolean
 ): Promise<T> {
-  const deadline = Date.now() + 8000;
+  // Securing the instance directory alone may take 30 seconds on Windows.
+  const deadline = Date.now() + 40_000;
   while (Date.now() < deadline) {
     // biome-ignore lint/performance/noAwaitInLoops: Poll observable fixture readiness.
     const value = await read();

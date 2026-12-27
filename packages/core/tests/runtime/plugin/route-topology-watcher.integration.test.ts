@@ -21,6 +21,8 @@ import {
 import { routeSourcePaths } from "../../../src/plugin/route-tree.ts";
 import { DevDiagnosticStore } from "../../../src/server/dev/diagnostics.ts";
 
+// Saves in this file change the size of the source: a same-size write can land in
+// the NTFS clock tick of the first one, which leaves the file's signature unchanged.
 async function waitForCount(readCount: () => number, expected: number): Promise<void> {
   const deadline = Date.now() + 3000;
   while (readCount() < expected) {
@@ -55,7 +57,7 @@ test("the dev topology watcher reloads only when the route set changes", async (
   });
 
   try {
-    writeFileSync(join(pagesDir, "index.ts"), "export const route = 2;\n");
+    writeFileSync(join(pagesDir, "index.ts"), "export const route = 20;\n");
     await waitForCount(() => touchedRouteFiles, 1);
     expect(topologies).toHaveLength(0);
     expect(touchedSources[0]).toContain(join(pagesDir, "index.ts").replaceAll("\\", "/"));
@@ -105,7 +107,7 @@ test("a saved route file scans the pages tree once for every reader of the save"
     readdir.mock.calls.filter(([directory]) => String(directory) === pagesDir.replaceAll("\\", "/"))
       .length;
   try {
-    writeFileSync(join(pagesDir, "index.ts"), "export const route = 2;\n");
+    writeFileSync(join(pagesDir, "index.ts"), "export const route = 20;\n");
     await watcher.refresh();
     expect(touched).toBe(1);
     expect(pagesScans()).toBe(1);
@@ -180,7 +182,7 @@ test("a reloaded server mount replaces its watcher without letting stale cleanup
     },
   });
   try {
-    writeFileSync(join(pagesDir, "added.ts"), "export const route = 2;\n");
+    writeFileSync(join(pagesDir, "added.ts"), "export const route = 20;\n");
     await current.refresh();
     await previous.refresh();
     expect(currentChanges).toBe(1);
@@ -316,7 +318,7 @@ test("the dev topology watcher reports source transform errors", async () => {
   });
 
   try {
-    writeFileSync(routePath, "export const route = 2;\n");
+    writeFileSync(routePath, "export const route = 20;\n");
     await waitForCount(() => touchedRouteFiles, 1);
     writeFileSync(routePath, "export const route = ;\n");
     await waitForCount(() => sourceErrors.length, 1);
@@ -346,7 +348,7 @@ test("the dev topology watcher can refresh before the filesystem debounce", asyn
   });
 
   try {
-    writeFileSync(routePath, "export const route = 2;\n");
+    writeFileSync(routePath, "export const route = 20;\n");
     const changedAt = new Date(Date.now() + 1000);
     utimesSync(routePath, changedAt, changedAt);
 
@@ -382,7 +384,7 @@ test("the dev topology watcher keeps an edit saved while a refresh is running", 
   });
 
   try {
-    writeFileSync(routePath, "export const route = 2;\n");
+    writeFileSync(routePath, "export const route = 20;\n");
     const changedAt = new Date(Date.now() + 1000);
     utimesSync(routePath, changedAt, changedAt);
 
@@ -423,7 +425,7 @@ test("the dev topology watcher picks up a save that lands as a refresh ends", as
   });
 
   try {
-    writeFileSync(routePath, "export const route = 2;\n");
+    writeFileSync(routePath, "export const route = 20;\n");
     const changedAt = new Date(Date.now() + 1000);
     utimesSync(routePath, changedAt, changedAt);
 
@@ -494,7 +496,7 @@ test.serial(
     });
 
     try {
-      writeFileSync(routePath, "export const route = 2;\n");
+      writeFileSync(routePath, "export const route = 20;\n");
       await waitForCount(() => attempts, 2);
 
       expect(errorSpy).toHaveBeenCalledWith(

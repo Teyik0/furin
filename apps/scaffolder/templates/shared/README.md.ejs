@@ -10,7 +10,7 @@ A [Furin](https://teyik0.github.io/furin/) app: React pages rendered by an Elysi
 | `bun dev` | Start the dev server with HMR at http://localhost:3000 |
 | `bun run build` | Build a self-contained executable in `.furin/build/bun/` |
 | `bun run start` | Run the built executable |
-| `bun run tscheck` | Type-check the project |
+| `bun check` | Type-check the project |
 | `bun test` | Run the tests, starting with the smoke test in `src/server.test.ts` |
 | `bun run fix` | Format and lint with Ultracite |
 
@@ -42,7 +42,7 @@ A [Furin](https://teyik0.github.io/furin/) app: React pages rendered by an Elysi
 - registers every page route, so `<Link to>`, `navigate()`, route params and `getRouteApi()` are type-checked;
 - references Furin's ambient types for CSS and image imports.
 
-Furin rewrites it when the dev server starts and when pages change, so do not edit it by hand. Keep it committed so `bun run tscheck` works on a fresh clone.
+Furin rewrites it when the dev server starts and when pages change, so do not edit it by hand. Keep it committed so `bun check` works on a fresh clone.
 
 ## Deployment
 

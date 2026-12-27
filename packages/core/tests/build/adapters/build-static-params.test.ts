@@ -23,7 +23,8 @@ afterEach(async () => {
 });
 
 async function serverUrl(server: RunningCli): Promise<string> {
-  const deadline = Date.now() + 10_000;
+  // macOS scans a freshly compiled executable before its first launch: seconds, more under load.
+  const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const url = server.getStdout().match(SERVER_URL_RE)?.[1];
     if (url !== undefined) {

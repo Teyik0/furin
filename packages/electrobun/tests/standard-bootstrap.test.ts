@@ -93,7 +93,7 @@ test.each([
       });
       try {
         expect(
-          await Promise.race([secondary.child.exited, Bun.sleep(6500).then(() => undefined)]),
+          await Promise.race([secondary.child.exited, Bun.sleep(40_000).then(() => undefined)]),
           (await secondary.output).join("\n")
         ).toBe(0);
         await waitForFixture(
@@ -121,7 +121,7 @@ test.each([
       }
     }
   },
-  20_000
+  60_000
 );
 
 test.each(["SIGINT", "SIGTERM"] as const)(
@@ -149,7 +149,7 @@ test.each(["SIGINT", "SIGTERM"] as const)(
       await fixture.close();
     }
   },
-  15_000
+  60_000
 );
 
 test.each([false, true])(
@@ -171,7 +171,7 @@ test.each([false, true])(
       await fixture.close();
     }
   },
-  15_000
+  60_000
 );
 
 test("packaged open events reach the backend onOpen hook once, in order", async () => {
@@ -196,7 +196,7 @@ test("packaged open events reach the backend onOpen hook once, in order", async 
     try {
       const exited = await Promise.race([
         secondary.child.exited,
-        Bun.sleep(6500).then(() => undefined),
+        Bun.sleep(40_000).then(() => undefined),
       ]);
       if (exited === undefined) {
         // Its piped output only ends once the process does.
@@ -220,4 +220,4 @@ test("packaged open events reach the backend onOpen hook once, in order", async 
     await host.stop("SIGTERM");
     await fixture.close();
   }
-}, 20_000);
+}, 60_000);

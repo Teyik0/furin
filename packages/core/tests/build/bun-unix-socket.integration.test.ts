@@ -13,8 +13,11 @@ const RUNNING_RE = /\[furin\] Server running at (\S+)/;
 // The pre-stop window lasts 5 seconds: this request outlives it.
 const SLOW_MS = 6000;
 
+// macOS scans a freshly compiled executable before its first launch: seconds, more under load.
+const START_TIMEOUT_MS = 30_000;
+
 async function runningAddress(server: RunningCli): Promise<string | undefined> {
-  await waitFor(() => RUNNING_RE.test(server.getStdout()), "server did not start", 10_000);
+  await waitFor(() => RUNNING_RE.test(server.getStdout()), "server did not start", START_TIMEOUT_MS);
   return server.getStdout().match(RUNNING_RE)?.[1];
 }
 
@@ -121,7 +124,7 @@ export default new Elysia({ serve: { hostname: "127.0.0.1", port: 3111 } })
     expect(await (await fetch("http://localhost/", { unix: socket })).text()).toContain("Home");
     server.kill("SIGINT");
     expect(await server.exitCode).toBe(0);
-  }, 30_000);
+  }, 60_000);
 
   test("idleTimeout applies to a Unix socket", async () => {
     const lifecycle = startProductionServer({

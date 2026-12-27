@@ -37,45 +37,25 @@ function assertUniqueDestinations(ctx: PipelineContext): void {
   }
 }
 
-interface PackageJsonContent {
-  dependencies: Record<string, string>;
-  devDependencies: Record<string, string>;
-  engines: {
-    bun: string;
-  };
-  name: string;
-  private: boolean;
-  scripts: {
-    build: string;
-    dev: string;
-    fix: string;
-    start: string;
-    test: string;
-    tscheck: string;
-  };
-  type: "module";
-  version: string;
-}
-
 function buildPackageJson(ctx: PipelineContext): string {
-  const packageJson: PackageJsonContent = {
-    dependencies: ctx.dependencies,
-    devDependencies: ctx.devDependencies,
-    engines: {
-      bun: ">=1.4.0",
-    },
+  // In the order the generated linter sorts a package.json.
+  const packageJson = {
     name: ctx.projectNameKebab,
+    version: "0.1.0",
     private: true,
+    type: "module",
     scripts: {
       build: "furin build --target bun --compile embed",
       dev: "bun --hot src/server.ts",
       fix: "ultracite fix",
       start: "./.furin/build/bun/server",
       test: "bun test",
-      tscheck: "bun check",
     },
-    type: "module",
-    version: "0.1.0",
+    dependencies: ctx.dependencies,
+    devDependencies: ctx.devDependencies,
+    engines: {
+      bun: ">=1.4.0",
+    },
   };
 
   return `${JSON.stringify(packageJson, null, 2)}\n`;

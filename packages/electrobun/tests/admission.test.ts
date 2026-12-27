@@ -146,7 +146,7 @@ test.each(["127.0.0.1", "localhost", "::1"])(
       await fixture.close();
     }
   },
-  20_000
+  60_000
 );
 
 test("headless admission sees every listener request and rejects forged listener identities", async () => {
@@ -197,7 +197,7 @@ test("the host refuses to open when the native cookie API drops HttpOnly", async
     await host.stop("SIGTERM");
     await fixture.close();
   }
-}, 20_000);
+}, 60_000);
 
 test("headless TLS readiness retains the listener scheme", async () => {
   const ready = Promise.withResolvers<string>();
