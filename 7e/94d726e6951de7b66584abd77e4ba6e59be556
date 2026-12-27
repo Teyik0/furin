@@ -1,0 +1,32 @@
+packages/core/src/plugin/dead-code-elimination.ts
+  s_72cba32d31ff43::t_c649e3dabc9b85 4,43,45-46,48-49,52,62-78,86,301-303,330-344,420-429,431,437,440-441,443-445,447-450,452-456,461-464,467-490,492-495,514-523,525-533,581,596,600
+  s_72cba32d31ff43::t_bc3387528c3b79 138-139,268-288,290-300,306-311
+packages/core/src/plugin/transform-client.ts
+  s_72cba32d31ff43::t_c649e3dabc9b85 61-64
+packages/core/tests/build/hydrate/transform-client.test.ts
+  s_72cba32d31ff43::t_1b4cd40a5f8445 500-538
+  s_72cba32d31ff43::t_f186939af67bbe 469-499
+packages/core/src/build/discovery-module.ts
+  s_72cba32d31ff43::t_c649e3dabc9b85 24
+packages/core/src/plugin/transform-isomorphic.ts
+  s_72cba32d31ff43::t_c649e3dabc9b85 666
+  s_72cba32d31ff43::t_1b4cd40a5f8445 19,621-626
+CHANGELOG.md
+  s_72cba32d31ff43::t_93cf717ed50376 13-15,17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7e94d726e6951de7b66584abd77e4ba6e59be556",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
