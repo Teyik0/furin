@@ -10,7 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **BREAKING: Elysia `2.0.0-rc.13`** — Furin now requires Elysia `~2.0.0-rc.13`, whose array query params split commas in a repeated key too: `?tags=a&tags=b,c` gives `["a", "b", "c"]` (it was `["a", "b,c"]`). `bun dev`, `furin build` and client navigations read it the same way.
 - **Apps created by `create-furin`** — `bun check` replaces the `tscheck` script, which only ran it.
 
+### Security
+- **Server code reached only by a loader leaves the browser bundle** — a route file that exported its loader function, or whose loader called helpers that call each other, shipped that code and its server imports to the browser. A binding only server stages use is now removed even when it is exported. A browser module that imports such an export fails the build: move the shared code to its own file.
+
 ### Fixed
+- **Imports the browser build trims** — a comment between the names, or a default import next to a namespace, could leave invalid syntax.
 - **`bun run fix` on a new app** — `create-furin` pins the Biome and Ultracite versions its templates are linted with. A caret range installed a Biome release that dropped a rule Ultracite names, so the command failed on every new app; the templates also pass their own linter now.
 - **Desktop start on a slow Windows machine** — securing the native instance directory waits up to 30 seconds for PowerShell, instead of failing the launch after 5.
 
