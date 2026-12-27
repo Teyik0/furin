@@ -89,36 +89,104 @@ test("SSG invalidation during the first render prevents caching old data", async
   expect(loaderCalls).toBe(2);
 });
 
-test("ISR tag invalidation during the first render prevents caching old data", async () => {
-  const started = Promise.withResolvers<void>();
-  const gate = Promise.withResolvers<void>();
-  let value = "old";
-  let loaderCalls = 0;
-  const terminal = defineRoute("/terminal")
-    .config({ mode: "isr", revalidate: 60, tags: ["catalog"] })
-    .loader(async () => {
-      loaderCalls += 1;
-      const read = value;
-      if (loaderCalls === 1) {
-        started.resolve();
-        await gate.promise;
-      }
-      return { value: read };
-    })
-    .page(({ value: rendered }) => <main>{rendered}</main>);
-  const app = await mountCatalog({ route: terminal });
-  const first = app.handle(new Request("http://localhost/catalog"));
-  await started.promise;
-  value = "new";
-  await revalidateTag("catalog");
-  gate.resolve();
-  const response = await first;
+type CatalogLoader = () => Promise<{ value: string }>;
 
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  const next = await (await app.handle(new Request("http://localhost/catalog"))).text();
-  expect(next).toContain("new");
-  expect(loaderCalls).toBe(2);
-});
+const mixedRoot = defineRootRoute()
+  .config({ mode: "ssr" })
+  .loader(() => ({ session: "alice" }))
+  .layout(({ children }) => (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  ));
+
+const taggedPages = {
+  ISR: {
+    page: (load: CatalogLoader) => ({
+      route: defineRoute("/terminal")
+        .config({ mode: "isr", revalidate: 60, tags: ["catalog"] })
+        .loader(load)
+        .page(({ value }) => <main>{value}</main>),
+    }),
+    root: rootTerminal,
+  },
+  SSG: {
+    page: (load: CatalogLoader) => ({
+      route: defineRoute("/terminal")
+        .config({ mode: "ssg", tags: ["catalog"] })
+        .loader(load)
+        .page(({ value }) => <main>{value}</main>),
+    }),
+    root: rootTerminal,
+  },
+  PPR: {
+    page: (load: CatalogLoader) => ({
+      requestKeys: ["user"],
+      route: defineRoute("/terminal")
+        .config({ mode: "ssg", tags: ["catalog"] })
+        .requestLoader(() => ({ user: "alice" }))
+        .loader(load)
+        .page(({ value }) => <main>{value}</main>),
+    }),
+    root: rootTerminal,
+  },
+  "mixed-mode": {
+    page: (load: CatalogLoader) => ({
+      route: defineRoute("/terminal")
+        .config({ mode: "isr", revalidate: 60, tags: ["catalog"] })
+        .loader(load)
+        .page(({ value }) => <main>{value}</main>),
+    }),
+    root: mixedRoot,
+  },
+};
+
+test.each(["ISR", "SSG", "PPR", "mixed-mode"] as const)(
+  "%s tag invalidation during the first render prevents caching old data",
+  async (kind) => {
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let value = "old";
+    let loaderCalls = 0;
+    const { page, root: layout } = taggedPages[kind];
+    const { app } = await mountProductionApp({
+      buildId: "build",
+      pages: [
+        {
+          ...page(async () => {
+            loaderCalls += 1;
+            const read = value;
+            if (loaderCalls === 1) {
+              started.resolve();
+              await gate.promise;
+            }
+            return { value: read };
+          }),
+          pattern: "/catalog",
+        },
+      ],
+      root: layout,
+    });
+    const first = app.handle(new Request("http://localhost/catalog"));
+    await started.promise;
+    value = "new";
+    await revalidateTag("catalog");
+    gate.resolve();
+    const response = await first;
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    await response.text();
+
+    const next = await (await app.handle(new Request("http://localhost/catalog"))).text();
+    expect(next).toContain("new");
+    expect(loaderCalls).toBe(2);
+  }
+);
 
 test("concurrent cold ISR requests share one render", async () => {
   let loaderCalls = 0;

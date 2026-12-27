@@ -1,6 +1,6 @@
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 
-export const SCROLL_STORAGE_KEY = "__furin_scroll__";
+const SCROLL_STORAGE_KEY = "__furin_scroll__";
 
 export function getHistoryKey(state: unknown): string | undefined {
   return (state as { _furinKey?: string } | null)?._furinKey;
@@ -31,6 +31,19 @@ export function saveScrollPosition(key: string): void {
   } catch {
     // sessionStorage unavailable (private mode, quota exceeded, etc.)
   }
+}
+
+/** Scrolls to the position saved for a history entry, the top when there is none. */
+export function restoreScrollPosition(key: string): void {
+  let top = 0;
+  try {
+    const raw = sessionStorage.getItem(SCROLL_STORAGE_KEY);
+    const positions: Record<string, number> = raw ? JSON.parse(raw) : {};
+    top = positions[key] ?? 0;
+  } catch {
+    // sessionStorage unavailable (private mode, quota exceeded, etc.)
+  }
+  window.scrollTo({ behavior: "instant", top });
 }
 
 /**

@@ -1,6 +1,7 @@
 import type MagicString from "magic-string";
 import type {
   ClassDeclaration,
+  ExportSpecifier,
   ImportDeclaration,
   Node,
   Program,
@@ -8,7 +9,6 @@ import type {
   TSAsExpression,
   TSSatisfiesExpression,
   TSTypeAssertion,
-  VariableDeclaration,
   VariableDeclarator,
 } from "yuku-parser";
 import { unwrapTSExpression } from "../server/lang-detect.ts";
@@ -40,14 +40,16 @@ const TYPE_ASSERTION_NODES = new Set([
 ]);
 const WALK_SKIPPED_KEYS = new Set(["type", "start", "end"]);
 
-/** A top-level statement, or one declarator of a top-level variable declaration. */
+/** A top-level statement, or one item of a top-level variable declaration or export list. */
 interface ModuleUnit {
-  /** Variable declaration owning a declarator unit; null for other statements. */
-  declaration: VariableDeclaration | null;
+  /** Binding an export list item or `export default name` only names; null for other units. */
+  alias: string | null;
   exported: boolean;
+  /** The list a declarator or export list item belongs to; null for other statements. */
+  list: { items: SourceRange[]; statement: SourceRange } | null;
   /** Bindings the unit declares and DCE may remove. */
   names: string[];
-  node: ProgramStatement | VariableDeclarator;
+  node: ProgramStatement | VariableDeclarator | ExportSpecifier;
   references: Set<string>;
 }
 
@@ -57,22 +59,31 @@ interface ModuleReferences {
   units: ModuleUnit[];
 }
 
+/** What happens to the bindings only the stripped code used. */
+export interface OrphanPolicy {
+  /**
+   * An effectful initializer: `drop` when the stripped code was its only
+   * consumer (a browser bundle must not run server setup), `keep` when the
+   * module must still initialize as written (build discovery evaluates it for
+   * its route metadata).
+   */
+  effects: "drop" | "keep";
+  /**
+   * An exported binding: `drop` in the browser module of a route, whose exports
+   * all ship because it is loaded dynamically. A browser module importing one
+   * fails the build instead of receiving server code.
+   */
+  exports: "drop" | "keep";
+}
+
 /**
  * One module being pruned: `program` is the AST of `source.original`, and
  * every edit already applied to `source` that dropped code is in `removed`.
  */
-/**
- * What happens to the initializer of a binding the transform orphaned:
- * `drop` when the stripped code was its only consumer (a browser bundle must
- * not run server setup), `keep` when the module must still initialize as
- * written (build discovery evaluates it for its route metadata).
- */
-export type OrphanedEffects = "drop" | "keep";
-
 interface DeadCodeState {
   /** References of the module before the transform stripped anything. */
   before: ModuleReferences;
-  orphanedEffects: OrphanedEffects;
+  orphans: OrphanPolicy;
   program: Program;
   removed: SourceRange[];
   /** Names referenced by code the transform inserted into `source`. */
@@ -124,6 +135,8 @@ function excludeDeclaredIdentifiers(node: Node, excluded: Set<Node>): void {
     excludeBindingIdentifiers(node.id, excluded);
   } else if (node.type === "CatchClause") {
     excludeBindingIdentifiers(node.param, excluded);
+  } else if (node.type === "ExportSpecifier") {
+    excluded.add(node.exported);
   }
 }
 
@@ -252,35 +265,50 @@ function collectPatternNames(node: Node | null, names: string[]): void {
   }
 }
 
-function moduleUnits(program: Program): Omit<ModuleUnit, "references">[] {
-  const units: Omit<ModuleUnit, "references">[] = [];
-  for (const statement of program.body) {
-    if (statement.type === "ImportDeclaration") {
-      continue;
-    }
-    const exported =
-      statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration";
-    const declaration = exported ? statement.declaration : statement;
-    if (declaration?.type === "VariableDeclaration") {
-      for (const declarator of declaration.declarations) {
-        const names: string[] = [];
-        collectPatternNames(declarator.id, names);
-        units.push({ declaration, exported, names, node: declarator });
-      }
-      continue;
-    }
-    const id =
-      declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration"
-        ? declaration.id
-        : null;
-    units.push({
-      declaration: null,
-      exported,
-      names: id ? [id.name] : [],
-      node: statement,
+type ModuleUnitShape = Omit<ModuleUnit, "references">;
+
+function statementUnits(statement: ProgramStatement): ModuleUnitShape[] {
+  if (statement.type === "ImportDeclaration") {
+    return [];
+  }
+  const exported =
+    statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration";
+  const declaration = exported ? statement.declaration : statement;
+  if (declaration?.type === "VariableDeclaration") {
+    const list = { items: declaration.declarations, statement };
+    return declaration.declarations.map((node) => {
+      const names: string[] = [];
+      collectPatternNames(node.id, names);
+      return { alias: null, exported, list, names, node };
     });
   }
-  return units;
+  if (statement.type === "ExportNamedDeclaration" && !declaration && !statement.source) {
+    const list = { items: statement.specifiers, statement };
+    return statement.specifiers.map((node) => ({
+      alias: node.local.type === "Identifier" ? node.local.name : null,
+      exported,
+      list,
+      names: [],
+      node,
+    }));
+  }
+  const id =
+    declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration"
+      ? declaration.id
+      : null;
+  return [
+    {
+      alias: declaration?.type === "Identifier" ? declaration.name : null,
+      exported,
+      list: null,
+      names: id ? [id.name] : [],
+      node: statement,
+    },
+  ];
+}
+
+function moduleUnits(program: Program): ModuleUnitShape[] {
+  return program.body.flatMap(statementUnits);
 }
 
 function collectModuleReferences(
@@ -299,8 +327,24 @@ function collectModuleReferences(
   return { names, units };
 }
 
-function referencedOutsideDeclaration(references: ModuleReferences, name: string): boolean {
-  return references.units.some((unit) => !unit.names.includes(name) && unit.references.has(name));
+/** Units `names` lead to, directly or through the units they reference. */
+function reachableUnits(references: ModuleReferences, names: Iterable<string>): Set<Node> {
+  // `var` may declare a name again: each declaration may hold its value.
+  const owners = Map.groupBy(
+    references.units.flatMap((unit) => unit.names.map((name) => ({ name, unit }))),
+    ({ name }) => name
+  );
+  const reached = new Set<Node>();
+  const pending = [...names];
+  for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+    for (const { unit } of owners.get(name) ?? []) {
+      if (!reached.has(unit.node)) {
+        reached.add(unit.node);
+        pending.push(...unit.references);
+      }
+    }
+  }
+  return reached;
 }
 
 function isSideEffectFree(value: Node | null): boolean {
@@ -376,81 +420,82 @@ function isClassSideEffectFree(node: ClassDeclaration): boolean {
   );
 }
 
-function isDeadBinding(unit: ModuleUnit, after: ModuleReferences, state: DeadCodeState): boolean {
-  if (
-    unit.exported ||
-    unit.names.length === 0 ||
-    unit.names.some((name) => state.retained.has(name) || referencedOutsideDeclaration(after, name))
-  ) {
-    return false;
+/** Whether a unit the stripped code led to can go once nothing else leads to it. */
+function isRemovable(unit: ModuleUnit, state: DeadCodeState): boolean {
+  const { node } = unit;
+  if (unit.exported) {
+    // An edited export is the route itself, or an isomorphic function reduced
+    // to its client side.
+    return (
+      state.orphans.exports === "drop" &&
+      !state.removed.some((range) => node.start <= range.start && range.end <= node.end)
+    );
   }
-  // A binding unused before the transform is kept: the user may rely on its
-  // initialization. Only bindings the transform orphaned are candidates.
-  if (!unit.names.some((name) => referencedOutsideDeclaration(state.before, name))) {
-    return false;
-  }
-  // Dropping effects too is babel-dead-code-elimination's rule.
-  if (state.orphanedEffects === "drop") {
+  if (state.orphans.effects === "drop") {
     return true;
   }
-  const { node } = unit;
   if (node.type === "VariableDeclarator") {
     return isPatternSideEffectFree(node.id) && isSideEffectFree(node.init);
   }
-  const declaration = node.type === "ClassDeclaration" ? node : null;
-  return declaration === null || isClassSideEffectFree(declaration);
+  return node.type !== "ClassDeclaration" || isClassSideEffectFree(node);
 }
 
-/** Removes one declarator, or its whole declaration once it is the last one left. */
-export function removeDeclarator(
+/** Removes one item of a comma-separated list, or `whole` once it is the last one left. */
+export function removeListItem(
   module: EditedModule,
-  declaration: VariableDeclaration,
-  node: VariableDeclarator
+  items: readonly SourceRange[],
+  item: SourceRange,
+  whole: SourceRange
 ): void {
-  const declarators = declaration.declarations.filter(
-    (declarator) => declarator === node || !isRemoved(declarator, module.removed)
-  );
-  if (declarators.length === 1) {
-    removeRange(module, declaration.start, declaration.end);
-    return;
-  }
-  const index = declarators.indexOf(node);
-  const next = declarators[index + 1];
+  const remaining = items.filter((other) => other === item || !isRemoved(other, module.removed));
+  const index = remaining.indexOf(item);
+  const next = remaining[index + 1];
+  const previous = remaining[index - 1];
   if (next) {
-    removeRange(module, node.start, next.start);
-    return;
+    removeRange(module, item.start, next.start);
+  } else if (previous) {
+    removeRange(module, previous.end, item.end);
+  } else {
+    removeRange(module, whole.start, whole.end);
   }
-  const previous = declarators[index - 1];
-  if (previous) {
-    removeRange(module, previous.end, node.end);
-  }
-}
-
-function removeUnit(unit: ModuleUnit, state: DeadCodeState): void {
-  const { declaration, node } = unit;
-  if (!declaration || node.type !== "VariableDeclarator") {
-    removeRange(state, node.start, node.end);
-    return;
-  }
-  removeDeclarator(state, declaration, node);
 }
 
 /**
- * Removes top-level bindings the transform orphaned, repeating until no more
- * become unreferenced (babel-dead-code-elimination's approach): a stripped
- * `.loader(loadData)` must not leave `loadData` and its server imports behind.
+ * Removes the top-level bindings only the stripped code led to: a stripped
+ * `.loader(loadData)` must not leave `loadData`, the helpers it calls and their
+ * server imports behind. A binding nothing used before the transform stays: the
+ * user may rely on its initialization.
  */
 function pruneDeadBindings(state: DeadCodeState): void {
-  for (;;) {
-    const after = collectModuleReferences(state.program, state.removed);
-    const dead = after.units.filter(
-      (unit) => !isRemoved(unit.node, state.removed) && isDeadBinding(unit, after, state)
-    );
-    if (dead.length === 0) {
-      return;
+  const after = collectModuleReferences(state.program, state.removed);
+  const stripped = state.before.units.flatMap((unit, index) => [
+    ...unit.references.difference(after.units[index]?.references ?? new Set()),
+  ]);
+  const orphaned = reachableUnits(state.before, stripped);
+  const removable = new Set(
+    after.units
+      .filter((unit) => orphaned.has(unit.node) && isRemovable(unit, state))
+      .map((unit) => unit.node)
+  );
+  const isAlias = (unit: ModuleUnit) => state.orphans.exports === "drop" && unit.alias !== null;
+  const live = reachableUnits(after, [
+    ...state.retained,
+    ...after.units
+      .filter((unit) => !(removable.has(unit.node) || isAlias(unit)))
+      .flatMap((unit) => [...unit.references]),
+  ]);
+  const dead = after.units.filter((unit) => removable.has(unit.node) && !live.has(unit.node));
+  const deadNames = new Set(dead.flatMap((unit) => unit.names));
+  for (const unit of after.units) {
+    const isDead =
+      dead.includes(unit) || (isAlias(unit) && unit.alias !== null && deadNames.has(unit.alias));
+    if (!isDead || isRemoved(unit.node, state.removed)) {
+      continue;
     }
-    for (const unit of dead) {
-      removeUnit(unit, state);
+    if (unit.list) {
+      removeListItem(state, unit.list.items, unit.node, unit.list.statement);
+    } else {
+      removeRange(state, unit.node.start, unit.node.end);
     }
   }
 }
@@ -469,23 +514,27 @@ function removeUnusedSpecifiers(
   declaration: ImportDeclaration,
   references: ReadonlySet<string>
 ): void {
-  const code = module.source.original;
-  const removedSpecifiers = declaration.specifiers.filter(
-    (specifier) => !references.has(specifier.local.name)
-  );
-  for (const specifier of removedSpecifiers) {
-    let removeStart = specifier.start;
-    let removeEnd = specifier.end;
-    while (removeEnd < code.length && (code[removeEnd] === "," || code[removeEnd] === " ")) {
-      removeEnd += 1;
+  const isUsed = (specifier: ImportDeclaration["specifiers"][number]) =>
+    references.has(specifier.local.name);
+  const [first, ...rest] = declaration.specifiers;
+  const defaultImport = first?.type === "ImportDefaultSpecifier" ? first : null;
+  const others = defaultImport ? rest : declaration.specifiers;
+  const kept = others.find(isUsed);
+  if (!kept) {
+    // Only the default import is left: `import Label, { a } from` or `import Label, * as a from`.
+    if (defaultImport) {
+      replaceRange(module, defaultImport.end, declaration.source.start, " from ");
     }
-    // react-doctor-disable-next-line react-doctor/js-set-map-lookups
-    if (!code.slice(specifier.end, removeEnd).includes(",")) {
-      while (removeStart > 0 && (code[removeStart - 1] === " " || code[removeStart - 1] === ",")) {
-        removeStart -= 1;
-      }
+    return;
+  }
+  if (defaultImport && !isUsed(defaultImport)) {
+    const opening = kept.type === "ImportSpecifier" ? "{ " : "";
+    replaceRange(module, defaultImport.start, kept.start, opening);
+  }
+  for (const specifier of others) {
+    if (!(isUsed(specifier) || isRemoved(specifier, module.removed))) {
+      removeListItem(module, others, specifier, declaration);
     }
-    removeRange(module, removeStart, removeEnd);
   }
 }
 
@@ -532,7 +581,7 @@ function pruneDeadImports(state: DeadCodeState): void {
 export function pruneOrphanedImports(module: ModuleTransform): void {
   pruneDeadImports({
     before: collectModuleReferences(module.program, []),
-    orphanedEffects: "keep",
+    orphans: { effects: "keep", exports: "keep" },
     program: module.program,
     removed: module.removed,
     retained: new Set(),
@@ -547,11 +596,11 @@ export function pruneOrphanedImports(module: ModuleTransform): void {
 export function pruneOrphanedCode(
   module: ModuleTransform,
   retained: ReadonlySet<string>,
-  orphanedEffects: OrphanedEffects
+  orphans: OrphanPolicy
 ): void {
   const state: DeadCodeState = {
     before: collectModuleReferences(module.program, []),
-    orphanedEffects,
+    orphans,
     program: module.program,
     removed: module.removed,
     retained,

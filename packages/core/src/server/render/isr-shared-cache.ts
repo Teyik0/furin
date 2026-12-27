@@ -87,7 +87,9 @@ interface ISRLeaseResult {
 }
 
 const SHARED_ISR_LEASE_MS = 30_000;
-const SHARED_ISR_WAIT_SLICE_MS = 2000;
+/** First wait for another replica's entry; each next one doubles, up to the longest. */
+const SHARED_ISR_FIRST_WAIT_MS = 250;
+const SHARED_ISR_LONGEST_WAIT_MS = 2000;
 
 export async function acquireISRLease(
   pageCache: PageCacheAdapter,
@@ -104,45 +106,52 @@ export async function acquireISRLease(
   }
 }
 
-interface ISRCoordinationResult extends ISRCacheLookup {
-  lease: PageCacheLease | null;
-}
-
-export function coordinateConcurrentISR(
+/** Waits for the entry another replica is rendering, or until it gives up storing one. */
+export async function waitForConcurrentISR(
   pageCache: PageCacheAdapter,
   identity: PageCacheIdentity,
   revalidate: number
-): Promise<ISRCoordinationResult> {
-  return coordinateConcurrentISRUntil(
-    pageCache,
-    identity,
-    revalidate,
-    Date.now() + SHARED_ISR_LEASE_MS
-  );
+): Promise<ISRCacheEntry | undefined> {
+  const deadline = Date.now() + SHARED_ISR_LEASE_MS;
+  for (
+    let waitMs = SHARED_ISR_FIRST_WAIT_MS;
+    Date.now() < deadline;
+    waitMs = Math.min(waitMs * 2, SHARED_ISR_LONGEST_WAIT_MS)
+  ) {
+    try {
+      // biome-ignore lint/performance/noAwaitInLoops: each wait depends on the state the previous one left.
+      const entry = await waitForPageCacheEntry(
+        pageCache,
+        identity,
+        Math.min(waitMs, deadline - Date.now())
+      );
+      if (entry !== null) {
+        return toISRCacheEntry(entry, revalidate);
+      }
+    } catch {
+      getLogger().warn("ISR shared page cache wait failed; rendering fresh with no-store");
+      return;
+    }
+    const { lease, sharedAvailable } = await acquireISRLease(pageCache, identity);
+    if (lease !== null) {
+      // The other replica ended without an entry, as a page no cache stores does: holding
+      // the lease here would make every waiting replica render such a page in turn.
+      await releaseISRLease(pageCache, identity, lease);
+    }
+    if (lease !== null || !sharedAvailable) {
+      return;
+    }
+  }
 }
 
-async function coordinateConcurrentISRUntil(
+export async function releaseISRLease(
   pageCache: PageCacheAdapter,
   identity: PageCacheIdentity,
-  revalidate: number,
-  deadline: number
-): Promise<ISRCoordinationResult> {
-  if (Date.now() >= deadline) {
-    return { cached: undefined, lease: null, sharedAvailable: true };
-  }
+  lease: PageCacheLease
+): Promise<void> {
   try {
-    const entry = await waitForPageCacheEntry(pageCache, identity, SHARED_ISR_WAIT_SLICE_MS);
-    const cached = entry === null ? undefined : toISRCacheEntry(entry, revalidate);
-    if (cached !== undefined) {
-      return { cached, lease: null, sharedAvailable: true };
-    }
+    await pageCache.release({ identity, lease });
   } catch {
-    getLogger().warn("ISR shared page cache wait failed; rendering fresh with no-store");
-    return { cached: undefined, lease: null, sharedAvailable: false };
+    getLogger().warn("ISR shared page cache lease release failed");
   }
-  const leaseResult = await acquireISRLease(pageCache, identity);
-  if (!leaseResult.sharedAvailable || leaseResult.lease !== null) {
-    return { cached: undefined, ...leaseResult };
-  }
-  return coordinateConcurrentISRUntil(pageCache, identity, revalidate, deadline);
 }

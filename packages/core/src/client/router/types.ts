@@ -392,7 +392,9 @@ export interface RouterContextValue {
   /**
    * Re-fetches the current page in-place: busts the prefetch cache entry, re-runs
    * loaders, and updates the rendered tree — without adding a history entry or
-   * resetting scroll (unless `resetScroll: true` is passed).
+   * resetting scroll (unless `resetScroll: true` is passed). Rejects, and keeps the
+   * page as it is, when the server cannot be reached or does not answer with a page. A
+   * loader that throws renders its error boundary, as in a navigation.
    *
    * Prefer this over `navigate(window.location.pathname)` after a mutation.
    */

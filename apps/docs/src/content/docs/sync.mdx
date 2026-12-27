@@ -53,6 +53,21 @@ new Elysia()
 
 `mutation()` validates and normalizes its response with the guards and models of the final application. The application that mounts `furin({ sync })` is bound automatically. Without Furin (standalone Elysia), or when you remount a complete application under another root and call `handle()` on it, install `furinSync(sync)` on that final root as well. A mutation reached through an unbound root is rejected before the business callback runs; Furin never commits using only a child's response schema.
 
+An application `onAfterHandle` receives the value the callback returned, on a replay too. When it changes the shape and the route has a response schema, declare both shapes. `mutation()` checks the first one before it commits, and Elysia checks the second one after:
+
+```ts
+const Order = t.Object({ id: t.String() });
+
+new Elysia()
+  .use(sync)
+  .onAfterHandle("global", ({ responseValue }) => ({ data: responseValue }))
+  .post(
+    "/orders",
+    { response: t.Union([Order, t.Object({ data: Order })]) },
+    ({ mutation }) => mutation((tx) => createOrder(tx))
+  );
+```
+
 ### Principal Secret
 
 Furin sends a hash of the principal to the browser (the `session` of identified reads, used to drop a previous user's cached data) and stores it in the journal's `principal_hash`. It also sends keyed tokens of each read's identity (see [Browser Catch-Up](#browser-catch-up)). Without a secret both are plain SHA-256, so an email, a sequential ID or a query scope can be recovered by hashing guesses. Set `secret` to key them with HMAC-SHA256:
@@ -238,7 +253,7 @@ Calls are additive, share the mutation's headers and journal entry, and are disc
 )
 ```
 
-In a `mutation()` route, call `invalidate()` before the callback returns: a later call throws in development and is ignored in production. Calling `invalidate()` while handling a `GET` throws.
+Call `invalidate()` in the handler, and before the callback returns in a `mutation()` route: a later call, such as one from `onAfterHandle`, throws in development and is ignored in production. Calling `invalidate()` while handling a `GET` throws.
 
 Register the application once to type the patterns. They are the app's GET routes, prefix included; unknown routes, routes without a GET and wrong param names are type errors. Without a registered app, `invalidate()` accepts any path and params:
 

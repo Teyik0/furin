@@ -27,6 +27,7 @@ import type {
 } from "./adapter.ts";
 import {
   conflictResponse,
+  encodeResponse,
   executeAtomicMutation,
   normalizedInvalidations,
   pendingPathInvalidations,
@@ -47,9 +48,15 @@ import {
 } from "./queries.ts";
 import {
   effectiveResponseHeaders,
+  markStoredValue,
   mergeStoredResponseHeaders,
+  replayedValue,
   replayResponse,
+  restoreHeaders,
+  type StoreResponseResult,
   storeResponse,
+  storeResponseSync,
+  unreplayableResponse,
 } from "./response.ts";
 import { prepareSyncRuntime, publishCursor, resolveSyncRuntime } from "./runtime.ts";
 import { bindSyncValidation, syncValidationApp } from "./validation.ts";
@@ -74,7 +81,6 @@ type CompletionContext = MutationContext & Parameters<typeof isSuccessfulMutatio
 const nonIdempotent = new WeakSet<Request>();
 const activeMutations = new WeakMap<Request, ActiveMutation>();
 const atomicCalls = new WeakSet<Request>();
-const atomicResponses = new WeakMap<Request, { response: StoredResponse; value: unknown }>();
 interface SyncOwner {
   id: number;
   mutationFor: (context: MutationContext & Pick<Context, "set">) => unknown;
@@ -178,6 +184,7 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       // The transaction locks the reservation until commit: renewing from another connection
       // would only wait on that lock, holding a pool connection.
       clearTimeout(active.renewal);
+      let committed = false;
       try {
         return await executeAtomicMutation(
           {
@@ -186,13 +193,15 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
             context: ctx as Context,
             lease: active.lease,
             runtime: resolved,
-            onCommit: (result) => atomicResponses.set(ctx.request, result),
+            onCommit: () => {
+              committed = true;
+            },
           },
           callback
         );
       } finally {
         sealInvalidations(ctx.request);
-        if (atomicResponses.has(ctx.request)) {
+        if (committed) {
           releaseMutation(ctx.request);
         } else {
           await abortMutation(ctx.request).catch(() => undefined);
@@ -203,23 +212,59 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     return mutation as SyncMutation<Adapter>;
   }
 
-  async function beginMutation(ctx: MutationContext): Promise<Response | undefined> {
+  /** The answer of a completed mutation, as its handler returned it when that is possible. */
+  async function replayMutation(
+    ctx: MutationContext & Pick<Context, "set">,
+    stored: StoredResponse
+  ): Promise<unknown> {
+    const replayed = replayedValue(stored);
+    if (replayed === undefined) {
+      return replayResponse(stored);
+    }
+    const { value } = replayed;
+    if (!(value instanceof ElysiaStatus)) {
+      ctx.set.status = stored.status;
+    }
+    try {
+      const encoded = await encodeResponse(
+        syncValidationApp(ctx as Context),
+        ctx as Context,
+        value,
+        "async"
+      );
+      const again = storeResponseSync(encoded, ctx.set);
+      if (!Buffer.from(again.response.body).equals(stored.body)) {
+        return replayResponse(stored);
+      }
+    } catch {
+      // The schema encodes: `t.Date()` does not take the string it made.
+      return replayResponse(stored);
+    }
+    restoreHeaders(stored, value, ctx.set);
+    return value;
+  }
+
+  /** Takes the lease of a mutation, or returns the answer that stands for running it. */
+  async function beginMutation(
+    ctx: MutationContext & Pick<Context, "set">
+  ): Promise<{ answer: unknown } | undefined> {
     // Without a client key the mutation still runs and syncs; it is just not deduplicated.
     const idempotencyKey = getIdempotencyKey(ctx) ?? crypto.randomUUID();
     if (
       idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH ||
       !PRINTABLE_ASCII.test(idempotencyKey)
     ) {
-      return invalidIdempotencyKeyResponse();
+      return { answer: invalidIdempotencyKeyResponse() };
     }
     if (!supportsReplayBody(ctx.request)) {
-      return Response.json(
+      const answer = Response.json(
         {
           code: "FURIN_UNSUPPORTED_SYNC_BODY",
           message: "This request body cannot be replayed. Set idempotent: false on the route.",
         },
         { status: 415 }
       );
+      return { answer };
     }
 
     const url = new URL(ctx.request.url);
@@ -231,10 +276,10 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const fingerprint = createMutationFingerprint({ body: ctx.body, request: ctx.request });
     const result = await runtime().adapter.beginMutation({ fingerprint, key, principal });
     if (result.kind === "replay") {
-      return replayResponse(result.response);
+      return { answer: await replayMutation(ctx, result.response) };
     }
     if (result.kind === "conflict") {
-      return conflictResponse(result.reason);
+      return { answer: conflictResponse(result.reason) };
     }
     const active: ActiveMutation = { lease: result.lease, renewal: undefined };
     const renewAfter = Math.max(1000, Math.floor(result.lease.leaseMs / 3));
@@ -275,6 +320,7 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     const manualPending = peekPendingInvalidations();
     const invalidate = resolveSyncInvalidations(ctx as Context);
     appendQueryInvalidations(invalidate, ctx);
+    sealInvalidations(ctx.request);
     try {
       await runInvalidationRules(invalidate);
     } catch {
@@ -297,18 +343,40 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
     ];
   }
 
+  /** The response a replay returns: the one Elysia sends, never fields its schema strips. */
+  async function storeMutationResponse(
+    ctx: MutationContext & Pick<Context, "set">,
+    value: unknown
+  ): Promise<StoreResponseResult> {
+    let encoded: unknown;
+    try {
+      encoded = await encodeResponse(
+        syncValidationApp(ctx as Context),
+        ctx as Context,
+        value,
+        "async"
+      );
+    } catch {
+      // The mutation ran. Its schema may describe what an application hook makes of this
+      // value, so Elysia decides this response; only the replay is refused.
+      return { kind: "invalid", response: unreplayableResponse() };
+    }
+    return storeResponse(encoded, ctx.set);
+  }
+
   async function persistMutation(
     ctx: CompletionContext,
     active: ActiveMutation
   ): Promise<Response | undefined> {
-    const result = await storeResponse(ctx.responseValue, ctx.set);
+    const result = await storeMutationResponse(ctx, ctx.responseValue);
     const invalidations = await applyInvalidations(ctx);
-    const response = mergeStoredResponseHeaders(
+    const merged = mergeStoredResponseHeaders(
       result.response,
-      result.kind === "unreplayable"
-        ? ctx.set.headers
-        : effectiveResponseHeaders(ctx.responseValue, ctx.set)
+      result.kind === "stored"
+        ? effectiveResponseHeaders(ctx.responseValue, ctx.set)
+        : ctx.set.headers
     );
+    const response = result.kind === "stored" ? markStoredValue(merged, ctx.responseValue) : merged;
     const completion = await runtime().adapter.completeMutation({
       invalidations,
       lease: active.lease,
@@ -339,39 +407,38 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
   }
 
   async function finishMutation(ctx: CompletionContext): Promise<Response | undefined> {
-    const atomic = atomicResponses.get(ctx.request);
-    atomicResponses.delete(ctx.request);
-    atomicCalls.delete(ctx.request);
-    if (atomic && ctx.responseValue === atomic.value) {
-      if (atomic.value instanceof Response) {
-        return atomic.value;
-      }
-      if (atomic.value instanceof ElysiaStatus) {
-        ctx.set.status = atomic.value.status;
-        Object.assign(ctx.set.headers, atomic.value.headers);
-      }
-      return replayResponse(atomic.response);
-    }
     const active = activeMutations.get(ctx.request);
     if (!active) {
+      // `mutation()` has stored this value with its transaction.
       return;
     }
+    if (!isSuccessfulMutationResponse(ctx)) {
+      await abortMutation(ctx.request);
+      return;
+    }
+    const response = await persistMutation(ctx, active);
+    releaseMutation(ctx.request);
+    return response;
+  }
+
+  async function runMutation(
+    ctx: MutationContext & Pick<Context, "set">,
+    handle: () => unknown
+  ): Promise<unknown> {
+    const settled = await beginMutation(ctx);
+    if (settled) {
+      return settled.answer;
+    }
     try {
-      if (!isSuccessfulMutationResponse(ctx)) {
-        await runtime().adapter.abortMutation(active.lease);
-        return;
-      }
-      return await persistMutation(ctx, active);
+      const value = await handle();
+      const completion: CompletionContext = Object.assign(ctx, { responseValue: value });
+      return (await finishMutation(completion)) ?? value;
     } catch (error) {
-      await runtime()
-        .adapter.abortMutation(active.lease)
-        .catch(() => undefined);
-      throw error;
-    } finally {
-      activeMutations.delete(ctx.request);
-      if (active.renewal) {
-        clearTimeout(active.renewal);
+      await abortMutation(ctx.request).catch(() => undefined);
+      if (error instanceof MutationLeaseLost) {
+        return leaseLostResponse();
       }
+      throw error;
     }
   }
 
@@ -396,18 +463,15 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
         isMutationMethod(context.request.method) &&
         !nonIdempotent.has(context.request)
       ) {
-        prepareMutationHandler(context, () => beginMutation(context));
+        prepareMutationHandler(context, (handle) => runMutation(context, handle));
       }
     })
     .onAfterHandle(
       "global",
       hideTransportResponse((context: CompletionContext) => {
-        if (requestOwners.get(context.request) !== owner) {
-          return Promise.resolve(undefined);
-        }
-        return nonIdempotent.has(context.request)
-          ? journalMutation(context)
-          : finishMutation(context);
+        const journaled =
+          requestOwners.get(context.request) === owner && nonIdempotent.has(context.request);
+        return journaled ? journalMutation(context) : Promise.resolve(undefined);
       })
     )
     .onAfterHandle("global", async (ctx) => {
@@ -428,24 +492,6 @@ function createSyncPlugin<Adapter extends SyncAdapter>(
       };
       ctx.set.headers["x-furin-query"] = serializeQueryHeader(identity);
     })
-    .onError(
-      "global",
-      MutationLeaseLost,
-      hideTransportResponse(({ request }: { request: Request }) =>
-        Promise.resolve(requestOwners.get(request) === owner ? leaseLostResponse() : undefined)
-      )
-    )
-    .onError(
-      "global",
-      hideTransportResponse(async ({ request }: { request: Request }) => {
-        if (requestOwners.get(request) !== owner) {
-          return;
-        }
-        atomicResponses.delete(request);
-        atomicCalls.delete(request);
-        await abortMutation(request);
-      })
-    )
     .macro({ idempotent: idempotentRouteMacro });
   return plugin;
 }

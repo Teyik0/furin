@@ -6,6 +6,7 @@ import {
   generateHistoryKey,
   getHistoryKey,
   getHistorySearch,
+  restoreScrollPosition,
   saveScrollPosition,
 } from "./history.ts";
 import { keepableLayouts, type LayoutKeepRequest } from "./layout-keep.ts";
@@ -16,7 +17,7 @@ import {
   toLogical,
 } from "./link-utils.ts";
 import type { OptimisticRuntime } from "./optimistic.ts";
-import type { PageResult } from "./page-fetch.ts";
+import type { HardNavigateReason, PageResult } from "./page-fetch.ts";
 import type { PendingScreen } from "./pending.ts";
 import { prepareRouteStyles } from "./route-styles.ts";
 import type { LoadedClientRoute, RouterState } from "./types.ts";
@@ -62,6 +63,8 @@ export interface NavigateRequest {
   hmrRefresh?: boolean;
   /** `false` keeps the current page on screen instead of the target's pending screen. */
   pending?: boolean;
+  /** Reads the current URL again: its fragment stays, and a failed read keeps the page. */
+  refresh?: boolean;
   replace?: boolean;
   resetScroll?: boolean;
   /**
@@ -75,7 +78,7 @@ export interface NavigateRequest {
   shouldCommit?: () => boolean;
 }
 
-export type RefreshRequest = Omit<NavigateRequest, "replace" | "search" | "shallow">;
+export type RefreshRequest = Omit<NavigateRequest, "refresh" | "replace" | "search" | "shallow">;
 
 export type ScrollInstruction = { type: "restore"; key: string } | { type: "reset"; href: string };
 
@@ -103,6 +106,13 @@ type NavigationKind =
   | { type: "pop"; key: string | undefined };
 
 const MAX_REDIRECTS = 10;
+
+/** Failures a later read may not meet: loading the document again would only lose the page. */
+const TRANSIENT_FAILURES: ReadonlySet<HardNavigateReason> = new Set([
+  "malformed-stream",
+  "network-error",
+  "server-error",
+]);
 
 function isRenderable(result: PageResult): result is Renderable {
   return result.kind === "page" || result.kind === "error" || result.kind === "notFound";
@@ -204,19 +214,26 @@ export class NavigationController {
 
   /** Browser back/forward: the URL already changed, render its page. */
   readonly popState = (): void => {
-    if (this.#renderedHistoryKey) {
-      saveScrollPosition(this.#renderedHistoryKey);
-    }
     const key = getHistoryKey(history.state);
     const href =
       normalizeHref(toLogical(window.location.pathname, this.#config.basePath)) +
       window.location.search;
+    if (
+      key !== undefined &&
+      key === this.#renderedHistoryKey &&
+      href === this.#snapshot.href &&
+      !this.#snapshot.isNavigating
+    ) {
+      // The entry `#followFragment()` has just committed.
+      return;
+    }
+    this.#saveScroll();
     this.#run(href, { type: "pop", key }).catch((error: unknown) => {
       log.error({ action: "popstate_failed", error: String(error) });
     });
   };
 
-  /** Re-fetches the current URL in place. */
+  /** Re-fetches the current URL in place. Rejects when it cannot be read: the page stays. */
   readonly refresh = (request?: RefreshRequest): Promise<void> => {
     const href =
       toLogical(window.location.pathname, this.#config.basePath) + window.location.search;
@@ -225,6 +242,7 @@ export class NavigationController {
       beforeCommit: request?.beforeCommit,
       hmrRefresh: request?.hmrRefresh,
       pending: false,
+      refresh: true,
       replace: true,
       resetScroll: request?.resetScroll ?? false,
       shouldCommit: request?.shouldCommit,
@@ -330,17 +348,33 @@ export class NavigationController {
 
   /** Keys the initial history entry so its scroll position can be restored. */
   adoptHistoryEntry(): void {
+    const key = getHistoryKey(history.state);
     history.scrollRestoration = "manual";
     history.replaceState(
       {
         ...historyStateObject(),
-        _furinKey: getHistoryKey(history.state) ?? generateHistoryKey(),
+        _furinKey: key ?? generateHistoryKey(),
         _furinSearch: this.#snapshot.state.data.query,
       },
       ""
     );
     this.#renderedHistoryKey = getHistoryKey(history.state);
+    // A reload, or a return from another document, hydrated before the browser scrolled.
+    if (key !== undefined && window.scrollY === 0) {
+      restoreScrollPosition(key);
+    }
   }
+
+  /** `pagehide`: the browser restores the scroll of the next document, as it paints it. */
+  readonly leaveDocument = (): void => {
+    this.#saveScroll();
+    history.scrollRestoration = "auto";
+  };
+
+  /** `pageshow`: also a return from the back/forward cache, after `leaveDocument()`. */
+  readonly returnToDocument = (): void => {
+    history.scrollRestoration = "manual";
+  };
 
   /** Scroll work for the page just committed, consumed once after React renders it. */
   takeScrollInstruction(): ScrollInstruction | null {
@@ -355,6 +389,13 @@ export class NavigationController {
     this.#snapshot = snapshot;
     for (const listener of this.#listeners) {
       listener();
+    }
+  }
+
+  /** Records the scroll of the committed page, not of the pending screen in its place. */
+  #saveScroll(): void {
+    if (this.#renderedHistoryKey && !this.#snapshot.pending) {
+      saveScrollPosition(this.#renderedHistoryKey);
     }
   }
 
@@ -398,6 +439,7 @@ export class NavigationController {
         setTimeout(
           () => {
             if (this.#version === version && this.#snapshot.isNavigating) {
+              this.#saveScroll();
               this.#pendingUntil = Date.now() + resolved.minMs;
               this.#publish({ ...this.#snapshot, pending: resolved });
             }
@@ -468,7 +510,9 @@ export class NavigationController {
 
   async #run(href: string, kind: NavigationKind): Promise<void> {
     if (this.#isSameDocument(href, kind)) {
-      this.#commitInPlace(href, kind, undefined);
+      if (!(kind.type === "push" && this.#followFragment(href, kind.request))) {
+        this.#commitInPlace(href, kind, undefined);
+      }
       return;
     }
     const search = kind.type === "push" ? kind.request.search : getHistorySearch(history.state);
@@ -545,26 +589,18 @@ export class NavigationController {
         staleTime: this.#config.defaultStaleTime,
       });
     }
-    if (page.result.kind === "hardNavigate" || page.result.kind === "aborted") {
-      log.warn({
-        action: "navigate_fallback",
-        href,
-        reason: page.result.kind === "aborted" ? "aborted" : page.result.reason,
-      });
-      this.#hardNavigate(kind, href);
-      return false;
-    }
     const resolved = await this.#followRedirects(page, href, signal);
     if (this.#version !== version) {
       return false;
     }
-    if (!resolved) {
-      this.#hardNavigate(kind, href);
+    if (!isRenderable(resolved.page.result)) {
+      this.#leaveFor(kind, href, resolved.page.result);
       return false;
     }
     // Loaded here, not on prefetch, and applied only as the route commits.
     // An unknown URL keeps the committed match but renders the root not-found.
-    const { state } = resolved.result;
+    const { result } = resolved.page;
+    const { state } = result;
     const applyStyles = await prepareRouteStyles(
       state.notFoundBoundaries === undefined ? state.match?.pattern : undefined
     );
@@ -572,10 +608,22 @@ export class NavigationController {
     if (!this.#accepts(kind, version)) {
       return false;
     }
-    return this.#commit(resolved, kind, href, applyStyles);
+    return this.#commit({ ...resolved, result }, kind, href, applyStyles);
   }
 
-  #hardNavigate(kind: NavigationKind, href: string): void {
+  /** Ends a navigation no page came out of: by a document load, or a refresh's rejection. */
+  #leaveFor(kind: NavigationKind, href: string, result: Exclude<PageResult, Renderable>): void {
+    const reason = result.kind === "hardNavigate" ? result.reason : result.kind;
+    log.warn({ action: "navigate_fallback", href, reason });
+    if (
+      kind.type === "push" &&
+      kind.request.refresh &&
+      !kind.request.hmrRefresh &&
+      result.kind === "hardNavigate" &&
+      TRANSIENT_FAILURES.has(result.reason)
+    ) {
+      throw new Error(`[furin] ${href} could not be refreshed: ${reason}`);
+    }
     if (kind.type === "pop") {
       window.location.reload();
       return;
@@ -611,6 +659,34 @@ export class NavigationController {
       : kind.request.hmrRefresh !== true &&
           href.includes("#") &&
           stripHashFromHref(href) === committed;
+  }
+
+  /**
+   * Lets the browser follow a fragment of the committed page: only it moves focus to the
+   * target (a skip link) and updates `:target`. Returns `false` when it cannot.
+   */
+  #followFragment(href: string, request: NavigateRequest): boolean {
+    const target = new URL(window.location.href);
+    const shown = normalizeHref(toLogical(target.pathname, this.#config.basePath)) + target.search;
+    if (request.resetScroll === false || shown !== this.#snapshot.href) {
+      return false;
+    }
+    target.hash = href.slice(href.indexOf("#"));
+    this.#saveScroll();
+    // The position is saved: `popstate`, which may fire during the call, must not do it after.
+    this.#renderedHistoryKey = undefined;
+    if (request.replace) {
+      window.location.replace(target);
+    } else {
+      window.location.assign(target);
+    }
+    this.#commitInPlace(
+      this.#snapshot.href,
+      { key: getHistoryKey(history.state), type: "pop" },
+      undefined
+    );
+    this.#pendingScroll = null;
+    return true;
   }
 
   /** Whether the committed page can take `href` without loading: same path, and its read params kept or `shallow`. */
@@ -732,24 +808,26 @@ export class NavigationController {
     }
   }
 
+  /** The last page of a redirect chain: still a redirect when the chain is too long or loops. */
   async #followRedirects(
     initial: FetchedPage,
     initialHref: string,
     signal: AbortSignal
-  ): Promise<{ href: string; page: FetchedPage; result: Renderable } | null> {
+  ): Promise<{ href: string; page: FetchedPage }> {
     let page = initial;
     let href = initialHref;
     const visited = new Set([href]);
     for (let count = 0; page.result.kind === "redirect"; count += 1) {
-      href = normalizeHref(page.result.href);
-      if (count >= MAX_REDIRECTS || visited.has(href)) {
-        return null;
+      const target = normalizeHref(page.result.href);
+      if (count >= MAX_REDIRECTS || visited.has(target)) {
+        break;
       }
+      href = target;
       visited.add(href);
       // biome-ignore lint/performance/noAwaitInLoops: each redirect target depends on the previous response.
       ({ page } = await this.#read(href, signal, false, undefined));
     }
-    return isRenderable(page.result) ? { href, page, result: page.result } : null;
+    return { href, page };
   }
 
   #commit(
@@ -794,7 +872,9 @@ export class NavigationController {
   /** Pushes (or replaces) the history entry and returns the committed logical href. */
   #commitPush(request: NavigateRequest, effective: string, search: unknown): string {
     const { basePath } = this.#config;
-    const physical = basePath + effective;
+    // Like a browser reload, a refresh stays at its fragment.
+    const fragment = request.refresh && !effective.includes("#") ? window.location.hash : "";
+    const physical = basePath + effective + fragment;
     if (request.resetScroll ?? true) {
       this.#pendingScroll = { href: physical, type: "reset" };
     }
@@ -811,9 +891,7 @@ export class NavigationController {
         physical
       );
     } else {
-      if (this.#renderedHistoryKey) {
-        saveScrollPosition(this.#renderedHistoryKey);
-      }
+      this.#saveScroll();
       history.pushState({ _furinKey: generateHistoryKey(), _furinSearch: search }, "", physical);
     }
     this.#renderedHistoryKey = getHistoryKey(history.state);

@@ -20,7 +20,7 @@ import type {
 } from "./types.ts";
 
 /** Why a navigation must leave the SPA and let the browser load the URL. */
-type HardNavigateReason =
+export type HardNavigateReason =
   | "malformed-stream"
   | "missing-route-module"
   | "network-error"
@@ -58,6 +58,12 @@ export interface PageFetchContext {
 
 const ALWAYS_REUSABLE = () => true;
 
+/** A failing or overloaded server may answer later; a guard's 401 or login redirect is an answer. */
+function refusal(res: Response): Extract<PageResult, { kind: "hardNavigate" }> {
+  const overloaded = res.status >= 500 || res.status === 429;
+  return { kind: "hardNavigate", reason: overloaded ? "server-error" : "unexpected-response" };
+}
+
 /**
  * Resolves the page when no client-side route matched the URL. The server's
  * `renderRootNotFound` produced the 404 HTML; fetching the physical URL detects
@@ -76,7 +82,7 @@ async function fetchNoMatchPage(
   const { data, finalHref, title } = await parsePageResponse(res, context.basePath);
   const kind = classifySpaResponse(res.status, data);
   if (kind.kind !== "not-found") {
-    return { kind: "hardNavigate", reason: "unexpected-response" };
+    return refusal(res);
   }
   return {
     kind: "notFound",
@@ -175,7 +181,7 @@ export async function fetchPageState(
         contentType.includes("application/x-furin-route")
       )
     ) {
-      return { kind: "hardNavigate", reason: "unexpected-response" };
+      return refusal(res);
     }
 
     const body = res.body ?? new ReadableStream<Uint8Array>({ start: (c) => c.close() });
@@ -260,7 +266,7 @@ export async function fetchPageState(
     // Non-2xx without a failed match and not 404 → opaque server error.
     if (!res.ok && res.status !== 404) {
       log.warn({ action: "navigate_server_error", href: physicalHref, status: res.status });
-      return { kind: "hardNavigate", reason: "server-error" };
+      return refusal(res);
     }
 
     if (failure?.status === "notFound") {

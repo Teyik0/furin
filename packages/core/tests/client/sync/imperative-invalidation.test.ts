@@ -331,7 +331,7 @@ test("invalidate() after mutation() resolved throws in development and is droppe
     const development = await app.handle(post("/boards", "development"));
     expect(await development.json()).toEqual({
       error:
-        "[furin] invalidate() was called after mutation() resolved: call it inside the mutation() callback to commit it with the transaction.",
+        "[furin] invalidate() was called after the mutation was recorded: call it in the handler, inside the mutation() callback if there is one.",
     });
     __setDevMode(false);
     const production = await app.handle(post("/boards", "production"));

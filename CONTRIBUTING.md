@@ -20,7 +20,7 @@ bun install
 bun run dev        # Run the example app with HMR
 bun run build      # Build the library to dist/
 bun run test       # Run tests
-bun check          # Type-check every workspace (`bun run generate` first on a fresh clone)
+bun check          # Type-check every workspace (`bun run build && bun run generate` first on a fresh clone)
 bun run fix        # Auto-fix lint issues
 ```
 

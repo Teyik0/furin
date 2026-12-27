@@ -1,5 +1,5 @@
 // biome-ignore-all lint/performance/noAwaitInLoops: static build emits routes in sequence to keep output deterministic
-import { cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep, win32 } from "node:path";
 import { toCrossJSONAsync } from "seroval";
 import { PRODUCTION_DEFINE, runBunBuild } from "../build/bun-build.ts";
@@ -33,6 +33,7 @@ import { serverBundlePlugins } from "./server-bundle.ts";
 
 /** Strips all trailing slashes from a string. */
 const TRAILING_SLASHES_RE = /\/+$/;
+const ENCODED_SEPARATOR_RE = /%(?:2f|5c)/i;
 
 const STATIC_RENDER_ORIGIN = "http://localhost";
 
@@ -43,11 +44,23 @@ interface StaticRedirectLocation {
 
 // ── Path helpers ──────────────────────────────────────────────────────────────
 
+/** A literal segment comes from a file name, whose `%` may start no escape: `100%-off`. */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /**
  * Converts a URL path to a filesystem output path for the given file name.
  * "/"              + "index.html"           → "outDir/index.html"
  * "/docs/routing"  + "index.html"           → "outDir/docs/routing/index.html"
  * "/docs/routing"  + "__furin_data.ndjson"  → "outDir/docs/routing/__furin_data.ndjson"
+ *
+ * A static host looks files up by the decoded URL path, so segments are decoded.
+ * An encoded separator has no file name it could match, and is rejected.
  *
  * The resolved path is validated to stay within `outDir` so that `..`
  * segments injected via dynamic `staticParams()` values cannot escape
@@ -58,7 +71,13 @@ function pathToOutputFile(urlPath: string, outDir: string, fileName: string): st
   if (urlPath === "/" || urlPath === "") {
     return join(normalizedOutDir, fileName);
   }
-  const resolved = resolve(normalizedOutDir, urlPath.slice(1), fileName);
+  if (ENCODED_SEPARATOR_RE.test(urlPath)) {
+    throw new Error(
+      `[furin] static: "${urlPath}" has an encoded "/" or "\\" in a parameter, which static hosts read as a separator.`
+    );
+  }
+  const segments = urlPath.slice(1).split("/").map(decodeSegment);
+  const resolved = resolve(normalizedOutDir, ...segments, fileName);
   if (!resolved.startsWith(`${normalizedOutDir}${sep}`)) {
     throw new Error(
       `[furin] static: unsafe output path detected for URL "${urlPath}" — path traversal via ".." is not allowed.`
@@ -213,8 +232,14 @@ async function collectStaticOutputs(
     console.error(`[furin] static: staticParams() failed for "${failure.pattern}":`, failure.error);
     skippedRoutes.push(failure.pattern);
   }
+  const pathOfFile = new Map<string, string>();
   for (const { path } of [...exported.pages, ...exported.renderFailures]) {
-    pathToOutputFile(path, outDir, "index.html");
+    const file = pathToOutputFile(path, outDir, "index.html");
+    const other = pathOfFile.get(file);
+    if (other !== undefined && other !== path) {
+      throw new Error(`[furin] static: "${other}" and "${path}" are exported to the same file.`);
+    }
+    pathOfFile.set(file, path);
   }
   assertNoStaticExportSkips(onSSR, skippedRoutes);
   // Snapshot before render failures: routes skipped due to missing staticParams()
@@ -418,6 +443,37 @@ function assertNoRequestLoaders(routes: BuildRouteInput[], root: BuildRoot | Roo
   );
 }
 
+/** Whether `child` is `parent` or below it. */
+function isWithin(parent: string, child: string): boolean {
+  const rel = relative(resolve(parent), resolve(child));
+  // On Windows, a path on another drive has an absolute relative path.
+  return !(rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel));
+}
+
+/**
+ * An export replaces `outDir` whole: it must hold none of the `outside` directories, share
+ * nothing with the `separate` ones, and be empty or a previous export.
+ */
+function assertReplaceableOutDir(
+  outDir: string,
+  rawOutDir: string,
+  { outside, separate }: { outside: string[]; separate: string[] }
+): void {
+  const isRoot = outDir === parse(outDir).root || rawOutDir === win32.parse(rawOutDir).root;
+  const holdsSources =
+    [...outside, ...separate].some((source) => isWithin(outDir, source)) ||
+    separate.some((source) => isWithin(source, outDir));
+  // Every export writes `_client/`: a directory that has one is a build output.
+  const holdsOtherFiles = (): boolean =>
+    existsSync(outDir) && readdirSync(outDir).length > 0 && !existsSync(join(outDir, "_client"));
+  if (isRoot || holdsSources || holdsOtherFiles()) {
+    throw new Error(
+      `[furin] static: outDir resolves to "${outDir}" which is unsafe to delete: it is not a previous static export. ` +
+        'Use a dedicated output directory such as "dist", or empty this one.'
+    );
+  }
+}
+
 export async function buildStaticTarget(
   app: RuntimeTargetApp,
   rootDir: string,
@@ -460,34 +516,10 @@ export async function buildStaticTarget(
   const rawOutDir = staticConfig.outDir ?? "dist";
   const outDir = resolve(rootDir, rawOutDir);
 
-  // Guard against destructive rmSync on obviously wrong output directories.
-  const normalizedRoot = resolve(rootDir);
-  const normalizedBuildRoot = resolve(buildRoot);
-  if (
-    outDir === normalizedRoot ||
-    outDir === normalizedBuildRoot ||
-    outDir === parse(outDir).root ||
-    rawOutDir === win32.parse(rawOutDir).root
-  ) {
-    throw new Error(
-      `[furin] static: outDir resolves to "${outDir}" which is unsafe to delete. ` +
-        `Use a dedicated output directory such as "dist".`
-    );
-  }
-  // Also reject ancestor paths: if rootDir or buildRoot is inside outDir, deleting
-  // outDir would destroy them. path.relative(outDir, x) not starting with ".." means x
-  // is inside (or equal to) outDir. On Windows, paths on different drives produce an
-  // absolute result from relative(), which also indicates they are outside outDir.
-  function isOutsideOutDir(target: string): boolean {
-    const rel = relative(outDir, target);
-    return rel.startsWith("..") || isAbsolute(rel);
-  }
-  if (!(isOutsideOutDir(normalizedRoot) && isOutsideOutDir(normalizedBuildRoot))) {
-    throw new Error(
-      `[furin] static: outDir resolves to "${outDir}" which is unsafe to delete. ` +
-        `Use a dedicated output directory such as "dist".`
-    );
-  }
+  assertReplaceableOutDir(outDir, rawOutDir, {
+    outside: [rootDir, buildRoot],
+    separate: [app.pagesDir, join(rootDir, "public")],
+  });
 
   const onSSR = staticConfig.onSSR ?? "error";
   const publicPath = basePath ? `${basePath}/_client/` : "/_client/";

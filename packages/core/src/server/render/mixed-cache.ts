@@ -10,7 +10,11 @@ import { toLogical } from "../../client/router/link-utils.ts";
 import { isDeferred } from "../../shared/defer.ts";
 import { bindQueryData, projectQueryData } from "../../shared/query-bindings.ts";
 import { type QuerySeed, queryTags } from "../../shared/sync-query.ts";
-import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
+import {
+  autoInvalidateRegistry,
+  getAutoInvalidateRegistry,
+  withPendingTags,
+} from "../auto-invalidate/registry.ts";
 import {
   type PageCacheAdapter,
   type PageCacheIdentity,
@@ -345,7 +349,7 @@ async function loadMixedSegment(
   }
 
   const lease = shared === undefined ? null : await acquireSharedSegment(shared, identity);
-  try {
+  const loadAndStore = async (): Promise<RuntimeData> => {
     const data = await run();
     if (isDeferred(data)) {
       throw new Error(
@@ -368,6 +372,11 @@ async function loadMixedSegment(
       await commitSharedSegment(shared, identity, lease, cached, revalidate);
     }
     return data;
+  };
+  try {
+    return await (localState === undefined
+      ? loadAndStore()
+      : withPendingTags(pathWithSearch, declaredTags, loadAndStore));
   } finally {
     if (shared !== undefined && lease !== null) {
       await releaseSharedSegment(shared, identity, lease);

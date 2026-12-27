@@ -466,6 +466,76 @@ export const route = defineRoute("/").loader(() => ({ rows: Repo.all() })).page(
     expect(result.code).not.toContain("db.server");
   });
 
+  test.each([
+    [
+      "an exported declaration",
+      "export async function loadPosts() { return pool.query(); }",
+      "loadPosts",
+    ],
+    [
+      "an export list",
+      "async function loadPosts() { return pool.query(); } export { loadPosts };",
+      "loadPosts",
+    ],
+    [
+      "helpers that call each other",
+      "function even(n) { return n ? odd(n - 1) : pool.query(); } function odd(n) { return even(n); }",
+      "() => even(2)",
+    ],
+  ])("a server loader leaves the client module when it is reached through %s", (_, helper, loader) => {
+    const { code } = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+import { pool } from "../db";
+${helper}
+export const route = defineRoute("/posts").loader(${loader}).page(() => <p>posts</p>);`,
+      "/app/src/routes/posts.tsx",
+      "build"
+    );
+
+    expect(code).not.toContain("pool");
+    expect(code).not.toContain("../db");
+    expect(code).toContain("export const route");
+  });
+
+  test.each([
+    ["{ pool /* server, only */, label }", "label"],
+    ["{ label, pool /* server, only */ }", "label"],
+    ["label, { pool }", "label"],
+    ["pool, { other, label }", "label"],
+    ["label, * as pool", "label"],
+    ["pool, * as label", "label.text"],
+  ])("import %s keeps only the binding the page uses", (specifiers, used) => {
+    const { code } = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+import ${specifiers} from "../shared";
+export const route = defineRoute("/").loader(() => pool.query()).page(() => <p>{${used}}</p>);`,
+      "/app/src/routes/index.tsx",
+      "build"
+    );
+
+    expect(code).not.toContain("pool");
+    const imports = new Bun.Transpiler({ loader: "tsx" }).scan(code).imports;
+    expect(imports.map((entry) => entry.path)).toContain("../shared");
+  });
+
+  test("a route keeps the exports its page or nothing in the module uses", () => {
+    const { code } = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+export const format = (value) => value.trim();
+export const unused = "KEEP_UNUSED";
+const pageSize = 20, secret = "PRIVATE";
+export { pageSize as size };
+export const route = defineRoute("/").loader(() => format(secret) + pageSize).page(({ name }) => <p>{format(name)}{pageSize}</p>);`,
+      "/app/src/routes/index.tsx",
+      "build"
+    );
+
+    expect(code).toContain("export const format");
+    expect(code).toContain("KEEP_UNUSED");
+    expect(code).toContain("export { pageSize as size }");
+    expect(code).not.toContain("PRIVATE");
+  });
+
   test("keeps module bindings that were already unreferenced before stripping", () => {
     const result = transformForClient(
       `import { defineRoute } from "@teyik0/furin";
@@ -1158,6 +1228,19 @@ export const route = defineRoute("/").config({ mode: "ssr" }).page(Page);`,
 
     expect(result.code).toContain('import styles from "./styles.module.css"');
     expect(result.code).toContain("className={styles.color}");
+  });
+
+  test("keeps every declaration of a name the page reads", () => {
+    const { code } = transformForClient(
+      `import { defineRoute } from "@teyik0/furin";
+var [serverValue, title] = ["private", "public"];
+var title;
+export const route = defineRoute("/").loader(() => serverValue).page(() => <p>{title}</p>);`,
+      "route.tsx",
+      "dev"
+    );
+
+    expect(code).toContain('"public"');
   });
 
   test("does not transform a shadowed local factory", () => {

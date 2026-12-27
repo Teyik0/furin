@@ -2,6 +2,8 @@ import { type Context, ElysiaStatus, StatusMap } from "elysia";
 import { readBoundedBytes } from "../bounded-body.ts";
 import type { StoredResponse } from "./adapter.ts";
 
+/** Marks a stored body as the value a handler returned, rather than a `Response`. */
+const VALUE_HEADER = "x-furin-sync-value";
 const NON_REPLAYABLE_HEADERS = new Set([
   "authorization",
   "connection",
@@ -12,6 +14,7 @@ const NON_REPLAYABLE_HEADERS = new Set([
   "transfer-encoding",
   "upgrade",
   "www-authenticate",
+  VALUE_HEADER,
 ]);
 export const MAX_SYNC_REPLAY_RESPONSE_BYTES = 1024 * 1024;
 const UNREPLAYABLE_SYNC_RESPONSE_BODY = new TextEncoder().encode(
@@ -24,6 +27,8 @@ const UNREPLAYABLE_SYNC_RESPONSE_BODY = new TextEncoder().encode(
 
 export type StoreResponseResult =
   | { kind: "stored"; response: StoredResponse }
+  /** The value does not match the route's response schema. */
+  | { kind: "invalid"; response: StoredResponse }
   | { kind: "unreplayable"; response: StoredResponse };
 
 function statusCode(status: Context["set"]["status"]): number {
@@ -114,15 +119,16 @@ async function readBoundedResponseBody(response: Response): Promise<Uint8Array |
   return await readBoundedBytes(response.body, MAX_SYNC_REPLAY_RESPONSE_BYTES);
 }
 
-function unreplayable(): StoreResponseResult {
+export function unreplayableResponse(): StoredResponse {
   return {
-    kind: "unreplayable",
-    response: {
-      body: UNREPLAYABLE_SYNC_RESPONSE_BODY.slice(),
-      headers: [["content-type", "application/json;charset=utf-8"]],
-      status: 500,
-    },
+    body: UNREPLAYABLE_SYNC_RESPONSE_BODY.slice(),
+    headers: [["content-type", "application/json;charset=utf-8"]],
+    status: 500,
   };
+}
+
+function unreplayable(): StoreResponseResult {
+  return { kind: "unreplayable", response: unreplayableResponse() };
 }
 
 export function mergeStoredResponseHeaders(
@@ -193,6 +199,63 @@ export function storeResponseSync(
     body = new TextEncoder().encode(JSON.stringify(value));
   }
   return storedResponseResult(headers, body, responseStatus);
+}
+
+function bodyKind(body: unknown): "json" | "null" | "text" | "undefined" {
+  if (body === undefined || body === null) {
+    return body === null ? "null" : "undefined";
+  }
+  return typeof body === "string" ? "text" : "json";
+}
+
+/** Records that `value`, not a `Response`, gave `stored`: `replayedValue()` returns it again. */
+export function markStoredValue(stored: StoredResponse, value: unknown): StoredResponse {
+  if (value instanceof Response) {
+    return stored;
+  }
+  const mark =
+    value instanceof ElysiaStatus ? `status-${bodyKind(value.response)}` : bodyKind(value);
+  return { ...stored, headers: [...stored.headers, [VALUE_HEADER, mark]] };
+}
+
+/** The value `markStoredValue()` recorded, for the application's response hooks to run on it again. */
+export function replayedValue(stored: StoredResponse): { value: unknown } | undefined {
+  const mark = stored.headers.find(([name]) => name === VALUE_HEADER)?.[1];
+  if (mark === undefined) {
+    return;
+  }
+  let body: unknown = new TextDecoder().decode(stored.body);
+  if (mark.endsWith("null")) {
+    body = null;
+  } else if (mark.endsWith("undefined")) {
+    body = undefined;
+  } else if (mark.endsWith("json")) {
+    try {
+      body = JSON.parse(String(body));
+    } catch {
+      // Its schema encoded the value to a text, such as a `t.Date()`.
+      return;
+    }
+  }
+  return { value: mark.startsWith("status-") ? new ElysiaStatus(stored.status, body) : body };
+}
+
+/** Gives the current response the headers of `stored`, over those the application set already. */
+export function restoreHeaders(stored: StoredResponse, value: unknown, set: Context["set"]): void {
+  const bare = storeResponseSync(value, { headers: {}, status: stored.status }).response;
+  const inferredType = replayableHeaders(bare.headers).get("content-type");
+  for (const [name, header] of replayableHeaders(stored.headers)) {
+    // Elysia infers it again, from what a hook may make of the value.
+    if (name === "content-type" && header === inferredType) {
+      continue;
+    }
+    for (const present of Object.keys(set.headers)) {
+      if (present.toLowerCase() === name) {
+        delete set.headers[present];
+      }
+    }
+    set.headers[name] = header;
+  }
 }
 
 export function replayResponse(stored: StoredResponse): Response {

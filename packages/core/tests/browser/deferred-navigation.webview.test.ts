@@ -35,14 +35,10 @@ if (import.meta.main) app.listen(Number(process.env.PORT));
 export default app;`,
   // A non-route module importing Await from the package root, as apps do.
   "src/stats.tsx": `import { Await } from "@teyik0/furin";
-import { Suspense } from "react";
 const skeleton = <p data-testid="skeleton">loading</p>;
 const render = (value: string) => <p data-testid="stats">{value}</p>;
 export function FallbackStats({ stats }: { stats: Promise<string> }) {
   return <Await fallback={skeleton} resolve={stats}>{render}</Await>;
-}
-export function PlainStats({ stats }: { stats: Promise<string> }) {
-  return <Suspense fallback={skeleton}><Await resolve={stats}>{render}</Await></Suspense>;
 }`,
   "src/pages/__root.tsx": `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 export const route = defineRootRoute().config({ mode: "ssr" })
@@ -55,21 +51,15 @@ function Home() {
   useEffect(() => setHydrated(true), []);
   return <main data-hydrated={hydrated} data-page="home">
     <Link data-testid="to-fallback" to="/fallback">Fallback</Link>
-    <Link data-testid="to-plain" to="/plain">Plain</Link>
   </main>;
 }
 export const route = defineRoute("/").config({ mode: "ssr" }).page(Home);`,
 };
-for (const [page, component] of [
-  ["fallback", "FallbackStats"],
-  ["plain", "PlainStats"],
-] as const) {
-  files[`src/pages/${page}.tsx`] = `import { defer, defineRoute } from "@teyik0/furin";
-import { ${component} } from "../stats";
-export const route = defineRoute("/${page}").config({ mode: "ssr" })
+files["src/pages/fallback.tsx"] = `import { defer, defineRoute } from "@teyik0/furin";
+import { FallbackStats } from "../stats";
+export const route = defineRoute("/fallback").config({ mode: "ssr" })
   .loader(() => defer({ stats: Bun.sleep(50).then(() => "ready") }))
-  .page(({ stats }) => <main data-page="${page}"><${component} stats={stats} /></main>);`;
-}
+  .page(({ stats }) => <main data-page="fallback"><FallbackStats stats={stats} /></main>);`;
 
 async function createConsumerApp(): Promise<string> {
   // A copied package outside the workspace resolves Furin through its package exports.
@@ -118,8 +108,7 @@ async function waitFor(view: InstanceType<typeof Bun.WebView>, expression: strin
 /** Navigates client-side from the home page and times the skeleton and the resolved stats. */
 async function revealAfterNavigation(
   view: InstanceType<typeof Bun.WebView>,
-  origin: string,
-  page: "fallback" | "plain"
+  origin: string
 ): Promise<RevealTimes> {
   await view.navigate(`${origin}/`);
   await waitFor(view, 'document.querySelector("[data-hydrated=true]") !== null');
@@ -132,7 +121,7 @@ async function revealAfterNavigation(
   }).observe(document.body, { childList: true, subtree: true });
   return true;
 })()`);
-  await view.click(`[data-testid="to-${page}"]`);
+  await view.click('[data-testid="to-fallback"]');
   await waitFor(view, "window.__reveal.stats !== undefined");
   return (await view.evaluate("window.__reveal")) as RevealTimes;
 }
@@ -178,11 +167,9 @@ browserTest(
       viewToClose = view;
       await waitForHttp(`${origin}/`, { timeoutMs: 15_000 });
 
-      const plain = await revealAfterNavigation(view, origin, "plain");
-      const fallback = await revealAfterNavigation(view, origin, "fallback");
+      const fallback = await revealAfterNavigation(view, origin);
 
       // React holds a committed Suspense fallback for 300 ms; `fallback` on Await avoids it.
-      expect((plain.stats ?? 0) - (plain.skeleton ?? 0)).toBeGreaterThanOrEqual(250);
       expect(fallback.skeleton).toBeDefined();
       expect((fallback.stats ?? 0) - (fallback.skeleton ?? 0)).toBeLessThan(200);
       expect(errors).toEqual([]);

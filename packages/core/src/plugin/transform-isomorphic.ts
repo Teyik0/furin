@@ -16,7 +16,7 @@ import {
   unwrapTSExpression,
 } from "../server/lang-detect.ts";
 import { hasShadowingDeclaration, lexicalBindingScope, varBindingScope } from "./binding-scope.ts";
-import { pruneOrphanedCode, removeDeclarator } from "./dead-code-elimination.ts";
+import { pruneOrphanedCode, removeListItem } from "./dead-code-elimination.ts";
 import { isRemoved, type ModuleTransform, parseModule, replaceRange } from "./module-transform.ts";
 import { rewriteClientModules } from "./transform-client-module.ts";
 
@@ -618,7 +618,12 @@ function pruneFactoryAliases(module: ModuleTransform, bindings: IsomorphicBindin
       return;
     }
     for (const binding of unused) {
-      removeDeclarator(module, binding.statement, binding.declaration);
+      removeListItem(
+        module,
+        binding.statement.declarations,
+        binding.declaration,
+        binding.statement
+      );
     }
   }
 }
@@ -658,7 +663,7 @@ export function transformIsomorphicFunctions(
   const clientModules = rewriteClientModules(module, environment);
   const isomorphic = selectIsomorphicFunctions(module, environment);
   if (isomorphic) {
-    pruneOrphanedCode(module, new Set(), "drop");
+    pruneOrphanedCode(module, new Set(), { effects: "drop", exports: "keep" });
   }
   return { code: module.source.toString(), transformed: clientModules || isomorphic };
 }

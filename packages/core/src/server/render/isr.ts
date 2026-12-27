@@ -2,7 +2,11 @@ import type { Context } from "elysia";
 import { physicalPath } from "../../shared/prefix.ts";
 import type { SearchRouteMetadata } from "../../shared/search-params.ts";
 import { queryTagsFromData } from "../../shared/sync-query.ts";
-import { autoInvalidateRegistry, getAutoInvalidateRegistry } from "../auto-invalidate/registry.ts";
+import {
+  autoInvalidateRegistry,
+  getAutoInvalidateRegistry,
+  withPendingTags,
+} from "../auto-invalidate/registry.ts";
 import {
   captureISRCacheGeneration,
   type ISRCacheGeneration,
@@ -38,9 +42,10 @@ import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { revalidateInBackground } from "./isr-revalidation.ts";
 import {
   acquireISRLease,
-  coordinateConcurrentISR,
   lookupISRCache,
+  releaseISRLease,
   serializeISRPayload,
+  waitForConcurrentISR,
 } from "./isr-shared-cache.ts";
 import {
   hasMixedLoaderModes,
@@ -180,7 +185,6 @@ interface ISRCacheMissInput {
   root: RootLayout;
   route: ResolvedRoute;
   searchRoutes: SearchRouteMetadata[] | undefined;
-  sharedAvailable: boolean;
 }
 
 async function storeRenderedISR(
@@ -188,7 +192,7 @@ async function storeRenderedISR(
   entry: ISRCacheEntry,
   discoveredTags: readonly string[]
 ): Promise<boolean> {
-  if (input.pageCache !== undefined && input.pageCacheLease !== null && input.sharedAvailable) {
+  if (input.pageCache !== undefined && input.pageCacheLease !== null) {
     try {
       return (
         (await input.pageCache.commit({
@@ -214,14 +218,7 @@ async function storeRenderedISR(
 
 async function releaseISRRenderLocks(input: ISRCacheMissInput): Promise<void> {
   if (input.pageCache !== undefined && input.pageCacheLease !== null) {
-    try {
-      await input.pageCache.release({
-        identity: input.pageCacheIdentity,
-        lease: input.pageCacheLease,
-      });
-    } catch {
-      getLogger().warn("ISR shared page cache lease release failed");
-    }
+    await releaseISRLease(input.pageCache, input.pageCacheIdentity, input.pageCacheLease);
   }
   if (input.cacheGeneration !== undefined) {
     releaseISRCacheGeneration(input.cacheKey, input.cacheGeneration);
@@ -245,75 +242,72 @@ type ISRMissOutcome =
  * answer with an error document or the raw loader result.
  */
 async function renderISRCacheMiss(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
-  // In memory, `revalidateTag` reaches a render in flight only through the registry.
-  const pendingTagsOwner =
-    input.cacheGeneration === undefined ? undefined : `render:isr-pending:${crypto.randomUUID()}`;
-  if (pendingTagsOwner !== undefined) {
-    autoInvalidateRegistry.registerLoaderTags(input.cacheKey, input.route.tags, pendingTagsOwner);
-  }
   try {
-    const renderStart = Date.now();
-    const loaderResult = await (hasMixedLoaderModes(input.route)
-      ? runSegmentPublicLoaders(input.route, input.ctx)
-      : runPublicLoaders(input.route, input.ctx));
-    const prepared = await prepareRender(
-      input.route,
-      input.ctx,
-      input.root,
-      undefined,
-      false,
-      loaderResult,
-      input.searchRoutes
-    );
-    if (prepared instanceof Response) {
-      return { loaderResult, response: prepared, type: "redirect" };
-    }
-    const { headData, headers, syncData, status } = prepared;
-    if (status !== 200) {
-      return { loaderResult, prepared, renderStart, type: "uncached" };
-    }
-
-    const { shellError, stream } = await renderPreparedDocument(prepared, input.root, syncData, {});
-    if (shellError) {
-      prepared.status = 500;
-      prepared.errorDigest = shellError.digest;
-      prepared.errorMessage = shellError.message;
-      return { loaderResult, prepared, renderStart, type: "uncached" };
-    }
-    await stream.allReady;
-    const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
-    const generatedAt = Date.now();
-    getLogger().set({
-      furin: {
-        cache: "miss",
-        render: "isr",
-        render_ms: generatedAt - renderStart,
-        route: input.route.pattern,
-      },
-    });
-    const discoveredTags = queryTagsFromData(syncData);
-    const entry: ISRCacheEntry = {
-      generatedAt,
-      html,
-      ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
-      revalidate: input.revalidate,
-      tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
-    };
-    const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
-    if (cacheStored && input.pageCache === undefined) {
-      autoInvalidateRegistry.registerLoaderTags(
-        input.cacheKey,
-        [...(input.route.tags ?? []), ...discoveredTags],
-        "render:isr-html"
-      );
-    }
-    return { cacheStored, entry, headers, loaderResult, type: "rendered" };
+    return await (input.cacheGeneration === undefined
+      ? renderISREntry(input)
+      : withPendingTags(input.cacheKey, input.route.tags, () => renderISREntry(input)));
   } finally {
-    if (pendingTagsOwner !== undefined) {
-      autoInvalidateRegistry.unregisterPath(input.cacheKey, pendingTagsOwner);
-    }
     await releaseISRRenderLocks(input);
   }
+}
+
+async function renderISREntry(input: ISRCacheMissInput): Promise<ISRMissOutcome> {
+  const renderStart = Date.now();
+  const loaderResult = await (hasMixedLoaderModes(input.route)
+    ? runSegmentPublicLoaders(input.route, input.ctx)
+    : runPublicLoaders(input.route, input.ctx));
+  const prepared = await prepareRender(
+    input.route,
+    input.ctx,
+    input.root,
+    undefined,
+    false,
+    loaderResult,
+    input.searchRoutes
+  );
+  if (prepared instanceof Response) {
+    return { loaderResult, response: prepared, type: "redirect" };
+  }
+  const { headData, headers, syncData, status } = prepared;
+  if (status !== 200) {
+    return { loaderResult, prepared, renderStart, type: "uncached" };
+  }
+
+  const { shellError, stream } = await renderPreparedDocument(prepared, input.root, syncData, {});
+  if (shellError) {
+    prepared.status = 500;
+    prepared.errorDigest = shellError.digest;
+    prepared.errorMessage = shellError.message;
+    return { loaderResult, prepared, renderStart, type: "uncached" };
+  }
+  await stream.allReady;
+  const html = withQueryHandoffs(await streamToString(stream), prepared.queries);
+  const generatedAt = Date.now();
+  getLogger().set({
+    furin: {
+      cache: "miss",
+      render: "isr",
+      render_ms: generatedAt - renderStart,
+      route: input.route.pattern,
+    },
+  });
+  const discoveredTags = queryTagsFromData(syncData);
+  const entry: ISRCacheEntry = {
+    generatedAt,
+    html,
+    ndjson: await serializeLoaderDataNdjson(withNavigationHead(syncData, headData), undefined),
+    revalidate: input.revalidate,
+    tags: [...new Set([...(input.route.tags ?? []), ...discoveredTags])],
+  };
+  const cacheStored = await storeRenderedISR(input, entry, discoveredTags);
+  if (cacheStored && input.pageCache === undefined) {
+    autoInvalidateRegistry.registerLoaderTags(
+      input.cacheKey,
+      [...(input.route.tags ?? []), ...discoveredTags],
+      "render:isr-html"
+    );
+  }
+  return { cacheStored, entry, headers, loaderResult, type: "rendered" };
 }
 
 interface ISRRequest {
@@ -478,24 +472,18 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     return responder.hit(entry, fresh);
   };
 
-  const renderMiss = async (initialSharedAvailable: boolean): Promise<T> => {
+  /** Without `leased`, a page of the shared cache renders fresh and is not stored. */
+  const renderMiss = async (leased: boolean): Promise<T> => {
     let pageCacheLease: PageCacheLease | null = null;
-    let sharedAvailable = initialSharedAvailable;
-    if (pageCache !== undefined && sharedAvailable) {
-      const leaseResult = await acquireISRLease(pageCache, pageCacheIdentity);
-      ({ lease: pageCacheLease, sharedAvailable } = leaseResult);
-    }
-    if (pageCache !== undefined && sharedAvailable && pageCacheLease === null) {
-      const concurrent = await coordinateConcurrentISR(pageCache, pageCacheIdentity, revalidate);
-      const {
-        cached: concurrentCached,
-        lease: concurrentLease,
-        sharedAvailable: concurrentAvailable,
-      } = concurrent;
-      sharedAvailable = concurrentAvailable;
-      pageCacheLease = concurrentLease;
-      if (concurrentCached !== undefined) {
-        return serveHit(concurrentCached);
+    if (pageCache !== undefined && leased) {
+      const { lease, sharedAvailable } = await acquireISRLease(pageCache, pageCacheIdentity);
+      pageCacheLease = lease;
+      const concurrent =
+        lease === null && sharedAvailable
+          ? await waitForConcurrentISR(pageCache, pageCacheIdentity, revalidate)
+          : undefined;
+      if (concurrent !== undefined) {
+        return serveHit(concurrent);
       }
     }
     const cacheGeneration =
@@ -516,7 +504,6 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
         root,
         route,
         searchRoutes,
-        sharedAvailable,
       })
     );
     return responder.miss(outcome);
@@ -553,7 +540,6 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
   // Another request of this process is rendering this page: serve what it stored.
   await leader.catch(() => undefined);
   const settled = await lookupCache();
-  return settled.cached === undefined
-    ? renderMiss(settled.sharedAvailable)
-    : serveHit(settled.cached);
+  // It stored nothing: rendering under a lease would queue every waiting request.
+  return settled.cached === undefined ? renderMiss(false) : serveHit(settled.cached);
 }

@@ -58,7 +58,10 @@ export function transformForClient(
   const removedRouteCode = removeChainedServerCalls(module, routeBindings, chains, stripped);
   const removedServerCode = clientModules || isomorphic || removedRouteCode;
   if (removedServerCode) {
-    pruneOrphanedCode(module, stripped.retained, "drop");
+    pruneOrphanedCode(module, stripped.retained, {
+      effects: "drop",
+      exports: routeBindings.size > 0 ? "drop" : "keep",
+    });
   }
   let hookSignature =
     mode === "dev" && routeBindings.size > 0

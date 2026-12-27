@@ -98,6 +98,25 @@ export function getAutoInvalidateRegistry(instance?: FurinInstance): AutoInvalid
 }
 
 /**
+ * Runs a render whose entry is not cached yet under its tags: in memory,
+ * `revalidateTag()` reaches a render in flight only through the registry.
+ */
+export async function withPendingTags<T>(
+  urlPath: string,
+  tags: readonly string[] | undefined,
+  render: () => Promise<T>
+): Promise<T> {
+  const registry = getAutoInvalidateRegistry();
+  const owner = `render:pending:${crypto.randomUUID()}`;
+  registry.registerLoaderTags(urlPath, tags, owner);
+  try {
+    return await render();
+  } finally {
+    registry.unregisterPath(urlPath, owner);
+  }
+}
+
+/**
  * Instance-scoped facade kept under the historical singleton name so call
  * sites read the same — every method resolves the current instance's registry.
  */

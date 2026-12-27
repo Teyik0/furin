@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect } from "react";
-import { SCROLL_STORAGE_KEY } from "./history.ts";
+import { restoreScrollPosition } from "./history.ts";
 import { decodeHashFragment } from "./link-utils.ts";
 import type { NavigationController, NavigationSnapshot } from "./navigation-controller.ts";
 
@@ -12,9 +12,15 @@ export function useHistorySync(
   controller: NavigationController,
   navigation: NavigationSnapshot
 ): void {
-  // Disable native scroll restoration and assign a key to the initial history entry.
+  // The router restores scroll while it renders the pages; the browser does across documents.
   useEffect(() => {
     controller.adoptHistoryEntry();
+    window.addEventListener("pagehide", controller.leaveDocument);
+    window.addEventListener("pageshow", controller.returnToDocument);
+    return () => {
+      window.removeEventListener("pagehide", controller.leaveDocument);
+      window.removeEventListener("pageshow", controller.returnToDocument);
+    };
   }, [controller]);
 
   // Render-synchronous scroll restoration, after every committed snapshot.
@@ -25,14 +31,7 @@ export function useHistorySync(
     }
 
     if (instruction.type === "restore") {
-      try {
-        const raw = sessionStorage.getItem(SCROLL_STORAGE_KEY);
-        const positions: Record<string, number> = raw ? JSON.parse(raw) : {};
-        const y = positions[instruction.key] ?? 0;
-        window.scrollTo({ behavior: "instant", top: y });
-      } catch {
-        window.scrollTo({ behavior: "instant", top: 0 });
-      }
+      restoreScrollPosition(instruction.key);
       return;
     }
 
