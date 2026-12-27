@@ -1,0 +1,37 @@
+packages/core/tests/runtime/cache/local-page-cache.test.tsx
+  s_72cba32d31ff43::t_b2c62b022f4816 97-107
+  s_72cba32d31ff43::t_98cf4e3dbfa126 181-183
+  s_72cba32d31ff43::t_b596c888303679 92,94-96,108-180,184-189
+packages/core/src/server/render/ssg.ts
+  s_72cba32d31ff43::t_9ed6ab80e412c4 5,96-111
+packages/core/src/server/render/ppr-route.ts
+  s_72cba32d31ff43::t_9ed6ab80e412c4 4-8,424-445
+packages/core/src/server/auto-invalidate/registry.ts
+  s_72cba32d31ff43::t_98cf4e3dbfa126 101-118
+  s_72cba32d31ff43::t_ae823de0045f4f 100
+packages/core/src/server/render/isr.ts
+  s_72cba32d31ff43::t_98cf4e3dbfa126 253-255,261-317
+  s_72cba32d31ff43::t_9ed6ab80e412c4 5-9
+  s_72cba32d31ff43::t_a93fbba9e6995d 318-319
+packages/core/src/server/render/mixed-cache.ts
+  s_72cba32d31ff43::t_9ed6ab80e412c4 14-17,352,375-379
+  s_72cba32d31ff43::t_32a323229141d2 13
+CHANGELOG.md
+  s_72cba32d31ff43::t_0621b55d9d8b86 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ff83a9bc9565747e19a65c8a68dc09f16ba0dac",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
