@@ -1,0 +1,27 @@
+packages/core/tests/build/adapters/adapter-static.test.ts
+  s_72cba32d31ff43::t_999129df952950 116
+  s_72cba32d31ff43::t_b724e88d3edaf8 183-195,215-239
+  s_72cba32d31ff43::t_cc6832f092ab17 240
+apps/docs/src/content/docs/configuration.mdx
+  s_72cba32d31ff43::t_4d773714eb19c4 155
+CHANGELOG.md
+  s_72cba32d31ff43::t_4d773714eb19c4 23-24
+packages/core/src/adapter/static.ts
+  s_72cba32d31ff43::t_4d773714eb19c4 2,36,53-55,65-70,430-460,503-506
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f332146314e19d538bd9e42669ea92b68f1f161",
+  "prompts": {},
+  "sessions": {
+    "s_72cba32d31ff43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dca61102-ad1f-460a-9eb2-b5b281aa4bee",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
