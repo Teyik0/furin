@@ -54,7 +54,7 @@ function buildPackageJson(ctx: PipelineContext): string {
     dependencies: ctx.dependencies,
     devDependencies: ctx.devDependencies,
     engines: {
-      bun: ">=1.4.0",
+      bun: ">=1.4.3",
     },
   };
 

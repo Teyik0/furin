@@ -1,6 +1,6 @@
 {
   "name": "create-furin",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Official scaffolder for Furin — the React meta-framework on Elysia + Bun",
   "type": "module",
   "bin": {
@@ -27,6 +27,6 @@
     "picocolors": "^1.1.1"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.3"
   }
 }
