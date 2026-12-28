@@ -559,12 +559,14 @@ jobs:
           path: ${{ runner.temp }}/furin-performance
 
   # The single check to require on main: skipped jobs pass, failed ones fail.
-  # macOS jobs that GitHub cancels for lack of runner capacity don't block.
+  # macOS jobs that never got a runner don't block.
   ci-ok:
     name: CI OK
     if: always()
     needs: [distributed-sync, build, test, changes, macos, vercel-benchmark, performance]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
 
     steps:
       - name: Check job results
@@ -572,4 +574,15 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -e 'to_entries | all(.value.result as $result |
-            $result == "success" or $result == "skipped" or (.key == "macos" and $result == "cancelled"))'
+            $result == "success" or $result == "skipped" or
+            (.key == "macos" and ($result == "cancelled" or $result == "abandoned")))'
+
+      # The matrix has one result, where a missing runner hides a job that failed.
+      - name: Check the macOS jobs that got a runner
+        if: needs.macos.result == 'cancelled' || needs.macos.result == 'abandoned'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
+            jq -e '[.jobs[] | select(.name | startswith("macOS desktop compatibility"))] |
+              length > 0 and all(.conclusion == "success" or (.steps | length) == 0)'
