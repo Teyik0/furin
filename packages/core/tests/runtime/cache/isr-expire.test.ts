@@ -258,8 +258,9 @@ test("a CDN may keep an ISR response only until the entry reaches expire", async
       await waitForPendingISRRevalidations();
       return ctx.set.headers["cdn-cache-control"];
     };
-    expect(await headersAt(30)).toBe("public, max-age=60, stale-while-revalidate=210");
-    expect(await headersAt(290)).toBe("public, max-age=0, stale-while-revalidate=10");
+    // Half seconds keep the rounded-down window stable while the test runs.
+    expect(await headersAt(30.5)).toBe("public, max-age=60, stale-while-revalidate=209");
+    expect(await headersAt(290.5)).toBe("public, max-age=0, stale-while-revalidate=9");
   });
 });
 
