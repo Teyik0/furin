@@ -7,7 +7,11 @@ import {
   __resetCacheState,
   waitForPendingISRRevalidations,
 } from "../../../src/server/cache/index.ts";
-import { createMemoryPageCache } from "../../../src/server/cache/page-cache.ts";
+import { hasPendingISRRevalidations } from "../../../src/server/cache/isr.ts";
+import {
+  createMemoryPageCache,
+  type PageCacheAdapter,
+} from "../../../src/server/cache/page-cache.ts";
 import {
   type RuntimeCacheProvider,
   resetRuntimeCacheProvider,
@@ -106,6 +110,9 @@ const i18n: FurinI18nOptions = {
 describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache) => {
   let pagesDir: string;
   let app: AnyElysia;
+  /** The page cache the replicas share, when `cache` is "shared". */
+  const pageCache: PageCacheAdapter | undefined =
+    cache === "shared" ? createMemoryPageCache() : undefined;
   let originalDevMode: boolean;
   /** The clock of the test, moved by hand. */
   let now: number;
@@ -133,7 +140,7 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
       undefined,
       i18n,
       undefined,
-      cache === "shared" ? createMemoryPageCache() : undefined
+      pageCache
     ));
   });
 
@@ -229,6 +236,8 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
 
         expect((await get("/fr")).status).toBe(200);
         await waitFor(platform.expiring, "the changed list did not expire the old one", 2000);
+        // Waited for by the platform until the new list is stored.
+        expect(hasPendingISRRevalidations()).toBe(true);
         // The old list is gone and the new one not stored yet: this request must not read it.
         live = "down";
         const during = get("/de");
@@ -241,6 +250,57 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
         platform.release();
         resetRuntimeCacheProvider();
       }
+    }
+  );
+
+  test.if(cache === "local")(
+    "does not store a changed list over a revalidateTag() that came while it expired the old one",
+    async () => {
+      const platform = slowExpiringCache();
+      setRuntimeCacheProvider(platform.provider);
+      try {
+        await revalidateTag("locales");
+        expect((await get("/fr")).status).toBe(200);
+        live = { defaultLocale: "fr", locales: ["fr", "de"] };
+        platform.hold();
+        elapse(REVALIDATE);
+
+        expect((await get("/fr")).status).toBe(200);
+        await waitFor(platform.expiring, "the changed list did not expire the old one", 2000);
+        // Elsewhere, the list changes again and its tags expire.
+        live = { defaultLocale: "fr", locales: ["fr", "en", "de"] };
+        const elsewhere = revalidateTag("locales");
+        platform.release();
+        await elsewhere;
+        await waitForPendingISRRevalidations();
+        console.log("DEBUG calls", resolveCalls);
+
+        expect((await get("/en")).status).toBe(200);
+        expect((await get("/de")).status).toBe(200);
+      } finally {
+        platform.release();
+        resetRuntimeCacheProvider();
+      }
+    }
+  );
+
+  test.if(cache === "shared")(
+    "does not store a list read before another replica expired its tags",
+    async () => {
+      const gate = Promise.withResolvers<void>();
+      hold = gate.promise;
+      live = { defaultLocale: "fr", locales: ["fr", "de"] };
+      elapse(REVALIDATE);
+      expect((await get("/fr")).status).toBe(200);
+
+      // Another replica changes the list during the read, and expires its tags.
+      live = { defaultLocale: "fr", locales: ["fr", "en", "de"] };
+      await pageCache?.invalidate({ kind: "tags", scope: "", tags: ["locales"] });
+      gate.resolve();
+      await waitForPendingISRRevalidations();
+
+      expect((await get("/en")).status).toBe(200);
+      expect((await get("/de")).status).toBe(200);
     }
   );
 
