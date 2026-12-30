@@ -1,0 +1,19 @@
+examples/weather/tests/forecast-app/furin-env.d.ts
+  s_53b1e231948430::t_c61c15e3ac29b5 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fbdf6858d8e42448cd98cdf6df341edabb3b6a57",
+  "prompts": {},
+  "sessions": {
+    "s_53b1e231948430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2d9df0-f8f7-438d-8770-f0198ba8fd51",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
