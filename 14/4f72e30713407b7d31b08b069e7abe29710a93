@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_58b78e1ac5bb03::t_8c6f89ec7b7a04 9-11,14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "144f72e30713407b7d31b08b069e7abe29710a93",
+  "prompts": {},
+  "sessions": {
+    "s_58b78e1ac5bb03": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "834465cb-331c-4ff1-a7ec-652420fd7963",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
