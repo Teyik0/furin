@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { Elysia, t } from "elysia";
 import { type ReactNode, Suspense, use } from "react";
@@ -1437,6 +1437,37 @@ describe.serial("partial prerendering", () => {
       clearPprRouteCache(instance);
     }
   });
+
+  for (const cache of ["local", "shared"] as const) {
+    test(`renders a ${cache} PPR shell older than expire before the response`, async () => {
+      let publicCalls = 0;
+      const route = defineRoute("/")
+        .config({ mode: "isr", revalidate: 60, expire: 300 })
+        .requestLoader(() => ({ user: "alice" }))
+        .loader(() => {
+          publicCalls += 1;
+          return { catalog: publicCalls };
+        })
+        .page(({ catalog }) => <main data-catalog={catalog} />);
+      const { app, instance } = await mountAccount(
+        route,
+        cache === "shared" ? createMemoryPageCache() : undefined
+      );
+      try {
+        expect(await (await app.handle(new Request("http://localhost/account"))).text()).toContain(
+          'data-catalog="1"'
+        );
+        setSystemTime(new Date(Date.now() + 400_000));
+        expect(await (await app.handle(new Request("http://localhost/account"))).text()).toContain(
+          'data-catalog="2"'
+        );
+        expect(publicCalls).toBe(2);
+      } finally {
+        setSystemTime();
+        clearPprRouteCache(instance);
+      }
+    });
+  }
 
   test("serves stale shared PPR while regeneration runs in the background", async () => {
     const gate = Promise.withResolvers<void>();

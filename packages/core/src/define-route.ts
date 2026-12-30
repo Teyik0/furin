@@ -204,14 +204,23 @@ type RenderingConfig = SharedRouteConfig &
   (
     | {
         dynamicParams?: never;
+        expire?: never;
         mode: "ssr";
         revalidate?: never;
       }
     | (DynamicParamsConfig & {
+        expire?: never;
         mode: "ssg";
         revalidate?: never;
       })
     | (DynamicParamsConfig & {
+        /**
+         * Age (s) from which a cached render is rendered again before the
+         * response, like Next.js's `cacheLife({ expire })`. From `revalidate`
+         * to `expire`, it is served stale while it renders in the background.
+         * Without it, a stale render is served whatever its age.
+         */
+        expire?: number;
         mode: "isr";
         revalidate: number;
       })
@@ -634,6 +643,17 @@ function assertLayoutStaleTime(options: RouteMetadata): void {
   }
 }
 
+function assertExpire({ expire, revalidate }: RouteMetadata): void {
+  if (
+    expire !== undefined &&
+    !(Number.isInteger(expire) && revalidate !== undefined && expire > revalidate)
+  ) {
+    throw new TypeError(
+      `[furin] expire must be a whole number of seconds greater than revalidate (${revalidate}).`
+    );
+  }
+}
+
 function assertPageRequestLoaderMode(metadata: RouteMetadata, requestLoader: unknown): void {
   if (metadata.mode === "ssr" && requestLoader !== undefined) {
     throw new TypeError(
@@ -924,6 +944,7 @@ type RouteTerminal<State extends ChainState> = {
   remountDeps: RouteMetadata["remountDeps"];
   staleTime: number | undefined;
   requestLoader: RequestLoader<State["params"], State["query"], State["requestData"]> | undefined;
+  expire: number | undefined;
   revalidate: number | undefined;
   staticParams: RouteMetadata["staticParams"];
   tags: readonly string[] | undefined;
@@ -1004,6 +1025,7 @@ function terminalFields(runtime: ChainRuntime) {
     notFoundComponent,
     pending,
     mode: metadata.mode,
+    expire: metadata.expire,
     revalidate: metadata.revalidate,
     remountDeps: metadata.remountDeps,
     staleTime: metadata.staleTime,
@@ -1133,6 +1155,7 @@ interface ConfigOptions {
 function configure(options: RouteMetadata & ConfigOptions): unknown {
   assertStaticParamsOutsideConfig(options);
   assertLayoutStaleTime(options);
+  assertExpire(options);
   return new RouteChain({
     errorComponent: undefined,
     head: undefined,

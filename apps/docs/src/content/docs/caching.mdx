@@ -28,7 +28,7 @@ Vercel deployments reject an explicit `pageCache` during application initializat
 | SSG/ISR route with `requestLoader()` (PPR) | `private, no-store` | None |
 | `/_client/*` assets | `public, max-age=31536000, immutable` | Not required; filenames are content-hashed |
 
-ISR responses also carry `CDN-Cache-Control: public, max-age=N, stale-while-revalidate=N` ([RFC 9213](https://www.rfc-editor.org/rfc/rfc9213), read by Cloudflare among others; `max-age=0` when stale). `stale-while-revalidate` stays out of `Cache-Control` because Chromium applies it to `fetch()`: a client navigation would show data that `revalidateTag()` already dropped. A CDN that reads `CDN-Cache-Control` ignores `Cache-Control`: code that makes one of these responses private must change both. On Vercel, ISR responses keep both directives in `Cache-Control` and send no `CDN-Cache-Control`: its cache strips them before the browser.
+ISR responses also carry `CDN-Cache-Control: public, max-age=N, stale-while-revalidate=N` (with [`expire`](#isr-lifecycle), the seconds left until the entry reaches it, so a CDN stops serving it stale at the same age as Furin) ([RFC 9213](https://www.rfc-editor.org/rfc/rfc9213), read by Cloudflare among others; `max-age=0` when stale). `stale-while-revalidate` stays out of `Cache-Control` because Chromium applies it to `fetch()`: a client navigation would show data that `revalidateTag()` already dropped. A CDN that reads `CDN-Cache-Control` ignores `Cache-Control`: code that makes one of these responses private must change both. On Vercel, ISR responses keep both directives in `Cache-Control` and send no `CDN-Cache-Control`: its cache strips them before the browser.
 
 The router keeps a visited or preloaded page in memory for 30 seconds, and reuses it without a request. An invalidation made by the same browser, or received through [Sync](/docs/sync), drops it at once; another visitor's shows after those 30 seconds.
 
@@ -60,6 +60,21 @@ export const route = defineRoute("/blog")
 3. The first stale hit returns the old HTML and starts background regeneration.
 4. Other stale hits reuse the same in-flight regeneration, including hits handled by another replica when the page cache is shared.
 5. Success replaces the entry atomically; failure retains the last good entry.
+
+Without `expire`, a stale entry is served whatever its age: on a page visited once a day, the first visitor sees yesterday's render. `expire` (seconds, greater than `revalidate`) bounds it, like `expire` in Next.js's [`cacheLife()`](https://nextjs.org/docs/app/api-reference/functions/cacheLife):
+
+```tsx
+export const route = defineRoute("/products/$slug")
+  .config({ mode: "isr", revalidate: 60, expire: 300 })
+```
+
+| Age of the entry | Response |
+|---|---|
+| Under `revalidate` | The stored HTML |
+| From `revalidate` to `expire` | The stored HTML, while one regeneration runs in the background |
+| `expire` or more | A new render, as for a miss: concurrent requests, on every replica sharing the page cache, wait for that one render |
+
+Past `expire`, a failed render answers its error instead of the last good entry. Pages with a `requestLoader()` (PPR) follow the same rule for their public shell. An ISR layout's `expire` bounds every document below it: a document uses the shortest `expire` of its chain. A mixed chain caches each ISR segment for `revalidate` seconds and loads it again after that, before the response, so `expire` changes nothing there. On Vercel, see [the deployment notes](/docs/deployment#rendering-and-cache-behavior).
 
 ISR and PPR cache keys include the query as the route's `query` schema decodes it, serialized like a `Link` URL: undeclared params are dropped, schema defaults are omitted and params are sorted, so `?page=01`, `?page=1&utm_source=x` and `?page=1` share one entry. Invalid queries are rejected before rendering and never cached. Routes without a query schema are keyed on the pathname alone. Avoid query-dependent SSG output: SSG entries are keyed by concrete pathname.
 

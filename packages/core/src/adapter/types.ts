@@ -9,6 +9,8 @@ export interface AdapterRoute {
    * (`config({ dynamicParams: false })`): other params answer 404.
    */
   dynamicParams: boolean;
+  /** ISR age in seconds from which a cached render is not served, `undefined` when unbounded. */
+  expire: number | undefined;
   /** Document render mode after layout inheritance. */
   mode: "ssr" | "ssg" | "isr";
   pattern: string;

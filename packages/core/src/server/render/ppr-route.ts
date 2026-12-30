@@ -26,11 +26,16 @@ import { getCache, hasExternalRuntimeCache, runtimeCacheScope } from "../cache/r
 import { getLogger } from "../context-logger.ts";
 import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { allStateBuckets, currentInstance, type FurinInstance } from "../instance.ts";
-import { resolveDocumentMode, resolveDocumentRevalidate } from "../router/patterns.ts";
+import {
+  resolveDocumentExpire,
+  resolveDocumentMode,
+  resolveDocumentRevalidate,
+} from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
 import { siteCacheKey, siteSuffix } from "../site.ts";
 import { resolvePath } from "./assemble.ts";
+import { isISRExpired } from "./isr-shared-cache.ts";
 import {
   hasMixedLoaderModes,
   type LoaderResult,
@@ -300,6 +305,14 @@ function renderFreshPpr(input: SharedPprInput): Promise<PprResult> {
   );
 }
 
+/** Past `expire`, a shell renders again before the response, as a miss. */
+function unexpiredArtifact(
+  artifact: PprArtifact | undefined,
+  expire: number | undefined
+): PprArtifact | undefined {
+  return artifact === undefined || isISRExpired(artifact.cachedAt, expire) ? undefined : artifact;
+}
+
 async function getSharedPprArtifact(input: SharedPprInput): Promise<PprResult> {
   const { prefix } = currentInstance();
   const identity: PageCacheIdentity = {
@@ -318,11 +331,12 @@ async function getSharedPprArtifact(input: SharedPprInput): Promise<PprResult> {
     ],
   };
   const revalidate = resolveDocumentRevalidate(input.route) ?? 60;
+  const expire = resolveDocumentExpire(input.route);
   const lookup = await lookupSharedPpr(input, identity);
   if (!lookup.available) {
     return renderFreshPpr(input);
   }
-  const cachedArtifact = lookup.artifact;
+  const cachedArtifact = unexpiredArtifact(lookup.artifact, expire);
   if (
     cachedArtifact !== undefined &&
     (resolveDocumentMode(input.route) !== "isr" ||
@@ -349,7 +363,12 @@ async function getSharedPprArtifact(input: SharedPprInput): Promise<PprResult> {
   }
   if (lease === null) {
     try {
-      const concurrent = await waitForPageCacheEntry(input.pageCache, identity, 2000);
+      const concurrent = await waitForPageCacheEntry(
+        input.pageCache,
+        identity,
+        2000,
+        (entry) => !isISRExpired(entry.cachedAt, expire)
+      );
       if (concurrent !== null) {
         const artifact = await parseSharedPprArtifact(concurrent.payload, input.buildId);
         if (artifact !== undefined) {
@@ -418,7 +437,10 @@ async function getPprArtifact(
   }
   const pprRoutes = getPprRoutes();
   const cached = externalPrerender ? undefined : pprRoutes.get(cacheKey);
-  if (cached?.artifact.state.buildId !== buildId) {
+  if (
+    cached?.artifact.state.buildId !== buildId ||
+    isISRExpired(cached.artifact.cachedAt, resolveDocumentExpire(route))
+  ) {
     const generation = pprRoutes.captureGeneration(cacheKey);
     try {
       const taggedPath = siteCacheKey(resolvedPath);
