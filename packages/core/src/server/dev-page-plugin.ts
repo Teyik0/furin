@@ -167,14 +167,24 @@ function rethrowWithSourcePath(error: unknown, filePath: string): never {
   throw sourced;
 }
 
+interface TransformDevSourceOptions {
+  renderFragment?: boolean;
+  rewriteBareImports: boolean;
+  rewriteRelativeImports: boolean;
+}
+
 export function transformDevSource(
   raw: string,
   filePath: string,
-  options: {
-    renderFragment?: boolean;
-    rewriteBareImports: boolean;
-    rewriteRelativeImports: boolean;
-  }
+  options: TransformDevSourceOptions
+): string {
+  return moduleVersionGraph().readSourcesOnce(() => transformSource(raw, filePath, options));
+}
+
+function transformSource(
+  raw: string,
+  filePath: string,
+  options: TransformDevSourceOptions
 ): string {
   const loader = getSourceLoader(filePath);
   if (!loader) {

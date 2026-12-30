@@ -10,6 +10,7 @@ import {
   hydrateApp,
 } from "../../../src/client/hydrate-runtime.ts";
 import type { RuntimeData, RuntimeRoute } from "../../../src/client/internal/runtime-types.ts";
+import { useRouter } from "../../../src/client/router/context.ts";
 import { RouterProvider } from "../../../src/client/router/provider.tsx";
 import type { ClientRoute } from "../../../src/client/router/types.ts";
 import { buildDeferredScript } from "../../../src/server/render/assemble.ts";
@@ -93,13 +94,14 @@ function Counter({ title }: RuntimeData) {
   );
 }
 
-/** Hydrates inside `act`, so React has committed when it resolves. */
-async function hydrate(overrides: Partial<HydrateAppOptions>): Promise<void> {
-  await act(async () => {
+/** Hydrates inside `act`, so React has committed when it resolves to the root, if any. */
+function hydrate(overrides: Partial<HydrateAppOptions>): Promise<Root | undefined> {
+  return act(async () => {
     const root = await hydrateApp(options(overrides));
     if (root) {
       mounted.push(root);
     }
+    return root;
   });
 }
 
@@ -211,6 +213,137 @@ test("an unknown URL boots the router into its not-found branch", async () => {
 
   expect(document.querySelector("main")?.textContent).toContain("404");
   expect(Reflect.get(window, "__FURIN_ROOT__")).toBeDefined();
+});
+
+const MY_404 = () => <h1>MY 404</h1>;
+const MY_ERROR = () => <h1>MY ERROR</h1>;
+
+/** A root route that declares `.notFound()` and `.error()`, as the generated entry imports it. */
+function rootWithBoundaries(): HydrateAppOptions["rootRoute"] {
+  return {
+    __type: "FURIN_ROUTE",
+    component: Layout,
+    errorComponent: MY_ERROR,
+    notFoundComponent: MY_404,
+  } as HydrateAppOptions["rootRoute"];
+}
+
+/** What renderRootNotFound embeds for a root without a loader. */
+function unknownUrlData(path: string): RuntimeData {
+  return {
+    params: {},
+    path,
+    query: {},
+    [ROUTE_MATCHES_KEY]: [
+      { fields: {}, status: "success" },
+      { error: {}, status: "notFound" },
+    ],
+  };
+}
+
+/** Reports what React could not hydrate, e.g. a mismatch with the server's HTML. */
+function strictHydrateRoot(mismatches: unknown[]): typeof hydrateRoot {
+  return (container, children, rootOptions) =>
+    hydrateRoot(container, children, {
+      ...rootOptions,
+      onRecoverableError: (error) => mismatches.push(error),
+    });
+}
+
+test("an unknown URL hydrates the root route's .notFound() the server sent", async () => {
+  window.history.replaceState(null, "", "/missing");
+  serverDocument("<main><h1>MY 404</h1></main>", unknownUrlData("/missing"));
+  const mismatches: unknown[] = [];
+
+  const root = await hydrate({
+    hydrateRoot: strictHydrateRoot(mismatches),
+    rootRoute: rootWithBoundaries(),
+    // No route is loaded, so none has given its boundaries yet.
+    routes: clientRoute("/docs/*", buildRouteRegex("/docs/*").regex, Counter),
+  });
+
+  // Without a root, the page would only show the HTML the server sent.
+  expect(root).toBeDefined();
+  expect(document.querySelector("main")?.textContent).toBe("MY 404");
+  expect(mismatches).toEqual([]);
+});
+
+test("a root loader failure hydrates the root route's .error() the server sent", async () => {
+  window.history.replaceState(null, "", "/docs/");
+  // A root without its data cannot render: its .error() sits in the minimal document.
+  const failed = {
+    params: {},
+    path: "/docs",
+    query: {},
+    [ROUTE_MATCHES_KEY]: [
+      { error: { digest: "d1", message: "Unavailable", status: 503 }, status: "error" },
+    ],
+  };
+  // <Scripts /> embeds the payload and the head after the screen.
+  serverDocument("", {});
+  document.head.innerHTML = "";
+  document.body.innerHTML = `<h1>MY ERROR</h1><script id="__FURIN_DATA__" type="application/json">${JSON.stringify(failed)}</script><script data-furin-scripts id="__FURIN_HEAD__" type="application/json">{}</script>`;
+  const mismatches: unknown[] = [];
+
+  const root = await hydrate({
+    hydrateRoot: strictHydrateRoot(mismatches),
+    rootRoute: rootWithBoundaries(),
+    routes: clientRoute("/docs/*", buildRouteRegex("/docs/*").regex, Counter),
+  });
+
+  // Without a root, the page would only show the HTML the server sent.
+  expect(root).toBeDefined();
+  expect(document.querySelector("h1")?.textContent).toBe("MY ERROR");
+  expect(mismatches).toEqual([]);
+});
+
+test("a client navigation to an unknown URL renders the root route's .notFound()", async () => {
+  window.history.replaceState(null, "", "/docs/");
+  serverDocument('<main><button type="button">Docs 0</button></main>', { title: "Docs" });
+  const rootRoute = rootWithBoundaries();
+  const [route] = clientRoute(
+    "/docs/*",
+    buildRouteRegex("/docs/*").regex,
+    Counter
+  )(rootRoute, (_key, component) => component);
+  if (!route) {
+    throw new Error("Missing test route");
+  }
+  let navigate: ReturnType<typeof useRouter>["navigate"] | undefined;
+  await hydrate({
+    rootRoute,
+    // The page's own group shares the root's depth and declares its own .notFound().
+    routes: (root) => [
+      {
+        ...route,
+        load: async () => ({
+          default: {
+            _route: { __type: "FURIN_ROUTE", parent: root },
+            component(props: RuntimeData) {
+              ({ navigate } = useRouter());
+              return Counter(props);
+            },
+          },
+          segmentBoundaries: [
+            { depth: 0, notFound: MY_404 },
+            { depth: 0, isRoot: false, notFound: () => <h1>GROUP 404</h1> },
+          ],
+        }),
+      },
+    ],
+  });
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((() =>
+    Promise.resolve(
+      new Response(
+        `<html><head><script id="__FURIN_DATA__" type="application/json">${JSON.stringify(unknownUrlData("/missing"))}</script></head></html>`,
+        { status: 404 }
+      )
+    )) as unknown as typeof fetch);
+
+  await act(() => navigate?.({ to: "/missing" as string }));
+  fetchSpy.mockRestore();
+
+  expect(document.querySelector("main")?.textContent).toBe("MY 404");
 });
 
 test("deferred loader fields settle whether their chunk streamed before or after hydration", async () => {

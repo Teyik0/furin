@@ -199,30 +199,166 @@ test("DevGraph versions an entry when a transitive dependency changes", () => {
   }
 });
 
-test("DevGraph stats each source once when it records a new module's imports", () => {
+/** Real files for a graph test, by name, with a write that always changes their stamp. */
+function sourceFiles(names: readonly string[]) {
   const directory = mkdtempSync(join(tmpdir(), "furin-dev-graph-"));
-  // A route that reaches a deep import chain, like a package barrel.
-  const paths = Array.from({ length: 20 }, (_, index) => join(directory, `module-${index}.tsx`));
-  for (const path of paths) {
-    writeFileSync(path, "export {};\n");
+  let edits = 0;
+  const path = (name: string) => join(directory, name);
+  const edit = (name: string) => {
+    edits += 1;
+    writeFileSync(path(name), `export const edit = "${"x".repeat(edits)}";\n`);
+  };
+  for (const name of names) {
+    edit(name);
   }
+  return {
+    edit,
+    path,
+    remove: (name: string) => rmSync(path(name)),
+    [Symbol.dispose]: () => rmSync(directory, { force: true, recursive: true }),
+  };
+}
+
+test("DevGraph records a module without reading its ancestors again", () => {
+  const names = Array.from({ length: 50 }, (_, index) => `module-${index}.tsx`);
+  using files = sourceFiles(names);
   const graph = new DevGraph<null>(null);
   // Each importer versions its imports before they load and record theirs.
-  graph.sourceVersion(paths[0] as string);
-  for (const [index, path] of paths.slice(0, -1).entries()) {
-    graph.recordImports(path, [paths[index + 1] as string]);
-    graph.sourceVersion(paths[index + 1] as string);
+  graph.sourceVersion(files.path("module-0.tsx"));
+  for (const [index, name] of names.slice(0, -1).entries()) {
+    graph.recordImports(files.path(name), [files.path(`module-${index + 1}.tsx`)]);
+    graph.sourceVersion(files.path(`module-${index + 1}.tsx`));
   }
   const statSync = spyOn(fsModule, "statSync");
 
   try {
-    graph.recordImports(paths.at(-1) as string, []);
+    graph.recordImports(files.path("module-49.tsx"), []);
 
-    expect(statSync.mock.calls.length).toBeLessThanOrEqual(paths.length);
+    expect(statSync.mock.calls.length).toBeLessThanOrEqual(1);
   } finally {
     statSync.mockRestore();
-    rmSync(directory, { force: true, recursive: true });
   }
+});
+
+test("DevGraph reads a source once while a module versions all its imports", () => {
+  const messages = Array.from({ length: 30 }, (_, index) => `message-${index}.ts`);
+  const components = Array.from({ length: 10 }, (_, index) => `component-${index}.tsx`);
+  using files = sourceFiles(["messages.ts", ...messages, ...components]);
+  const graph = new DevGraph<null>(null);
+  graph.recordImports(files.path("messages.ts"), messages.map(files.path));
+  for (const component of components) {
+    graph.recordImports(files.path(component), [files.path("messages.ts")]);
+  }
+  const versions = () =>
+    graph.readSourcesOnce(() => components.map((name) => graph.sourceVersion(files.path(name))));
+  const first = versions();
+  const statSync = spyOn(fsModule, "statSync");
+
+  try {
+    expect(versions()).toEqual(first);
+    expect(statSync.mock.calls.length).toBe(1 + messages.length + components.length);
+  } finally {
+    statSync.mockRestore();
+  }
+
+  files.edit("message-0.ts");
+  expect(versions()).toEqual(first.map((version) => String(Number(version) + 1)));
+});
+
+test("DevGraph keeps a version when it only discovers dependencies", () => {
+  using files = sourceFiles(["page.tsx", "component.tsx", "helper.ts"]);
+  const graph = new DevGraph<null>(null);
+
+  const page = graph.sourceVersion(files.path("page.tsx"));
+  graph.recordImports(files.path("page.tsx"), [files.path("component.tsx")]);
+  const component = graph.sourceVersion(files.path("component.tsx"));
+  graph.recordImports(files.path("component.tsx"), [files.path("helper.ts")]);
+
+  expect(graph.sourceVersion(files.path("page.tsx"))).toBe(page);
+  expect(graph.sourceVersion(files.path("component.tsx"))).toBe(component);
+});
+
+test("DevGraph sees an edit made right after a dependency was discovered", () => {
+  using files = sourceFiles(["page.tsx", "component.tsx", "helper.ts"]);
+  const graph = new DevGraph<null>(null);
+  const page = graph.sourceVersion(files.path("page.tsx"));
+  graph.recordImports(files.path("page.tsx"), [files.path("component.tsx")]);
+  graph.recordImports(files.path("component.tsx"), [files.path("helper.ts")]);
+
+  // The page has not been versioned since it learned these dependencies.
+  files.edit("helper.ts");
+
+  expect(graph.sourceVersion(files.path("page.tsx"))).not.toBe(page);
+});
+
+test("DevGraph versions every importer of an edited source once", () => {
+  using files = sourceFiles(["a.tsx", "b.tsx", "other.tsx", "shared.ts"]);
+  const graph = new DevGraph<null>(null);
+  const versions = () =>
+    ["a.tsx", "b.tsx", "other.tsx"].map((name) => graph.sourceVersion(files.path(name)));
+  graph.recordImports(files.path("a.tsx"), [files.path("shared.ts")]);
+  graph.recordImports(files.path("b.tsx"), [files.path("shared.ts")]);
+  expect(versions()).toEqual(["1", "1", "1"]);
+
+  files.edit("shared.ts");
+
+  expect(versions()).toEqual(["2", "2", "1"]);
+  expect(versions()).toEqual(["2", "2", "1"]);
+});
+
+test("DevGraph versions the importers of a removed, then restored source", () => {
+  using files = sourceFiles(["page.tsx", "component.tsx"]);
+  const graph = new DevGraph<null>(null);
+  graph.recordImports(files.path("page.tsx"), [files.path("component.tsx")]);
+  const version = () => graph.sourceVersion(files.path("page.tsx"));
+  expect(version()).toBe("1");
+
+  files.remove("component.tsx");
+  expect(version()).toBe("2");
+  files.edit("component.tsx");
+  expect(version()).toBe("3");
+  expect(version()).toBe("3");
+});
+
+test("DevGraph sees a source restored after its importer was evaluated without it", () => {
+  using files = sourceFiles(["page.tsx", "component.tsx"]);
+  const graph = new DevGraph<null>(null);
+  graph.recordImports(files.path("page.tsx"), [files.path("component.tsx")]);
+  graph.sourceVersion(files.path("page.tsx"));
+  files.remove("component.tsx");
+  const broken = graph.sourceVersion(files.path("page.tsx"));
+  // The import no longer resolves, so the importer's new imports leave it out.
+  graph.recordImports(files.path("page.tsx"), []);
+
+  files.edit("component.tsx");
+
+  expect(graph.sourceVersion(files.path("page.tsx"))).not.toBe(broken);
+});
+
+test("DevGraph versions an importer whose source directory became a file", () => {
+  using files = sourceFiles(["page.tsx", "helper"]);
+  const graph = new DevGraph<null>(null);
+  // `helper/child.ts` was imported before a file took the directory's place.
+  graph.recordImports(files.path("page.tsx"), [files.path("helper/child.ts")]);
+
+  expect(graph.sourceVersion(files.path("page.tsx"))).toBe("1");
+});
+
+test("DevGraph versions an edit that adds an import once, then follows the new import", () => {
+  using files = sourceFiles(["page.tsx", "component.tsx", "added.ts"]);
+  const graph = new DevGraph<null>(null);
+  graph.recordImports(files.path("page.tsx"), [files.path("component.tsx")]);
+  graph.recordImports(files.path("component.tsx"), []);
+  const version = () => graph.sourceVersion(files.path("page.tsx"));
+  expect(version()).toBe("1");
+
+  files.edit("component.tsx");
+  expect(version()).toBe("2");
+  graph.recordImports(files.path("component.tsx"), [files.path("added.ts")]);
+  expect(version()).toBe("2");
+
+  files.edit("added.ts");
+  expect(version()).toBe("3");
 });
 
 test("DevGraph listeners cannot interrupt a snapshot commit", () => {

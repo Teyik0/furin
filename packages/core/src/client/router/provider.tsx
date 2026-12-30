@@ -18,6 +18,7 @@ import type { QuerySeed } from "../../shared/sync-query.ts";
 import { collectRouteChainFromRoute } from "../../shared/utils/index.ts";
 import { setBrowserSyncAuthentication } from "../browser-events.ts";
 import { DocumentProvider, useDocumentState } from "../document.tsx";
+import type { RuntimeRoute } from "../internal/runtime-types.ts";
 import { setBrowserLocaleSource } from "../locale.ts";
 import { QueryStoreContext } from "../query.tsx";
 import { QueryStore, receiveQueryHandoffs } from "../query-store.ts";
@@ -45,7 +46,6 @@ import { activateRouteStyles } from "./route-styles.ts";
 import { createSearchStore, SearchStoreContext } from "./search-store.ts";
 import { detectStaticMode } from "./spa-response.ts";
 import type {
-  ClientRoute,
   ClientSegmentBoundary,
   RouterProviderProps,
   RouterStore,
@@ -69,18 +69,12 @@ function seedReadUrl(seed: QuerySeed): string {
 }
 
 /**
- * Root-owned boundary for the "no client route matched" 404 path. When an
- * unknown URL is navigated to, the server's `renderRootNotFound` handles it —
- * the root `.notFound()` (depth 0) is the correct component to render inline
- * instead of doing a full-page reload.
+ * The root route's own boundary, as the server's `renderRootNotFound` builds it.
+ * It comes from the root route, not from a page's `segmentBoundaries`: a page
+ * gives those once loaded, and an unknown URL loads none.
  */
-function findRootBoundaries(routes: ClientRoute[]): ClientSegmentBoundary[] | undefined {
-  for (const route of routes) {
-    const depth0 = route.segmentBoundaries?.find((b) => b.depth === 0 && b.isRoot !== false);
-    if (depth0) {
-      return [depth0];
-    }
-  }
+function rootBoundaryOf(root: RuntimeRoute | null): ClientSegmentBoundary {
+  return { depth: 0, error: root?.errorComponent, notFound: root?.notFoundComponent };
 }
 
 /** The data of the queries at `urls`, as an external store whose snapshot changes only with it. */
@@ -192,7 +186,7 @@ export function RouterProvider({
    * `__furin_data.ndjson` for static exports.
    */
   const [staticMode] = useState(detectStaticMode);
-  const rootBoundaries = useMemo(() => findRootBoundaries(routes), [routes]);
+  const rootBoundaries = useMemo(() => [rootBoundaryOf(root)], [root]);
   const navigationConfig = useMemo<NavigationControllerConfig>(
     () => ({
       basePath,
@@ -461,7 +455,7 @@ export function RouterProvider({
     chain = collectRouteChainFromRoute(state.match.pageRoute);
   }
   const pageElement = resolveRouteElement({
-    boundaries: state.notFoundBoundaries ?? state.match?.segmentBoundaries ?? rootBoundaries ?? [],
+    boundaries: state.notFoundBoundaries ?? state.match?.segmentBoundaries ?? rootBoundaries,
     boundaryOptions: {
       onReset: resetRoute,
       resetKey: `${currentHref}:${boundaryResetVersion}`,
@@ -474,7 +468,7 @@ export function RouterProvider({
       ? { component: state.match.component, pattern: state.match.pattern }
       : undefined,
     reset: resetRoute,
-    rootBoundary: rootBoundaries?.[0],
+    rootBoundary: rootBoundaries[0],
   });
   // A message that reads getLocale() (Paraglide) has no React dependency, so
   // the React Compiler would keep its old text: a new locale remounts the
