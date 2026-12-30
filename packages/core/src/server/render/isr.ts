@@ -552,10 +552,13 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
   }
   const renderKey = pageCacheIdentityKey(pageCacheIdentity);
   // An expired entry may already be rendering in the background: wait for it
-  // rather than render it twice, and let the older render store last.
+  // rather than render it twice, and let the older render store last. A miss
+  // does not: an invalidation dropped the entry that render started from.
   const leader =
     runningRender(renderKey) ??
-    (pageCache === undefined ? pendingISRRevalidations().get(cacheKey) : undefined);
+    (pageCache === undefined && lookup.cached !== undefined
+      ? pendingISRRevalidations().get(cacheKey)
+      : undefined);
   if (leader === undefined) {
     return trackRender(renderKey, renderMiss(lookup.sharedAvailable));
   }
