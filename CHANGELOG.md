@@ -6,13 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`furin build` reads literal `i18n` locales without running the server entry** — with `furin({ i18n })`, the build evaluated the entry under `NODE_ENV=production` to find its mounts, so an entry that throws without a runtime variable failed the build. `locales: ["fr", "en"]` (also `as const` or `satisfies`) with literal `tags`, or `tags` given as a function, is now read from the source like `style`, `prefix` and `pagesDir`; any other value, a spread, a binding, a getter, a `__proto__` key or a `furin()` call under a condition still evaluates the entry. Elysia AOT still evaluates it under the shell's `NODE_ENV`, and so does the prerender of SSG and ISR pages, under `NODE_ENV=production`.
+
 ## [0.9.0-alpha.22] — 2026-12-30
 
 ### Fixed
 - **`bun dev` starts with thousands of modules** — recording a module's imports read the files of all its importers again, so a route that reaches a large generated folder, such as Paraglide's messages, could keep the server from starting. Saving a file that shares such a folder is faster too.
 - **A source restored in development is picked up** — a file deleted then created again, with a request in between, left its importers failing until one of them was edited.
 - **The root route's `.notFound()` and `.error()` survive hydration** — on an unknown URL, or when the document itself failed to render, the browser replaced the screen the server sent with Furin's built-in one. An unknown URL reached by a client navigation also uses the root's `.notFound()` rather than that of the current page's route group.
-- **`furin build` reads literal `i18n` locales without running the server entry** — with `furin({ i18n })`, the build evaluated the entry under `NODE_ENV=production` to find its mounts, so an entry that throws without a runtime variable failed the build. `locales: ["fr", "en"]` (also `as const` or `satisfies`) with literal `tags`, or `tags` given as a function, is now read from the source like `style`, `prefix` and `pagesDir`; any other value, a spread or a binding still evaluates the entry. Elysia AOT still evaluates it under the shell's `NODE_ENV`, and so does the prerender of SSG and ISR pages, under `NODE_ENV=production`.
 
 ## [0.9.0-alpha.21] — 2026-12-30
 
