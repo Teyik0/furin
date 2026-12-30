@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`bun dev` starts with thousands of modules** — recording a module's imports read the files of all its importers again, so a route that reaches a large generated folder, such as Paraglide's messages, could keep the server from starting. Saving a file that shares such a folder is faster too.
+- **A source restored in development is picked up** — a file deleted then created again, with a request in between, left its importers failing until one of them was edited.
+- **The root route's `.notFound()` and `.error()` survive hydration** — on an unknown URL, or when the document itself failed to render, the browser replaced the screen the server sent with Furin's built-in one. An unknown URL reached by a client navigation also uses the root's `.notFound()` rather than that of the current page's route group.
+
 ## [0.9.0-alpha.20] — 2026-12-27
 
 ### Changed

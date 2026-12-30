@@ -24,7 +24,7 @@ const context: PageFetchContext = {
   basePath: "",
   captureHydration: () => undefined,
   currentMatch: () => null,
-  rootBoundaries: undefined,
+  rootBoundaries: [],
   routes: [
     {
       load: async () => ({ default: { _route: {} as never, component: () => null } }),

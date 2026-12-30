@@ -51,7 +51,7 @@ export interface PageFetchContext {
   /** Match reused by HMR refreshes (no module load) and by root not-found pages. */
   currentMatch: () => LoadedClientRoute | null;
   /** Root-owned not-found boundary used when no client route matches. */
-  rootBoundaries: ClientSegmentBoundary[] | undefined;
+  rootBoundaries: ClientSegmentBoundary[];
   routes: ClientRoute[];
   staticMode: boolean;
 }
