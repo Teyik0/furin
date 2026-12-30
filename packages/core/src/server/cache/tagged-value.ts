@@ -41,6 +41,8 @@ const refreshing = new Map<string, Resolution>();
 const inFlight = new Set<Promise<void>>();
 /** When a value whose background resolution failed is tried again, by key. */
 const retryAt = new Map<string, number>();
+/** The changed values stored whose old one could not expire its tags, by key: tried again with the next read. */
+const unfinishedExpiry = new Set<string>();
 const runtimeCache = getCache({ namespace: "furin-tagged-value" });
 /** Longest a replica may keep the others from storing the value it resolves. */
 const LEASE_MS = 30_000;
@@ -187,9 +189,13 @@ function revalidateInBackground<Value>(
       },
       () => resolution.expired
     );
-    if (stored === null || JSON.stringify(stored.value) === JSON.stringify(served.value)) {
+    if (
+      stored === null ||
+      (!unfinishedExpiry.has(key) && JSON.stringify(stored.value) === JSON.stringify(served.value))
+    ) {
       return;
     }
+    unfinishedExpiry.add(key);
     const changed = revalidate.changed();
     // Its own expiry ran in the synchronous part of `changed()`: only one from
     // elsewhere, which a value read before it must not outlive, marks `joined`.
@@ -197,6 +203,7 @@ function revalidateInBackground<Value>(
     replacement = { joined, value: stored.value };
     pending.set(key, joined);
     await changed;
+    unfinishedExpiry.delete(key);
     await store.write({ resolvedAt: Date.now(), value: stored.value }, () => joined.expired);
   };
   const promise: Promise<void> = run()

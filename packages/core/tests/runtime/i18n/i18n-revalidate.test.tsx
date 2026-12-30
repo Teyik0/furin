@@ -1,4 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AnyElysia } from "elysia";
@@ -273,7 +282,6 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
         platform.release();
         await elsewhere;
         await waitForPendingISRRevalidations();
-        console.log("DEBUG calls", resolveCalls);
 
         expect((await get("/en")).status).toBe(200);
         expect((await get("/de")).status).toBe(200);
@@ -301,6 +309,31 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
 
       expect((await get("/en")).status).toBe(200);
       expect((await get("/de")).status).toBe(200);
+    }
+  );
+
+  test.if(cache === "shared")(
+    "expires the pages of the old list a period later when the shared cache failed to",
+    async () => {
+      const shared = pageCache as PageCacheAdapter;
+      expect((await get("/fr")).body).toContain('hrefLang="en"');
+      live = { defaultLocale: "fr", locales: ["fr"] };
+      const failing = spyOn(shared, "invalidate").mockRejectedValue(new Error("cache down"));
+      try {
+        elapse(REVALIDATE);
+        await get("/fr");
+        await waitForPendingISRRevalidations();
+        expect(failing).toHaveBeenCalled();
+      } finally {
+        failing.mockRestore();
+      }
+      expect((await get("/fr")).body).toContain('hrefLang="en"');
+
+      // The list no longer changes, but the pages still link to the old one.
+      elapse(REVALIDATE);
+      await get("/fr");
+      await waitForPendingISRRevalidations();
+      expect((await get("/fr")).body).not.toContain('hrefLang="en"');
     }
   );
 
