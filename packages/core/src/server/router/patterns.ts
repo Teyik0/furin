@@ -35,6 +35,24 @@ export function resolveDocumentRevalidate(route: ResolvedRoute): number | undefi
   return Math.min(...intervals);
 }
 
+/**
+ * Age (s) from which an ISR document is rendered again before it is served:
+ * the shortest `expire` in the chain, `undefined` when none declares one.
+ */
+export function resolveDocumentExpire(route: ResolvedRoute): number | undefined {
+  if (resolveDocumentMode(route) !== "isr") {
+    return;
+  }
+  const expires = route.routeChain
+    .filter((entry) => entry.mode === "isr" && entry.loader !== undefined)
+    .map((entry) => entry.expire);
+  if (route.mode === "isr") {
+    expires.push(route.page.expire ?? route.page._route.expire);
+  }
+  const declared = expires.filter((expire) => expire !== undefined);
+  return declared.length === 0 ? undefined : Math.min(...declared);
+}
+
 /** A page's rendering mode: `config()` requires one, so nothing is inferred. */
 export function resolveMode(page: RuntimePage): "ssr" | "ssg" | "isr" {
   return page._route.mode ?? page.mode ?? "ssr";

@@ -10,6 +10,7 @@ import {
 import {
   captureISRCacheGeneration,
   type ISRCacheGeneration,
+  pendingISRRevalidations,
   releaseISRCacheGeneration,
   setISRCacheIfGenerationUnchanged,
 } from "../cache/isr.ts";
@@ -29,7 +30,7 @@ import { runningRender, trackRender } from "../cache/single-flight.ts";
 import { getLogger } from "../context-logger.ts";
 import { isExternalPrerenderRequest } from "../external-prerender.ts";
 import { currentInstance } from "../instance.ts";
-import { resolveDocumentRevalidate } from "../router/patterns.ts";
+import { resolveDocumentExpire, resolveDocumentRevalidate } from "../router/patterns.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { withSpan } from "../tracing.ts";
 import {
@@ -42,6 +43,7 @@ import { renderPayload, renderPreparedDocument } from "./document-stream.ts";
 import { revalidateInBackground } from "./isr-revalidation.ts";
 import {
   acquireISRLease,
+  isISRExpired,
   lookupISRCache,
   releaseISRLease,
   serializeISRPayload,
@@ -65,6 +67,11 @@ function isrEtag(buildId: string | undefined, generatedAt: number): string | nul
   return buildId ? `"${buildId}:${generatedAt}"` : null;
 }
 
+/** Seconds since the entry was rendered. */
+function entryAge(entry: ISRCacheEntry): number {
+  return (Date.now() - entry.generatedAt) / 1000;
+}
+
 /** `Cache-Tag` of an ISR document or navigation payload: its path and the tags its render read. */
 function isrCacheTag(request: ISRRequest, entry: ISRCacheEntry): string {
   const { ctx, route } = request;
@@ -83,18 +90,18 @@ function serveISRDocumentHit(
   cached: ISRCacheEntry,
   isFresh: boolean
 ): string | undefined {
-  const { buildId, ctx, revalidate, route } = request;
+  const { buildId, ctx, expire, revalidate, route } = request;
   const etag = isrEtag(buildId, cached.generatedAt);
   ctx.set.headers["cache-tag"] = isrCacheTag(request, cached);
   if (etag && ctx.request.headers.get("if-none-match") === etag) {
     ctx.set.status = 304;
     ctx.set.headers.etag = etag;
-    Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate));
+    Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire, entryAge(cached)));
     return;
   }
 
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
-  Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate));
+  Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire, entryAge(cached)));
   if (etag) {
     ctx.set.headers.etag = etag;
   }
@@ -313,6 +320,7 @@ async function renderISREntry(input: ISRCacheMissInput): Promise<ISRMissOutcome>
 interface ISRRequest {
   buildId: string | undefined;
   ctx: Context;
+  expire: number | undefined;
   externalPrerender: boolean;
   revalidate: number;
   root: RootLayout;
@@ -336,6 +344,7 @@ function createISRRequest(
   return {
     buildId,
     ctx,
+    expire: resolveDocumentExpire(route),
     externalPrerender: isExternalPrerenderRequest(ctx.request),
     revalidate: resolveDocumentRevalidate(route) ?? 60,
     root,
@@ -348,7 +357,7 @@ function serveISRDocumentMiss(
   request: ISRRequest,
   outcome: ISRMissOutcome
 ): Response | string | Promise<string> {
-  const { buildId, ctx, externalPrerender, revalidate, root, route } = request;
+  const { buildId, ctx, expire, externalPrerender, revalidate, root, route } = request;
   if (outcome.type === "redirect") {
     return outcome.response;
   }
@@ -362,7 +371,7 @@ function serveISRDocumentMiss(
   Object.assign(
     ctx.set.headers,
     externalPrerender || outcome.cacheStored
-      ? isrCacheHeaders(true, revalidate)
+      ? isrCacheHeaders(true, revalidate, expire, 0)
       : { "cache-control": "no-store" }
   );
   ctx.set.headers["cache-tag"] = isrCacheTag(request, outcome.entry);
@@ -415,7 +424,12 @@ export function handleISRData(
         furin: { cache: isFresh ? "hit" : "stale", render: "isr", route: route.pattern },
       });
       return {
-        cacheHeaders: isrCacheHeaders(isFresh, request.revalidate),
+        cacheHeaders: isrCacheHeaders(
+          isFresh,
+          request.revalidate,
+          request.expire,
+          entryAge(cached)
+        ),
         headers: { "cache-tag": isrCacheTag(request, cached) },
         ndjson: cached.ndjson,
         type: "payload",
@@ -426,7 +440,7 @@ export function handleISRData(
         ? {
             cacheHeaders:
               request.externalPrerender || outcome.cacheStored
-                ? isrCacheHeaders(true, request.revalidate)
+                ? isrCacheHeaders(true, request.revalidate, request.expire, 0)
                 : undefined,
             headers: { ...outcome.headers, "cache-tag": isrCacheTag(request, outcome.entry) },
             ndjson: outcome.entry.ndjson,
@@ -437,7 +451,8 @@ export function handleISRData(
 }
 
 async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): Promise<T> {
-  const { buildId, ctx, externalPrerender, revalidate, root, route, searchRoutes } = request;
+  const { buildId, ctx, expire, externalPrerender, revalidate, root, route, searchRoutes } =
+    request;
   const params = ctx.params ?? {};
   const resolvedPath = resolvePath(route.pattern, params);
   const canonical = canonicalCacheRequest(route, resolvedPath, ctx);
@@ -455,6 +470,9 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     ],
   };
   const isFresh = (entry: ISRCacheEntry) => Date.now() - entry.generatedAt < revalidate * 1000;
+  /** Past `expire`, an entry is rendered again before the response, as a miss. */
+  const isServable = (entry: ISRCacheEntry | undefined): entry is ISRCacheEntry =>
+    entry !== undefined && !isISRExpired(entry.generatedAt, expire);
   const serveHit = (entry: ISRCacheEntry): T => {
     const fresh = isFresh(entry);
     if (!fresh) {
@@ -480,7 +498,7 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
       pageCacheLease = lease;
       const concurrent =
         lease === null && sharedAvailable
-          ? await waitForConcurrentISR(pageCache, pageCacheIdentity, revalidate)
+          ? await waitForConcurrentISR(pageCache, pageCacheIdentity, revalidate, expire)
           : undefined;
       if (concurrent !== undefined) {
         return serveHit(concurrent);
@@ -517,23 +535,30 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
         externalPrerender,
         revalidate
       );
-      if (lookup.cached === undefined) {
-        annotate({ "furin.cache": "miss" });
-      } else {
+      if (isServable(lookup.cached)) {
         annotate({ "furin.cache": isFresh(lookup.cached) ? "hit" : "stale" });
+      } else {
+        annotate({ "furin.cache": "miss" });
       }
       return lookup;
     });
 
   const lookup = await lookupCache();
-  if (lookup.cached !== undefined) {
+  if (isServable(lookup.cached)) {
     return serveHit(lookup.cached);
   }
   if (externalPrerender) {
     return renderMiss(lookup.sharedAvailable);
   }
   const renderKey = pageCacheIdentityKey(pageCacheIdentity);
-  const leader = runningRender(renderKey);
+  // An expired entry may already be rendering in the background: wait for it
+  // rather than render it twice, and let the older render store last. A miss
+  // does not: an invalidation dropped the entry that render started from.
+  const leader =
+    runningRender(renderKey) ??
+    (pageCache === undefined && lookup.cached !== undefined
+      ? pendingISRRevalidations().get(cacheKey)
+      : undefined);
   if (leader === undefined) {
     return trackRender(renderKey, renderMiss(lookup.sharedAvailable));
   }
@@ -541,5 +566,5 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
   await leader.catch(() => undefined);
   const settled = await lookupCache();
   // It stored nothing: rendering under a lease would queue every waiting request.
-  return settled.cached === undefined ? renderMiss(false) : serveHit(settled.cached);
+  return isServable(settled.cached) ? serveHit(settled.cached) : renderMiss(false);
 }

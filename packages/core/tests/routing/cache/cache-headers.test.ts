@@ -68,6 +68,28 @@ test("ISR cache headers preserve a non-default route revalidate value", async ()
   );
 });
 
+test("ISR cache headers let a CDN serve the page stale only until expire", async () => {
+  const { app } = await mountProductionApp({
+    buildId: "",
+    pages: [
+      {
+        pattern: "/isr-page",
+        route: defineRoute("/")
+          .config({ mode: "isr", revalidate: 60, expire: 300 })
+          .loader(() => ({ timestamp: Date.now() }))
+          .page(({ timestamp }) =>
+            createElement("div", { "data-timestamp": String(timestamp) }, "ISR Page")
+          ),
+      },
+    ],
+    root: fixtureRoot,
+  });
+  const response = await app.handle(new Request("http://localhost/isr-page"));
+  expect(response.headers.get("cdn-cache-control")).toBe(
+    "public, max-age=60, stale-while-revalidate=240"
+  );
+});
+
 test("ISR ETags follow the build ID", async () => {
   const response = await routeResponse("/isr-page", "testbuild");
   const etag = response.headers.get("etag");

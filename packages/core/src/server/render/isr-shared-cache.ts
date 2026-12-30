@@ -51,6 +51,11 @@ function toISRCacheEntry(entry: PageCacheEntry, revalidate: number): ISRCacheEnt
   };
 }
 
+/** Whether an ISR entry rendered at `generatedAt` is past `expire` seconds and must not be served. */
+export function isISRExpired(generatedAt: number, expire: number | undefined): boolean {
+  return expire !== undefined && Date.now() - generatedAt >= expire * 1000;
+}
+
 interface ISRCacheLookup {
   cached: ISRCacheEntry | undefined;
   sharedAvailable: boolean;
@@ -106,11 +111,15 @@ export async function acquireISRLease(
   }
 }
 
-/** Waits for the entry another replica is rendering, or until it gives up storing one. */
+/**
+ * Waits for the entry another replica is rendering, or until it gives up
+ * storing one. An entry past `expire` is the one being replaced: it is skipped.
+ */
 export async function waitForConcurrentISR(
   pageCache: PageCacheAdapter,
   identity: PageCacheIdentity,
-  revalidate: number
+  revalidate: number,
+  expire: number | undefined
 ): Promise<ISRCacheEntry | undefined> {
   const deadline = Date.now() + SHARED_ISR_LEASE_MS;
   for (
@@ -123,7 +132,8 @@ export async function waitForConcurrentISR(
       const entry = await waitForPageCacheEntry(
         pageCache,
         identity,
-        Math.min(waitMs, deadline - Date.now())
+        Math.min(waitMs, deadline - Date.now()),
+        (stored) => !isISRExpired(stored.cachedAt, expire)
       );
       if (entry !== null) {
         return toISRCacheEntry(entry, revalidate);

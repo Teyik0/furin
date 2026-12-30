@@ -56,7 +56,8 @@ The Vercel target emits Build Output API v3 directly to `.vercel/output`:
 - one bundled `bun1.4.x` Web Handler under `functions/__server.func`;
 - SSG Prerender Functions with no timed expiration and build-time fallbacks
   for known URLs whose route tree has no query-dependent input;
-- ISR Prerender Functions using each route's `revalidate` duration and
+- ISR Prerender Functions using each route's `revalidate` duration (and its
+  `expire` as `staleExpiration`, which Vercel's cache does not honor yet) and
   build-time fallbacks for fixed URLs or `staticParams()` values when the route
   tree has no query-dependent input;
 - a filesystem-first route table with a server fallback for SSR and APIs;

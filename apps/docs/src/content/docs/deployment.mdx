@@ -233,7 +233,7 @@ bunx vercel deploy --prebuilt
 |------------|----------------|
 | `ssr` | Bun catch-all Function |
 | `ssg` | Prerender Function with `expiration: false` and a build-time HTML fallback when the URL is known |
-| `isr` | Prerender Function whose expiration matches `revalidate`, with a build-time fallback for request-independent URLs |
+| `isr` | Prerender Function whose `expiration` matches `revalidate` and `staleExpiration` matches `expire`, with a build-time fallback for request-independent URLs |
 | SSG/ISR with `requestLoader` (PPR) | Cached public HTML shell chained to a private streaming Function continuation |
 
 Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and ISR URLs returned by `staticParams()` receive individual build-time fallbacks. A dynamic route with [`dynamicParams: false`](/docs/rendering#unknown-params) gets only those per-URL Prerender Functions: every other URL of its pattern goes to the Bun Function, which answers 404 with `Cache-Control: no-store`, so Vercel's CDN does not keep one 404 per made-up URL. Routes with a declared `query` schema remain on-demand so the fallback cannot ignore query-dependent input. For PPR routes, only the public shell is prerendered: `requestLoader` does not execute during this phase. `revalidatePath()` and `revalidateTag()` invalidate the corresponding `Vercel-Cache-Tag`, which carries the path, the route's `tags` and the query tags the render read, while `waitUntil()` keeps background ISR regeneration alive after the response is sent.
@@ -241,6 +241,9 @@ Fixed ISR routes are rendered during the build, like Next.js. Dynamic SSG and IS
 SPA navigation data requests (`<page>?_furin=data`) are routed to the Bun Function instead of the prerendered document, and successful SSG/ISR payloads without a `requestLoader` are cached by the CDN with the document's revalidation window. JSON-only results use a compact envelope; rich values, shared references, deferred data, and RSC keep the lossless CrossJSON/Route Frame transports. The document and all query-specific navigation payloads share one cache tag, so `revalidatePath()` and `revalidateTag()` purge them together.
 
 Vercel owns the deployed SSG/ISR cache. Prerender Function invocations bypass Furin's process-local cache and return newly rendered HTML; the in-memory stale-while-revalidate implementation is used only in development and Bun deployments.
+
+> [!WARNING]
+> Vercel does not honor `expire` on prerendered documents yet. Furin writes it as `staleExpiration`, the field Next.js writes for its own `expire`, but Vercel's cache still serves a stale document whatever its age, with a background regeneration; [Next.js's own test](https://github.com/vercel/next.js/blob/canary/test/e2e/app-dir/expire-time/expire-time.test.ts) expects it to fail on Vercel for that reason. Navigation data, which the Bun Function serves with `stale-while-revalidate=expire - revalidate`, is bounded. Until Vercel reads `staleExpiration`, purge with `revalidatePath()` or `revalidateTag()` when the data changes.
 
 Every Prerender Function, PPR included, sets `allowQuery` to the keys of the route's TypeBox `query` schema (none without a schema), so the CDN keeps one entry per declared query instead of one per unique URL; Vercel drops every other param before invoking the function. Routes whose query schema cannot be enumerated (Standard Schema) keep Vercel's per-URL caching. A PPR shell records the declared query it rendered with, and `requestLoader` resumes with that query: on Vercel, a request loader sees only declared query params, while on Bun it receives the live request.
 

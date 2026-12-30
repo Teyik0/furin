@@ -106,6 +106,7 @@ function adapterRoute(app: RuntimeTargetApp, route: BuildRouteInput): AdapterRou
   const mode = info.documentMode;
   return {
     dynamicParams: info.dynamicParams,
+    expire: info.documentExpire,
     mode,
     pattern: route.pattern,
     ppr: mode !== "ssr" && (rootHasRequestLoader(app.root) || info.hasRequestLoader),

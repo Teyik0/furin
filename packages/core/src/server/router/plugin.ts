@@ -40,7 +40,11 @@ import { type PagePayload, withHeadSearchReads } from "../render/search-reads.ts
 import { prerenderRoute, prerenderRuntimeSSG } from "../render/ssg.ts";
 import { renderSSR } from "../render/ssr.ts";
 import type { CurrentRoute, PagePorts } from "./dispatch.ts";
-import { resolveDocumentMode, resolveDocumentRevalidate } from "./patterns.ts";
+import {
+  resolveDocumentExpire,
+  resolveDocumentMode,
+  resolveDocumentRevalidate,
+} from "./patterns.ts";
 import { declaredQueryParams } from "./schemas.ts";
 import type { ResolvedRoute, RootLayout } from "./types.ts";
 
@@ -222,7 +226,12 @@ export async function serializeNavigationRedirect(
 function navigationDataCacheHeaders(route: ResolvedRoute): PageCacheHeaders {
   return resolveDocumentMode(route) === "ssg"
     ? SSG_CACHE_HEADERS
-    : isrCacheHeaders(true, resolveDocumentRevalidate(route) ?? 60);
+    : isrCacheHeaders(
+        true,
+        resolveDocumentRevalidate(route) ?? 60,
+        resolveDocumentExpire(route),
+        0
+      );
 }
 
 function applyNavigationDataCache(

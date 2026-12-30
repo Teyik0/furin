@@ -92,6 +92,12 @@ interface PrerenderConfig {
   passQuery: true;
   /** Groups a route's prerendered paths in Vercel observability. */
   sourcePath: string;
+  /**
+   * `expire` in Next.js terms: the age past which the render must not be
+   * served stale. Next.js writes it too; its expire-time e2e test expects
+   * Vercel's cache to ignore it for now.
+   */
+  staleExpiration?: number;
 }
 
 interface PrerenderSpec {
@@ -200,8 +206,16 @@ function destinationForFunction(functionName: string): string {
   return `/${functionName}?${ISR_PATH_PARAM}=$${ISR_PATH_PARAM}`;
 }
 
-function expirationFor(route: AdapterRoute): number | false {
-  return route.mode === "ssg" ? false : (route.revalidate ?? 60);
+function expirationFor(
+  route: AdapterRoute
+): Pick<PrerenderConfig, "expiration" | "staleExpiration"> {
+  if (route.mode === "ssg") {
+    return { expiration: false };
+  }
+  return {
+    expiration: route.revalidate ?? 60,
+    ...(route.expire === undefined ? {} : { staleExpiration: route.expire }),
+  };
 }
 
 /**
@@ -274,7 +288,7 @@ function createPrerenderSpecs(
           // PPR holes resume with the query the shell recorded, which is the
           // canonical declared query, so PPR shells share the same keys.
           allowQuery: prerenderAllowQuery(route),
-          expiration: expirationFor(route),
+          ...expirationFor(route),
           passQuery: true,
           chain: pprChain(route, functionName, pprResumeKey),
           sourcePath: physicalPattern,
@@ -301,7 +315,7 @@ function createPrerenderSpecs(
           config: {
             allowQuery: prerenderAllowQuery(route),
             chain: pprChain(route, functionName, pprResumeKey),
-            expiration: expirationFor(route),
+            ...expirationFor(route),
             passQuery: true,
             sourcePath: physicalPath(app.prefix, route.pattern),
           },

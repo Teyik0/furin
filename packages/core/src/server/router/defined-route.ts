@@ -12,6 +12,7 @@ interface DefinedRouteTerminal {
   dynamicParams?: boolean;
   elysia: object;
   errorComponent?: ErrorComponent;
+  expire?: number;
   head?: (...args: never[]) => HeadOptions;
   layout?: (...args: never[]) => React.ReactNode;
   loader?: (...args: never[]) => unknown;
@@ -54,6 +55,7 @@ export function adaptDefinedLayout(
   return {
     __type: "FURIN_ROUTE",
     errorComponent: route.errorComponent,
+    expire: route.expire,
     head: route.head as RuntimeRoute["head"],
     layout: component,
     loader: route.loader as RuntimeRoute["loader"],
@@ -88,6 +90,7 @@ export function adaptDefinedPage(route: DefinedRouteTerminal, parent: RuntimeRou
     component,
     dynamicParams: route.dynamicParams,
     errorComponent: route.errorComponent,
+    expire: route.expire,
     head,
     loader: route.loader as RuntimePage["loader"],
     mode: route.mode,

@@ -62,10 +62,12 @@ export interface PageCacheAdapter {
   release: (input: { identity: PageCacheIdentity; lease: PageCacheLease }) => Promise<void>;
 }
 
+/** Polls until the store holds an entry for `identity`, one `accept` takes when given. */
 export async function waitForPageCacheEntry(
   adapter: PageCacheAdapter,
   identity: PageCacheIdentity,
-  timeoutMs: number
+  timeoutMs: number,
+  accept?: (entry: PageCacheEntry) => boolean
 ): Promise<PageCacheEntry | null> {
   const deadline = Date.now() + timeoutMs;
   // Every waiting request polls the shared store: back off from 10ms to 250ms.
@@ -75,7 +77,7 @@ export async function waitForPageCacheEntry(
     await Bun.sleep(Math.min(delayMs, Math.max(deadline - Date.now(), 0)));
     delayMs = Math.min(delayMs * 2, 250);
     const entry = await adapter.read(identity);
-    if (entry !== null) {
+    if (entry !== null && (accept === undefined || accept(entry))) {
       return entry;
     }
   }

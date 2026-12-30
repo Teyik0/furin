@@ -1,5 +1,6 @@
 import { hasMixedLoaderModes } from "../server/render/loaders.ts";
 import {
+  resolveDocumentExpire,
   resolveDocumentMode,
   resolveDocumentRevalidate,
   resolveRouteRevalidate,
@@ -10,6 +11,7 @@ import { isTypeBoxObjectSchema } from "../shared/elysia-contract.ts";
 import { collectSearchDefaults, type SearchParamsInput } from "../shared/search-params.ts";
 
 interface RouteBuildInfo {
+  documentExpire: number | undefined;
   documentMode: ResolvedRoute["mode"];
   documentRevalidate: number | undefined;
   /** `false` when the page declares `config({ dynamicParams: false })`. */
@@ -65,6 +67,7 @@ export function routeBuildInfo(route: BuildRouteInput): RouteBuildInfo {
     queryKeys = isTypeBoxObjectSchema(query) ? Object.keys(query.properties).toSorted() : null;
   }
   return {
+    documentExpire: resolveDocumentExpire({ ...route, routeChain: chain }),
     documentMode: resolveDocumentMode({ ...route, routeChain: chain }),
     documentRevalidate: resolveDocumentRevalidate({ ...route, routeChain: chain }),
     dynamicParams: route.page.dynamicParams !== false,
