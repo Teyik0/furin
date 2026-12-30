@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.22] — 2026-12-30
+
 ### Fixed
 - **`bun dev` starts with thousands of modules** — recording a module's imports read the files of all its importers again, so a route that reaches a large generated folder, such as Paraglide's messages, could keep the server from starting. Saving a file that shares such a folder is faster too.
 - **A source restored in development is picked up** — a file deleted then created again, with a request in between, left its importers failing until one of them was edited.
