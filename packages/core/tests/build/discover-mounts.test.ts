@@ -117,6 +117,8 @@ test.each([
     "{ locales, resolve, tags: [] }",
   ],
   ["tags from a binding", 'const tags = ["locales"];', '{ locales: ["fr"], resolve, tags }'],
+  ["tags from a getter", "", '{ locales: ["fr"], resolve, get tags() { return ["locales"]; } }'],
+  ["locales from a getter", "", '{ get locales() { return ["fr"]; }, resolve, tags: [] }'],
   ["i18n from a binding", 'const i18n = { locales: ["fr"], resolve, tags: [] };', "i18n"],
 ])(
   "%s evaluates the entry",

@@ -87,8 +87,8 @@ function literalI18n(node: Node | null): RouteI18n | undefined {
   let tags: string[] | undefined;
   for (const property of options.properties) {
     const key = propertyKey(property);
-    if (key === undefined || property.type !== "Property") {
-      return; // A spread can carry locales or tags.
+    if (key === undefined || property.type !== "Property" || property.kind !== "init") {
+      return; // A spread or a getter can carry locales or tags.
     }
     const value = unwrapped(property.value);
     if (key === "locales") {
