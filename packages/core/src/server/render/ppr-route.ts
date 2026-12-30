@@ -157,9 +157,15 @@ function revalidatePprArtifact(
     return;
   }
   const refresh = render()
-    .then((artifact) => {
-      if (isPprArtifact(artifact) && cache.get(key) === cached) {
-        cache.set(key, { ...cached, artifact });
+    .then((result) => {
+      if (cache.get(key) !== cached) {
+        return;
+      }
+      if (isPprArtifact(result)) {
+        cache.set(key, { ...cached, artifact: result });
+      } else if (result.type === "not-found") {
+        // The page is gone: its shell is no longer served.
+        cache.delete(key);
       }
     })
     .catch(() => {
@@ -263,7 +269,17 @@ function revalidateSharedPpr(
   const pending = pendingISRRevalidations();
   const pendingKey = `ppr-shared:${input.cacheKey}`;
   const refresh = renderSharedPpr(input, identity, lease, revalidate)
-    .then(() => undefined)
+    .then(async (result) => {
+      if (!isPprArtifact(result) && result.type === "not-found") {
+        // The page is gone: its shell is no longer served.
+        await input.pageCache.invalidate({
+          kind: "path",
+          path: identity.path,
+          scope: identity.scope,
+          type: "page",
+        });
+      }
+    })
     .catch(() => {
       getLogger().warn("PPR shared page cache background regeneration failed");
     })
