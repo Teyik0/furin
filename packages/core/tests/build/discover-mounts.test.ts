@@ -18,7 +18,7 @@ function mountsOf(options: string) {
     `import { furin } from "@teyik0/furin";
 import Elysia from "elysia";
 
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+throw new Error("the entry was evaluated");
 
 export default new Elysia().use(await furin(${options}));`
   );
@@ -53,7 +53,7 @@ export default new Elysia().use(await furin(${options}));`
   return discoverFurinMounts(join(app.path, `src/${name}.ts`), app.path);
 }
 
-const REQUIRE_ENV = 'if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");';
+const REQUIRE_ENV = 'throw new Error("the entry was evaluated");';
 const RESOLVE = "const resolve = async () => ({ defaultLocale: 'fr', locales: ['fr'] });";
 
 test.each([
@@ -119,6 +119,7 @@ test.each([
   ["tags from a binding", 'const tags = ["locales"];', '{ locales: ["fr"], resolve, tags }'],
   ["tags from a getter", "", '{ locales: ["fr"], resolve, get tags() { return ["locales"]; } }'],
   ["locales from a getter", "", '{ get locales() { return ["fr"]; }, resolve, tags: [] }'],
+  ["a __proto__ in i18n", "", '{ __proto__: { tags: [] }, locales: ["fr"], resolve }'],
   ["i18n from a binding", 'const i18n = { locales: ["fr"], resolve, tags: [] };', "i18n"],
 ])(
   "%s evaluates the entry",
@@ -127,13 +128,43 @@ test.each([
     const name = `fallback-${crypto.randomUUID()}`;
     const options = `{ i18n: ${i18n}, style: "tanstack" }`;
 
-    // Evaluation runs the entry: one that throws without its env fails discovery.
+    // Evaluation runs the entry, which throws: discovery fails.
     await expect(
       mountsWith(name, `${REQUIRE_ENV}\n${RESOLVE}\n${declarations}`, options)
-    ).rejects.toThrow("DATABASE_URL is required");
+    ).rejects.toThrow("the entry was evaluated");
   },
   30_000
 );
+
+test("a __proto__ option evaluates the entry", async () => {
+  await expect(
+    mountsOf(`{ __proto__: { prefix: "/shop" }, style: "tanstack" }`)
+  ).rejects.toThrow("the entry was evaluated");
+});
+
+test.each([
+  ["a conditional", 'process.env.SHOP ? await furin(A) : await furin(B)'],
+  ["a logical expression", "(process.env.SHOP && (await furin(A))) || (await furin(B))"],
+])("furin() calls under %s evaluate the entry", async (_case, mounted) => {
+  const options = (prefix: string) =>
+    `{ i18n: { locales: ["fr"], resolve, tags: [] }, prefix: "${prefix}", style: "tanstack" }`;
+  const name = `branched-${crypto.randomUUID()}`;
+  writeAppFile(
+    app.path,
+    `src/${name}.ts`,
+    `import { furin } from "@teyik0/furin";
+import Elysia from "elysia";
+
+${REQUIRE_ENV}
+${RESOLVE}
+
+export default new Elysia().use(${mounted.replace("A", options("")).replace("B", options(""))});`
+  );
+
+  await expect(discoverFurinMounts(join(app.path, `src/${name}.ts`), app.path)).rejects.toThrow(
+    "the entry was evaluated"
+  );
+});
 
 // Elysia AOT also evaluates the entry, under the shell's NODE_ENV, and so does the prerender
 // of SSG and ISR pages, under NODE_ENV=production: this app has SSR pages only.
@@ -175,7 +206,7 @@ export default new Elysia().use(
     // As from a shell: discovery alone sets NODE_ENV=production.
     const build = await runCli(["build", "--target", "bun"], {
       cwd: built.path,
-      env: { NODE_ENV: undefined },
+      env: { NODE_ENV: undefined, STORE_ID: undefined },
     });
 
     expect(build.exitCode, `${build.stdout}${build.stderr}`).toBe(0);

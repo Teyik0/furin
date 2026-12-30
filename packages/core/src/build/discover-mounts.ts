@@ -51,11 +51,18 @@ function propertyKey(property: Node): string | undefined {
   if (property.type !== "Property" || property.computed) {
     return;
   }
-  if (property.key.type === "Identifier") {
-    return property.key.name;
-  }
-  return property.key.type === "Literal" ? String(property.key.value) : undefined;
+  const key =
+    property.key.type === "Identifier"
+      ? property.key.name
+      : property.key.type === "Literal"
+        ? String(property.key.value)
+        : undefined;
+  // `__proto__: {...}` sets the prototype, whose keys the evaluated call reads.
+  return key === "__proto__" ? undefined : key;
 }
+
+/** Nodes whose children may run or not: a `furin()` call under one is mounted only on some runs. */
+const BRANCHING = new Set(["ConditionalExpression", "IfStatement", "LogicalExpression", "SwitchStatement"]);
 
 /** `["a", "b"]`, also `as const` or `satisfies`: only string literals. */
 function literalStrings(node: Node | null): string[] | undefined {
@@ -169,16 +176,24 @@ function literalFurinMounts(serverEntry: string): FurinRegistration[] | undefine
       }
     }
   }
+  const isFurinCall = (node: Node) =>
+    node.type === "CallExpression" &&
+    node.callee.type === "Identifier" &&
+    furinNames.has(node.callee.name);
   const calls: Node[] = [];
+  let branched = false;
   walkAST(program, (node) => {
-    if (
-      node.type === "CallExpression" &&
-      node.callee.type === "Identifier" &&
-      furinNames.has(node.callee.name)
-    ) {
+    if (isFurinCall(node)) {
       calls.push(node);
+    } else if (BRANCHING.has(node.type)) {
+      walkAST(node, (inner) => {
+        branched ||= isFurinCall(inner);
+      });
     }
   });
+  if (branched) {
+    return; // Only evaluating the entry tells which calls run.
+  }
   const entryDir = dirname(serverEntry);
   const mounts = calls.map((call) => literalMount(call, entryDir));
   return mounts.length > 0 && mounts.every((mount) => mount !== undefined)
