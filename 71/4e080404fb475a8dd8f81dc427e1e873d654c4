@@ -1,0 +1,19 @@
+packages/core/src/server/render/isr.ts
+  s_fd3b9007fdf6ba::t_6618e35b45f7da 555-556,559-561
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "714e080404fb475a8dd8f81dc427e1e873d654c4",
+  "prompts": {},
+  "sessions": {
+    "s_fd3b9007fdf6ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8099e18d-aef7-4b9f-8987-f998ac89d773",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
