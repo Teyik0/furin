@@ -56,10 +56,13 @@ interface ValueStore {
   /**
    * `fill` for a value already served: `null`, and no resolution, while
    * another replica resolves it. `resolve` answers `null` to store nothing.
+   * `replacedItself` says its tags were expired by `resolve` itself, to drop
+   * what the old value built: that expiry does not keep the new one out.
    */
   refresh: (
     resolve: () => Promise<Stored | null>,
-    isExpired: () => boolean
+    isExpired: () => boolean,
+    replacedItself: () => boolean
   ) => Promise<Stored | null>;
 }
 
@@ -122,9 +125,31 @@ function sharedStore(pageCache: PageCacheAdapter, identity: PageCacheIdentity): 
       const entry = await orNull(pageCache.read(identity));
       return entry === null ? null : (JSON.parse(entry.payload) as Stored);
     },
-    async refresh(resolve) {
+    async refresh(resolve, _isExpired, replacedItself) {
       const lease = await acquire();
-      return lease === null ? null : underLease(lease, resolve);
+      if (lease === null) {
+        return null;
+      }
+      let outcome: Awaited<ReturnType<typeof store>> | null = null;
+      try {
+        const stored = await resolve();
+        if (stored === null) {
+          return null;
+        }
+        outcome = await orNull(store(lease, stored));
+        // Expiring the old value's tags took the lease with it: store under a new one.
+        if (outcome === "superseded" && replacedItself()) {
+          const renewed = await acquire();
+          if (renewed !== null && (await orNull(store(renewed, stored))) === null) {
+            await orNull(pageCache.release({ identity, lease: renewed }));
+          }
+        }
+        return stored;
+      } finally {
+        if (outcome === null) {
+          await orNull(pageCache.release({ identity, lease }));
+        }
+      }
     },
   };
 }
@@ -143,19 +168,35 @@ function revalidateInBackground<Value>(
   if (refreshing.has(key) || (retryAt.get(key) ?? 0) > Date.now()) {
     return;
   }
-  const isExpired = () => resolution.expired;
+  /** Set once the value read differs: `changed()` then expires this resolution too. */
+  let replaced: { readonly value: unknown } | undefined;
+  const announced = Promise.withResolvers<unknown>();
   const promise = store
-    .refresh(async () => {
-      const value = await resolve();
-      if (isExpired()) {
-        return null;
-      }
-      if (JSON.stringify(value) !== JSON.stringify(served.value)) {
-        await revalidate.changed();
-        return null;
-      }
-      return { resolvedAt: Date.now(), value };
-    }, isExpired)
+    .refresh(
+      async () => {
+        const value = await resolve();
+        if (resolution.expired) {
+          return null;
+        }
+        if (JSON.stringify(value) !== JSON.stringify(served.value)) {
+          replaced = { value };
+          const changed = revalidate.changed();
+          // A request that misses meanwhile waits for this value rather than read it again.
+          const joined: Resolution = { expired: false, promise: announced.promise, tags };
+          pending.set(key, joined);
+          announced.promise.finally(() => {
+            if (pending.get(key) === joined) {
+              pending.delete(key);
+            }
+          });
+          await changed;
+        }
+        return { resolvedAt: Date.now(), value };
+      },
+      // Only an expiry from elsewhere, during `resolve()`, keeps it from being stored.
+      () => resolution.expired && replaced === undefined,
+      () => replaced !== undefined
+    )
     .then(
       () => {
         retryAt.delete(key);
@@ -168,6 +209,9 @@ function revalidateInBackground<Value>(
       }
     )
     .finally(() => {
+      if (replaced !== undefined) {
+        announced.resolve(replaced.value);
+      }
       if (refreshing.get(key) === resolution) {
         refreshing.delete(key);
       }

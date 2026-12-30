@@ -118,7 +118,7 @@ await revalidateTag("locales"); // drops the cached locales and every cached pag
 When the locales change where your code cannot call `revalidateTag()`, such as an API another service owns, set `i18n.revalidate` to a number of seconds. Like an ISR page, a list older than that is still served, and the request reads it again in the background:
 
 - One read at a time, whatever the number of requests that arrive together.
-- A list that changed expires `i18n.tags`, as `revalidateTag()` would: a locale added is served, a locale removed answers the uncached `404` above, and the cached pages, whose hreflang links name the old list, go with it.
+- A list that changed expires `i18n.tags`, as `revalidateTag()` would: a locale added is served, a locale removed answers the uncached `404` above, and the cached pages, whose hreflang links name the old list, go with it. The new list is then stored, and the requests that arrive meanwhile wait for it: none calls `resolve` again, so an API that fails right after does not take the locales with it.
 - A read that fails, because `resolve` throws or its API is down, keeps the list known and is tried again `revalidate` seconds later. The site never loses its locales to a passing error.
 
 Without `revalidate`, only `i18n.tags` expire the list.

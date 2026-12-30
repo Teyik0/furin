@@ -57,9 +57,9 @@ export interface FurinI18nOptions {
    * like an ISR page: past them, the next request is served the list known
    * and reads it again in the background, once at a time. A list that
    * changed expires `tags`, as `revalidateTag()` would, so the pages built
-   * against the old one go with it, and the next request reads it again; a
-   * read that fails keeps the list known and is tried again `revalidate`
-   * seconds later. Without it, only `tags` expire the list.
+   * against the old one go with it, then is stored: no request reads it
+   * again. A read that fails keeps the list known and is tried again
+   * `revalidate` seconds later. Without it, only `tags` expire the list.
    */
   readonly revalidate?: number;
   /**

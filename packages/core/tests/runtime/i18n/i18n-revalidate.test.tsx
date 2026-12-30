@@ -8,10 +8,58 @@ import {
   waitForPendingISRRevalidations,
 } from "../../../src/server/cache/index.ts";
 import { createMemoryPageCache } from "../../../src/server/cache/page-cache.ts";
+import {
+  type RuntimeCacheProvider,
+  resetRuntimeCacheProvider,
+  setRuntimeCacheProvider,
+} from "../../../src/server/cache/runtime-cache.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { mountProductionPages } from "../../support/production-app.ts";
+import { waitFor } from "../../support/wait.ts";
+
+/**
+ * A platform's runtime cache (Vercel's) whose tag expiry drops its entries at
+ * once, then answers only when `release()` is called.
+ */
+function slowExpiringCache() {
+  const entries = new Map<string, { tags: readonly string[]; value: unknown }>();
+  let gate: PromiseWithResolvers<void> | undefined;
+  let expiring = false;
+  const provider: RuntimeCacheProvider = {
+    getCache: () => ({
+      delete: (key) => {
+        entries.delete(key);
+        return Promise.resolve();
+      },
+      async expireTag(tag) {
+        const tags = [tag].flat();
+        for (const [key, entry] of entries) {
+          if (entry.tags.some((candidate) => tags.includes(candidate))) {
+            entries.delete(key);
+          }
+        }
+        expiring = true;
+        await gate?.promise;
+      },
+      get: (key) => Promise.resolve(entries.get(key)?.value ?? null),
+      set: (key, value, options) => {
+        entries.set(key, { tags: options?.tags ?? [], value });
+        return Promise.resolve();
+      },
+    }),
+  };
+  return {
+    expiring: () => expiring,
+    hold: () => {
+      gate = Promise.withResolvers<void>();
+      expiring = false;
+    },
+    provider,
+    release: () => gate?.resolve(),
+  };
+}
 
 // Inside the package so the fixture resolves `@teyik0/furin` and React.
 const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
@@ -147,6 +195,54 @@ describe.each(["local", "shared"] as const)("i18n.revalidate (%s cache)", (cache
     expect((await get("/fr")).status).toBe(200);
     expect((await get("/fr")).body).not.toContain('hrefLang="en"');
   });
+
+  test("keeps serving a changed list once read, even when the source fails right after", async () => {
+    live = { defaultLocale: "fr", locales: ["fr", "de"] };
+    elapse(REVALIDATE);
+    expect((await get("/fr")).status).toBe(200);
+    await waitForPendingISRRevalidations();
+    expect(resolveCalls).toBe(1);
+
+    live = "down";
+    const statuses: number[] = [];
+    for (const path of ["/de", "/en", "/fr", "/de", "/en"]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each request reads what the one before left.
+      statuses.push((await get(path)).status);
+    }
+    expect(statuses).toEqual([200, 404, 200, 200, 404]);
+    // The list read in the background was stored: no request read it again.
+    expect(resolveCalls).toBe(1);
+  });
+
+  test.if(cache === "local")(
+    "answers a request that misses while the changed list expires the old one with the new list",
+    async () => {
+      const platform = slowExpiringCache();
+      setRuntimeCacheProvider(platform.provider);
+      try {
+        await revalidateTag("locales");
+        expect((await get("/fr")).status).toBe(200);
+        resolveCalls = 0;
+        live = { defaultLocale: "fr", locales: ["fr", "de"] };
+        platform.hold();
+        elapse(REVALIDATE);
+
+        expect((await get("/fr")).status).toBe(200);
+        await waitFor(platform.expiring, "the changed list did not expire the old one", 2000);
+        // The old list is gone and the new one not stored yet: this request must not read it.
+        live = "down";
+        const during = get("/de");
+        platform.release();
+        expect((await during).status).toBe(200);
+        await waitForPendingISRRevalidations();
+        expect((await get("/en")).status).toBe(404);
+        expect(resolveCalls).toBe(1);
+      } finally {
+        platform.release();
+        resetRuntimeCacheProvider();
+      }
+    }
+  );
 
   test("keeps the list known when reading it again fails, and tries again a period later", async () => {
     live = "down";
