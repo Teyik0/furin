@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { toPosixPath } from "../../shared/utils/index.ts";
 import { currentInstance, type FurinInstance } from "../instance.ts";
@@ -47,8 +47,15 @@ interface DevModuleCacheEntry {
 }
 
 interface DevModuleRevision {
-  fingerprint: string;
+  /** The edit count when this module was last versioned. */
+  checkedAt: number;
   revision: number;
+}
+
+interface DevSource {
+  /** The edit count when this source was last seen to change, 0 if it never did. */
+  changedAt: number;
+  stamp: string;
 }
 
 export interface DevGraphMetrics {
@@ -66,6 +73,11 @@ export interface DevSourcePosition {
 type DevModuleImporter<Module> = (specifier: string) => Promise<Module>;
 
 const EVENT_LIMIT = 100;
+
+function sourceStamp(path: string): string {
+  const stats = statSync(path, { bigint: true, throwIfNoEntry: false });
+  return stats ? `${stats.mtimeNs}:${stats.size}` : "missing";
+}
 
 function normalizeModulePath(path: string): string {
   return toPosixPath(path);
@@ -125,7 +137,6 @@ function transformErrorPosition(
  */
 export class DevGraph<Snapshot> {
   readonly #dependencies = new Map<string, Set<string>>();
-  readonly #dependents = new Map<string, Set<string>>();
   readonly #events: DevGraphEvent[] = [];
   readonly #listeners = new Set<(event: DevGraphEvent) => void>();
   readonly #moduleCaches = new WeakMap<
@@ -136,7 +147,11 @@ export class DevGraph<Snapshot> {
   readonly #modulePaths = new Set<string>();
   readonly #moduleRevisions = new Map<string, DevModuleRevision>();
   readonly #sourceErrors = new Map<string, Map<string, DevSourcePosition>>();
+  readonly #sources = new Map<string, DevSource>();
   readonly #serverId = randomUUID();
+  #edits = 0;
+  /** The sources already read during `readSourcesOnce`. */
+  #sourcesRead: Set<string> | undefined;
   #eventSequence = 0;
   #revision = 0;
   #snapshot: Snapshot;
@@ -304,53 +319,19 @@ export class DevGraph<Snapshot> {
 
   recordImports(importer: string, imports: string[]): void {
     const path = normalizeModulePath(importer);
-    // Learning a module's dependencies during its first evaluation is not an
-    // edit. Rebase unchanged ancestors so contract and render imports share
-    // the same ESM instance. Actual edits must still advance their versions.
-    const ancestors = new Set([path]);
-    const pending = [path];
-    while (pending.length > 0) {
-      const dependency = pending.pop();
-      if (dependency === undefined) {
-        break;
+    // An import of a removed source no longer resolves, so it is not in
+    // `imports`: keep it, or restoring the source would leave its importer broken.
+    const removed = [...(this.#dependencies.get(path) ?? [])].filter(
+      (dependency) => !existsSync(dependency)
+    );
+    const dependencies = new Set([...imports.map(normalizeModulePath), ...removed]);
+    this.#dependencies.set(path, dependencies);
+    for (const dependency of dependencies) {
+      // The importer is about to load this source: an edit from now on is one
+      // it has not seen, even if nothing versions the importer before then.
+      if (!this.#sources.has(dependency)) {
+        this.#observeSource(dependency);
       }
-      for (const parent of this.#dependents.get(dependency) ?? []) {
-        if (!ancestors.has(parent)) {
-          ancestors.add(parent);
-          pending.push(parent);
-        }
-      }
-    }
-    // Ancestors share most of their dependencies: stat each source once.
-    const ownFingerprints = new Map<string, string>();
-    const unchanged = this.#dependencies.has(path)
-      ? []
-      : [...ancestors].flatMap((modulePath) => {
-          const revision = this.#moduleRevisions.get(modulePath);
-          return revision !== undefined &&
-            revision.fingerprint === this.#sourceFingerprint(modulePath, new Set(), ownFingerprints)
-            ? [[modulePath, revision] as const]
-            : [];
-        });
-    for (const dependency of this.#dependencies.get(path) ?? []) {
-      const dependents = this.#dependents.get(dependency);
-      dependents?.delete(path);
-      if (dependents?.size === 0) {
-        this.#dependents.delete(dependency);
-      }
-    }
-    const nextImports = new Set(imports.map(normalizeModulePath));
-    this.#dependencies.set(path, nextImports);
-    for (const dependency of nextImports) {
-      let dependents = this.#dependents.get(dependency);
-      if (!dependents) {
-        dependents = new Set();
-        this.#dependents.set(dependency, dependents);
-      }
-      dependents.add(path);
-    }
-    for (const [modulePath, revision] of unchanged) {
-      revision.fingerprint = this.#sourceFingerprint(modulePath, new Set(), ownFingerprints);
     }
   }
 
@@ -378,39 +359,48 @@ export class DevGraph<Snapshot> {
 
   sourceVersion(path: string): string {
     const modulePath = normalizeModulePath(path);
-    const fingerprint = this.#sourceFingerprint(modulePath, new Set(), new Map());
+    const changedAt = this.sourceDependencies(modulePath).reduce(
+      (latest, source) => Math.max(latest, this.#observeSource(source).changedAt),
+      0
+    );
     const current = this.#moduleRevisions.get(modulePath);
-    if (current?.fingerprint === fingerprint) {
-      return String(current.revision);
-    }
-    const revision = (current?.revision ?? 0) + 1;
-    this.#moduleRevisions.set(modulePath, { fingerprint, revision });
+    const revision =
+      current && changedAt <= current.checkedAt ? current.revision : (current?.revision ?? 0) + 1;
+    this.#moduleRevisions.set(modulePath, { checkedAt: this.#edits, revision });
     return String(revision);
   }
 
-  #sourceFingerprint(
-    path: string,
-    visited: Set<string>,
-    ownFingerprints: Map<string, string>
-  ): string {
-    if (visited.has(path)) {
-      return path;
+  /**
+   * Reads each source at most once while `run` versions modules. A page that
+   * versions its imports would otherwise read what they share once per import.
+   * The next reading sees an edit that lands meanwhile.
+   */
+  readSourcesOnce<Result>(run: () => Result): Result {
+    this.#sourcesRead = new Set();
+    try {
+      return run();
+    } finally {
+      this.#sourcesRead = undefined;
     }
-    visited.add(path);
-    let ownFingerprint = ownFingerprints.get(path);
-    if (ownFingerprint === undefined) {
-      try {
-        const stats = statSync(path, { bigint: true });
-        ownFingerprint = `${stats.mtimeNs}:${stats.size}`;
-      } catch {
-        ownFingerprint = "missing";
-      }
-      ownFingerprints.set(path, ownFingerprint);
+  }
+
+  /** Reads a source's stamp. A first reading is a discovery, not an edit. */
+  #observeSource(path: string): DevSource {
+    const known = this.#sources.get(path);
+    if (known && this.#sourcesRead?.has(path)) {
+      return known;
     }
-    const dependencies = [...(this.#dependencies.get(path) ?? [])]
-      .toSorted((left, right) => left.localeCompare(right))
-      .map((dependency) => this.#sourceFingerprint(dependency, visited, ownFingerprints));
-    return `${path}:${ownFingerprint}:${dependencies.join(",")}`;
+    this.#sourcesRead?.add(path);
+    const stamp = sourceStamp(path);
+    if (known?.stamp === stamp) {
+      return known;
+    }
+    if (known) {
+      this.#edits += 1;
+    }
+    const source = { changedAt: known ? this.#edits : 0, stamp };
+    this.#sources.set(path, source);
+    return source;
   }
 
   state<Value>(key: symbol, initialize: () => Value): Value {
