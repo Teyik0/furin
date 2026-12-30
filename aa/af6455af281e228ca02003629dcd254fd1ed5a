@@ -1,0 +1,39 @@
+packages/core/tests/runtime/i18n/i18n-revalidate.test.tsx
+  s_96c71985df37e8::t_f7426de85ed316 1-190
+CHANGELOG.md
+  s_96c71985df37e8::t_d6975e82516fa7 9,11
+apps/docs/src/content/docs/configuration.mdx
+  s_96c71985df37e8::t_8aee219f7aad43 182
+apps/docs/src/content/docs/i18n.mdx
+  s_96c71985df37e8::t_0b50ff0c42db39 27-28,118-125,187
+packages/core/src/furin.ts
+  s_96c71985df37e8::t_e8c23a6b3f4225 10,312
+packages/core/src/server/cache/isr.ts
+  s_96c71985df37e8::t_f01027fe484d55 6,74,76-78,83-88
+packages/core/src/server/cache/tagged-value.ts
+  s_96c71985df37e8::t_3539e69a3b5ce6 19-28,32-33,38-41,48,56-63,67-76,78,80,99-114,118-119,125-128,132-183,187,189,208-210,219,238-243
+packages/core/src/server/i18n.ts
+  s_96c71985df37e8::t_506f82ce8d986b 55-64,84-93,97-101,105,109,112,123-127,206-207,212-215,217
+packages/core/src/server/site.ts
+  s_96c71985df37e8::t_4222876258cd08 126
+packages/core/tests/build/adapters/adapter-vercel.test.ts
+  s_96c71985df37e8::t_39bd93662d0c43 581-669
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_96c71985df37e8::t_b95ab3e88678aa 1,6-9,288-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aaaf6455af281e228ca02003629dcd254fd1ed5a",
+  "prompts": {},
+  "sessions": {
+    "s_96c71985df37e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d6ffbda-2e0d-40bd-85b8-5877eae3037f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+packages/core/src/server/cache/tagged-value.ts
+  s_96c71985df37e8::t_3cef9c0481872e 219-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4fffee6c0fc28743bd0068a518c896fa87ad7f5",
+  "prompts": {},
+  "sessions": {
+    "s_96c71985df37e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d6ffbda-2e0d-40bd-85b8-5877eae3037f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

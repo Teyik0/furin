@@ -1,0 +1,25 @@
+apps/docs/src/content/docs/i18n.mdx
+  s_96c71985df37e8::t_84399b80f5b49e 121
+packages/core/src/server/cache/tagged-value.ts
+  s_96c71985df37e8::t_0a367c897afb85 59-60,64-65,128,130-152,171-173,175-199,212-214
+packages/core/src/server/i18n.ts
+  s_96c71985df37e8::t_c165a126e8454d 60-62
+packages/core/tests/runtime/i18n/i18n-revalidate.test.tsx
+  s_96c71985df37e8::t_4dbaca0d916b10 11-15,20-62,199-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15bdc037d1a78dbf784bb21e7961f96ef2178a0a",
+  "prompts": {},
+  "sessions": {
+    "s_96c71985df37e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0d6ffbda-2e0d-40bd-85b8-5877eae3037f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
