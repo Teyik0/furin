@@ -264,6 +264,24 @@ test("a CDN may keep an ISR response only until the entry reaches expire", async
   });
 });
 
+test("a fresh ISR response near expire is not kept past it", async () => {
+  await inProductionInstance(async () => {
+    const { root, route } = await expiringRoute();
+    const close: ResolvedRoute = { ...route, page: { ...route.page, expire: 61 } };
+    await handleISR(close, createContext("/isr-page"), root, "test");
+    const cached = getISRCache("/isr-page");
+    if (!cached) {
+      throw new Error("ISR entry was not stored");
+    }
+    setISRCache("/isr-page", { ...cached, generatedAt: Date.now() - 30_500 });
+    const ctx = createContext("/isr-page");
+    await handleISR(close, ctx, root, "test");
+    expect(ctx.set.headers["cdn-cache-control"]).toBe(
+      "public, max-age=30, stale-while-revalidate=0"
+    );
+  });
+});
+
 test("an entry that expires during its background render waits for that render", async () => {
   await inProductionInstance(async () => {
     const { calls, request } = await cachedAt(290);

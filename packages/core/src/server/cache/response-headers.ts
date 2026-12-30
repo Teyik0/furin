@@ -36,7 +36,11 @@ export function isrCacheHeaders(
   expire: number | undefined,
   ageSeconds: number
 ): PageCacheHeaders {
-  const sharedMaxAge = isFresh ? revalidate : 0;
+  const freshWindow = isFresh ? revalidate : 0;
+  const sharedMaxAge =
+    expire === undefined
+      ? freshWindow
+      : Math.max(0, Math.min(freshWindow, Math.floor(expire - ageSeconds)));
   const staleWindow =
     expire === undefined ? revalidate : Math.max(0, Math.floor(expire - ageSeconds - sharedMaxAge));
   if (platformCacheSlot(currentInstance()).platform) {
