@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { type AnyElysia, Elysia, NotFound } from "elysia";
 import { type FurinI18nOptions, furin, knownPagePaths, revalidateTag } from "../../../src/furin.ts";
-import { __resetCacheState } from "../../../src/server/cache/index.ts";
+import {
+  __resetCacheState,
+  waitForPendingISRRevalidations,
+} from "../../../src/server/cache/index.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { collectPrerenders } from "../../../src/server/prerender.ts";
@@ -280,6 +283,21 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     expect((await get("/de/about")).status).toBe(200);
     expect((await get("/fr/about")).status).toBe(404);
     expect((await get("/about")).headers.get("location")).toBe("/en/about");
+  });
+
+  test("never reads the live locales again by time alone without i18n.revalidate", async () => {
+    await get("/fr/about");
+    const calls = resolveCalls;
+    live = { defaultLocale: "fr", locales: ["fr", "en", "de"] };
+    setSystemTime(new Date(Date.now() + 365 * 24 * 3600 * 1000));
+    try {
+      expect((await get("/de/about")).status).toBe(404);
+      await waitForPendingISRRevalidations();
+      expect((await get("/de/about")).status).toBe(404);
+      expect(resolveCalls).toBe(calls);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test("knows each static page and staticParams() path once per live locale", async () => {

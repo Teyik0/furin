@@ -24,6 +24,8 @@ const app = new Elysia()
         },
         // revalidateTag() of one of these tags resolves the locales again.
         tags: ["locales"],
+        // Optional: read them again in the background once they are 60 seconds old.
+        revalidate: 60,
         // Public origin of the hreflang links. Defaults to Vercel's production domain.
         origin: "https://example.com",
       },
@@ -113,6 +115,14 @@ await db.locales.update({ where: { code: "de" }, data: { online: false } });
 await revalidateTag("locales"); // drops the cached locales and every cached page, CDN included
 ```
 
+When the locales change where your code cannot call `revalidateTag()`, such as an API another service owns, set `i18n.revalidate` to a number of seconds. Like an ISR page, a list older than that is still served, and the request reads it again in the background:
+
+- One read at a time, whatever the number of requests that arrive together.
+- A list that changed expires `i18n.tags`, as `revalidateTag()` would: a locale added is served, a locale removed answers the uncached `404` above, and the cached pages, whose hreflang links name the old list, go with it.
+- A read that fails, because `resolve` throws or its API is down, keeps the list known and is tried again `revalidate` seconds later. The site never loses its locales to a passing error.
+
+Without `revalidate`, only `i18n.tags` expire the list.
+
 ## hreflang
 
 `<HeadContent />` adds a `<link rel="alternate" hreflang>` for each online locale of the page, plus an `x-default` link to the path without a locale, which redirects visitors to their own:
@@ -174,7 +184,7 @@ For a host that names no site, call `notFound()` in `i18n.resolve()`: every page
 ## Deployment
 
 - **Bun**: nothing to configure.
-- **Vercel**: prerenders are routed for the locales of `i18n.locales` only. Paths without a locale reach the server function, which answers the uncached redirect.
+- **Vercel**: prerenders are routed for the locales of `i18n.locales` only. Paths without a locale reach the server function, which answers the uncached redirect. With `i18n.revalidate`, the list is read again by the function, kept alive with `waitUntil`, and a list that changed purges the CDN's pages by their tags. Pages the CDN serves alone never run the function: the list is read again on the next request that reaches it, such as an SSR page, an ISR regeneration or a path without a locale.
 - **Static export** (`--target static`) rejects `furin({ i18n })`: locale resolution and redirects need a server.
 - **Several sites**: see [Several Sites, One Deployment](/docs/multi-instance#several-sites-one-deployment).
 
