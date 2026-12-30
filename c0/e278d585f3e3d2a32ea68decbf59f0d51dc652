@@ -1,0 +1,62 @@
+packages/core/tests/build/route-typegen.test.ts
+  s_53b1e231948430::t_f2cc10dd5dc5b6 92-95
+  s_53b1e231948430::t_aa71c07114c065 83-91,96-137
+packages/core/tests/contract/route-types.test.ts
+  s_53b1e231948430::t_23bce394e9b4e6 336-338
+  s_53b1e231948430::t_eb99c78d464ac0 5,307-335,339-342
+  s_53b1e231948430::t_7a8d1e053ec45c 343-345
+CHANGELOG.md
+  s_53b1e231948430::t_23bce394e9b4e6 9-15
+apps/docs/src/content/docs/cli.mdx
+  s_53b1e231948430::t_23bce394e9b4e6 111
+packages/core/src/client/router/provider.tsx
+  s_53b1e231948430::t_34beea5c76c270 309,319,326
+packages/core/src/client/router/search-store.ts
+  s_53b1e231948430::t_34beea5c76c270 7,92,102
+packages/core/tests/client/navigation/mount-prefix.test.tsx
+  s_53b1e231948430::t_eca93dc40dcb94 2,6-7,9,77-95,110,131-132,139
+  s_53b1e231948430::t_23bce394e9b4e6 3-5,12,96-109,111-130,133-138,140-151
+packages/core/src/build/route-types.ts
+  s_53b1e231948430::t_eb99c78d464ac0 5,75-80,82-90
+  s_53b1e231948430::t_e2c0c7cf82b726 68-74,81,91-94,96-97,102
+packages/core/src/client/router/optimistic.ts
+  s_53b1e231948430::t_34beea5c76c270 5,122-125,127
+packages/core/tests/contract/define-route-keyed.test.ts
+  s_53b1e231948430::t_7f2b5b74e1d232 264-266
+  s_53b1e231948430::t_b6c13c183dd895 8,143,249-263,270-286,293-304
+  s_53b1e231948430::t_f68aba966e6e00 267-269,287-292
+  s_53b1e231948430::t_521bd61f49a4db 305-307
+apps/docs/src/content/docs/routing.mdx
+  s_53b1e231948430::t_23bce394e9b4e6 379
+packages/core/tests/client/navigation/use-search.test.tsx
+  s_53b1e231948430::t_23bce394e9b4e6 202,217,353
+packages/core/src/build/hydrate.ts
+  s_53b1e231948430::t_e2c0c7cf82b726 14,262-263,267-270,272-273
+packages/core/src/client/router/search/index.ts
+  s_53b1e231948430::t_34beea5c76c270 7,61,64
+packages/core/src/client/route-api.tsx
+  s_53b1e231948430::t_34beea5c76c270 4-5,64-66
+packages/core/src/build/index.ts
+  s_53b1e231948430::t_e2c0c7cf82b726 20,192-193
+packages/core/tests/build/hydrate/dev-files.test.ts
+  s_53b1e231948430::t_e2c0c7cf82b726 114
+  s_53b1e231948430::t_f2cc10dd5dc5b6 111-113,115-163
+apps/docs/src/content/docs/multi-instance.mdx
+  s_53b1e231948430::t_23bce394e9b4e6 61-63,66,69-73,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0e278d585f3e3d2a32ea68decbf59f0d51dc652",
+  "prompts": {},
+  "sessions": {
+    "s_53b1e231948430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2d9df0-f8f7-438d-8770-f0198ba8fd51",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
