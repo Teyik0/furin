@@ -1,0 +1,23 @@
+packages/core/tests/dev/hmr/dev-graph.test.ts
+  s_e353a214c9e7ad::t_263237689e67a5 338-346
+packages/core/src/server/dev/graph.ts
+  s_e353a214c9e7ad::t_267ad721c0c619 78-81
+packages/core/tests/client/hydration/hydrate-app.test.tsx
+  s_e353a214c9e7ad::t_263237689e67a5 97-99,104,258,265-266,288,294-295
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4949461f44e4d822782f2180027501e0b68b6bc",
+  "prompts": {},
+  "sessions": {
+    "s_e353a214c9e7ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5b4cfbb4-3bab-4e15-bbeb-a3683bea7fbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
