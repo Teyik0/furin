@@ -1,0 +1,21 @@
+packages/core/tests/runtime/cache/isr-expire.test.ts
+  s_fd3b9007fdf6ba::t_d1cfd8df5c8994 267-284
+packages/core/src/server/cache/response-headers.ts
+  s_fd3b9007fdf6ba::t_d418937abcbb1c 39-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3909f014272d64afcb194de16925e1feb8ad2497",
+  "prompts": {},
+  "sessions": {
+    "s_fd3b9007fdf6ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8099e18d-aef7-4b9f-8987-f998ac89d773",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
