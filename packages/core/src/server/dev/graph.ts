@@ -75,6 +75,10 @@ type DevModuleImporter<Module> = (specifier: string) => Promise<Module>;
 const EVENT_LIMIT = 100;
 
 function sourceStamp(path: string): string {
+  // statSync throws ENOTDIR, even with `throwIfNoEntry: false`, once a file replaces a directory.
+  if (!existsSync(path)) {
+    return "missing";
+  }
   const stats = statSync(path, { bigint: true, throwIfNoEntry: false });
   return stats ? `${stats.mtimeNs}:${stats.size}` : "missing";
 }

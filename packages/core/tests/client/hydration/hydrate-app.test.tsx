@@ -94,13 +94,14 @@ function Counter({ title }: RuntimeData) {
   );
 }
 
-/** Hydrates inside `act`, so React has committed when it resolves. */
-async function hydrate(overrides: Partial<HydrateAppOptions>): Promise<void> {
-  await act(async () => {
+/** Hydrates inside `act`, so React has committed when it resolves to the root, if any. */
+function hydrate(overrides: Partial<HydrateAppOptions>): Promise<Root | undefined> {
+  return act(async () => {
     const root = await hydrateApp(options(overrides));
     if (root) {
       mounted.push(root);
     }
+    return root;
   });
 }
 
@@ -254,13 +255,15 @@ test("an unknown URL hydrates the root route's .notFound() the server sent", asy
   serverDocument("<main><h1>MY 404</h1></main>", unknownUrlData("/missing"));
   const mismatches: unknown[] = [];
 
-  await hydrate({
+  const root = await hydrate({
     hydrateRoot: strictHydrateRoot(mismatches),
     rootRoute: rootWithBoundaries(),
     // No route is loaded, so none has given its boundaries yet.
     routes: clientRoute("/docs/*", buildRouteRegex("/docs/*").regex, Counter),
   });
 
+  // Without a root, the page would only show the HTML the server sent.
+  expect(root).toBeDefined();
   expect(document.querySelector("main")?.textContent).toBe("MY 404");
   expect(mismatches).toEqual([]);
 });
@@ -282,12 +285,14 @@ test("a root loader failure hydrates the root route's .error() the server sent",
   document.body.innerHTML = `<h1>MY ERROR</h1><script id="__FURIN_DATA__" type="application/json">${JSON.stringify(failed)}</script><script data-furin-scripts id="__FURIN_HEAD__" type="application/json">{}</script>`;
   const mismatches: unknown[] = [];
 
-  await hydrate({
+  const root = await hydrate({
     hydrateRoot: strictHydrateRoot(mismatches),
     rootRoute: rootWithBoundaries(),
     routes: clientRoute("/docs/*", buildRouteRegex("/docs/*").regex, Counter),
   });
 
+  // Without a root, the page would only show the HTML the server sent.
+  expect(root).toBeDefined();
   expect(document.querySelector("h1")?.textContent).toBe("MY ERROR");
   expect(mismatches).toEqual([]);
 });

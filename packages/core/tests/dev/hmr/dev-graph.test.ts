@@ -335,6 +335,15 @@ test("DevGraph sees a source restored after its importer was evaluated without i
   expect(graph.sourceVersion(files.path("page.tsx"))).not.toBe(broken);
 });
 
+test("DevGraph versions an importer whose source directory became a file", () => {
+  using files = sourceFiles(["page.tsx", "helper"]);
+  const graph = new DevGraph<null>(null);
+  // `helper/child.ts` was imported before a file took the directory's place.
+  graph.recordImports(files.path("page.tsx"), [files.path("helper/child.ts")]);
+
+  expect(graph.sourceVersion(files.path("page.tsx"))).toBe("1");
+});
+
 test("DevGraph versions an edit that adds an import once, then follows the new import", () => {
   using files = sourceFiles(["page.tsx", "component.tsx", "added.ts"]);
   const graph = new DevGraph<null>(null);
