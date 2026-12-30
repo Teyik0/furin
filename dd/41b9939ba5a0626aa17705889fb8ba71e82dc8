@@ -1,0 +1,25 @@
+packages/core/src/build/discover-mounts.ts
+  s_d7736b23739693::t_89760cbb593ba5 114,116-117,121-124
+  s_d7736b23739693::t_5514279b3aa29f 50-106
+  s_d7736b23739693::t_81a923e815015f 5,152
+CHANGELOG.md
+  s_d7736b23739693::t_5e2829ef970a3e 9,13-14
+packages/core/tests/build/discover-mounts.test.ts
+  s_d7736b23739693::t_5f3eb8cbe12bb9 4-5,40-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd41b9939ba5a0626aa17705889fb8ba71e82dc8",
+  "prompts": {},
+  "sessions": {
+    "s_d7736b23739693": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "18031af8-6ec1-4e15-8392-df60540f8a48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
