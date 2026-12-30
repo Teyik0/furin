@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeRouteTypes } from "../../src/build/route-types.ts";
+import { writeAppRouteTypes, writeRouteTypes } from "../../src/build/route-types.ts";
 import type { ResolvedRoute } from "../../src/server/router/types.ts";
 import { runProcess } from "../support/process.ts";
 
@@ -301,6 +301,45 @@ export { archive, city, parent, rest, search };
       parent: typeof import("./src/admin/users/route").route;
       pathParams: { id: string };
     };
+  }`);
+  });
+
+  test("gives a URL under several mounts to the most specific one, which serves it", () => {
+    const directory = join(temporaryDirectory, "route-map-owners");
+    const app = (pagesDir: string, prefix: string, routes: ResolvedRoute[]) => ({
+      pagesDir: join(directory, pagesDir),
+      prefix,
+      routes,
+      style: "tanstack" as const,
+    });
+    for (const pagesDir of ["src/pages", "src/admin"]) {
+      mkdirSync(join(directory, pagesDir), { recursive: true });
+      writeFileSync(join(directory, pagesDir, "__root.tsx"), "");
+    }
+
+    writeAppRouteTypes(
+      [
+        app("src/pages", "", [
+          route("/:slug", join(directory, "src/pages/$slug.tsx")),
+          route("/admin", join(directory, "src/pages/admin/index.tsx")),
+          route("/admin/:page", join(directory, "src/pages/admin/$page.tsx")),
+          route("/administration", join(directory, "src/pages/administration.tsx")),
+        ]),
+        app("src/admin", "/admin", [
+          route("/", join(directory, "src/admin/index.tsx")),
+          route("/:id", join(directory, "src/admin/$id.tsx")),
+        ]),
+      ],
+      directory
+    );
+
+    expect(
+      readFileSync(join(directory, "furin-env.d.ts"), "utf8")
+    ).toContain(`  interface RouteMap {
+    "/:slug": typeof import("./src/pages/$slug").route;
+    "/admin": typeof import("./src/admin/index").route;
+    "/admin/:id": typeof import("./src/admin/$id").route;
+    "/administration": typeof import("./src/pages/administration").route;
   }`);
   });
 

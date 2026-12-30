@@ -306,6 +306,7 @@ export function RouterProvider({
 
   const [searchStore] = useState(() =>
     createSearchStore({
+      basePath,
       currentHref,
       currentPattern: state.match?.pattern,
       navigate,
@@ -315,13 +316,14 @@ export function RouterProvider({
   );
   const searchSnapshot = useMemo(
     () => ({
+      basePath,
       currentHref,
       currentPattern: state.match?.pattern,
       navigate,
       search: resolvedSearch,
       searchRoutes: routes,
     }),
-    [currentHref, state.match?.pattern, navigate, resolvedSearch, routes]
+    [basePath, currentHref, state.match?.pattern, navigate, resolvedSearch, routes]
   );
 
   useLayoutEffect(() => {

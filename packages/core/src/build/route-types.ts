@@ -2,6 +2,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { type RouteInstanceSpec, scanRouteManifest } from "../plugin/route-manifest.ts";
 import type { ResolvedRoute } from "../server/router/types.ts";
+import { isWithinPrefix, physicalPath } from "../shared/prefix.ts";
 import { compareCodeUnits, routeMapDeclaration, type RouteMapEntry } from "../shared/route-map.ts";
 import { toPosixPath } from "../shared/utils/index.ts";
 
@@ -64,14 +65,41 @@ ${body}
 `;
 }
 
+type RouteTypesRoute = Pick<ResolvedRoute, "path" | "pattern" | "tags">;
+
+/** A mounted app and its routes, with patterns relative to its prefix and without the i18n locale. */
+export interface RouteTypesApp extends RouteInstanceSpec {
+  routes: RouteTypesRoute[];
+}
+
 /**
- * @internal Exported for framework build and focused contract tests. `routes`
- * (the root-mounted app's) feed `RouteMap`; every app in `apps` feeds
+ * Writes the route types of every mounted app, for the dev server, the build
+ * and typegen. `RouteMap` keys carry their mount's prefix. The most specific
+ * mount serves a URL, so it also owns the key: a root page at `/admin/users`
+ * is unreachable next to an `/admin` mount.
+ */
+export function writeAppRouteTypes(apps: readonly RouteTypesApp[], projectRoot: string): boolean {
+  const routes = apps.flatMap(({ prefix, routes: appRoutes }) =>
+    appRoutes
+      .map((route) => ({ ...route, pattern: physicalPath(prefix, route.pattern) }))
+      .filter(
+        ({ pattern }) =>
+          !apps.some(
+            (other) => other.prefix.length > prefix.length && isWithinPrefix(pattern, other.prefix)
+          )
+      )
+  );
+  return writeRouteTypes(routes, projectRoot, apps);
+}
+
+/**
+ * @internal Exported for framework build and focused contract tests. `routes`,
+ * with their mount's prefix, feed `RouteMap`; every app in `apps` feeds
  * `FileRoutes`. Without `apps`, `FileRoutes` is not declared and
  * `defineRoute(id)` accepts any id.
  */
 export function writeRouteTypes(
-  routes: Pick<ResolvedRoute, "path" | "pattern" | "tags">[],
+  routes: RouteTypesRoute[],
   projectRoot: string,
   apps?: readonly RouteInstanceSpec[]
 ): boolean {

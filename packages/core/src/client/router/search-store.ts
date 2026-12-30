@@ -4,6 +4,7 @@ import { navigationHrefPolicy } from "./link-utils.ts";
 import type { RouterContextValue } from "./types.ts";
 
 export interface SearchStoreSnapshot {
+  basePath: string;
   currentHref: string;
   currentPattern: string | undefined;
   navigate: RouterContextValue["navigate"];
@@ -88,6 +89,7 @@ export function createSearchStore(initialSnapshot: SearchStoreSnapshot): SearchS
 
 export function searchSnapshotFromRouterContext(context: RouterContextValue): SearchStoreSnapshot {
   return {
+    basePath: context.basePath,
     currentHref: context.currentHref,
     currentPattern: context.currentPattern,
     navigate: context.navigate,
@@ -97,6 +99,7 @@ export function searchSnapshotFromRouterContext(context: RouterContextValue): Se
 }
 
 export const FALLBACK_SEARCH_STORE = createSearchStore({
+  basePath: "",
   currentHref: "/",
   currentPattern: undefined,
   navigate: (href, _opts) => {

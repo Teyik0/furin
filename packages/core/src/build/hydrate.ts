@@ -11,7 +11,7 @@ import type { ResolvedRoute } from "../server/router/types.ts";
 import { type BuildRouteInput, routeBuildInfo } from "./route-metadata.ts";
 import type { ClientBoundary } from "../rsc/build/discover.ts";
 import { CLIENT_REFERENCE_RUNTIME_PATH } from "../rsc/build/paths.ts";
-import { writeRouteTypes } from "./route-types";
+import { writeAppRouteTypes } from "./route-types";
 import { LINK_MODULE_PATH, toPosixPath } from "./shared.ts";
 import type { BuildClientOptions } from "./types";
 
@@ -259,18 +259,18 @@ function writeDevRouteTypes(
   // An app that never started has no stop hook to release it: skip it once
   // its pages directory is gone.
   const live = [...apps].filter(([, { pagesDir }]) => existsSync(pagesDir));
-  const rootApp = live.find(([appPrefix]) => appPrefix === "")?.[1];
-  return writeRouteTypes(
-    rootApp?.i18n === undefined
-      ? (rootApp?.routes ?? [])
-      : rootApp.routes.map((route) => ({ ...route, pattern: delocalizePattern(route.pattern) })),
-    projectRoot,
-    live.map(([appPrefix, { i18n, pagesDir, style }]) => ({
+  return writeAppRouteTypes(
+    live.map(([appPrefix, { i18n, pagesDir, routes, style }]) => ({
       ...(i18n ? { i18n } : {}),
       pagesDir,
       prefix: appPrefix,
+      routes:
+        i18n === undefined
+          ? routes
+          : routes.map((route) => ({ ...route, pattern: delocalizePattern(route.pattern) })),
       style,
-    }))
+    })),
+    projectRoot
   );
 }
 

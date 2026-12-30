@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { t } from "elysia";
 import { expectTypeOf } from "expect-type";
-import { writeRouteTypes } from "../../src/build/route-types.ts";
+import { writeAppRouteTypes, writeRouteTypes } from "../../src/build/route-types.ts";
 import { defineRootRoute, defineRoute, type RouteParams } from "../../src/furin.ts";
 import { runProcess } from "../support/process.ts";
 
@@ -140,6 +140,7 @@ export const route = defineRootRoute()
         noEmit: true,
         paths: {
           "@teyik0/furin": [join(CORE_SOURCE, "furin.ts")],
+          "@teyik0/furin/link": [join(CORE_SOURCE, "client/link.tsx")],
           "@teyik0/furin/routes": [join(CORE_SOURCE, "routes.ts")],
         },
         skipLibCheck: true,
@@ -242,6 +243,65 @@ export const route = defineRoute("/blog")
   .layout(({ children }) => children);
 `,
     });
+
+    expect(await typecheck(directory)).toBe("");
+  });
+
+  test("types search and params of links into a prefixed mount from its routes", async () => {
+    const directory = writeKeyedApp({
+      "src/admin/(desk)/index.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/admin/(desk)/")
+  .config({ mode: "ssr", query: t.Object({ category: t.Optional(t.String()) }) })
+  .page(() => null);
+`,
+      "src/admin/items/$id.tsx": `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/admin/items/$id")
+  .config({ mode: "ssr", params: t.Object({ id: t.Number() }) })
+  .page(() => null);
+`,
+      "src/pages/__root.tsx": `import { defineRootRoute } from "@teyik0/furin";
+export const route = defineRootRoute().config({ mode: "ssr" }).layout(({ children }) => children);
+`,
+      "src/pages/index.tsx": `import { defineRoute } from "@teyik0/furin";
+export const route = defineRoute("/").config({ mode: "ssr" }).page(() => null);
+`,
+      "src/links.tsx": `import { Link } from "@teyik0/furin/link";
+export const links = [
+  <Link to="/admin" />,
+  <Link to="/admin" search={{ category: "x" }} />,
+  <Link to="/admin/items/:id" params={{ id: 1 }} />,
+  <Link to="/admin/items/1" />,
+  // @ts-expect-error category is a string
+  <Link to="/admin" search={{ category: 1 }} />,
+  // @ts-expect-error id is required
+  <Link to="/admin/items/:id" />,
+  // @ts-expect-error the mount has no such page
+  <Link to="/admin/unknown" />,
+];
+`,
+    });
+    writeAppRouteTypes(
+      [
+        {
+          pagesDir: join(directory, "src/pages"),
+          prefix: "",
+          routes: [{ path: join(directory, "src/pages/index.tsx"), pattern: "/" }],
+          style: "tanstack",
+        },
+        {
+          pagesDir: join(directory, "src/admin"),
+          prefix: "/admin",
+          routes: [
+            { path: join(directory, "src/admin/(desk)/index.tsx"), pattern: "/" },
+            { path: join(directory, "src/admin/items/$id.tsx"), pattern: "/items/:id" },
+          ],
+          style: "tanstack",
+        },
+      ],
+      directory
+    );
 
     expect(await typecheck(directory)).toBe("");
   });
