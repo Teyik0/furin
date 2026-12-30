@@ -1,0 +1,34 @@
+packages/core/src/client/router/provider.tsx
+  s_e353a214c9e7ad::t_c5d81e80b2694c 21
+  s_e353a214c9e7ad::t_e6ff3a3a75ff5f 72-74,76-77,189,458,471
+CHANGELOG.md
+  s_e353a214c9e7ad::t_9468fc31965dfe 9-13
+packages/core/tests/client/navigation/page-fetch.test.ts
+  s_e353a214c9e7ad::t_b1cfc4532f5537 27
+packages/core/tests/client/hydration/hydrate-app.test.tsx
+  s_e353a214c9e7ad::t_6bd17bd618a30d 266-269,271-278,284-285,287-291,293-298,304-316,318-337,339-342
+  s_e353a214c9e7ad::t_b498d0184ebbd6 217-265
+  s_e353a214c9e7ad::t_aca54a71f7552f 13
+  s_e353a214c9e7ad::t_a54775ac3e89a2 279-282
+  s_e353a214c9e7ad::t_c5d81e80b2694c 299-303,317
+  s_e353a214c9e7ad::t_b1cfc4532f5537 270,283,286,292,338
+  s_e353a214c9e7ad::t_41cedb21b1351e 343
+packages/core/src/client/router/page-fetch.ts
+  s_e353a214c9e7ad::t_e6ff3a3a75ff5f 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0936a9ceec1720e69cc4fc6ce5320a68db5acc40",
+  "prompts": {},
+  "sessions": {
+    "s_e353a214c9e7ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5b4cfbb4-3bab-4e15-bbeb-a3683bea7fbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
