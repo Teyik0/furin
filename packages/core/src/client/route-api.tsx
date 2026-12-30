@@ -2,7 +2,7 @@ import type { RouteMap } from "@teyik0/furin/routes";
 import { type Context, createContext, createElement, type ReactNode, useContext } from "react";
 import type { RouteLoaderData, RouteParams } from "../define-route.ts";
 import { useRouterStore } from "./router/context.ts";
-import { logicalTo } from "./router/link-utils.ts";
+import { routeSpellings } from "./router/link-utils.ts";
 
 interface RouteSnapshot {
   data: object;
@@ -61,9 +61,11 @@ export function withRouteSnapshot(element: ReactNode, pattern: string, props: ob
 
 function useRouteSnapshot(pattern: string): RouteSnapshot {
   const snapshot = useContext(RouteContext);
-  const { basePath } = useRouterStore().router;
-  // Generated keys carry the mount's prefix, route patterns do not.
-  if (snapshot?.pattern !== logicalTo(pattern, basePath)) {
+  const { getCurrentHref, router } = useRouterStore();
+  if (
+    snapshot === null ||
+    !routeSpellings(pattern, router, getCurrentHref()).includes(snapshot.pattern)
+  ) {
     throw new Error(`[furin] getRouteApi("${pattern}") does not match the active route.`);
   }
   return snapshot;

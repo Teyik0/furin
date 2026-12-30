@@ -7,6 +7,7 @@ export interface SearchStoreSnapshot {
   basePath: string;
   currentHref: string;
   currentPattern: string | undefined;
+  i18n?: boolean | undefined;
   navigate: RouterContextValue["navigate"];
   search: SearchParamsInput;
   searchRoutes: SearchRouteMetadata[];
@@ -92,6 +93,7 @@ export function searchSnapshotFromRouterContext(context: RouterContextValue): Se
     basePath: context.basePath,
     currentHref: context.currentHref,
     currentPattern: context.currentPattern,
+    i18n: context.i18n,
     navigate: context.navigate,
     search: context.search,
     searchRoutes: context.searchRoutes,

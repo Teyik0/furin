@@ -2,7 +2,7 @@ import { isWithinPrefix } from "../../shared/prefix.ts";
 import type { SearchParamsInput } from "../../shared/search-params.ts";
 import type { QueryStore } from "../query-store.ts";
 import type { OptimisticCache } from "../sync.ts";
-import { buildHref, logicalTo } from "./link-utils.ts";
+import { buildHref, routeSpellings } from "./link-utils.ts";
 
 interface Transformation {
   href: string;
@@ -46,6 +46,7 @@ export interface OptimisticRuntime {
 
 interface RuntimeOptions {
   basePath: string;
+  i18n?: boolean | undefined;
   onResponse: (response: Response | undefined, optimistic: boolean) => void;
   queries?: QueryStore;
   snapshot: () => Snapshot;
@@ -119,14 +120,16 @@ export function createOptimisticRuntime(options: RuntimeOptions): OptimisticRunt
           transform: (data: object) => object
         ) {
           const snapshot = options.snapshot();
-          const path = logicalTo(
+          const href = identity(snapshot.href);
+          const targetsPage = routeSpellings(
             typeof target === "string" ? target : buildHref(target.path, target.search, undefined),
-            options.basePath
+            options,
+            snapshot.href
+          ).some(
+            (route) =>
+              (typeof target === "string" && route === snapshot.pattern) || identity(route) === href
           );
-          const href = identity(
-            typeof target === "string" && path === snapshot.pattern ? snapshot.href : path
-          );
-          if (snapshot.loaded && href === identity(snapshot.href)) {
+          if (snapshot.loaded && targetsPage) {
             operation.transforms.push({ href, transform });
           }
         },

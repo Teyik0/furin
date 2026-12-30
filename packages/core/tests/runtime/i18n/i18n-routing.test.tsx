@@ -48,6 +48,24 @@ export const route = defineRoute("/docs/$slug")
     { slug: "guide-" + (getLocale() === params.locale ? params.locale : "mismatch") },
   ])
   .page(({ params }) => <p>doc:{params.slug}</p>);`,
+  "catalog/$id.tsx": `import { defineRoute } from "@teyik0/furin";
+import { getRouteApi } from "@teyik0/furin/client";
+import { useSearch } from "@teyik0/furin/search";
+import { t } from "elysia";
+const api = getRouteApi("/catalog/:id");
+function Item() {
+  const { title } = api.useLoaderData();
+  const [search] = useSearch("/catalog/:id");
+  return <p>{["item", title, search.sort].join(":")}</p>;
+}
+export const route = defineRoute("/catalog/$id")
+  .config({
+    mode: "ssr",
+    params: t.Object({ id: t.String() }),
+    query: t.Object({ sort: t.String() }),
+  })
+  .loader(({ params }) => ({ title: params.id }))
+  .page(() => <Item />);`,
 };
 
 let live: { defaultLocale: string; locales: string[] } = { defaultLocale: "fr", locales: [] };
@@ -149,6 +167,13 @@ describe.each(["production", "development"] as const)("i18n routing (%s)", (mode
     const html = await (await get("/en/about")).text();
 
     expect(html).toContain('href="/en/blog/hello"');
+  });
+
+  test("renders useSearch() and getRouteApi() with generated keys, which leave out the locale", async () => {
+    const response = await get("/en/catalog/42?sort=name");
+
+    expect(await response.text()).toContain("<p>item:42:name</p>");
+    expect(response.status).toBe(200);
   });
 
   test("keeps each staticParams page apart per locale", async () => {

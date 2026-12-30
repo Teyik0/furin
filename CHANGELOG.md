@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - **Typed links to a prefixed mount** — `furin-env.d.ts` left the pages of `furin({ prefix: "/admin" })` out of `RouteMap`, so `<Link to="/admin">` was an unknown route and its `search` and `params` were untyped. Each mount now adds its URL patterns under its prefix, and its cache tags, in development, `furin build` and `furin typegen`. When two mounts declare the same URL, the entry goes to the most specific prefix, which serves it.
 - **`useSearch()`, `getRouteApi()` and `cache.update()` take prefixed keys** — inside a prefixed mount, the generated key `/admin/users` threw or updated nothing, while `/users` worked. Both spellings now work, as in `<Link>`.
+- **`useSearch()`, `getRouteApi()` and `cache.update()` under `furin({ i18n })`** — the generated key `/menu` threw or updated nothing, because the active route also carries the locale. It now names the page in every locale, as in `<Link>`.
 
 ## [0.9.0-alpha.22] — 2026-12-30
 

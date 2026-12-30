@@ -4,7 +4,7 @@ import {
   findSearchDefaultsForRouteTarget,
   type SearchParamsInput,
 } from "../../../shared/search-params.ts";
-import { buildHref, logicalTo, resolveTargetSearch } from "../link-utils.ts";
+import { buildHref, resolveTargetSearch, routeSpellings } from "../link-utils.ts";
 import {
   FALLBACK_SEARCH_STORE,
   type SearchStore,
@@ -58,10 +58,12 @@ function pathnameFromLogicalHref(logicalHref: string): string {
 }
 
 function assertSearchRoute(from: string, snapshot: SearchStoreSnapshot, store: SearchStore): void {
-  const route = logicalTo(from, snapshot.basePath);
+  const pathname = pathnameFromLogicalHref(snapshot.currentHref);
   if (
     (snapshot.currentPattern === undefined && store !== FALLBACK_SEARCH_STORE) ||
-    (route !== snapshot.currentPattern && route !== pathnameFromLogicalHref(snapshot.currentHref))
+    !routeSpellings(from, snapshot, snapshot.currentHref).some(
+      (route) => route === snapshot.currentPattern || route === pathname
+    )
   ) {
     throw new Error(`[furin] useSearch("${from}") does not match the current route.`);
   }
