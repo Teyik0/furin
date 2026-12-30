@@ -15,6 +15,7 @@ import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
 import { __resetCompileContext } from "../../../src/server/internal.ts";
 import { __setDevMode, IS_DEV } from "../../../src/server/runtime-env.ts";
 import { mountProductionApp } from "../../support/production-app.ts";
+import { waitFor } from "../../support/wait.ts";
 
 const originalDevMode = IS_DEV;
 beforeAll(() => __setDevMode(false));
@@ -52,8 +53,21 @@ type Page = "isr" | "ppr";
  * One replica serving `/product`, an ISR page whose loader reads `product()`:
  * a whole document, or a public shell around a request loader (PPR).
  */
-async function productSite(cache: "local" | "shared", page: Page, product: () => Product) {
+async function productSite(
+  cache: "local" | "shared",
+  page: Page,
+  product: () => Product | Promise<Product>
+) {
   let renders = 0;
+  let releases = 0;
+  const memory = createMemoryPageCache();
+  const shared = {
+    ...memory,
+    release: (input: Parameters<typeof memory.release>[0]) => {
+      releases += 1;
+      return memory.release(input);
+    },
+  };
   const terminal = defineRoute("/terminal").config({
     expire: EXPIRE,
     mode: "isr",
@@ -61,15 +75,15 @@ async function productSite(cache: "local" | "shared", page: Page, product: () =>
   });
   const { app } = await mountProductionApp({
     buildId: "build",
-    pageCache: cache === "shared" ? createMemoryPageCache() : undefined,
+    pageCache: cache === "shared" ? shared : undefined,
     pages: [
       {
         pattern: "/product",
         requestKeys: page === "ppr" ? ["visitor"] : [],
         route: (page === "ppr" ? terminal.requestLoader(() => ({ visitor: "alice" })) : terminal)
-          .loader(() => {
+          .loader(async () => {
             renders += 1;
-            const current = product();
+            const current = await product();
             if (current === "gone") {
               return notFound();
             }
@@ -87,7 +101,7 @@ async function productSite(cache: "local" | "shared", page: Page, product: () =>
     const response = await app.handle(new Request("http://localhost/product"));
     return { body: await response.text(), status: response.status };
   };
-  return { get, renders: () => renders };
+  return { get, releases: () => releases, renders: () => renders };
 }
 
 /** Moves the clock `seconds` past `start`. */
@@ -152,4 +166,38 @@ describe.each([
     expect(expired.status).toBe(500);
     expect(expired.body).not.toContain("saffron");
   });
+
+  test.if(cache === "shared" && page === "ppr")(
+    "a 404 regenerated past its lease leaves the shell a newer regeneration stored",
+    async () => {
+      let product: Product | Promise<Product> = { name: "saffron" };
+      const site = await productSite(cache, page, () => product);
+      const start = Date.now();
+      setSystemTime(new Date(start));
+      expect(await site.get()).toMatchObject({ status: 200 });
+
+      // A regeneration that ends in a 404 long after its 30 seconds lease.
+      const slow = Promise.withResolvers<Product>();
+      product = slow.promise;
+      at(start, REVALIDATE + 1);
+      expect((await site.get()).body).toContain("product:<!-- -->saffron");
+
+      // A newer regeneration takes the lease again and stores the page.
+      at(start, REVALIDATE + 32);
+      product = { name: "saffron gold" };
+      expect((await site.get()).body).toContain("product:<!-- -->saffron");
+      await waitForPendingISRRevalidations();
+      expect((await site.get()).body).toContain("product:<!-- -->saffron gold");
+
+      const releases = site.releases();
+      slow.resolve("gone");
+      await waitFor(() => site.releases() > releases, "the slow regeneration did not end", 2000);
+
+      // The API fails now: the newer shell is still there to serve.
+      product = "down";
+      const kept = await site.get();
+      expect(kept.status).toBe(200);
+      expect(kept.body).toContain("product:<!-- -->saffron gold");
+    }
+  );
 });

@@ -220,7 +220,9 @@ async function renderSharedPpr(
   input: SharedPprInput,
   identity: PageCacheIdentity,
   lease: PageCacheLease | null,
-  revalidate: number
+  revalidate: number,
+  /** A regeneration: a 404 drops the shell it regenerated. */
+  regenerating: boolean
 ): Promise<PprResult> {
   try {
     const result = await prerenderPprDocument(
@@ -232,7 +234,20 @@ async function renderSharedPpr(
       undefined,
       undefined
     );
-    if (lease === null || !isPprArtifact(result)) {
+    if (lease === null) {
+      return result;
+    }
+    if (!isPprArtifact(result)) {
+      // While its lease holds, no newer render stored a shell this 404 would drop.
+      if (regenerating && result.type === "not-found" && lease.expiresAt > Date.now()) {
+        // The page is gone: its shell is no longer served.
+        await input.pageCache.invalidate({
+          kind: "path",
+          path: identity.path,
+          scope: identity.scope,
+          type: "page",
+        });
+      }
       return result;
     }
     try {
@@ -268,18 +283,8 @@ function revalidateSharedPpr(
 ): void {
   const pending = pendingISRRevalidations();
   const pendingKey = `ppr-shared:${input.cacheKey}`;
-  const refresh = renderSharedPpr(input, identity, lease, revalidate)
-    .then(async (result) => {
-      if (!isPprArtifact(result) && result.type === "not-found") {
-        // The page is gone: its shell is no longer served.
-        await input.pageCache.invalidate({
-          kind: "path",
-          path: identity.path,
-          scope: identity.scope,
-          type: "page",
-        });
-      }
-    })
+  const refresh = renderSharedPpr(input, identity, lease, revalidate, true)
+    .then(() => undefined)
     .catch(() => {
       getLogger().warn("PPR shared page cache background regeneration failed");
     })
@@ -395,7 +400,7 @@ async function getSharedPprArtifact(input: SharedPprInput): Promise<PprResult> {
       getLogger().warn("PPR shared page cache wait failed; rendering fresh public data");
     }
   }
-  return renderSharedPpr(input, identity, lease, revalidate);
+  return renderSharedPpr(input, identity, lease, revalidate, false);
 }
 
 async function getPprArtifact(
