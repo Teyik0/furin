@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **`furin build` reads literal `i18n` locales without running the server entry** — with `furin({ i18n })`, the build evaluated the entry under `NODE_ENV=production` to find its mounts, so an entry that throws without a runtime variable failed the build. `locales: ["fr", "en"]` (also `as const` or `satisfies`) with literal `tags`, or `tags` given as a function, is now read from the source like `style`, `prefix` and `pagesDir`; any other value, a spread, a binding, a getter, a `__proto__` key or a `furin()` call under a condition still evaluates the entry. Elysia AOT still evaluates it under the shell's `NODE_ENV`, and so does the prerender of SSG and ISR pages, under `NODE_ENV=production`.
+
 ## [0.9.0-alpha.22] — 2026-12-30
 
 ### Fixed
