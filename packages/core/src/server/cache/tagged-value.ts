@@ -216,7 +216,11 @@ export async function cachedTaggedValue<Value>(
   }
   const promise = store
     .fill(
-      async () => ({ resolvedAt: Date.now(), value: await resolve() }),
+      async () => {
+        const value = await resolve();
+        // Its age counts from when it was read, however long that took.
+        return { resolvedAt: Date.now(), value };
+      },
       () => resolution.expired
     )
     .then(({ value }) => value as Value)
