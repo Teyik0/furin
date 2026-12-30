@@ -28,9 +28,15 @@ test("expire is carried to the route", () => {
 
 test("expire must be later than revalidate", () => {
   expect(() => defineRoute("/").config({ mode: "isr", revalidate: 60, expire: 60 })).toThrow(
-    "[furin] expire must be a number of seconds greater than revalidate (60)."
+    "[furin] expire must be a whole number of seconds greater than revalidate (60)."
   );
   expect(() =>
     defineRoute("/").config({ mode: "isr", revalidate: 60, expire: Number.NaN })
-  ).toThrow("[furin] expire must be a number of seconds greater than revalidate (60).");
+  ).toThrow("[furin] expire must be a whole number of seconds greater than revalidate (60).");
+  expect(() =>
+    defineRoute("/").config({ mode: "isr", revalidate: 60, expire: Number.POSITIVE_INFINITY })
+  ).toThrow("[furin] expire must be a whole number of seconds greater than revalidate (60).");
+  expect(() => defineRoute("/").config({ mode: "isr", revalidate: 1, expire: 1.5 })).toThrow(
+    "[furin] expire must be a whole number of seconds greater than revalidate (1)."
+  );
 });

@@ -226,7 +226,12 @@ export async function serializeNavigationRedirect(
 function navigationDataCacheHeaders(route: ResolvedRoute): PageCacheHeaders {
   return resolveDocumentMode(route) === "ssg"
     ? SSG_CACHE_HEADERS
-    : isrCacheHeaders(true, resolveDocumentRevalidate(route) ?? 60, resolveDocumentExpire(route));
+    : isrCacheHeaders(
+        true,
+        resolveDocumentRevalidate(route) ?? 60,
+        resolveDocumentExpire(route),
+        0
+      );
 }
 
 function applyNavigationDataCache(

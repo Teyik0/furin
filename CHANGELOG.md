@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
-- **`expire` for ISR** — `config({ mode: "isr", revalidate: 60, expire: 300 })` renders an entry 300 seconds old or more before the response, as Next.js's `cacheLife({ expire })` does, instead of serving it stale: a page nobody visited overnight no longer shows yesterday's render to its first visitor. From `revalidate` to `expire`, the entry is served while it renders in the background, as before. Concurrent requests wait for one render, across replicas sharing a page cache. An ISR layout's `expire` bounds the documents below it. ISR responses then send `stale-while-revalidate=expire - revalidate` to CDNs, and Vercel receives `staleExpiration`, which its cache does not honor yet. `expire` must be greater than `revalidate`; without it, nothing changes.
+- **`expire` for ISR** — `config({ mode: "isr", revalidate: 60, expire: 300 })` renders an entry 300 seconds old or more before the response, as Next.js's `cacheLife({ expire })` does, instead of serving it stale: a page nobody visited overnight no longer shows yesterday's render to its first visitor. From `revalidate` to `expire`, the entry is served while it renders in the background, as before. Concurrent requests wait for one render, across replicas sharing a page cache. An ISR layout's `expire` bounds the documents below it, and PPR shells follow it too. ISR responses then give CDNs a `stale-while-revalidate` that ends when the entry reaches `expire`, and Vercel receives `staleExpiration`, which its cache does not honor yet. `expire` must be greater than `revalidate`; without it, nothing changes.
 
 ## [0.9.0-alpha.20] — 2026-12-27
 

@@ -644,9 +644,12 @@ function assertLayoutStaleTime(options: RouteMetadata): void {
 }
 
 function assertExpire({ expire, revalidate }: RouteMetadata): void {
-  if (expire !== undefined && !(revalidate !== undefined && expire > revalidate)) {
+  if (
+    expire !== undefined &&
+    !(Number.isInteger(expire) && revalidate !== undefined && expire > revalidate)
+  ) {
     throw new TypeError(
-      `[furin] expire must be a number of seconds greater than revalidate (${revalidate}).`
+      `[furin] expire must be a whole number of seconds greater than revalidate (${revalidate}).`
     );
   }
 }

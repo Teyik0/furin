@@ -242,3 +242,58 @@ test("an ISR layout's expire bounds the age of the documents below it", async ()
     expect(layoutCalls).toBe(2);
   });
 });
+
+test("a CDN may keep an ISR response only until the entry reaches expire", async () => {
+  await inProductionInstance(async () => {
+    const { root, route } = await expiringRoute();
+    await handleISR(route, createContext("/isr-page"), root, "test");
+    const cached = getISRCache("/isr-page");
+    if (!cached) {
+      throw new Error("ISR entry was not stored");
+    }
+    const headersAt = async (ageSeconds: number) => {
+      setISRCache("/isr-page", { ...cached, generatedAt: Date.now() - ageSeconds * 1000 });
+      const ctx = createContext("/isr-page");
+      await handleISR(route, ctx, root, "test");
+      await waitForPendingISRRevalidations();
+      return ctx.set.headers["cdn-cache-control"];
+    };
+    expect(await headersAt(30)).toBe("public, max-age=60, stale-while-revalidate=210");
+    expect(await headersAt(290)).toBe("public, max-age=0, stale-while-revalidate=10");
+  });
+});
+
+test("an entry that expires during its background render waits for that render", async () => {
+  await inProductionInstance(async () => {
+    const { calls, request } = await cachedAt(290);
+    const { root, route } = await expiringRoute();
+    const gate = Promise.withResolvers<void>();
+    let gatedCalls = 0;
+    const gated: ResolvedRoute = {
+      ...route,
+      page: {
+        ...route.page,
+        loader: async () => {
+          gatedCalls += 1;
+          await gate.promise;
+          return { timestamp: 10 + gatedCalls };
+        },
+      },
+    };
+    expect(await handleISR(gated, createContext("/isr-page"), root, "test")).toContain(
+      'data-timestamp="1"'
+    );
+    const cached = getISRCache("/isr-page");
+    if (!cached) {
+      throw new Error("ISR entry was not stored");
+    }
+    setISRCache("/isr-page", { ...cached, generatedAt: Date.now() - 400_000 });
+    const expired = handleISR(gated, createContext("/isr-page"), root, "test");
+    await Bun.sleep(20);
+    gate.resolve();
+    expect(await expired).toContain('data-timestamp="11"');
+    expect(gatedCalls).toBe(1);
+    expect(calls()).toBe(1);
+    expect(await request()).toContain('data-timestamp="11"');
+  });
+});

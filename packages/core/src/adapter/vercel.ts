@@ -94,7 +94,8 @@ interface PrerenderConfig {
   sourcePath: string;
   /**
    * `expire` in Next.js terms: the age past which the render must not be
-   * served stale. Next.js writes it too; Vercel's cache does not honor it yet.
+   * served stale. Next.js writes it too; its expire-time e2e test expects
+   * Vercel's cache to ignore it for now.
    */
   staleExpiration?: number;
 }

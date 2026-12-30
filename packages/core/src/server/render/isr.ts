@@ -10,6 +10,7 @@ import {
 import {
   captureISRCacheGeneration,
   type ISRCacheGeneration,
+  pendingISRRevalidations,
   releaseISRCacheGeneration,
   setISRCacheIfGenerationUnchanged,
 } from "../cache/isr.ts";
@@ -66,6 +67,11 @@ function isrEtag(buildId: string | undefined, generatedAt: number): string | nul
   return buildId ? `"${buildId}:${generatedAt}"` : null;
 }
 
+/** Seconds since the entry was rendered. */
+function entryAge(entry: ISRCacheEntry): number {
+  return (Date.now() - entry.generatedAt) / 1000;
+}
+
 /** `Cache-Tag` of an ISR document or navigation payload: its path and the tags its render read. */
 function isrCacheTag(request: ISRRequest, entry: ISRCacheEntry): string {
   const { ctx, route } = request;
@@ -90,12 +96,12 @@ function serveISRDocumentHit(
   if (etag && ctx.request.headers.get("if-none-match") === etag) {
     ctx.set.status = 304;
     ctx.set.headers.etag = etag;
-    Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire));
+    Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire, entryAge(cached)));
     return;
   }
 
   ctx.set.headers["content-type"] = "text/html; charset=utf-8";
-  Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire));
+  Object.assign(ctx.set.headers, isrCacheHeaders(isFresh, revalidate, expire, entryAge(cached)));
   if (etag) {
     ctx.set.headers.etag = etag;
   }
@@ -365,7 +371,7 @@ function serveISRDocumentMiss(
   Object.assign(
     ctx.set.headers,
     externalPrerender || outcome.cacheStored
-      ? isrCacheHeaders(true, revalidate, expire)
+      ? isrCacheHeaders(true, revalidate, expire, 0)
       : { "cache-control": "no-store" }
   );
   ctx.set.headers["cache-tag"] = isrCacheTag(request, outcome.entry);
@@ -418,7 +424,12 @@ export function handleISRData(
         furin: { cache: isFresh ? "hit" : "stale", render: "isr", route: route.pattern },
       });
       return {
-        cacheHeaders: isrCacheHeaders(isFresh, request.revalidate, request.expire),
+        cacheHeaders: isrCacheHeaders(
+          isFresh,
+          request.revalidate,
+          request.expire,
+          entryAge(cached)
+        ),
         headers: { "cache-tag": isrCacheTag(request, cached) },
         ndjson: cached.ndjson,
         type: "payload",
@@ -429,7 +440,7 @@ export function handleISRData(
         ? {
             cacheHeaders:
               request.externalPrerender || outcome.cacheStored
-                ? isrCacheHeaders(true, request.revalidate, request.expire)
+                ? isrCacheHeaders(true, request.revalidate, request.expire, 0)
                 : undefined,
             headers: { ...outcome.headers, "cache-tag": isrCacheTag(request, outcome.entry) },
             ndjson: outcome.entry.ndjson,
@@ -540,7 +551,11 @@ async function resolveISR<T>(request: ISRRequest, responder: ISRResponder<T>): P
     return renderMiss(lookup.sharedAvailable);
   }
   const renderKey = pageCacheIdentityKey(pageCacheIdentity);
-  const leader = runningRender(renderKey);
+  // An expired entry may already be rendering in the background: wait for it
+  // rather than render it twice, and let the older render store last.
+  const leader =
+    runningRender(renderKey) ??
+    (pageCache === undefined ? pendingISRRevalidations().get(cacheKey) : undefined);
   if (leader === undefined) {
     return trackRender(renderKey, renderMiss(lookup.sharedAvailable));
   }
