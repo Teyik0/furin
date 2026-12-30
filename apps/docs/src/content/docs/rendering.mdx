@@ -122,7 +122,7 @@ export const route = defineRoute("/products/$id")
   .page(({ product }) => <Product value={product} />);
 ```
 
-The first request renders and stores a healthy response. After 60 seconds, the next request may receive the stale entry while one background regeneration starts. Concurrent stale requests share that regeneration, and a failed regeneration keeps the last good entry.
+The first request renders and stores a healthy response. After 60 seconds, the next request may receive the stale entry while one background regeneration starts. Concurrent stale requests share that regeneration, and a failed regeneration keeps the last good entry. Add `expire: 300` to render an entry 300 seconds old or more before the response instead of serving it: see [ISR Lifecycle](/docs/caching#isr-lifecycle).
 
 `staticParams()` is optional for ISR. When provided, it warms known paths; unknown paths remain renderable on demand unless the page sets [`dynamicParams: false`](#unknown-params).
 

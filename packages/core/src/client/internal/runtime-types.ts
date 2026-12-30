@@ -28,6 +28,8 @@ export interface RuntimeRoute {
   __type: "FURIN_ROUTE";
   /** TanStack style: `.error()` of the route. */
   errorComponent?: ErrorComponent;
+  /** ISR: age (s) from which a cached render is rendered again before it is served. */
+  expire?: number;
   /** Server only: the layout's `head()`, merged under its descendants' heads. */
   head?: (ctx: RuntimeData) => HeadOptions;
   layout?: React.FC<RuntimeData & { children: React.ReactNode }>;
@@ -57,6 +59,8 @@ export interface RuntimePage {
   /** `config({ dynamicParams: false })`: only `staticParams()` paths render. */
   dynamicParams?: boolean;
   errorComponent?: ErrorComponent;
+  /** ISR: age (s) from which a cached render is rendered again before it is served. */
+  expire?: number;
   head?: (ctx: RuntimeData) => HeadOptions;
   loader?: (ctx: RuntimeData) => Awaitable<RuntimeData>;
   mode?: RenderingMode;

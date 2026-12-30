@@ -26,17 +26,24 @@ export const SSG_CACHE_HEADERS: PageCacheHeaders = {
  * `fetch()`: the browser would show navigation data an invalidation already
  * dropped, out of reach of any purge. It is for shared caches only, so it goes
  * in `CDN-Cache-Control` (RFC 9213). A platform cache, such as Vercel's,
- * strips it from `Cache-Control` before the browser.
+ * strips it from `Cache-Control` before the browser. With `expire`, a shared
+ * cache serves the page stale until `expire`, as Furin does, then waits for
+ * a new render.
  */
-export function isrCacheHeaders(isFresh: boolean, revalidate: number): PageCacheHeaders {
+export function isrCacheHeaders(
+  isFresh: boolean,
+  revalidate: number,
+  expire: number | undefined
+): PageCacheHeaders {
   const sharedMaxAge = isFresh ? revalidate : 0;
+  const staleWindow = expire === undefined ? revalidate : expire - revalidate;
   if (platformCacheSlot(currentInstance()).platform) {
     return {
-      "cache-control": `public, max-age=0, s-maxage=${sharedMaxAge}, stale-while-revalidate=${revalidate}`,
+      "cache-control": `public, max-age=0, s-maxage=${sharedMaxAge}, stale-while-revalidate=${staleWindow}`,
     };
   }
   return {
     "cache-control": `public, max-age=0, must-revalidate, s-maxage=${sharedMaxAge}`,
-    "cdn-cache-control": `public, max-age=${sharedMaxAge}, stale-while-revalidate=${revalidate}`,
+    "cdn-cache-control": `public, max-age=${sharedMaxAge}, stale-while-revalidate=${staleWindow}`,
   };
 }
