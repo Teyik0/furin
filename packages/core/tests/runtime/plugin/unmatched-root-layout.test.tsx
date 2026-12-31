@@ -25,6 +25,7 @@ const calls = globalThis as unknown as RootCalls;
 function rootFiles(config: string, loader: string): { [path: string]: string } {
   return {
     "layout.tsx": `import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
+import { t } from "elysia";
 export const route = defineRootRoute()
   .config(${config})
   ${loader}
@@ -118,6 +119,24 @@ describe.each(["production", "development"] as const)("unmatched URL (%s)", (mod
     setSystemTime(start + 61_000);
     expect(await (await get("/another")).text()).toContain("<header>Shop A</header>");
     expect(calls.__unmatchedRootCalls).toBe(2);
+  });
+
+  test("keeps the minimal 404 for a query the root schema rejects, without caching it", async () => {
+    const get = await mount(
+      mode,
+      rootFiles(
+        `{ mode: "isr", revalidate: 60, query: t.Object({ q: t.Optional(t.Numeric()) }) }`,
+        COUNTED_LOADER
+      )
+    );
+
+    const responses = await Promise.all([get("/nope?q=bad&junk=1"), get("/nope?q=bad&junk=2")]);
+
+    expect(responses.map((response) => response.status)).toEqual([404, 404]);
+    for (const html of await Promise.all(responses.map((response) => response.text()))) {
+      expect(html).not.toContain("<header>");
+    }
+    expect(calls.__unmatchedRootCalls).toBe(0);
   });
 
   test.each([

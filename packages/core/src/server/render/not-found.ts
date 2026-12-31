@@ -85,8 +85,14 @@ export async function renderUnmatchedRoot(
   listenerOrigin: string | undefined
 ): Promise<Response> {
   const fallback = () => renderRootNotFound(root, context.request, listenerOrigin);
+  // A query the root rejects never reaches its loader, as on a matched page:
+  // its raw params would otherwise key one cache entry each.
   const url = new URL(context.request.url);
-  context.query = await unmatchedQuery(root, url);
+  const parsedQuery = await parseRouteQuery(url, root.route.query as FurinSchema | undefined);
+  if (!parsedQuery.ok) {
+    return fallback();
+  }
+  context.query = parsedQuery.query;
   const ctx = context as unknown as Context;
   const loaderCtx = Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, {
     path: loaderPath,
