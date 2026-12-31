@@ -94,7 +94,7 @@ A route's `.error()` and `.notFound()` render in place of that route, inside its
 
 The root boundary also handles any failure that no deeper boundary declares, inside the root layout. A shell render failure cannot be traced to one segment, so the server and the client both render it as a root failure.
 
-The layouts that stay rendered keep their loader data. Furin does not rerun their loaders, and failed loaders and their descendants do not contribute data. Hydration and client navigation render the same tree as the server. For an unmatched URL, a root layout that depends on an unexecuted loader is skipped.
+The layouts that stay rendered keep their loader data. Furin does not rerun their loaders, and failed loaders and their descendants do not contribute data. Hydration and client navigation render the same tree as the server. An unmatched URL runs the root's loaders first: see [Unmatched URLs](#unmatched-urls).
 
 ## Not Found
 
@@ -130,6 +130,18 @@ export const route = defineRoute("/blog/$slug/")
 ```
 
 `notFound()` never returns. It selects the nearest not-found boundary, carries serializable `message` and `data`, and produces status `404`. The root not-found boundary (`.notFound()` on the root route) also handles URLs that match no page. When a loader calls `notFound()` with no `.notFound()` on its route or above it, Furin renders its built-in 404 screen and, in development only, logs one warning per route file naming where to declare the boundary.
+
+## Unmatched URLs
+
+A URL that matches no page renders the root's `.notFound()` inside the root layout, with status `404` and the root's `head()`, as TanStack Start does. When the root has a `loader()` or a `requestLoader()`, they run first, so the layout keeps its header, footer and data:
+
+- The root's loaders read `path` as the mount's root (`/`, or `/en` on an [i18n](/docs/i18n) mount), never the unknown URL. The layout and the not-found component receive the URL's `path`.
+- An ISR or SSG root loader goes through its segment cache: every unmatched URL of a locale shares one entry, loaded again after `revalidate`. Bots requesting `/wp-admin` and the like neither run it each time nor add cache entries. An SSR root loader runs on every request.
+- A root `requestLoader()` runs on every request, and the 404 is sent with `no-store`: no cache serves one visitor's data to another. A client navigation to an unmatched URL then loads the document instead of rendering in place.
+- A `redirect()` thrown by the root loader is answered, as on every page under the root.
+- `furin({ beforeHandle })` runs before the loaders. When it answers, the 404 renders without them. No Elysia route matched, so a route's own guards never run on an unmatched URL.
+
+When a root loader throws or calls `notFound()`, a request field rejects, or the layout fails to render, the root's `.notFound()` renders alone in the framework's minimal document, still with status `404`, never `500`. The loaders do not run, and that same document answers, for a path whose last segment has a file extension (`/x.png`, `/favicon.ico`), a request whose `Accept` header admits no HTML, a SPA navigation data request, and a locale the mount does not serve.
 
 ## Invalid Params And Query
 

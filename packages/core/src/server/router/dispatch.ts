@@ -34,7 +34,8 @@ import {
   withInstance,
 } from "../instance.ts";
 import type { LoaderResult } from "../render/loaders.ts";
-import { renderRootNotFound } from "../render/not-found.ts";
+import { renderRootNotFound, renderUnmatchedRoot, unmatchedRoute } from "../render/not-found.ts";
+import { requestKeysBySegment } from "../render/request-loaders.ts";
 import { renderSSR } from "../render/ssr.ts";
 import { isUnknownStaticPath, listKnownPaths } from "../render/static-params.ts";
 import { runInRequestSite, withSiteTags } from "../site.ts";
@@ -215,6 +216,21 @@ function isFurinAssetPath(path: string): boolean {
   );
 }
 
+/** A file extension in the last path segment: `/x.png`, `/wp-login.php`. */
+const FILE_PATH_RE = /\.[^/.]+$/;
+
+/**
+ * Whether an unmatched request asks for a page: not a missing file, and an
+ * `Accept` that admits HTML (or none).
+ */
+function requestsDocument(request: Request): boolean {
+  const accept = request.headers.get("accept");
+  return (
+    !FILE_PATH_RE.test(new URL(request.url).pathname) &&
+    (accept === null || accept.includes("text/html") || accept.includes("*/*"))
+  );
+}
+
 /**
  * Removes the `?_furin=data` marker from a page request under `prefix`, or
  * returns `undefined` when the request is not a navigation data request.
@@ -330,6 +346,10 @@ export function createRouteRenderer(
 ): RouteRenderer {
   const { prefix } = instance;
   const matchRoute = buildRouteMatcher(routes);
+  // Every page's chain starts with the root: any page declares its request fields.
+  const rootRequestKeys = routes
+    .map((route) => requestKeysBySegment(route)?.[0])
+    .find((keys) => keys !== undefined);
 
   /** Renders the failure of params or a query that did not validate. */
   const renderInvalidInput = (
@@ -452,6 +472,36 @@ export function createRouteRenderer(
   };
 
   /**
+   * A page URL no page matched: under a root with loaders, a document request
+   * the page guard lets through renders inside the root layout, with the
+   * root's loaders (`locale`: the served locale of an i18n mount).
+   */
+  const renderUnmatchedPage = async (
+    context: FurinNativeRouteContext,
+    locale: string | undefined
+  ): Promise<unknown> => {
+    if (
+      !(root.route.loader || root.route.requestLoader) ||
+      isNavigationDataRequest() ||
+      !requestsDocument(context.request)
+    ) {
+      return renderMissingPage(context);
+    }
+    if ((await pageGuards.get(instance)?.(context as unknown as Context)) !== undefined) {
+      return renderMissingPage(context);
+    }
+    context.params = locale === undefined ? {} : { [LOCALE_PARAM]: locale };
+    return renderUnmatchedRoot(
+      withSiteTags(instance, withSiteI18nTags(instance, unmatchedRoute(root, rootRequestKeys))),
+      root,
+      context,
+      physicalPath(prefix, locale === undefined ? "/" : `/${locale}`),
+      searchRoutes,
+      listenerOrigin(context)
+    );
+  };
+
+  /**
    * An i18n mount serves its pages under a live locale only: a path whose
    * first segment is no locale redirects under the visitor's, an offline
    * locale's path renders the root not-found page.
@@ -519,9 +569,9 @@ export function createRouteRenderer(
       return render(context, matched.route, matched.params, false);
     }
     if (isPagePath && options !== undefined) {
-      return withLocale(context, options, () => renderMissingPage(context));
+      return withLocale(context, options, (scope) => renderUnmatchedPage(context, scope.locale));
     }
-    return renderMissingPage(context);
+    return isPagePath ? renderUnmatchedPage(context, undefined) : renderMissingPage(context);
   };
 
   return {

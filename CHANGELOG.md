@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- **An unmatched URL keeps the root layout when the root has a loader** — `GET /nope` rendered the root's `.notFound()` alone in the minimal document whenever the root had a `loader()` or `requestLoader()`, losing the header, footer and styles. The root's loaders now run first and the not-found renders inside the root layout, with the root `head()`, in the URL's locale. An ISR or SSG root loader goes through its segment cache, one entry per locale for every unmatched URL, so bots do not run it for each address. A root `requestLoader()` runs per request, sent `no-store`. A root loader that fails or calls `notFound()` keeps the minimal 404 document, never a 500; its `redirect()` is answered. Missing files (`/x.png`), requests that accept no HTML and SPA data requests do not run the loaders. A page loader's `notFound()` without data now leaves the document's data as JSON (`__FURIN_DATA__`).
+
 ## [0.9.0-alpha.23] — 2026-12-31
 
 ### Added

@@ -14,6 +14,7 @@ import {
 import type { RouterContextValue } from "../../client/router/types.ts";
 import type { HeadOptions } from "../../client.ts";
 import { computeErrorDigest } from "../../shared/digest.ts";
+import type { FurinNotFoundError } from "../../shared/not-found.ts";
 import {
   failRouteMatches,
   loaderFailureIndex,
@@ -102,6 +103,11 @@ export function assertDeferredModeAllowed(
         "Return the data directly (await it inside the loader) or switch the route to SSR mode."
     );
   }
+}
+
+/** Without data, the failure stays JSON: the document keeps its `__FURIN_DATA__`. */
+function notFoundFailure({ data, message }: FurinNotFoundError): RouteMatchFailure {
+  return { error: data === undefined ? { message } : { data, message }, status: "notFound" };
 }
 
 function currentHrefFromContext(ctx: Context, basePath: string): string {
@@ -199,8 +205,7 @@ export async function prepareRender(
   };
   if (loaderResult.type === "not-found") {
     status = 404;
-    const { data, message } = loaderResult.error;
-    failSegment(loaderFailureIndex(syncData), { error: { data, message }, status: "notFound" });
+    failSegment(loaderFailureIndex(syncData), notFoundFailure(loaderResult.error));
   } else if (loaderResult.type === "error") {
     ({ status } = loaderResult);
     failWithError(loaderFailureIndex(syncData), loaderResult.error, loaderResult.message);
