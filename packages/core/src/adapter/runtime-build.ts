@@ -7,6 +7,7 @@ import type { EntryAppContext } from "../build/entry-template.ts";
 import {
   type BuildRoot,
   type BuildRouteInput,
+  rootCachesLoader,
   rootHasRequestLoader,
   routeBuildInfo,
 } from "../build/route-metadata.ts";
@@ -314,7 +315,9 @@ export const runPprPublicLoaders = renderPprRoute;`,
 
 /** Keep mixed-mode cache code out of builds whose route graph cannot use it. */
 export function mixedRuntimePlugin(apps: RuntimeTargetApp[]): Bun.BunPlugin {
-  const enabled = apps.some((app) => app.routes.some((route) => routeBuildInfo(route).mixed));
+  const enabled = apps.some(
+    (app) => rootCachesLoader(app.root) || app.routes.some((route) => routeBuildInfo(route).mixed)
+  );
   const mixedPath = resolve(_pkgSrcDir, "server/render/mixed-cache.ts");
   return {
     name: "furin-mixed-runtime",

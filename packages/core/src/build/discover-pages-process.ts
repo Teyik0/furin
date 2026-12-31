@@ -21,7 +21,7 @@ import {
   RESOLVE_REQUEST_SUFFIX,
 } from "./discovery-plugins.ts";
 import { annotateLoaderKeys } from "./request-keys.ts";
-import { buildRouteMetadata, rootHasRequestLoader } from "./route-metadata.ts";
+import { buildRouteMetadata, rootCachesLoader, rootHasRequestLoader } from "./route-metadata.ts";
 
 const { apps, hooks, resultPath } = JSON.parse(process.argv[2] as string) as {
   apps: RouteInstanceSpec[];
@@ -150,6 +150,7 @@ for (const spec of apps) {
     routeRegistry: await snapshotRouteRegistry(spec),
     root: {
       path: root.path,
+      cachesLoader: rootCachesLoader(root),
       hasRequestLoader: rootHasRequestLoader(root),
     },
     routes: routes.map(buildRouteMetadata),

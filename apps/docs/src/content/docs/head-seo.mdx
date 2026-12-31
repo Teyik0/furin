@@ -80,7 +80,7 @@ Furin merges the heads of the segments that loaded, root first. Titles and `meta
 
 Entries within one segment are never merged, so a page can list several `og:image` or icon sizes. The `favicon.ico` link Furin emits for `public/favicon.ico` sits outside the merge: declare icons in `head()` or ship that file, not both. A segment can replace an inherited descriptor but not remove one: declare a default only where every descendant should inherit it.
 
-When a loader fails or calls `notFound()`, the heads of the segments above it still apply, so the error or not-found screen keeps the site title and defaults. The 404 of an unmatched URL keeps the root head, unless the root has a `loader()` or `requestLoader()`.
+When a loader fails or calls `notFound()`, the heads of the segments above it still apply, so the error or not-found screen keeps the site title and defaults. The 404 of an unmatched URL keeps the root head, computed from the root loader's data when the root has one; when that loader fails, the 404 renders without it (see [Unmatched URLs](/docs/error-handling#unmatched-urls)).
 
 ## Descriptor Reference
 
