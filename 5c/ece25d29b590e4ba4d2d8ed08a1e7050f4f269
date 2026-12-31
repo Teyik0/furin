@@ -1,0 +1,27 @@
+packages/core/tests/runtime/plugin/unmatched-root-layout.test.tsx
+  s_770a29e491cec9::t_cf5bcbc463f0b4 17,316-347
+  s_770a29e491cec9::t_0e2f4a300cd522 348
+packages/core/src/server/render/not-found.ts
+  s_770a29e491cec9::t_57015935d464bb 101,103-130
+  s_770a29e491cec9::t_64e24c56028e30 100
+apps/docs/src/content/docs/error-handling.mdx
+  s_770a29e491cec9::t_2cef3bf6d91d59 144
+CHANGELOG.md
+  s_770a29e491cec9::t_2cef3bf6d91d59 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5cece25d29b590e4ba4d2d8ed08a1e7050f4f269",
+  "prompts": {},
+  "sessions": {
+    "s_770a29e491cec9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e0a1c79-5d0d-44eb-b526-2b4d5c692808",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
