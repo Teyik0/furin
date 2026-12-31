@@ -58,13 +58,19 @@ The admin bundle renders `/admin/users` and sends route-data requests below `/ad
 
 The prefixed spelling works too: the generated route ids of a prefixed mount start with its prefix, so `<Link to="/admin/users">`, `navigate("/admin/users")` and `prefetch("/admin/users")` also go to `/admin/users`, and the link is active there. A path already under the mount's prefix is never prefixed again. As a consequence, a route whose own path starts with the prefix (`/admin` mounting a page at `/admin/settings`) must be written with its full physical path, `/admin/admin/settings`.
 
-Use a plain anchor for navigation between separate Furin instances:
+The generated route types use that prefixed spelling: `/users` is only typed when the root instance has such a page. `useSearch()`, `getRouteApi()` and `cache.update()` read both spellings too.
+
+From the root instance, a typed `<Link>` also opens another instance. It loads the other document and browser bundle, as a plain anchor does:
 
 ```tsx
-<a href="/admin">Open admin</a>
+<Link to="/admin/users/:id" params={{ id: "42" }}>Open user</Link>
 ```
 
-That intentionally loads the other document and browser bundle.
+Use a plain anchor (`<a href="/admin">`) in the cases where the current instance claims the path:
+
+- From a prefixed instance to any other: its links stay under its own prefix, so `/` means `/admin` there.
+- From an [i18n](/docs/i18n) instance, whose links start with the locale.
+- When a page of the current instance also matches the path, such as `/:slug` or a catch-all.
 
 ## Isolation And Shared Operations
 
@@ -203,7 +209,7 @@ export default defineConfig({
 });
 ```
 
-The Bun target produces one client directory per app and one server artifact. Static export selects the root-mounted app only. The generated `furin-env.d.ts` declares the route files of every app, under ids that start with each prefix, but its `RouteMap` covers the root-mounted app only: cross-instance links are intentionally not one combined typed SPA route map.
+The Bun target produces one client directory per app and one server artifact. Static export selects the root-mounted app only. The generated `furin-env.d.ts` declares the route files and URL patterns of every app, under keys that start with each prefix.
 
 ## Packaged Furin Apps
 

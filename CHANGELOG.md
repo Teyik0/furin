@@ -6,7 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Links inside a prefixed mount are checked against its own routes** — `RouteMap` now declares the routes of every mount, so an application whose only mounts are prefixed gets typed links too. Write their URLs with the prefix, `<Link to="/admin/users">`: the short form `/users` still works at runtime, but no longer type-checks there. Regenerate `furin-env.d.ts` with `furin typegen` or the development server.
+
 ### Fixed
+- **Typed links to a prefixed mount** — `furin-env.d.ts` left the pages of `furin({ prefix: "/admin" })` out of `RouteMap`, so `<Link to="/admin">` was an unknown route and its `search` and `params` were untyped. Each mount now adds its URL patterns under its prefix, and its cache tags, in development, `furin build` and `furin typegen`. When two mounts declare the same URL, the entry goes to the most specific prefix, which serves it.
+- **`useSearch()`, `getRouteApi()` and `cache.update()` take prefixed keys** — inside a prefixed mount, the generated key `/admin/users` threw or updated nothing, while `/users` worked. Both spellings now work, as in `<Link>`.
+- **`useSearch()`, `getRouteApi()` and `cache.update()` under `furin({ i18n })`** — the generated key `/menu` threw or updated nothing, because the active route also carries the locale. It now names the page in every locale, as in `<Link>`.
 - **An unmatched URL keeps the root layout when the root has a loader** — `GET /nope` rendered the root's `.notFound()` alone in the minimal document whenever the root had a `loader()` or `requestLoader()`, losing the header, footer and styles. The root's loaders now run first and the not-found renders inside the root layout, with the root `head()`, in the URL's locale. An ISR or SSG root loader goes through its segment cache, one entry per locale for every unmatched URL, so bots do not run it for each address. A root `requestLoader()` runs per request, sent `no-store`. A root loader that fails or calls `notFound()` keeps the minimal 404 document, never a 500; its `redirect()` is answered. Missing files (`/x.png`), requests that accept no HTML and SPA data requests do not run the loaders. A page loader's `notFound()` without data now leaves the document's data as JSON (`__FURIN_DATA__`).
 
 ## [0.9.0-alpha.23] — 2026-12-31

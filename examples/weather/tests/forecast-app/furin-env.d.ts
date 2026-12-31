@@ -15,6 +15,6 @@ declare module "@teyik0/furin/routes" {
 
 declare module "@teyik0/furin/routes" {
   interface RouteMap {
-
+    "/forecast": typeof import("./pages/page").route;
   }
 }

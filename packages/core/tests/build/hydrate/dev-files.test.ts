@@ -108,3 +108,56 @@ test("each mounted app adds its route files to the one furin-env.d.ts", () => {
     rmSync(projectRoot, { force: true, recursive: true });
   }
 });
+
+test("each mounted app adds its URLs to the one RouteMap, without the locale segment", () => {
+  const projectRoot = mkdtempSync(join(tmpdir(), "furin-dev-files-"));
+  const i18n = { locales: ["en", "fr"], tags: [] };
+  const route = (path: string, pattern: string) =>
+    ({
+      layouts: [],
+      mode: "ssr",
+      page: { __type: "FURIN_PAGE", _route: { __type: "FURIN_ROUTE" }, component: () => null },
+      path: join(projectRoot, path),
+      pattern,
+      routeChain: [],
+      segmentBoundaries: [],
+    }) as unknown as ResolvedRoute;
+  const app = (pagesDir: string, prefix: string) => ({
+    basePath: prefix,
+    clientLogging: false,
+    outDir: join(projectRoot, ".furin", prefix),
+    pages: {
+      ...(prefix === "" ? {} : { i18n }),
+      pagesDir: join(projectRoot, pagesDir),
+      style: "tanstack" as const,
+    },
+    prefix,
+    publicPath: `${prefix}/_client/`,
+    rootLayout: join(projectRoot, pagesDir, "__root.tsx"),
+  });
+  const log = spyOn(console, "log").mockImplementation(() => undefined);
+
+  try {
+    for (const pagesDir of ["src/pages", "src/admin"]) {
+      mkdirSync(join(projectRoot, pagesDir), { recursive: true });
+      writeFileSync(join(projectRoot, pagesDir, "__root.tsx"), "");
+    }
+    writeDevFiles(
+      [route("src/admin/index.tsx", "/:locale"), route("src/admin/users.tsx", "/:locale/users")],
+      app("src/admin", "/admin"),
+      projectRoot
+    );
+    writeDevFiles([route("src/pages/$locale.tsx", "/:locale")], app("src/pages", ""), projectRoot);
+
+    expect(readFileSync(join(projectRoot, "furin-env.d.ts"), "utf8")).toContain(
+      `  interface RouteMap {
+    "/:locale": typeof import("./src/pages/$locale").route;
+    "/admin": typeof import("./src/admin/index").route;
+    "/admin/users": typeof import("./src/admin/users").route;
+  }`
+    );
+  } finally {
+    log.mockRestore();
+    rmSync(projectRoot, { force: true, recursive: true });
+  }
+});
