@@ -123,6 +123,7 @@ async function cachedSiteData(
   return await cachedTaggedValue(instance, {
     key: `site#${encodeURIComponent(site)}`,
     resolve: () => resolve({ site }),
+    revalidate: undefined,
     tags: siteTags,
   });
 }

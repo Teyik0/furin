@@ -53,6 +53,16 @@ export interface FurinI18nOptions {
    */
   readonly resolve: (context: SiteContext) => Promise<LiveLocales>;
   /**
+   * Seconds the locale list is served before `resolve()` reads it again,
+   * like an ISR page: past them, the next request is served the list known
+   * and reads it again in the background, once at a time. A list that
+   * changed expires `tags`, as `revalidateTag()` would, so the pages built
+   * against the old one go with it, then is stored: no request reads it
+   * again. A read that fails keeps the list known and is tried again
+   * `revalidate` seconds later. Without it, only `tags` expire the list.
+   */
+  readonly revalidate?: number;
+  /**
    * Cache tags of the locale list, or one list per site under
    * `furin({ site })`: `({ site }) => [\`locales:${site}\`]`, tags built at
    * request time, which `FurinCacheTags` does not list. Every page of the
@@ -71,23 +81,35 @@ export interface LocaleScope {
   readonly path: string;
 }
 
-const i18nSlot = instanceSlot<{ options: FurinI18nOptions | undefined }>(() => ({
-  options: undefined,
+/** `revalidateTag()`, which this module cannot import: it imports this one. */
+type ExpireTags = (tags: readonly string[]) => Promise<unknown>;
+
+interface I18nBinding {
+  readonly expireTags: ExpireTags;
+  readonly options: FurinI18nOptions;
+}
+
+const i18nSlot = instanceSlot<{ binding: I18nBinding | undefined }>(() => ({
+  binding: undefined,
 }));
 const localeStorage = new AsyncLocalStorage<LocaleScope>();
 
-export function bindI18n(instance: FurinInstance, options: FurinI18nOptions | undefined): void {
+export function bindI18n(
+  instance: FurinInstance,
+  options: FurinI18nOptions | undefined,
+  expireTags: ExpireTags
+): void {
   if (options !== undefined) {
     assertI18nOptions(options);
   }
-  i18nSlot(instance).options = options;
+  i18nSlot(instance).binding = options === undefined ? undefined : { expireTags, options };
 }
 
 export function i18nOptions(instance: FurinInstance): FurinI18nOptions | undefined {
-  return i18nSlot(instance).options;
+  return i18nSlot(instance).binding?.options;
 }
 
-function assertI18nOptions({ locales, origin, tags }: FurinI18nOptions): void {
+function assertI18nOptions({ locales, origin, revalidate, tags }: FurinI18nOptions): void {
   if (locales.length === 0 || new Set(locales).size !== locales.length) {
     throw new Error("[furin] i18n.locales must list distinct locales.");
   }
@@ -97,6 +119,11 @@ function assertI18nOptions({ locales, origin, tags }: FurinI18nOptions): void {
   }
   if (typeof tags !== "function") {
     assertI18nTags(tags);
+  }
+  if (revalidate !== undefined && !(Number.isFinite(revalidate) && revalidate > 0)) {
+    throw new Error(
+      `[furin] i18n.revalidate: ${JSON.stringify(revalidate)} is not a positive number of seconds.`
+    );
   }
   if (typeof origin === "string") {
     assertOrigin(origin);
@@ -176,12 +203,18 @@ export async function liveLocales(
   instance: FurinInstance,
   options: FurinI18nOptions
 ): Promise<LiveLocales> {
+  const tags = i18nTags(options);
+  const expireTags = i18nSlot(instance).binding?.expireTags;
   return await cachedTaggedValue(instance, {
     key: siteCacheKey("locales"),
     resolve: async () =>
       assertLiveLocales(await options.resolve((await siteFields()) as SiteContext), options),
+    revalidate:
+      options.revalidate === undefined || expireTags === undefined
+        ? undefined
+        : { changed: () => expireTags(tags).then(() => undefined), seconds: options.revalidate },
     // It may derive from the site's data: it expires with it.
-    tags: [...i18nTags(options), ...siteDataTags(instance)],
+    tags: [...tags, ...siteDataTags(instance)],
   });
 }
 

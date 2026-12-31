@@ -3,6 +3,7 @@ import { createHtmlRouteCache, type ISRCacheEntry } from "./isr-ssg";
 import { registerCacheInvalidator } from "./registry";
 import type { Cache, CacheGeneration } from "./route-cache";
 import { createStoreView, type StoreView } from "./store-view";
+import { backgroundResolutions } from "./tagged-value.ts";
 
 interface ISRCacheState {
   cache: Cache<ISRCacheEntry>;
@@ -70,16 +71,21 @@ export function clearPendingISRRevalidations(instance?: FurinInstance): void {
   instanceIsrCache(instance ?? currentInstance()).pendingRevalidations.clear();
 }
 
+/** Background work that outlives its response: regenerations, and `i18n.revalidate` reads. */
 export function hasPendingISRRevalidations(): boolean {
-  return allStateBuckets().some(
-    (instance) => instanceIsrCache(instance).pendingRevalidations.size > 0
+  return (
+    backgroundResolutions().length > 0 ||
+    allStateBuckets().some((instance) => instanceIsrCache(instance).pendingRevalidations.size > 0)
   );
 }
 
 export async function waitForPendingISRRevalidations(): Promise<void> {
-  const pending = allStateBuckets().flatMap((instance) => [
-    ...instanceIsrCache(instance).pendingRevalidations.values(),
-  ]);
+  const pending = [
+    ...backgroundResolutions(),
+    ...allStateBuckets().flatMap((instance) => [
+      ...instanceIsrCache(instance).pendingRevalidations.values(),
+    ]),
+  ];
   if (pending.length === 0) {
     return;
   }

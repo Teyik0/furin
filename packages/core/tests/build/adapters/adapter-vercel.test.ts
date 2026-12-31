@@ -578,6 +578,95 @@ export const route = defineRoute("/blog/$slug")
     expect(result.offline.cacheControl).toContain("no-store");
   });
 
+  test("reads i18n.revalidate's locale list again in waitUntil, and purges the pages' tags when it changed", async () => {
+    const app = createTmpApp("cli-app");
+    tmpApps.push(app);
+    writeAppFile(
+      app.path,
+      "src/server.ts",
+      `import { furin } from "@teyik0/furin";
+import { Elysia } from "elysia";
+const i18n = {
+  locales: ["fr", "en", "de"],
+  origin: "https://shop.example",
+  resolve: async () => ({ defaultLocale: "fr", locales: globalThis.liveLocales ?? ["fr", "en"] }),
+  revalidate: 1,
+  tags: ["locales"],
+};
+const app = new Elysia().use(await furin({ i18n, pagesDir: "./src/pages", style: "tanstack" }));
+export default app;
+`
+    );
+    writeAppFile(
+      app.path,
+      "src/pages/blog/$slug.tsx",
+      `import { defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
+export const route = defineRoute("/blog/$slug")
+  .config({ mode: "ssr", params: t.Object({ slug: t.String() }) })
+  .page(({ params }) => <main>Post {params.slug}</main>);`
+    );
+    await buildApp({ rootDir: app.path, target: "vercel" });
+
+    const handlerUrl = pathToFileURL(
+      join(app.path, ".vercel/output/functions/__server.func/index.js")
+    ).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `const pending = [];
+        const purged = [];
+        const cache = new Map();
+        globalThis[Symbol.for("@vercel/request-context")] = {
+          get: () => ({
+            addCacheTag: async () => undefined,
+            cache: {
+              get: async (key) => cache.get(key)?.value ?? null,
+              set: async (key, value, options) => { cache.set(key, { value, tags: options.tags }); },
+              expireTag: async (tags) => {
+                for (const [key, entry] of cache) {
+                  if (entry.tags.some((tag) => tags.includes(tag))) cache.delete(key);
+                }
+              },
+            },
+            purge: { invalidateByTag: async (tags) => { purged.push(tags); } },
+            waitUntil: (promise) => { pending.push(promise); },
+          }),
+        };
+        const handler = (await import(${JSON.stringify(handlerUrl)})).default;
+        const status = async () => (await handler.fetch(new Request("http://furin.test/de/blog/hello"))).status;
+        const before = await status();
+        globalThis.liveLocales = ["fr", "en", "de"];
+        await Bun.sleep(1100);
+        const stale = await status();
+        const waited = pending.length;
+        await Promise.all(pending);
+        const after = await status();
+        console.log("__FURIN_RESULT__" + JSON.stringify({ after, before, purged, stale, waited }));
+        process.exit(0);`,
+      ],
+      { cwd: app.path, stderr: "pipe", stdout: "pipe" }
+    );
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("__FURIN_RESULT__"));
+    if (line === undefined) {
+      throw new Error(`Generated handler did not report a result:\n${stdout}\n${stderr}`);
+    }
+    const result = JSON.parse(line.slice("__FURIN_RESULT__".length));
+    expect(result.before).toBe(404);
+    // Served the list known while the function reads it again, kept alive by waitUntil.
+    expect(result.stale).toBe(404);
+    expect(result.waited).toBeGreaterThan(0);
+    expect(result.after).toBe(200);
+    // The CDN drops the pages rendered against the old list.
+    expect(result.purged).toContainEqual(["locales"]);
+  }, 60_000);
+
   test("serves a furin({ site }) app from its function, whose cache keeps each host apart", async () => {
     const app = createTmpApp("cli-app");
     tmpApps.push(app);
