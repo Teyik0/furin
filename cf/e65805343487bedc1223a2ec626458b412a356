@@ -1,0 +1,23 @@
+packages/core/tests/runtime/plugin/unmatched-root-layout.test.tsx
+  s_770a29e491cec9::t_3e68256ff98731 4,6,18,352-389
+  s_770a29e491cec9::t_20dda8228669bf 390
+packages/core/tests/build/unmatched-root-bundle.integration.test.ts
+  s_770a29e491cec9::t_ba2263ed3bbc26 1,3-35,37-56
+  s_770a29e491cec9::t_b40b3af1f6e5cd 2,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfe65805343487bedc1223a2ec626458b412a356",
+  "prompts": {},
+  "sessions": {
+    "s_770a29e491cec9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e0a1c79-5d0d-44eb-b526-2b4d5c692808",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
