@@ -14,6 +14,7 @@ const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
 
 interface RootCalls {
   __unmatchedRootCalls: number;
+  __unmatchedViewer: PromiseWithResolvers<string>;
 }
 const calls = globalThis as unknown as RootCalls;
 
@@ -311,5 +312,38 @@ export const route = defineRootRoute()
     const allowed = await get("/nope", { authorization: "Bearer x" });
     expect(await allowed.text()).toContain("<header>Shop A</header>");
     expect(calls.__unmatchedRootCalls).toBe(1);
+  });
+
+  test("streams the 404 shell before a slow request field settles", async () => {
+    calls.__unmatchedViewer = Promise.withResolvers<string>();
+    const get = await mount(mode, {
+      ...rootFiles(`{ mode: "isr" }`, COUNTED_LOADER),
+      "layout.tsx": `import { Suspense } from "react";
+import { Await, defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+export const route = defineRootRoute()
+  .config({ mode: "isr" })
+  .requestLoader(() => ({ viewer: (globalThis as any).__unmatchedViewer.promise as Promise<string> }))
+  ${COUNTED_LOADER}
+  .notFound(() => <h1>Page missing</h1>)
+  .layout(({ children, name, viewer }) => (
+    <html lang="en">
+      <head><HeadContent /></head>
+      <body>
+        <header>{name}</header>
+        <Suspense fallback={null}><Await resolve={viewer}>{(v) => <b>viewer:{v}</b>}</Await></Suspense>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  ));`,
+    });
+
+    const response = await get("/nope");
+
+    expect(response.status).toBe(404);
+    calls.__unmatchedViewer.resolve("late");
+    const html = await response.text();
+    expect(html).toContain("<header>Shop A</header>");
+    expect(html).toContain("late");
   });
 });

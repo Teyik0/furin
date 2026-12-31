@@ -141,7 +141,7 @@ A URL that matches no page renders the root's `.notFound()` inside the root layo
 - A `redirect()` thrown by the root loader is answered, as on every page under the root.
 - `furin({ beforeHandle })` runs before the loaders. When it answers, the 404 renders without them. No Elysia route matched, so a route's own guards never run on an unmatched URL.
 
-When a root loader throws or calls `notFound()`, a request field rejects, or the layout fails to render, the root's `.notFound()` renders alone in the framework's minimal document, still with status `404`, never `500`. The loaders do not run, and that same document answers, for a path whose last segment has a file extension (`/x.png`, `/favicon.ico`), a request whose `Accept` header admits no HTML, a SPA navigation data request, and a locale the mount does not serve.
+When a root loader throws or calls `notFound()`, or the layout fails to render (it reads, outside `<Suspense>`, a request field that rejected), the root's `.notFound()` renders alone in the framework's minimal document, still with status `404`, never `500`. The loaders do not run, and that same document answers, for a path whose last segment has a file extension (`/x.png`, `/favicon.ico`), a request whose `Accept` header admits no HTML, a SPA navigation data request, and a locale the mount does not serve.
 
 ## Invalid Params And Query
 

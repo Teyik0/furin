@@ -97,31 +97,39 @@ export async function renderUnmatchedRoot(
   if (result.type !== "data") {
     return fallback();
   }
-  // A request field or deferred field that rejects would fail the layout: the 404 waits for them.
+  getLogger().set({ furin: { action: "catch_all", path: url.pathname, render: "not-found" } });
+  let response: Response;
   try {
-    await Promise.all(Object.values(result.deferredPromises ?? {}));
-  } catch {
+    response = await renderSSR(
+      route,
+      ctx,
+      root,
+      {
+        deferredPromises: result.deferredPromises,
+        error: new FurinNotFoundError(undefined),
+        headers: result.headers,
+        syncData: {
+          ...result.syncData,
+          path: normalizeHref(toLogical(url.pathname, currentInstance().prefix)),
+          // The root's match only: the not-found fails the segment below it.
+          [ROUTE_MATCHES_KEY]: serializedRouteMatches(result.syncData).slice(0, 1),
+        },
+        type: "not-found",
+      },
+      searchRoutes
+    );
+  } catch (renderError) {
+    // Development rethrows a failed shell, such as a layout reading a request
+    // field that rejected; production answers it with a 500.
+    getLogger().set({
+      furin: {
+        action: "component_render_failed",
+        error: renderError instanceof Error ? renderError.message : String(renderError),
+        render: "not-found",
+      },
+    });
     return fallback();
   }
-  getLogger().set({ furin: { action: "catch_all", path: url.pathname, render: "not-found" } });
-  const response = await renderSSR(
-    route,
-    ctx,
-    root,
-    {
-      deferredPromises: result.deferredPromises,
-      error: new FurinNotFoundError(undefined),
-      headers: result.headers,
-      syncData: {
-        ...result.syncData,
-        path: normalizeHref(toLogical(url.pathname, currentInstance().prefix)),
-        // The root's match only: the not-found fails the segment below it.
-        [ROUTE_MATCHES_KEY]: serializedRouteMatches(result.syncData).slice(0, 1),
-      },
-      type: "not-found",
-    },
-    searchRoutes
-  );
   if (response.status === 404) {
     return response;
   }
