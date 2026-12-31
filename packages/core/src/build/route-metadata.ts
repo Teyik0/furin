@@ -48,11 +48,21 @@ export interface BuildRoute
 
 export type BuildRouteInput = BuildRoute | ResolvedRoute;
 export type BuildRoot = Pick<RootLayout, "path"> & {
+  /** An ISR or SSG root loader: an unmatched URL loads it through the segment cache. */
+  cachesLoader: boolean;
   hasRequestLoader: boolean;
 };
 
 export function rootHasRequestLoader(root: BuildRoot | RootLayout): boolean {
   return "route" in root ? root.route.requestLoader !== undefined : root.hasRequestLoader;
+}
+
+export function rootCachesLoader(root: BuildRoot | RootLayout): boolean {
+  if (!("route" in root)) {
+    return root.cachesLoader;
+  }
+  const { loader, mode } = root.route;
+  return loader !== undefined && (mode === "isr" || mode === "ssg");
 }
 
 /** Also accepts live routes for the public buildClient API and dev hydration. */

@@ -36,6 +36,7 @@ test("omits mixed loader cache code when the build has no mixed routes", async (
 
 test("keeps mixed loader cache code when a route needs it", async () => {
   const app = {
+    root: { cachesLoader: false, hasRequestLoader: false, path: "/app/__root.tsx" },
     routes: [
       {
         mode: "isr",
@@ -43,6 +44,14 @@ test("keeps mixed loader cache code when a route needs it", async () => {
         routeChain: [{ loader: () => ({ user: "alice" }), mode: "ssr" }],
       },
     ],
+  } as unknown as RuntimeTargetApp;
+  expect(await buildCacheImport([app])).toContain("render:mixed-public-loader");
+});
+
+test("keeps mixed loader cache code when an unmatched URL loads a cached root", async () => {
+  const app = {
+    root: { cachesLoader: true, hasRequestLoader: false, path: "/app/__root.tsx" },
+    routes: [],
   } as unknown as RuntimeTargetApp;
   expect(await buildCacheImport([app])).toContain("render:mixed-public-loader");
 });

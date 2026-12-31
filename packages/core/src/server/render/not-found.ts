@@ -20,6 +20,7 @@ import { currentInstance, isDevelopment } from "../instance.ts";
 import { parseRouteQuery } from "../router/schemas.ts";
 import type { ResolvedRoute, RootLayout } from "../router/types.ts";
 import { useRequestCspNonce } from "../security/csp.ts";
+import { withLoaderQueries } from "../sync/query-context.ts";
 import { streamToString } from "./assemble.ts";
 import { withDocumentState } from "./document.tsx";
 import { buildNotFoundElement, SERVER_RESET_NOOP } from "./element.tsx";
@@ -104,18 +105,22 @@ export async function renderUnmatchedRoot(
       route,
       ctx,
       root,
-      {
-        deferredPromises: result.deferredPromises,
-        error: new FurinNotFoundError(undefined),
-        headers: result.headers,
-        syncData: {
-          ...result.syncData,
-          path: normalizeHref(toLogical(url.pathname, currentInstance().prefix)),
-          // The root's match only: the not-found fails the segment below it.
-          [ROUTE_MATCHES_KEY]: serializedRouteMatches(result.syncData).slice(0, 1),
+      // The loaders' query store renders the layout's `useQuery` reads.
+      withLoaderQueries(
+        {
+          deferredPromises: result.deferredPromises,
+          error: new FurinNotFoundError(undefined),
+          headers: result.headers,
+          syncData: {
+            ...result.syncData,
+            path: normalizeHref(toLogical(url.pathname, currentInstance().prefix)),
+            // The root's match only: the not-found fails the segment below it.
+            [ROUTE_MATCHES_KEY]: serializedRouteMatches(result.syncData).slice(0, 1),
+          },
+          type: "not-found",
         },
-        type: "not-found",
-      },
+        result
+      ),
       searchRoutes
     );
   } catch (renderError) {
