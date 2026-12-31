@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.24] — 2026-12-31
+
 ### Changed
 - **Links inside a prefixed mount are checked against its own routes** — `RouteMap` now declares the routes of every mount, so an application whose only mounts are prefixed gets typed links too. Write their URLs with the prefix, `<Link to="/admin/users">`: the short form `/users` still works at runtime, but no longer type-checks there. Regenerate `furin-env.d.ts` with `furin typegen` or the development server.
 
