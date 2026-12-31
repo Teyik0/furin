@@ -343,6 +343,41 @@ export { archive, city, parent, rest, search };
   }`);
   });
 
+  test("keeps a localized page under another mount's prefix, served below its locale", () => {
+    const directory = join(temporaryDirectory, "route-map-i18n-owners");
+    for (const pagesDir of ["src/pages", "src/admin"]) {
+      mkdirSync(join(directory, pagesDir), { recursive: true });
+      writeFileSync(join(directory, pagesDir, "__root.tsx"), "");
+    }
+
+    writeAppRouteTypes(
+      [
+        {
+          i18n: { locales: ["en", "fr"], tags: ["locales"] },
+          pagesDir: join(directory, "src/pages"),
+          prefix: "",
+          // Served at /fr/admin/help, out of reach of the /admin mount.
+          routes: [route("/admin/help", join(directory, "src/pages/admin/help.tsx"))],
+          style: "tanstack",
+        },
+        {
+          pagesDir: join(directory, "src/admin"),
+          prefix: "/admin",
+          routes: [route("/", join(directory, "src/admin/index.tsx"))],
+          style: "tanstack",
+        },
+      ],
+      directory
+    );
+
+    expect(
+      readFileSync(join(directory, "furin-env.d.ts"), "utf8")
+    ).toContain(`  interface RouteMap {
+    "/admin": typeof import("./src/admin/index").route;
+    "/admin/help": typeof import("./src/pages/admin/help").route;
+  }`);
+  });
+
   test("keeps an empty RouteMap valid", () => {
     writeRouteTypes([], temporaryDirectory);
 

@@ -175,6 +175,10 @@ async function typecheck(directory: string): Promise<string> {
     cwd: directory,
     timeoutMs: 20_000,
   });
+  // A timed-out check is killed silently; never mistake it for a clean one.
+  if (exitCode !== 0 && stdout === "") {
+    throw new Error(`Type contract check failed without an error (timed out?).\n${stderr}`);
+  }
   // Errors go to stdout, the summary to stderr.
   return exitCode === 0 ? "" : stdout + stderr;
 }

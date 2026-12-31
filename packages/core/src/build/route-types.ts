@@ -76,14 +76,16 @@ export interface RouteTypesApp extends RouteInstanceSpec {
  * Writes the route types of every mounted app, for the dev server, the build
  * and typegen. `RouteMap` keys carry their mount's prefix. The most specific
  * mount serves a URL, so it also owns the key: a root page at `/admin/users`
- * is unreachable next to an `/admin` mount.
+ * is unreachable next to an `/admin` mount. Under `furin({ i18n })` that page
+ * is served below its locale (`/fr/admin/users`), so it keeps its key.
  */
 export function writeAppRouteTypes(apps: readonly RouteTypesApp[], projectRoot: string): boolean {
-  const routes = apps.flatMap(({ prefix, routes: appRoutes }) =>
+  const routes = apps.flatMap(({ i18n, prefix, routes: appRoutes }) =>
     appRoutes
       .map((route) => ({ ...route, pattern: physicalPath(prefix, route.pattern) }))
       .filter(
         ({ pattern }) =>
+          i18n !== undefined ||
           !apps.some(
             (other) => other.prefix.length > prefix.length && isWithinPrefix(pattern, other.prefix)
           )
