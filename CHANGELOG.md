@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.9.0-alpha.23] — 2026-12-31
+
 ### Added
 - **`i18n.revalidate`** — `furin({ i18n: { revalidate: 60 } })` reads the locale list again once it is 60 seconds old, like an ISR page: the request is served the list known, and `resolve()` runs in the background, once at a time. A list that changed expires `i18n.tags`, as `revalidateTag()` would, so a locale added is served, a locale removed answers 404, and the pages linking to the old list go, from the CDN too when it has a purge hook; the new list is then stored, so no request calls `resolve()` again. A read that fails keeps the list known and is tried again a period later. Without it, only `i18n.tags` expire the list, as before.
 
