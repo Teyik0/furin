@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { treaty } from "@elysia/eden";
 import { type AnyElysia, Elysia } from "elysia";
+import { furinSync } from "../../../src/client.ts";
 import { type FurinI18nOptions, type FurinOptions, furin } from "../../../src/furin.ts";
 import { __resetCacheState } from "../../../src/server/cache/index.ts";
 import { __clearInstanceRegistry } from "../../../src/server/instance.ts";
@@ -13,6 +15,7 @@ import { mountProductionPages } from "../../support/production-app.ts";
 const TMP_ROOT = join(import.meta.dir, "../../../.tmp-tests");
 
 interface RootCalls {
+  __unmatchedApi: unknown;
   __unmatchedRootCalls: number;
   __unmatchedViewer: PromiseWithResolvers<string>;
 }
@@ -345,5 +348,44 @@ export const route = defineRootRoute()
     const html = await response.text();
     expect(html).toContain("<header>Shop A</header>");
     expect(html).toContain("late");
+  });
+
+  test("renders the root layout's useQuery from the reads its loader made", async () => {
+    let reads = 0;
+    calls.__unmatchedApi = treaty(
+      new Elysia().get("/products", () => {
+        reads += 1;
+        return ["Teapot"];
+      })
+    ).use(furinSync);
+    const get = await mount(mode, {
+      ...rootFiles(`{ mode: "ssr" }`, ""),
+      "layout.tsx": `import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+import { useQuery } from "@teyik0/furin/client";
+const api = (globalThis as any).__unmatchedApi;
+function Products() {
+  const { data } = useQuery(api.products.get.live());
+  return <b>products:{data?.[0] ?? "loading"}</b>;
+}
+export const route = defineRootRoute()
+  .config({ mode: "ssr" })
+  .loader(async () => {
+    await api.products.get.live();
+    return { name: "Shop A" };
+  })
+  .notFound(() => <h1>Page missing</h1>)
+  .layout(({ children, name }) => (
+    <html lang="en">
+      <head><HeadContent /></head>
+      <body><header>{name}</header><Products />{children}<Scripts /></body>
+    </html>
+  ));`,
+    });
+
+    const html = await (await get("/nope")).text();
+
+    expect(html).toContain("<header>Shop A</header>");
+    expect(html).toContain("products:<!-- -->Teapot");
+    expect(reads).toBe(1);
   });
 });
