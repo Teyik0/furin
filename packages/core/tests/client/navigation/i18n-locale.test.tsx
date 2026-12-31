@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { Link, useRouter } from "../../../src/client/link.tsx";
 import { getLocale, useLocale } from "../../../src/client/locale.ts";
+import { findOptimisticRuntime } from "../../../src/client/router/optimistic.ts";
+import { useSearch } from "../../../src/client/router/search/index.ts";
 import type { ClientRoute } from "../../../src/client/router/types.ts";
+import { getRouteApi } from "../../../src/client.ts";
 import { installDom, resetDomState, uninstallDom } from "../../support/dom.ts";
 import { makeNdjsonResponse } from "../../support/navigation-data.ts";
 import { dispatchReactEvent, loadInitialMatch, renderRouter } from "../../support/router.ts";
 
 const HOME_RE = /^\/([^/]+)$/;
 const MENU_RE = /^\/([^/]+)\/menu$/;
+const ITEM_RE = /^\/([^/]+)\/items\/([^/]+)$/;
 
 let originalFetch: typeof fetch;
 
@@ -102,6 +106,66 @@ test("navigate() reads the locale of the committed page, not of a pending histor
     window.history.replaceState(null, "", "/en");
     await act(() => router().navigate("/menu" as never));
     expect(window.location.pathname).toBe("/fr/menu");
+  } finally {
+    rendered.cleanup();
+  }
+});
+
+/** The `/items/:id` page of an i18n mount, opened in French. */
+async function renderItem(basePath: string, Page: () => ReactElement) {
+  const item: ClientRoute = {
+    load: async () => ({ default: { _route: { layout: null } as never, component: Page } }),
+    pattern: "/:locale/items/:id",
+    regex: ITEM_RE,
+  };
+  window.history.replaceState(null, "", `${basePath}/fr/items/1`);
+  return await renderRouter({
+    basePath,
+    i18n: true,
+    initialData: { query: { sort: "name" }, title: "Item" },
+    initialMatch: await loadInitialMatch(item),
+    routes: [item],
+    syncPath: undefined,
+    wrap: undefined,
+  });
+}
+
+test.each([
+  ["", "/items/:id"],
+  ["/admin", "/admin/items/:id"],
+])("mounted at %p, the generated key %s reads and updates the page", async (basePath, key) => {
+  const rendered = await renderItem(basePath, () => {
+    const [search] = useSearch(key as string);
+    const { title } = getRouteApi(key as never).useLoaderData() as { title: string };
+    return createElement("main", null, `${title} by ${search.sort}`);
+  });
+  try {
+    expect(rendered.container.textContent).toBe("Item by name");
+    await act(() => {
+      findOptimisticRuntime(window.location.origin)?.begin((cache) => {
+        cache.update(key as string, () => ({ title: "Saved" }) as never);
+      });
+    });
+    expect(rendered.container.textContent).toBe("Saved by name");
+  } finally {
+    rendered.cleanup();
+  }
+});
+
+test("useSearch and cache.update take a concrete path without its locale", async () => {
+  const rendered = await renderItem("", () => {
+    const [search] = useSearch("/items/1" as string);
+    const { title } = getRouteApi("/items/:id" as never).useLoaderData() as { title: string };
+    return createElement("main", null, `${title} by ${search.sort}`);
+  });
+  try {
+    await act(() => {
+      findOptimisticRuntime(window.location.origin)?.begin((cache) => {
+        cache.update("/items/1?sort=name" as string, () => ({ title: "Other" }) as never);
+        cache.update("/items/1" as string, () => ({ title: "Saved" }) as never);
+      });
+    });
+    expect(rendered.container.textContent).toBe("Saved by name");
   } finally {
     rendered.cleanup();
   }

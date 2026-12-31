@@ -199,6 +199,7 @@ describe("useSearch", () => {
 
     await act(() => {
       rendered.searchStore.setSnapshot({
+        basePath: "",
         currentHref: "/products?page=1&q=bun",
         currentPattern: "/products",
         navigate: () => Promise.resolve(),
@@ -213,6 +214,7 @@ describe("useSearch", () => {
 
     await act(() => {
       rendered.searchStore.setSnapshot({
+        basePath: "",
         currentHref: "/products?page=2&q=bun",
         currentPattern: "/products",
         navigate: () => Promise.resolve(),
@@ -348,6 +350,7 @@ describe("useSearch setter", () => {
 
     try {
       rendered.searchStore.setSnapshot({
+        basePath: "",
         currentHref: "/settings",
         currentPattern: "/settings",
         navigate,

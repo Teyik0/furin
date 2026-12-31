@@ -17,7 +17,7 @@ import { assertNoPrefixSlugCollisions, assertOnePagesDirPerMount } from "../shar
 import { withProductionBuild } from "../shared/production-build.ts";
 import { discoverFurinMounts } from "./discover-mounts.ts";
 import { discoverPages } from "./discover-pages.ts";
-import { writeRouteTypes } from "./route-types";
+import { writeAppRouteTypes } from "./route-types";
 import { ensureDir, toBuildRouteManifestEntry, toPosixPath } from "./shared";
 import type { BuildAppOptions, BuildAppResult, BuildManifest } from "./types";
 
@@ -134,11 +134,6 @@ async function scanApps(
   return discoverPages(appSpecs, rootDir, options.plugins ?? []);
 }
 
-/** `RouteMap` for the root-mounted app, `FileRoutes` for every app. */
-function writeAppRouteTypes(apps: RuntimeTargetApp[], rootDir: string): void {
-  writeRouteTypes(apps.find((app) => app.prefix === "")?.routes ?? [], rootDir, apps);
-}
-
 /** Options for `generateRouteTypes()`, a subset of the build options. */
 export type RouteTypegenOptions = Pick<
   BuildAppOptions,
@@ -194,8 +189,8 @@ async function buildAppInternal(options: BuildAppOptions): Promise<BuildAppResul
   // still name the apps to build when config `apps` does not.
   const mountEntry = serverEntry ?? existingServerEntry(options, rootDir);
   const scanned = await scanApps(options, mountEntry, rootDir);
-  // furin-env.d.ts is one file at the project root, owned by the root-mounted
-  // app — the same rule as the dev server, so builds keep types current too.
+  // furin-env.d.ts is one file at the project root for every mounted app — the
+  // same rule as the dev server, so builds keep types current too.
   writeAppRouteTypes(scanned, rootDir);
   // An i18n mount serves its pages under their locale: typed links stay unprefixed.
   const apps = scanned.map((app) =>

@@ -175,6 +175,7 @@ export function RouterProvider({
   const [optimisticRuntime] = useState(() =>
     createOptimisticRuntime({
       basePath,
+      i18n,
       queries,
       snapshot: () => optimisticSnapshot.current,
       onResponse: (response, optimistic) => syncResponse.current?.(response, optimistic),
@@ -306,8 +307,10 @@ export function RouterProvider({
 
   const [searchStore] = useState(() =>
     createSearchStore({
+      basePath,
       currentHref,
       currentPattern: state.match?.pattern,
+      i18n,
       navigate,
       search: resolvedSearch,
       searchRoutes: routes,
@@ -315,13 +318,15 @@ export function RouterProvider({
   );
   const searchSnapshot = useMemo(
     () => ({
+      basePath,
       currentHref,
       currentPattern: state.match?.pattern,
+      i18n,
       navigate,
       search: resolvedSearch,
       searchRoutes: routes,
     }),
-    [currentHref, state.match?.pattern, navigate, resolvedSearch, routes]
+    [basePath, currentHref, state.match?.pattern, i18n, navigate, resolvedSearch, routes]
   );
 
   useLayoutEffect(() => {

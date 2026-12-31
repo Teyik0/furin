@@ -1,3 +1,4 @@
+import { localeOfHref, localizeHref, localizePattern } from "../../shared/i18n.ts";
 import { decodeInvalidationEntry, isInvalidatedPath } from "../../shared/invalidation-header.ts";
 import { isWithinPrefix } from "../../shared/prefix.ts";
 import {
@@ -316,6 +317,23 @@ export function logicalTo(to: string, basePath: string): string {
     return to;
   }
   return toLogical(pathname, basePath) + to.slice(pathname.length);
+}
+
+/**
+ * How the current mount may spell the route `to` names, to compare with the
+ * active pattern or href: generated keys carry the mount's prefix, which
+ * patterns and hrefs do not, and leave out the i18n locale, which they start with.
+ */
+export function routeSpellings(
+  to: string,
+  { basePath, i18n }: { basePath: string; i18n?: boolean | undefined },
+  currentHref: string
+): string[] {
+  const logical = logicalTo(to, basePath);
+  const locale = localeOfHref(i18n, currentHref);
+  return locale === undefined
+    ? [logical]
+    : [logical, localizePattern(logical), localizeHref(logical, locale)];
 }
 
 /** Strips basePath prefix from a physical pathname, returning the logical path. */
