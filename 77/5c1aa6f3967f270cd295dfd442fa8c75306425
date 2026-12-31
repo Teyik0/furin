@@ -1,0 +1,26 @@
+packages/core/src/build/route-types.ts
+  s_53b1e231948430::t_319eb5bd3bb3ba 79-80,83,88
+packages/core/tests/contract/define-route-keyed.test.ts
+  s_53b1e231948430::t_ad6c6dcaa687f6 178-181
+packages/core/tests/contract/route-types.test.ts
+  s_53b1e231948430::t_319eb5bd3bb3ba 356
+  s_53b1e231948430::t_ad6c6dcaa687f6 346-355,357-380
+apps/docs/src/content/docs/routing.mdx
+  s_53b1e231948430::t_319eb5bd3bb3ba 379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "775c1aa6f3967f270cd295dfd442fa8c75306425",
+  "prompts": {},
+  "sessions": {
+    "s_53b1e231948430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5c2d9df0-f8f7-438d-8770-f0198ba8fd51",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
