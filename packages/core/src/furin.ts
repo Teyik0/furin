@@ -7,6 +7,7 @@ import {
   type FurinPageGuard,
 } from "./define-route.ts";
 import { DEFAULT_PAGES_DIRS, type RouteStyle } from "./plugin/route-manifest.ts";
+import { revalidateTag } from "./server/auto-invalidate/index.ts";
 import { consumePendingInvalidations } from "./server/cache/invalidation.ts";
 import type { PageCacheAdapter } from "./server/cache/page-cache.ts";
 import { setPageCacheAdapter } from "./server/cache/page-cache-state.ts";
@@ -308,7 +309,7 @@ async function createFurinApp(options: FurinOptions): Promise<{
   setInstanceCachePurger(instance, cachePurger);
   setInstanceCacheTagPurger(instance, cacheTagPurger);
   registerInstance(instance);
-  bindI18n(instance, i18n);
+  bindI18n(instance, i18n, revalidateTag);
   bindSite(instance, site);
   if (beforeHandle) {
     bindPageGuard(instance, beforeHandle);

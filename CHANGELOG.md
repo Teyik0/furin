@@ -6,8 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **`i18n.revalidate`** — `furin({ i18n: { revalidate: 60 } })` reads the locale list again once it is 60 seconds old, like an ISR page: the request is served the list known, and `resolve()` runs in the background, once at a time. A list that changed expires `i18n.tags`, as `revalidateTag()` would, so a locale added is served, a locale removed answers 404, and the pages linking to the old list go, from the CDN too when it has a purge hook; the new list is then stored, so no request calls `resolve()` again. A read that fails keeps the list known and is tried again a period later. Without it, only `i18n.tags` expire the list, as before.
+
 ### Fixed
 - **`furin build` reads literal `i18n` locales without running the server entry** — with `furin({ i18n })`, the build evaluated the entry under `NODE_ENV=production` to find its mounts, so an entry that throws without a runtime variable failed the build. `locales: ["fr", "en"]` (also `as const` or `satisfies`) with literal `tags`, or `tags` given as a function, is now read from the source like `style`, `prefix` and `pagesDir`; any other value, a spread, a binding, a getter, a `__proto__` key or a `furin()` call under a condition still evaluates the entry. Elysia AOT still evaluates it under the shell's `NODE_ENV`, and so does the prerender of SSG and ISR pages, under `NODE_ENV=production`.
+- **A PPR page regenerated into a 404 is no longer served** — an ISR page with a `requestLoader()` whose background regeneration called `notFound()` kept serving its old shell until `expire`. It now answers 404, until its loader finds the resource again; with a shared page cache, a regeneration longer than its 30-second lease leaves the shell to the next one. A regeneration that fails keeps the shell, as before; ISR documents already behaved this way.
 
 ## [0.9.0-alpha.22] — 2026-12-30
 
