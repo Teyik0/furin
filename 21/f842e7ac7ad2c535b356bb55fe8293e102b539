@@ -1,0 +1,65 @@
+packages/core/tests/build/hydrate/dev-files.test.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 111-163
+apps/docs/src/content/docs/multi-instance.mdx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 61-63,66,69-73,212
+packages/core/src/client/router/search-store.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 7,10,93,96,104
+packages/core/tests/build/route-typegen.test.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 83-137
+packages/core/tests/contract/define-route-keyed.test.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 8,143,178-181,253-308
+  s_770a29e491cec9::t_62353bd243434c 309-311
+packages/core/src/build/index.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 20,192-193
+packages/core/src/build/hydrate.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 14,262-263,267-270,272-273
+examples/weather/tests/forecast-app/furin-env.d.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 18
+packages/core/src/build/route-types.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 5,68-96,98-99,104
+packages/core/src/client/router/link-utils.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 1,322-336
+  s_770a29e491cec9::t_20a6205626bf33 337-338
+packages/core/tests/client/navigation/use-search.test.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 202,217,353
+packages/core/tests/contract/route-types.test.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 5,307-379
+  s_770a29e491cec9::t_b1c466bf3608f7 380
+CHANGELOG.md
+  s_770a29e491cec9::t_e3afaf9b9f95b3 9-11,13-15
+apps/docs/src/content/docs/cli.mdx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 111
+packages/core/src/client/route-api.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 4-5,64-68
+packages/core/src/client/router/optimistic.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 5,49,123-130,132
+packages/core/src/client/router/provider.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 178,310,313,321,324,329
+packages/core/tests/runtime/i18n/i18n-routing.test.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 54-71,175-179
+  s_770a29e491cec9::t_0e74670edc4eef 180-181
+packages/core/src/client/router/search/index.ts
+  s_770a29e491cec9::t_e3afaf9b9f95b3 7,61,64-66
+packages/core/tests/client/navigation/mount-prefix.test.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 2-7,9,12,77-151
+packages/core/tests/client/navigation/i18n-locale.test.tsx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 2,5-6,8,15,113-172
+apps/docs/src/content/docs/routing.mdx
+  s_770a29e491cec9::t_e3afaf9b9f95b3 379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21f842e7ac7ad2c535b356bb55fe8293e102b539",
+  "prompts": {},
+  "sessions": {
+    "s_770a29e491cec9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e0a1c79-5d0d-44eb-b526-2b4d5c692808",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
