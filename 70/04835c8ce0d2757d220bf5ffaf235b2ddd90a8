@@ -1,0 +1,28 @@
+CHANGELOG.md
+  s_770a29e491cec9::t_8266a7bf82e44d 16
+packages/core/src/server/render/not-found.ts
+  s_770a29e491cec9::t_dc9ddf98f21768 91
+  s_770a29e491cec9::t_2a54c53349ea37 88-89,92-95
+packages/core/tests/runtime/plugin/unmatched-root-layout.test.tsx
+  s_770a29e491cec9::t_975ff337c4e2af 135-137
+  s_770a29e491cec9::t_cf75ee87de7059 28,124-134,138-139
+  s_770a29e491cec9::t_bf50fecd4ec22d 140-141
+apps/docs/src/content/docs/error-handling.mdx
+  s_770a29e491cec9::t_8266a7bf82e44d 139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7004835c8ce0d2757d220bf5ffaf235b2ddd90a8",
+  "prompts": {},
+  "sessions": {
+    "s_770a29e491cec9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e0a1c79-5d0d-44eb-b526-2b4d5c692808",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
